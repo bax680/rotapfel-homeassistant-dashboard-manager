@@ -1208,7 +1208,17 @@ class RotapfelDashboardManager extends HTMLElement {
     if(file.size>8*1024*1024){alert(this.t("Die Datei ist zu groß (maximal 8 MB).","The file is too large (maximum 8 MB)."));return;}
     let payload,d;
     try{
-      const raw=await file.text();try{payload=JSON.parse(raw);}catch{payload=(await this.api('parse_dashboard_yaml',{yaml:raw})).config;}d=this.dashboardFromExport(payload);
+      const raw=await file.text();
+      try{payload=JSON.parse(raw);}catch{
+        try{payload=(await this.api('parse_dashboard_yaml',{yaml:raw})).config;}
+        catch(err){console.warn('Rotapfel YAML import:',err);throw Error(this.t("Die YAML-Datei konnte nicht gelesen werden. Prüfe die Dateistruktur und versuche es erneut.","The YAML file could not be read. Check the file structure and try again."));}
+      }
+      const metadata=payload?.rotapfel_project??(payload?.format==='rotapfel-dashboard-backup'?payload:null);
+      if(metadata!=null){
+        if(metadata.schema_version!==1)throw Error(this.t("Diese Exportformat-Version wird nicht unterstützt.","This export format version is not supported."));
+        if(!metadata.dashboard||typeof metadata.dashboard!=='object'||Array.isArray(metadata.dashboard))throw Error(this.t("Die Dashboard-Projektdaten fehlen oder sind ungültig.","Dashboard project data is missing or invalid."));
+      }
+      d=this.dashboardFromExport(payload);
       if(!d||typeof d!=='object'||Array.isArray(d))throw Error(this.t("Kein unterstütztes Rotapfel-Dashboard-Backup (Version 1).","This file is not a supported Rotapfel dashboard backup (version 1)."));
       if(typeof d.name!=='string'||!d.name.trim()||d.name.length>80||!['fire_hd','smartphone','tablet','desktop'].includes(d.profile))throw Error(this.t("Ungültiger Dashboard-Name oder Profiltyp.","Invalid dashboard name or profile type."));
       if(!Array.isArray(d.tabs)||d.tabs.length>30||!d.canvas||typeof d.canvas!=='object'||!d.deviceProfiles||typeof d.deviceProfiles!=='object')throw Error(this.t("Ungültige Dashboard-Struktur.","Invalid dashboard structure."));
