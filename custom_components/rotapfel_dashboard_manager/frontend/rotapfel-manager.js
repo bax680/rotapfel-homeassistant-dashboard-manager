@@ -1972,7 +1972,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return this.canAutomaticallyMoveBlocker(card)&&!Object.keys(card.deviceLayouts||{}).length;
   }
   canAutomaticallyFitFrame(card,includeProtected=false){
-    return card.position?.editorLocked!==true&&(includeProtected||card.position?.manualSize!==true);
+    return includeProtected||(!card.position?.editorLocked&&!card.position?.manualSize);
   }
   insertionGap(value){return Math.max(8,Number(value)||8);}
   manualDistributionGap(value){return Math.max(0,Math.min(200,Math.round(Number(value)||0)));}
@@ -3525,6 +3525,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
         }
       }));
     };
+    for(const id of ['protect-size','protect-position','editor-lock','ignore-position-locks','unlock-all-position','unlock-all-size','dashboard-unlock-position','dashboard-unlock-size','dashboard-unlock-layout','dashboard-unlock-all','dashboard-lock-count']){
+      const control=overlay.querySelector('#'+id);if(control){const wrapper=control.closest('label')||control;wrapper.style.setProperty('display','none','important');}
+    }
     const mobileSelectButton=overlay.querySelector('#position-mobile-select');
     mobileSelectButton?.addEventListener('click',()=>{
       mobileMultiSelect=!mobileMultiSelect;
@@ -3634,8 +3637,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
       }finally{button.disabled=false;}
     };
     overlay.querySelector('#apply-pos').onclick=()=>{if(!active)return;const q={};for(const k of ['x','y','w','h'])q[k]=Number(overlay.querySelector('#pos-'+k).value);if(Object.values(q).some(v=>!Number.isFinite(v)))return;const old=positions.get(active.id);if(old&&q.w!==old.w&&q.h===old.h){const h=heightForWidth(active,old,q.w);if(h!==null)q.h=h;}rememberChange();update(active,q);};
-    overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(mobileMultiSelect&&!positionTestActive&&!overlay.classList.contains('position-touch-drag')&&window.matchMedia('(max-width:767px)').matches){ev.stopPropagation();selectCard(el.dataset.id,{ctrlKey:true});}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||ev.button!==0||positionTestActive)return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||mobileMultiSelect){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id))selectCard(c.id,ev);if(ev.target.closest('[data-resize-axis]')&&isEditorLocked(c)){start=null;return;}start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    canvasWorkspace.addEventListener('click',ev=>{if(!positionTestActive&&!ev.target.closest('.position-tile'))overlay.querySelector('#clear-multi').click();});
+    overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||mobileMultiSelect){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id))selectCard(c.id,ev);if(ev.target.closest('[data-resize-axis]')&&isEditorLocked(c)){start=null;return;}start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;if(start.resizeAxis==='x'){const h=heightForWidth(start.c,start.q,q.w);if(h!==null)q.h=h;}}else{q.x+=dx;q.y+=dy;}const gridActive=overlay.querySelector('#snap').checked&&!ev.altKey;
         const magnetActive=overlay.querySelector('#magnet').checked&&!ev.altKey;
@@ -3745,7 +3749,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
               const before=positions.get(peer.id),after=solved.get(peer.id);
               if(before.x!==after.x||before.y!==after.y)update(peer,after,movingIds.has(peer.id),true);
             }
-          }else if(movingIds.size===1){update(start.c,next.get(start.c.id),true,true);}
+          }
           return;
         }
         update(start.c,q,true,false);
