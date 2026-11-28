@@ -2728,6 +2728,9 @@ class RotapfelDashboardManager extends HTMLElement {
     if(navigation)navigationLayout.append(navigation);
     navigationLayout.append(navigationSurface);
     navigationSurface.append(canvasWorkspace);
+    // Navigation occupies its own non-placeable surface; clip card painting to the card workspace.
+    navigationSurface.style.overflow='hidden';
+    canvasWorkspace.style.overflow='hidden';
     canvasPane.prepend(preview);
     const navStyle=document.createElement('style');
     navStyle.textContent=rotapfelNavigationCss+`
@@ -3110,8 +3113,8 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const ignorePositionLocks=()=>true;
     const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
-      const finalH=h;
-      const v={x:clamp(Math.round(q.x),0,width-w),y:Math.max(0,Math.round(q.y)),w,h:finalH};const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(manual&&(w!==prior.w||h!==prior.h))delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();if(active===c)choose(c.id);};
+      const finalH=dynamicHeight?h:Math.min(h,height);
+      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(manual&&(w!==prior.w||h!==prior.h))delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();if(active===c)choose(c.id);};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
@@ -3378,7 +3381,7 @@ class RotapfelDashboardManager extends HTMLElement {
     // Position locks are respected unless the temporary override is enabled.
     let autoLayoutUndo=null;
     const planAutoLayout=()=>{
-      const spacing=12,margin=12,usable=width-2*margin;
+      const spacing=Math.max(0,gap),margin=0,usable=width;
       const all=cards.map(({c},i)=>({c,i,q:{...positions.get(c.id)}}));
       const protectedGroups=new Set(all.filter(v=>!this.canArrangePosition(v.c,ignorePositionLocks())&&v.c.groupId).map(v=>v.c.groupId));
       const stationary=all.filter(v=>!this.canArrangePosition(v.c,ignorePositionLocks())||protectedGroups.has(v.c.groupId));
@@ -3429,36 +3432,20 @@ class RotapfelDashboardManager extends HTMLElement {
           proposal.set(v.c.id,{...v.q,x:Math.round(x+dx),y:Math.round(y+dy)});
         }
       };
-      // First reserve entire horizontal shelves for grouped blocks.
-      let cursorX=margin,cursorY=margin,rowHeight=0;
-      for(const block of blocks){
-        if(cursorX>margin&&cursorX+block.w>width-margin){cursorX=margin;cursorY+=rowHeight+spacing;rowHeight=0;}
-        if(!dynamicHeight&&cursorY+block.h>height-margin)return null;
-        while(occupied.some(r=>!this.rectanglesClear({x:cursorX,y:cursorY,w:block.w,h:block.h},r,spacing))){cursorX=margin;cursorY=Math.max(cursorY+spacing,...occupied.map(r=>r.y+r.h+spacing));rowHeight=0;if(!dynamicHeight&&cursorY+block.h>height-margin)return null;}
-        place(block,cursorX,cursorY);
-        occupied[occupied.length-1].cardType=cardType(block.members[block.members.length-1]);
-        cursorX+=block.w+spacing;rowHeight=Math.max(rowHeight,block.h);
-      }
-      // Then fit individual cards into remaining gaps, top-to-bottom and
-      // left-to-right, preserving type order. Never move grouped blocks.
-      const fits=(x,y,w,h)=>x>=margin&&y>=margin&&x+w<=width-margin&&(dynamicHeight||y+h<=height-margin)&&
-        occupied.every(r=>x+w+spacing<=r.x||r.x+r.w+spacing<=x||y+h+spacing<=r.y||r.y+r.h+spacing<=y);
-      for(const v of orderedSingles){
-        const block={members:[v],w:v.q.w,h:v.q.h,left:v.q.x,top:v.q.y};
-        const xs=new Set([margin]),ys=new Set([margin]);
-        for(const r of occupied){xs.add(r.x+r.w+spacing);ys.add(r.y+r.h+spacing);}
+      // Pack rigid groups and individual cards into the same free-space search.
+      const fits=(x,y,w,h)=>x>=margin&&y>=margin&&x+w<=width-margin&&(dynamicHeight||y+h<=height-margin)&&occupied.every(r=>this.rectanglesClear({x,y,w,h},r,spacing));
+      const units=[...blocks,...orderedSingles.map(v=>({members:[v],w:v.q.w,h:v.q.h,left:v.q.x,top:v.q.y}))];
+      // Largest blocks first reduces fragmentation; deterministic ties retain order.
+      units.sort((a,b)=>b.w*b.h-a.w*a.h||b.h-a.h);
+      for(const block of units){
+        const xs=new Set([margin,width-margin-block.w]),ys=new Set([margin]);
+        if(!dynamicHeight)ys.add(height-margin-block.h);
+        for(const r of occupied){xs.add(r.x+r.w+spacing);xs.add(r.x-block.w-spacing);ys.add(r.y+r.h+spacing);ys.add(r.y-block.h-spacing);}
         const candidates=[];
         for(const y of ys)for(const x of xs)if(fits(x,y,block.w,block.h))candidates.push({x,y});
-        // Prefer a horizontal continuation of the most recently placed card
-        // of the same type, before searching remaining free spaces.
-        const previous=[...occupied].reverse().find(r=>r.cardType===cardType(v));
-        const preferred=previous?{x:previous.x+previous.w+spacing,y:previous.y}:null;
-        const preferredFits=preferred&&fits(preferred.x,preferred.y,block.w,block.h);
         candidates.sort((a,b)=>a.y-b.y||a.x-b.x);
-        if(!candidates.length&&!preferredFits)return null;
-        const spot=preferredFits?preferred:candidates[0];
-        place(block,spot.x,spot.y);
-        occupied[occupied.length-1].cardType=cardType(v);
+        if(!candidates.length)return null;
+        place(block,candidates[0].x,candidates[0].y);
       }
       if(spaceMode==='wide'&&!stationary.length&&occupied.length>1){
         // Expand gaps between independent blocks, never within a group.
@@ -3502,14 +3489,14 @@ class RotapfelDashboardManager extends HTMLElement {
     overlay.querySelector('#auto-layout-tab').onclick=()=>{
       if(!cards.length){alert(this.t("Keine Karten im aktuellen Tab vorhanden.","There are no cards in the current tab."));return;}
       const proposal=planAutoLayout();
-      if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite (inklusive 12 px Rand). Es wurde nichts verändert.","At least one card or group exceeds the profile width with its 12 px margin. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und mindestens 12 px Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with 12 px minimum spacing. The layout is unchanged."));return;}
+      if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite (inklusive 12 px Rand). Es wurde nichts verändert.","At least one card or group exceeds the profile width with the configured spacing. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und dem eingestellten Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with the configured spacing. The layout is unchanged."));return;}
       const snapshot=new Map(cards.map(({c})=>[c.id,{position:c.position?{...c.position}:null,q:{...positions.get(c.id)}}]));
       const previousDirty=this.dirty;
       rememberChange();applyAutoLayout(proposal);
       // Let the browser paint the arrangement before asking for confirmation.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(!confirm(`${this.t("Automatische Tab-Anordnung übernehmen?\n\nFlächennutzung:","Apply automatic tab arrangement?\n\nUse of space:")} ${overlay.querySelector('#auto-space-mode').value==='wide'?this.t("Großflächig verteilen","Spread across available space"):this.t("Enge Positionierung","Compact placement")}
-${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\nPositionssperren bleiben gespeichert.\n\nAbbrechen stellt die vorherigen Positionen wieder her.","Groups first · Individual cards by type · At least 12 px spacing.\nPosition locks are kept.\n\nCancel to restore the previous positions.")}`)){
+${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\nPositionssperren bleiben gespeichert.\n\nAbbrechen stellt die vorherigen Positionen wieder her.","Groups first · Individual cards by type · At least 12 px spacing.\nPosition locks are kept.\n\nCancel to restore the previous positions.")}`)){
           cards.forEach(({c})=>{
             const old=snapshot.get(c.id);if(!old)return;
             const wasLocked=isEditorLocked(c);
