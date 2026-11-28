@@ -1,7 +1,7 @@
 import {normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13972';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.72';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13973';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.73';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -3646,7 +3646,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
         showMagnetFeedback(raw,aligned,q,magnetActive);
         // Optional push chain, calculated atomically. A locked card or canvas
         // boundary aborts the push, leaving the collision warning in place.
-        if(!start.resizeAxis&&start.groupStart.size===1&&overlay.querySelector('#auto-push-cards').checked){
+        if(!start.resizeAxis){
+          const movingIds=new Set(start.groupStart.keys());
+          const push=overlay.querySelector('#auto-push-cards').checked;
           const intended={...q,w:start.q.w,h:start.q.h};
           intended.x=clamp(Math.round(intended.x),0,width-intended.w);
           intended.y=Math.max(0,Math.round(intended.y));
@@ -3658,8 +3660,12 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
           // displaced cards from accumulating offsets or needing another drag.
           const base=start.pushBase||new Map([...positions].map(([id,v])=>[id,{...v}]));
           const next=new Map([...base].map(([id,v])=>[id,{...v}]));
-          next.set(start.c.id,intended);
-          const dx=intended.x-start.q.x,dy=intended.y-start.q.y;
+          let minDx=-Infinity,maxDx=Infinity,minDy=-Infinity,maxDy=Infinity;
+          for(const original of start.groupStart.values()){minDx=Math.max(minDx,-original.x);maxDx=Math.min(maxDx,width-original.w-original.x);minDy=Math.max(minDy,-original.y);if(fixed)maxDy=Math.min(maxDy,height-original.h-original.y);}
+          const dx=clamp(intended.x-start.q.x,minDx,maxDx),dy=clamp(intended.y-start.q.y,minDy,maxDy);
+          for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
+          if([...movingIds].some(id=>!inside(next.get(id))))return;
+          if(!push&&movingIds.size===1){update(start.c,next.get(start.c.id),true,true);return;}
           const preferred=Math.abs(dx)>=Math.abs(dy)?
             (dx<0?['left','right','down','up']:['right','left','down','up']):
             (dy<0?['up','down','right','left']:['down','up','right','left']);
@@ -3678,9 +3684,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
             if(depth>cards.length*3)return null;
             // Only resolve intersections caused by this drag. Existing overlaps
             // between unrelated cards are intentional and must not block pushing.
-            const activeIds=new Set([start.c.id]);
+            const activeIds=new Set(movingIds);
             for(const {c} of cards){
-              if(c.id===start.c.id)continue;
+              if(movingIds.has(c.id))continue;
               const original=base.get(c.id),now=layout.get(c.id);
               if(original.x!==now.x||original.y!==now.y)activeIds.add(c.id);
             }
@@ -3688,8 +3694,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
             for(const {c} of cards){
               if(!activeIds.has(c.id))continue;
               for(const {c:other} of cards){
-                if(c.id===other.id||!overlaps(layout.get(c.id),layout.get(other.id)))continue;
-                if(c.id!==start.c.id&&other.id!==start.c.id&&overlaps(base.get(c.id),base.get(other.id)))continue;
+                if(c.id===other.id||(movingIds.has(c.id)&&movingIds.has(other.id))||!overlaps(layout.get(c.id),layout.get(other.id)))continue;
+                if(!movingIds.has(c.id)&&!movingIds.has(other.id)&&overlaps(base.get(c.id),base.get(other.id)))continue;
                 pair=[c,other];break;
               }
               if(pair)break;
@@ -3697,7 +3703,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
             if(!pair)return layout;
             const [a,b]=pair;
             // The dragged card is fixed. Only the obstructing card may move.
-            const movable=[a,b].filter(c=>c.id!==start.c.id&&this.canAutomaticallyMoveBlocker(c,true));
+            const movable=[a,b].filter(c=>push&&!movingIds.has(c.id)&&this.canAutomaticallyMoveBlocker(c,true));
             if(!movable.length)return null;
             for(const c of movable){
               const other=c.id===a.id?b:a;
@@ -3718,21 +3724,13 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
           const solved=resolve(next);
           if(solved){
             for(const {c:peer} of cards){
-              if(peer.id===start.c.id)continue;
               const before=positions.get(peer.id),after=solved.get(peer.id);
-              if(before.x!==after.x||before.y!==after.y)update(peer,after,false,true);
+              if(before.x!==after.x||before.y!==after.y)update(peer,after,movingIds.has(peer.id),true);
             }
-          }
+          }else if(movingIds.size===1){update(start.c,next.get(start.c.id),true,true);}
+          return;
         }
-        update(start.c,q,true,!start.resizeAxis);
-        if(!start.resizeAxis&&start.groupStart.size>1){
-          const moved=positions.get(start.c.id),deltaX=moved.x-start.q.x,deltaY=moved.y-start.q.y;
-          // Constrain the shared displacement so every member remains on canvas.
-          let minDx=-Infinity,maxDx=Infinity,minDy=-Infinity,maxDy=Infinity;
-          for(const [id,original] of start.groupStart){minDx=Math.max(minDx,-original.x);maxDx=Math.min(maxDx,width-original.w-original.x);minDy=Math.max(minDy,-original.y);if(this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed)maxDy=Math.min(maxDy,height-original.h-original.y);}
-          const dx2=clamp(deltaX,minDx,maxDx),dy2=clamp(deltaY,minDy,maxDy);
-          for(const [id,original] of start.groupStart){const member=cards.find(v=>v.c.id===id)?.c;if(member)update(member,{...original,x:original.x+dx2,y:original.y+dy2},true,true);}
-        }
+        update(start.c,q,true,false);
         });const finishResize=ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           const finished=start;

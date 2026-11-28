@@ -2,7 +2,7 @@
 
 Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
 
-**Source Archive:** Alpha 13.9.72 · **Integrationsversion:** `0.2.0a13972` · **Domain:** `rotapfel_dashboard_manager`
+**Source Archive:** Alpha 13.9.73 · **Integrationsversion:** `0.2.0a13973` · **Domain:** `rotapfel_dashboard_manager`
 
 ## Installation und erster Start
 
@@ -274,3 +274,9 @@ EN: Entity selection dynamically includes all domains exposed by the HA frontend
 DE: Die Benutzerauswahl beim Veröffentlichen ist linksbündig. Custom Cards können ihren Originaleditor über getConfigElement() anbieten. Rotapfel versucht die Ressource zu laden und öffnet den Editor automatisch für vorausgewählte Karten. YAML/JSON bleibt als Alternative verfügbar. Die Unterstützung hängt vom jeweiligen Kartenmodul ab.
 
 EN: Publication user checkboxes are aligned with names. Custom cards can expose their original editor through getConfigElement(). Rotapfel attempts resource loading and opens the editor for preselected cards. YAML/JSON remains available as a fallback. Support depends on the card module.
+
+
+## Alpha 13.9.73
+
+- DE: Ideale Größe berücksichtigt Größensperren; Rahmenanpassung und temporäre Mehrfachauswahl verbessert. Cmd/Strg/Shift-Auswahl und gemeinsames Verschieben mit Kollisionsprüfung. YAML-Schema 1 unverändert.
+- EN: Ideal sizing respects size locks; improved frame fitting and temporary multi-selection. Cmd/Ctrl/Shift selection and shared dragging with collision checks. YAML schema 1 unchanged.
