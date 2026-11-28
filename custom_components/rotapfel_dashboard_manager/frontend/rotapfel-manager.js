@@ -1173,13 +1173,43 @@ class RotapfelDashboardManager extends HTMLElement {
     a.href=url;a.download='rotapfel-backup-'+String(d.name||'dashboard').toLowerCase().replace(/[^a-z0-9äöüß-]+/gi,'-')+'.json';
     this.shadowRoot.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
+  dashboardBackupData(d){
+    return structuredClone({name:d.name,profile:d.profile,theme:d.theme||'light',canvas:d.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8},deviceProfiles:d.deviceProfiles||{},tabs:d.tabs||[]});
+  }
+  dashboardFromExport(payload){
+    if(payload?.format==='rotapfel-dashboard-backup'&&payload.schema_version===1)return payload.dashboard;
+    if(payload?.rotapfel_project?.schema_version===1)return payload.rotapfel_project.dashboard;
+    if(!Array.isArray(payload?.views)||!payload.views.length||payload.views.length>30)throw Error(this.t('Kein unterstützter Rotapfel-Export.','Not a supported Rotapfel export.'));
+    const tabs=[],first=payload.views[0]?.cards?.[0];
+    for(const view of payload.views){
+      const cv=view.cards?.[0];
+      if(view.cards?.length!==1||cv?.type!=='custom:rotapfel-canvas-card'||!Array.isArray(cv.elements))throw Error(this.t('Nur Rotapfel-Canvas-Dashboards werden unterstützt.','Only Rotapfel canvas dashboards are supported.'));
+      const tab={id:this.uid(),name:view.title||'Tab',rooms:[],canvas:{mode:'fixed',width:cv.canvas_width||1920,height:cv.canvas_height||1080,columns:12,gap:8,background:cv.presentation?.background}};
+      tab.navigationLabel=cv.presentation?.tabs?.find(t=>t.path===view.path)?.label||tab.name;
+      const rooms=new Map();
+      for(const room of cv.rooms||[]){const r={id:this.uid(),name:room.name||'Room',cards:[]};rooms.set(room.id,r);tab.rooms.push(r);}
+      for(const el of cv.elements){
+        if(!el.card||typeof el.card.type!=='string')throw Error(this.t('Ungültige Karte im Export.','Invalid card in export.'));
+        let room=rooms.get(el.room_id);
+        if(!room){room={id:tab.id+'-direct',name:this.t('Direkte Tab-Karten','Direct tab cards'),cards:[]};rooms.set(el.room_id,room);if(!tab.rooms.some(r=>r.id===room.id))tab.rooms.push(room);else room=tab.rooms.find(r=>r.id===room.id);}
+        const position={x:el.x,y:el.y,w:el.w,h:el.h,z:el.z||0};
+        const c={id:this.uid(),type:'custom',variant:el.card.type.startsWith('custom:')?'custom':'ha-native',title:el.card.name||el.card.title||el.card.type,custom_config:structuredClone(el.card),position,deviceLayouts:structuredClone(el.device_layouts||{}),design:structuredClone(el.design||{}),display:structuredClone(el.display||{})};
+        if(el.card.type==='custom:rotapfel-label-card'){c.type='label';c.variant=el.card.vertical?'label-vertical':'label';c.title=el.card.text||'';}
+        if(el.card.type==='custom:rotapfel-entity-card'){c.type='entity';c.entity_id=el.card.entity;c.title=el.card.name||el.card.entity;}
+        room.cards.push(c);
+      }
+      tabs.push(tab);
+    }
+    const presentation={...first.presentation};delete presentation.tabs;delete presentation.path;
+    return {name:payload.title||'Rotapfel',profile:'fire_hd',theme:'light',canvas:{mode:'fixed',width:first.canvas_width||1920,height:first.canvas_height||1080,columns:12,gap:8,presentation},deviceProfiles:structuredClone(first.device_profiles||{}),tabs};
+  }
   async importDashboardBackup(file){
     if(!file)return;
-    if(file.size>8*1024*1024){alert(this.t("Die JSON-Datei ist zu groß (maximal 8 MB).","The JSON file is too large (maximum 8 MB)."));return;}
+    if(file.size>8*1024*1024){alert(this.t("Die Datei ist zu groß (maximal 8 MB).","The file is too large (maximum 8 MB)."));return;}
     let payload,d;
     try{
-      payload=JSON.parse(await file.text());d=payload?.dashboard;
-      if(payload?.format!=='rotapfel-dashboard-backup'||payload.schema_version!==1||!d||typeof d!=='object'||Array.isArray(d))throw Error(this.t("Kein unterstütztes Rotapfel-Dashboard-Backup (Version 1).","This file is not a supported Rotapfel dashboard backup (version 1)."));
+      const raw=await file.text();try{payload=JSON.parse(raw);}catch{payload=(await this.api('parse_dashboard_yaml',{yaml:raw})).config;}d=this.dashboardFromExport(payload);
+      if(!d||typeof d!=='object'||Array.isArray(d))throw Error(this.t("Kein unterstütztes Rotapfel-Dashboard-Backup (Version 1).","This file is not a supported Rotapfel dashboard backup (version 1)."));
       if(typeof d.name!=='string'||!d.name.trim()||d.name.length>80||!['fire_hd','smartphone','tablet','desktop'].includes(d.profile))throw Error(this.t("Ungültiger Dashboard-Name oder Profiltyp.","Invalid dashboard name or profile type."));
       if(!Array.isArray(d.tabs)||d.tabs.length>30||!d.canvas||typeof d.canvas!=='object'||!d.deviceProfiles||typeof d.deviceProfiles!=='object')throw Error(this.t("Ungültige Dashboard-Struktur.","Invalid dashboard structure."));
     }catch(err){alert(this.t("Import abgebrochen: ","Import cancelled: ")+String(err.message||err));return;}
@@ -1204,7 +1234,7 @@ class RotapfelDashboardManager extends HTMLElement {
   downloadExport(d){
     const {yaml,warnings}=this.exportDashboard(d);
     if(!yaml.views.length){alert(this.t("Dieses Dashboard enthält noch keine Tabs.","This dashboard has no tabs yet."));return;}
-    const payload=JSON.stringify(yaml,null,2);
+    const payload=JSON.stringify({...yaml,rotapfel_project:{schema_version:1,dashboard:this.dashboardBackupData(d)}},null,2);
     const blob=new Blob([payload+'\n'],{type:'application/x-yaml;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='rotapfel-'+d.name.toLowerCase().replace(/[^a-z0-9äöüß-]+/gi,'-')+'.yaml';
@@ -1691,7 +1721,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ${this.layout?.length?this.renderTab():`<p class="muted">${this.t("Noch keine Tabs. Lege den ersten Tab an.","No tabs yet. Add a tab to get started.")}</p>`}`:
     `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Control Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")} · Alpha ${ROTAPFEL_FRONTEND_ALPHA}</div></div></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
       <option value="auto">${this.t('Automatisch','Automatic')}</option><option value="de">${this.t("Deutsch","German")}</option><option value="en">English</option>
-    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button><button class="secondary" id="import-dashboard-backup">${this.t("JSON importieren","Import JSON")}</button><input id="dashboard-backup-file" type="file" accept=".json,application/json" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
+    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button><button class="secondary" id="import-dashboard-backup">${this.t("YAML / JSON importieren","Import YAML / JSON")}</button><input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
     <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>
     <div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
