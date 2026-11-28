@@ -420,3 +420,17 @@ test('block drag pushes neighbors atomically and preserves relative offsets',()=
   const run=vm.runInNewContext('(function(){'+source.slice(startIndex,endIndex)+'}).bind(manager)',{manager,start,q:{x:100,y:0,w:80,h:80},positions,cards:[{c:a},{c:b},{c}],width:400,height:300,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
   run();assert.equal(positions.get('a').x,100);assert.equal(positions.get('b').x,100);assert.equal(positions.get('b').y,100);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('c'),0),false);assert.equal(c.position.manualPosition,true);
 });
+
+test('selection toggles individual cards and never retains a deselected active card',()=>{
+  const start=source.indexOf('    const selectCard=(id,ev)=>'),end=source.indexOf('    // Normalize the entire stack',start);
+  const cards=['a','b','c'].map(id=>({c:{id,position:{}}}));
+  const selectedIds=new Set(),select={value:''},positions=new Map(cards.map(({c})=>[c.id,{x:0,y:0,w:100,h:80}]));
+  const fields=new Map();
+  const overlay={querySelector:k=>{if(!fields.has(k))fields.set(k,{});return fields.get(k);}};
+  const api=vm.runInNewContext('(function(){let active,selectionAnchor=null,selectionOrder=[],mobileMultiSelect=false;'+source.slice(start,end)+'return {selectCard,active:()=>active?.id};})()',{cards,selectedIds,select,positions,overlay,isEditorLocked:()=>false,syncSelection(){}});
+  api.selectCard('a');api.selectCard('b',{metaKey:true});assert.deepEqual([...selectedIds],['a','b']);
+  api.selectCard('b',{metaKey:true});assert.equal(api.active(),'a');assert.equal(select.value,'a');
+  api.selectCard('a',{ctrlKey:true});assert.equal(selectedIds.size,0);assert.equal(api.active(),undefined);
+  api.selectCard('a');api.selectCard('c',{shiftKey:true});assert.deepEqual([...selectedIds],['a','b','c']);
+  api.selectCard('b');assert.deepEqual([...selectedIds],['b']);assert.equal(api.active(),'b');
+});

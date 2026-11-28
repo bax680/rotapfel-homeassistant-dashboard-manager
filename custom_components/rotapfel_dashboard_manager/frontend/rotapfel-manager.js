@@ -1,7 +1,7 @@
 import {normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13973';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.73';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13974';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.74';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -3027,7 +3027,7 @@ class RotapfelDashboardManager extends HTMLElement {
       undoHistory.push(capturePositions());restorePositions(redoHistory.pop());refreshHistory();
     };
     const select=overlay.querySelector('#selected');let active=cards[0]?.c;
-    const selectedIds=new Set();let selectionAnchor=null;let selectionOrder=[];
+    const selectedIds=new Set(active?[active.id]:[]);let selectionAnchor=active?.id??null;let selectionOrder=active?[active.id]:[];
     const referenceCard=()=>{const chosen=selectionOrder.map(id=>cards.find(v=>v.c.id===id)?.c).filter(c=>c&&selectedIds.has(c.id));return chosen.find(isEditorLocked)||chosen[0]||null;};
     const groupMembers=id=>{const c=cards.find(v=>v.c.id===id)?.c;return c?.groupId?cards.filter(v=>v.c.groupId===c.groupId).map(v=>v.c):c?[c]:[];};
     const updateGroupControls=()=>{const members=cards.filter(v=>selectedIds.has(v.c.id)).map(v=>v.c);const current=active?.groupId;overlay.querySelector('#group-cards').disabled=members.length<2;overlay.querySelector('#ungroup-cards').disabled=!current;overlay.querySelector('#ungroup-all-cards').disabled=!cards.some(v=>v.c.groupId);overlay.querySelector('#group-status').textContent=current?`${this.t("Gruppe:","Group:")} ${groupMembers(active.id).length} ${this.t("Karten · Ziehen bewegt alle gemeinsam","cards · Drag to move them together")}`:this.t("Keine Gruppe ausgewählt","No group selected");};
@@ -3037,8 +3037,26 @@ class RotapfelDashboardManager extends HTMLElement {
     const syncSelection=()=>{overlay.querySelectorAll('.position-tile[data-id]').forEach(el=>{el.classList.toggle('selected',selectedIds.has(el.dataset.id)&&el.dataset.id===active?.id);el.classList.toggle('multi-selected',selectedIds.has(el.dataset.id)&&el.dataset.id!==active?.id);el.classList.toggle('reference-card',el.dataset.id===referenceCard()?.id);});overlay.querySelector('#multi-count').textContent=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}`;updateGroupControls();const bulkEligible=cards.filter(({c})=>selectedIds.has(c.id)&&!isEditorLocked(c));const ref=referenceCard();const canResize=selectedIds.size>=2&&bulkEligible.some(({c})=>c.id!==ref?.id);overlay.querySelectorAll('[data-bulk-size]').forEach(b=>b.disabled=!canResize);overlay.querySelector('#bulk-scale-apply').disabled=!canResize;overlay.querySelector('#bulk-size-hint').textContent=ref?`${this.t("Referenz:","Reference:")} ${ref.title||ref.id}${isEditorLocked(ref)?' (gesperrt)':''} · ${bulkEligible.length} ${this.t("bearbeitbar","editable")}`:this.t("Zuerst Karten auswählen.","Select cards first.");overlay.querySelectorAll('[data-align]').forEach(b=>{b.disabled=selectedIds.size<2;});};
     let mobileMultiSelect=false;
     const selectCard=(id,ev)=>{
-      if(mobileMultiSelect&&ev&&!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey)ev={ctrlKey:true};const index=cards.findIndex(v=>v.c.id===id);if(index<0)return;if(ev&&(ev.ctrlKey||ev.metaKey)){if(selectedIds.has(id)){selectedIds.delete(id);selectionOrder=selectionOrder.filter(x=>x!==id);}else{selectedIds.add(id);selectionOrder.push(id);}selectionAnchor=id;}else if(ev?.shiftKey&&selectionAnchor){const from=cards.findIndex(v=>v.c.id===selectionAnchor);if(from>=0){for(let i=Math.min(from,index);i<=Math.max(from,index);i++){const cid=cards[i].c.id;if(!selectedIds.has(cid)){selectedIds.add(cid);selectionOrder.push(cid);}}}}else{selectedIds.clear();selectedIds.add(id);selectionOrder=[id];selectionAnchor=id;}select.value=id;choose(id);};
-    const choose=id=>{active=cards.find(v=>v.c.id===id)?.c;syncSelection();if(active){const q=positions.get(id);for(const k of ['x','y','w','h'])overlay.querySelector('#pos-'+k).value=Math.round(q[k]);overlay.querySelector('#protect-size').checked=active.position?.manualSize===true;overlay.querySelector('#protect-position').checked=active.position?.manualPosition===true;overlay.querySelector('#editor-lock').checked=isEditorLocked(active);for(const field of ['x','y','w','h'])overlay.querySelector('#pos-'+field).disabled=isEditorLocked(active);overlay.querySelector('#protect-size').disabled=isEditorLocked(active);overlay.querySelector('#protect-position').disabled=isEditorLocked(active);}};
+      if(!cards.some(v=>v.c.id===id))return;
+      const toggle=!!(ev&&(ev.ctrlKey||ev.metaKey||mobileMultiSelect));
+      if(toggle){
+        if(selectedIds.has(id)){selectedIds.delete(id);selectionOrder=selectionOrder.filter(x=>x!==id);}
+        else{selectedIds.add(id);selectionOrder.push(id);}
+      }else if(ev?.shiftKey){
+        const from=cards.findIndex(v=>v.c.id===selectionAnchor),to=cards.findIndex(v=>v.c.id===id);
+        if(from<0){selectedIds.add(id);if(!selectionOrder.includes(id))selectionOrder.push(id);}
+        else for(let i=Math.min(from,to);i<=Math.max(from,to);i++){const cid=cards[i].c.id;if(!selectedIds.has(cid)){selectedIds.add(cid);selectionOrder.push(cid);}}
+      }else{selectedIds.clear();selectedIds.add(id);selectionOrder=[id];}
+      const next=selectedIds.has(id)?id:selectionOrder[selectionOrder.length-1];
+      selectionAnchor=next??null;choose(next);
+    };
+    const choose=id=>{
+      active=selectedIds.has(id)?cards.find(v=>v.c.id===id)?.c:undefined;
+      select.value=active?.id??'';syncSelection();
+      const locked=!active||isEditorLocked(active),q=active&&positions.get(active.id);
+      for(const k of ['x','y','w','h']){const field=overlay.querySelector('#pos-'+k);field.value=q?Math.round(q[k]):'';field.disabled=locked;}
+      for(const [selector,key] of [['#protect-size','manualSize'],['#protect-position','manualPosition'],['#editor-lock','editorLocked']]){const field=overlay.querySelector(selector);field.checked=active?.position?.[key]===true;field.disabled=selector==='#editor-lock'?!active:locked;}
+    };
     // Normalize the entire stack to unique, consecutive layers after every action.
     // A single click is one atomic change, including for cards that originally
     // shared z=0 (where changing a numeric z alone may not change visible order).
@@ -3511,12 +3529,12 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
     mobileSelectButton?.addEventListener('click',()=>{
       mobileMultiSelect=!mobileMultiSelect;
       mobileSelectButton.setAttribute('aria-pressed',String(mobileMultiSelect));
-      mobileSelectButton.textContent=mobileMultiSelect?'☑ Auswahl beenden':this.t("☑ Karten auswählen","☑ Select cards");
+      mobileSelectButton.textContent=mobileMultiSelect?this.t('☑ Auswahl beenden','☑ Finish selection'):this.t("☑ Karten auswählen","☑ Select cards");
     });
     overlay.querySelector('#position-mobile-select-all')?.addEventListener('click',()=>overlay.querySelector('#select-all-cards')?.click());
     overlay.querySelectorAll('[data-select-all-inline]').forEach(button=>button.addEventListener('click',()=>overlay.querySelector('#select-all-cards')?.click()));
-    overlay.querySelector('#select-all-cards').onclick=()=>{cards.forEach(({c})=>{if(!selectedIds.has(c.id)){selectedIds.add(c.id);selectionOrder.push(c.id);}});syncSelection();};
-    overlay.querySelector('#clear-multi').onclick=()=>{selectedIds.clear();selectionOrder=[];syncSelection();};
+    overlay.querySelector('#select-all-cards').onclick=()=>{cards.forEach(({c})=>{if(!selectedIds.has(c.id)){selectedIds.add(c.id);selectionOrder.push(c.id);}});selectionAnchor=active?.id??selectionOrder[0]??null;choose(selectionAnchor);};
+    overlay.querySelector('#clear-multi').onclick=()=>{selectedIds.clear();selectionOrder=[];selectionAnchor=null;choose(undefined);};
     const unlockAll=(key,label)=>{
       const count=cards.filter(({c})=>c.position?.[key]===true).length;
       if(!count){alert(this.t("Es sind keine ","There are no ")+label+' aktiv.');return;}
@@ -3616,8 +3634,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
       }finally{button.disabled=false;}
     };
     overlay.querySelector('#apply-pos').onclick=()=>{if(!active)return;const q={};for(const k of ['x','y','w','h'])q[k]=Number(overlay.querySelector('#pos-'+k).value);if(Object.values(q).some(v=>!Number.isFinite(v)))return;const old=positions.get(active.id);if(old&&q.w!==old.w&&q.h===old.h){const h=heightForWidth(active,old,q.w);if(h!==null)q.h=h;}rememberChange();update(active,q);};
-    overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(mobileMultiSelect&&!positionTestActive&&!overlay.classList.contains('position-touch-drag')){ev.stopPropagation();selectCard(el.dataset.id,{ctrlKey:true});}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||ev.button!==0||positionTestActive||ev.target.closest('button'))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id))selectCard(c.id,ev);if(ev.target.closest('[data-resize-axis]')&&isEditorLocked(c)){start=null;return;}start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(mobileMultiSelect&&!positionTestActive&&!overlay.classList.contains('position-touch-drag')&&window.matchMedia('(max-width:767px)').matches){ev.stopPropagation();selectCard(el.dataset.id,{ctrlKey:true});}});});
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||ev.button!==0||positionTestActive)return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||mobileMultiSelect){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id))selectCard(c.id,ev);if(ev.target.closest('[data-resize-axis]')&&isEditorLocked(c)){start=null;return;}start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;if(start.resizeAxis==='x'){const h=heightForWidth(start.c,start.q,q.w);if(h!==null)q.h=h;}}else{q.x+=dx;q.y+=dy;}const gridActive=overlay.querySelector('#snap').checked&&!ev.altKey;
         const magnetActive=overlay.querySelector('#magnet').checked&&!ev.altKey;
@@ -3735,7 +3753,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
           if(start?.pointerId!==ev.pointerId)return;
           const finished=start;
           start=null;hideGuides();
-          if(ev.type!=='pointerup'||!finished.resizeAxis||!finished.historyCaptured)return;
+          if(ev.type!=='pointerup')return;
+          if(!finished.historyCaptured&&!finished.resizeAxis){selectCard(finished.c.id);return;}
+          if(!finished.resizeAxis||!finished.historyCaptured)return;
           // Native cards also fit after vertical and diagonal resize.
           let applied=positions.get(finished.c.id);
           const refit=()=>{if(!overlay.isConnected||positions.get(finished.c.id)!==applied)return;this.autoFitExternalFrames(tab,overlay,positions,update,true,finished.c.id);applied=positions.get(finished.c.id);scheduleFit();};
