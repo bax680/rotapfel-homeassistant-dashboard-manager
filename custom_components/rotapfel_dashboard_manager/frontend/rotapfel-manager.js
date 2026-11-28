@@ -2745,7 +2745,12 @@ class RotapfelDashboardManager extends HTMLElement {
       navigation?.style.setProperty('background-color',presentation.background.color);
     }
     overlay.append(navStyle);
-    const sideNavigation=['left','right'].includes(navigation?.dataset.position);
+    const navigationObstacle=()=>{
+      if(!navigation||!navigation.isConnected)return null;
+      const n=navigation.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect(),scale=workspaceScale||1;
+      return n.width&&n.height?{x:(n.left-c.left)/scale,y:(n.top-c.top)/scale,w:n.width/scale,h:n.height/scale}:null;
+    };
+    const clearsNavigation=q=>{const n=navigationObstacle();return !n||!this.rectanglesOverlap(q,n,0);};
     const refreshCanvasHeight=()=>{
       const bottom=dynamicHeight||height<displayHeight?Math.max(height,...[...positions.values()].map(q=>q.y+q.h+(dynamicHeight?16:0))):height;
       canvasWorkspace.style.height=Math.ceil(bottom)+'px';
@@ -2929,7 +2934,7 @@ class RotapfelDashboardManager extends HTMLElement {
       preview.style.width=`${Math.min(usableW,width)}px`;
       workspaceScale=Math.min((navigationSurface?.clientWidth||usableW)/width,1);
       canvasWorkspace.style.transform=`scale(${workspaceScale})`;
-      const barHeight=sideNavigation?0:navigation?.offsetHeight||0;
+      const barHeight=0;
       const roomHeight=roomTabs?roomTabs.offsetHeight+12:0;
       height=Math.max(1,displayHeight-Math.ceil((barHeight+roomHeight)/workspaceScale));
       refreshCanvasHeight();
@@ -3113,7 +3118,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const ignorePositionLocks=()=>true;
     const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=dynamicHeight?h:Math.min(h,height);
-      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(manual&&(w!==prior.w||h!==prior.h))delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();if(active===c)choose(c.id);};
+      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!clearsNavigation(v))return;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(manual&&(w!==prior.w||h!==prior.h))delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();if(active===c)choose(c.id);};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
@@ -3237,7 +3242,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const before=cards.map(({c})=>({id:c.id,...positions.get(c.id)}));
       // Validate only cards affected by this operation. Unrelated existing
       // out-of-bounds geometry must not prevent an otherwise valid alignment.
-      const outOfBounds=rectangles.some(r=>selectedIds.has(r.id)&&
+      const outOfBounds=rectangles.some(r=>selectedIds.has(r.id)&&!clearsNavigation(r))||rectangles.some(r=>selectedIds.has(r.id)&&
         (r.x<0||r.y<0||r.x+r.w>width||(this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed&&r.y+r.h>height)));
       const overlaps=(a,b)=>this.rectanglesIntersect(a,b,this.collisionTolerance());
       // Preserve pre-existing overlaps without introducing new ones. Only pairs
@@ -3270,7 +3275,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const fixedGap=()=>this.manualDistributionGap(overlay.querySelector('#fixed-card-gap').value);
     const arrangeFixedGap=axis=>{
       const chosen=cards.filter(({c})=>selectedIds.has(c.id)&&this.canArrangePosition(c,ignorePositionLocks())).map(({c})=>({c,q:{...positions.get(c.id)}}));
-      if(chosen.length<2){alert(this.t("Bitte mindestens zwei entsperrte Karten auswählen.","Select at least two unlocked cards."));return;}
+      if(chosen.length<2){alert(this.t("Bitte mindestens zwei Karten auswählen.","Select at least two cards."));return;}
       const horizontal=axis==='x',gap=fixedGap(),ordered=chosen.sort((a,b)=>a.q[axis]-b.q[axis]);
       const fixed=!!this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed;
       const overlaps=(a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance());
@@ -3310,7 +3315,7 @@ class RotapfelDashboardManager extends HTMLElement {
         });
         return next;
       };
-      const inside=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(!fixed||q.y+q.h<=height);
+      const inside=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(!fixed||q.y+q.h<=height)&&clearsNavigation(q);
       const valid=next=>{
         if(ordered.some(({c})=>!inside(next.get(c.id))))return false;
         for(const {c} of cards){
@@ -3423,7 +3428,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const typeOrder=[...groupTypes,...singleTypes.filter(t=>!groupTypes.includes(t))];
       const orderedSingles=[...singles].sort((a,b)=>typeOrder.indexOf(cardType(a))-typeOrder.indexOf(cardType(b))||a.i-b.i);
       if(blocks.some(b=>b.w>usable||(!dynamicHeight&&b.h>height-2*margin))||orderedSingles.some(v=>v.q.w>usable||(!dynamicHeight&&v.q.h>height-2*margin)))return null;
-      const proposal=new Map(),occupied=stationary.map(v=>({...v.q,members:[]}));
+      const proposal=new Map(),occupied=stationary.map(v=>({...v.q,members:[]}));const obstacle=navigationObstacle();if(obstacle)occupied.push({...obstacle,members:[]});
       const place=(block,x,y)=>{
         occupied.push({x,y,w:block.w,h:block.h,members:block.members});
         for(const item of block.local||block.members.map(v=>({v,dx:v.q.x-block.left,dy:v.q.y-block.top}))){
@@ -3446,7 +3451,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(!candidates.length)return null;
         place(block,candidates[0].x,candidates[0].y);
       }
-      if(spaceMode==='wide'&&!stationary.length&&occupied.length>1){
+      if(spaceMode==='wide'&&!obstacle&&!stationary.length&&occupied.length>1){
         // Expand gaps between independent blocks, never within a group.
         // An axis is expanded only if multiple distinct anchor coordinates exist.
         // Derive a safe expansion factor from EVERY block's right/bottom bound.
@@ -3606,7 +3611,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           const fixed=!!this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed;
           const gap=fixedGap();
           const overlaps=(a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance());
-          const inside=v=>v.x>=0&&v.y>=0&&v.x+v.w<=width&&(!fixed||v.y+v.h<=height);
+          const inside=v=>v.x>=0&&v.y>=0&&v.x+v.w<=width&&(!fixed||v.y+v.h<=height)&&clearsNavigation(v);
           // Recompute from the pointer-down layout on every move. This prevents
           // displaced cards from accumulating offsets or needing another drag.
           const base=start.pushBase||new Map([...positions].map(([id,v])=>[id,{...v}]));
