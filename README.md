@@ -2,7 +2,7 @@
 
 Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
 
-**Source Archive:** Alpha 13.9.74 · **Integrationsversion:** `0.2.0a13974` · **Domain:** `rotapfel_dashboard_manager`
+**Source Archive:** Alpha 13.9.75 · **Integrationsversion:** `0.2.0a13975` · **Domain:** `rotapfel_dashboard_manager`
 
 ## Installation und erster Start
 
@@ -282,7 +282,13 @@ EN: Publication user checkboxes are aligned with names. Custom cards can expose 
 - EN: Ideal sizing respects size locks; improved frame fitting and temporary multi-selection. Cmd/Ctrl/Shift selection and shared dragging with collision checks. YAML schema 1 unchanged.
 
 
-## Alpha 13.9.74
+## Alpha 13.9.75
 
 - DE: Kartenauswahl, gezieltes Abwählen und Unterscheidung zwischen Klick und Ziehen korrigiert.
 - EN: Fixed card selection, individual deselection and click versus drag handling.
+
+## Alpha 13.9.75 – Positionierung / Positioning
+
+**DE:** Im Positionierungsmanager sind alle Karten frei bearbeitbar. Beim Schließen werden Position und Größe für Neueinfügungen geschützt. Mit Cmd/Ctrl lassen sich Karten einzeln zur Auswahl hinzufügen oder entfernen. Die automatische Anordnung berücksichtigt die tatsächliche Navigationsfläche; freie Bereiche daneben bleiben nutzbar. Beim Transfer wird die Zielposition geprüft; bei Platzmangel bleibt die Quellkarte erhalten. YAML-Schema 1 bleibt unverändert. Geräteprofilübergreifende Transferpositionen und die tatsächliche Browserdarstellung sind im Praxistest zu prüfen.
+
+**EN:** All cards can be edited freely in the positioning manager. Closing it protects positions and sizes against subsequent insertion. Cmd/Ctrl toggles individual selection. Automatic arrangement accounts for the navigation footprint and uses surrounding free space. Transfer validates the destination before removing the source card. YAML schema 1 is unchanged. Cross-profile transfer positions and actual browser rendering require live verification.

@@ -446,3 +446,14 @@ test('selection toggles individual cards and never retains a deselected active c
  for(const [i,q] of values.entries()){assert.equal(q.w,80);assert.equal(q.h,80);assert.ok(q.x>=0&&q.y>=0&&q.x+q.w<=300&&q.y+q.h<=300);assert.ok(manager.rectanglesClear(q,obstacle,8));for(const other of values.slice(i+1))assert.ok(manager.rectanglesClear(q,other,8));}
  }
  });
+
+test('insertion avoids navigation on each edge without moving existing cards',()=>{
+ for(const nav of [{x:120,y:0,w:160,h:50},{x:120,y:250,w:160,h:50},{x:0,y:0,w:60,h:150},{x:340,y:0,w:60,h:150}]){
+ const card={position:{x:150,y:100,w:100,h:80,manualPosition:true}};const f=fixture([card]);const before=rect(card);f.manager.measurePlacementNavigation=()=>nav;
+ const plan=f.plan();assert.ok(plan);assert.ok(f.manager.rectanglesClear(plan.position,nav,8));assert.equal(plan.moves.length,0);assert.deepEqual(card,before);assert.equal(f.plan({x:nav.x,y:nav.y}),null);
+ }
+});
+test('transfer destination planning supports empty tabs and rejects full navigation obstacle',()=>{
+ const f=fixture();const target={id:'target',rooms:[]},room={id:'target-direct',cards:[]};f.manager.measurePlacementNavigation=()=>({x:0,y:0,w:400,h:300});
+ assert.equal(f.manager.planCardPlacement(room,{},null,null,target),null);assert.equal(target.rooms.length,0);f.manager.measurePlacementNavigation=()=>null;assert.ok(f.manager.planCardPlacement(room,{},null,null,target));assert.equal(room.cards.length,0);
+});
