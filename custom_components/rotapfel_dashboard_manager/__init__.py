@@ -305,7 +305,7 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "shared_publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "save_card_library", "upload_background", "save_custom_card_policy"}:
+        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "shared_publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy"}:
             raise web.HTTPNotFound()
         try:
             body = await request.json()
@@ -329,9 +329,9 @@ class RotapfelView(HomeAssistantView):
             await self.hass.async_add_executor_job(save_background, path, image)
             return self.json({"url": f"/{DOMAIN}/backgrounds/{filename}"})
 
-        if action == "parse_card_yaml":
+        if action in {"parse_card_yaml", "parse_dashboard_yaml"}:
             source = body.get("yaml")
-            if not isinstance(source, str) or len(source) > 100_000:
+            if not isinstance(source, str) or len(source) > (8 * 1024 * 1024 if action == "parse_dashboard_yaml" else 100_000):
                 raise web.HTTPBadRequest(text=message("YAML-Konfiguration fehlt oder ist zu lang", "YAML configuration is missing or too long"))
             try:
                 parsed = yaml.safe_load(source)
