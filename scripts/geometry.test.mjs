@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {execFileSync} from 'node:child_process';
 
 const source = readFileSync(new URL('../custom_components/rotapfel_dashboard_manager/frontend/rotapfel-manager.js', import.meta.url), 'utf8');
 const start = source.indexOf('  cardPositions(');
@@ -388,7 +389,9 @@ test('current dashboard download round trips all project metadata without sharin
   return (async()=>{
     const before=rect(d);m.downloadExport(d);
     assert.match(anchor.download,/\.yaml$/);
-    const payload=JSON.parse(await downloaded.text());
+    const raw=await downloaded.text();
+    assert.match(raw,/^"title": "Test"$/m);
+    const payload=JSON.parse(execFileSync('python3',['-c','import sys,json,yaml; print(json.dumps(yaml.safe_load(sys.stdin.read())))'],{input:raw,encoding:'utf8'}));
     const restored=m.dashboardFromExport(payload);
     const {id,publication,...expected}=d;
     assert.deepEqual(rect(restored),rect(expected));
