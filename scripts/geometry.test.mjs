@@ -355,3 +355,17 @@ test('automatic arrangement reserves locked cards unless override is enabled',()
     assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),12));
   }
 });
+
+test('dashboard export import restores project metadata and reconstructs legacy canvas',()=>{
+  const start=source.indexOf('  dashboardBackupData('),end=source.indexOf('  async importDashboardBackup(',start);
+  const Manager=vm.runInNewContext('(class Manager {\n'+source.slice(start,end)+'\n})',{structuredClone});
+  const m=new Manager();let id=0;m.uid=()=>String(++id);m.t=(de,en)=>en;
+  const d={name:'Test',profile:'fire_hd',tabs:[{id:'t',rooms:[{id:'r',cards:[{id:'c',groupId:'g',position:{editorLocked:true}}]}]}]};
+  const backup=m.dashboardBackupData(d);
+  assert.deepEqual(rect(m.dashboardFromExport({rotapfel_project:{schema_version:1,dashboard:backup}})),rect(backup));
+  assert.deepEqual(rect(m.dashboardFromExport({format:'rotapfel-dashboard-backup',schema_version:1,dashboard:backup})),rect(backup));
+  const legacy=m.dashboardFromExport({title:'Legacy',views:[{title:'Room',cards:[{type:'custom:rotapfel-canvas-card',rooms:[{id:'r',name:'Room'}],elements:[{room_id:'r',x:10,y:20,w:100,h:80,card:{type:'markdown',content:'Hello'}}]}]}]});
+  assert.equal(legacy.tabs[0].rooms[0].cards[0].custom_config.content,'Hello');
+  assert.equal(legacy.tabs[0].rooms[0].cards[0].position.x,10);
+  assert.throws(()=>m.dashboardFromExport({views:[{cards:[{type:'markdown'}]}]}));
+});
