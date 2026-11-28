@@ -1231,10 +1231,27 @@ class RotapfelDashboardManager extends HTMLElement {
       alert(this.t("Import fehlgeschlagen; die angelegte Kopie wurde nach Möglichkeit entfernt.\n","Import failed. Rotapfel attempted to remove the copy.\n")+String(err.message||err));
     }
   }
+  dashboardExportYaml(value){
+    // JSON-quoted keys and scalars preserve YAML-sensitive strings and types.
+    const emit=(v,depth)=>{
+      const pad='  '.repeat(depth);
+      if(Array.isArray(v)){
+        if(!v.length)return '[]';
+        return v.map(item=>pad+'- '+(item!==null&&typeof item==='object'&&Object.keys(item).length?'\n'+emit(item,depth+1):emit(item,0))).join('\n');
+      }
+      if(v!==null&&typeof v==='object'){
+        const entries=Object.entries(v);
+        if(!entries.length)return '{}';
+        return entries.map(([key,item])=>pad+JSON.stringify(key)+':'+(item!==null&&typeof item==='object'&&Object.keys(item).length?'\n'+emit(item,depth+1):' '+emit(item,0))).join('\n');
+      }
+      return JSON.stringify(v);
+    };
+    return emit(JSON.parse(JSON.stringify(value)),0)+'\n';
+  }
   downloadExport(d){
     const {yaml,warnings}=this.exportDashboard(d);
     if(!yaml.views.length){alert(this.t("Dieses Dashboard enthält noch keine Tabs.","This dashboard has no tabs yet."));return;}
-    const payload=JSON.stringify({...yaml,rotapfel_project:{schema_version:1,dashboard:this.dashboardBackupData(d)}},null,2);
+    const payload=this.dashboardExportYaml({...yaml,rotapfel_project:{schema_version:1,dashboard:this.dashboardBackupData(d)}});
     const blob=new Blob([payload+'\n'],{type:'application/x-yaml;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='rotapfel-'+d.name.toLowerCase().replace(/[^a-z0-9äöüß-]+/gi,'-')+'.yaml';
