@@ -369,3 +369,31 @@ test('dashboard export import restores project metadata and reconstructs legacy 
   assert.equal(legacy.tabs[0].rooms[0].cards[0].position.x,10);
   assert.throws(()=>m.dashboardFromExport({views:[{cards:[{type:'markdown'}]}]}));
 });
+
+
+test('current dashboard download round trips all project metadata without sharing references',()=>{
+  const start=source.indexOf('  dashboardBackupData('),end=source.indexOf('  publicationPath(',start);
+  let downloaded;
+  const anchor={click(){},remove(){}};
+  const Manager=vm.runInNewContext('(class Manager {\n'+source.slice(start,end)+'\n})',{
+    structuredClone,Blob,URL:{createObjectURL(blob){downloaded=blob;return 'blob:test';},revokeObjectURL(){}},
+    document:{createElement:()=>anchor},setTimeout(){},alert(){}
+  });
+  const m=new Manager();m.t=(de,en)=>en;m.shadowRoot={appendChild(){}};
+  m.exportDashboard=()=>({yaml:{title:'Test',views:[{title:'EG',cards:[]}]},warnings:[]});
+  const d={id:'original',publication:{url_path:'original'},name:'Test',profile:'fire_hd',theme:'dark',
+    canvas:{mode:'fixed',width:1920,height:1080,columns:12,gap:8,presentation:{background:{color:'#123456'},navigation:{position:'bottom'}}},
+    deviceProfiles:{desktop:{width:1920,height:1080},smartphone:{width:390,height:844}},
+    tabs:[{id:'t',name:'EG',navigationLabel:'Home',rooms:[{id:'r',name:'Room',cards:[{id:'c',type:'custom',groupId:'g',custom_config:{type:'markdown',content:'Text: ä\nsecond line'},position:{x:10,y:20,w:100,h:80,editorLocked:true},deviceLayouts:{smartphone:{x:8,y:16,w:200,h:100}},design:{color:'#abcdef'},display:{hidden:false}}]}]},{id:'empty',name:'OG',rooms:[]}]};
+  return (async()=>{
+    const before=rect(d);m.downloadExport(d);
+    assert.match(anchor.download,/\.yaml$/);
+    const payload=JSON.parse(await downloaded.text());
+    const restored=m.dashboardFromExport(payload);
+    const {id,publication,...expected}=d;
+    assert.deepEqual(rect(restored),rect(expected));
+    restored.tabs[0].rooms[0].cards[0].position.x=999;
+    assert.deepEqual(d,before);
+    assert.equal(restored.id,undefined);assert.equal(restored.publication,undefined);
+  })();
+});
