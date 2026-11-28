@@ -2988,7 +2988,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const capturePositions=()=>new Map(cards.map(({c})=>[c.id,{q:{...positions.get(c.id)},position:c.position?{...c.position}:null,groupId:c.groupId||null}]));
     const initialPositions=capturePositions();
     const tileFor=id=>[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===id);
-    const isEditorLocked=c=>c?.position?.editorLocked===true;
+    const isEditorLocked=c=>false; // Editing session: stored protection applies only outside the editor.
     const layerOf=c=>Math.max(0,Math.min(9999,Math.round(Number(c.position?.z)||0)));
     const applyLayerStyle=c=>{const el=tileFor(c.id);if(el)el.style.zIndex=String(layerOf(c));};
     const undoHistory=[],redoHistory=[];
@@ -3108,7 +3108,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!Number.isFinite(ratio)||ratio<=0)return null;
       return this.minimumFrameHeight(Math.round(w*ratio));
     };
-    const ignorePositionLocks=()=>overlay.querySelector('#ignore-position-locks').checked;
+    const ignorePositionLocks=()=>true;
     const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=h;
       const v={x:clamp(Math.round(q.x),0,width-w),y:Math.max(0,Math.round(q.y)),w,h:finalH};const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(manual&&(w!==prior.w||h!==prior.h))delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();if(active===c)choose(c.id);};
@@ -3591,7 +3591,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
     overlay.querySelector('#editor-lock').onchange=ev=>{if(!active)return;rememberChange();active.position={...(active.position||positions.get(active.id)),editorLocked:ev.target.checked};this.dirty=true;choose(active.id);};
     const idealSize=async (all,resultId='ideal-size-result')=>{
       const result=overlay.querySelector('#'+resultId);
-      const targets=cards.filter(({c})=>(all||selectedIds.has(c.id))&&!isEditorLocked(c)&&c.position?.manualSize!==true);
+      const targets=cards.filter(({c})=>(all||selectedIds.has(c.id)));
       if(!targets.length){result.textContent=this.t("Wähle Karten ohne Größen- oder Layoutsperre aus.","Select cards with no size or layout lock.");return;}
       const buttons=['#ideal-size-selected','#ideal-size-all','#auto-layout-tab'].map(q=>overlay.querySelector(q));
       buttons.forEach(b=>b.disabled=true);
@@ -3606,8 +3606,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
           if(q.w!==old.w||q.h!==old.h||q.x!==old.x||q.y!==old.y)changes.push({c,q});
         }
         if(!overlay.isConnected)return;
-        if(changes.length){rememberChange();for(const {c,q} of changes){if(!isEditorLocked(c)&&c.position?.manualSize!==true)update(c,q,false);}syncSelection();}
-        for(const {c} of targets){if(!isEditorLocked(c)&&c.position?.manualSize!==true)this.autoFitExternalFrames(tab,overlay,positions,update,false,c.id);}scheduleFit();
+        if(changes.length){rememberChange();for(const {c,q} of changes){update(c,q,false);}syncSelection();}
+        for(const {c} of targets){this.autoFitExternalFrames(tab,overlay,positions,update,true,c.id);}scheduleFit();
         result.textContent=`${changes.length} ${this.t("Karten angepasst","cards resized")} · ${skipped} ${this.t("mit Ersatzmaß. Andere Geräteprofile bleiben unverändert.","used fallback sizes. Other device profiles are preserved.")}`;
       }finally{buttons.forEach(b=>b.disabled=false);}
     };
@@ -3786,7 +3786,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
       overlay.querySelector('#close').click();
       this.openPositionEditor(tab);
     };
-    overlay.querySelector('#close').onclick=()=>{this._positionDrawerAbort?.abort();this._positionDrawerAbort=null;document.removeEventListener('keydown',onPositionHistoryKey,true);positionObserver.disconnect();canvasResizeObserver.disconnect();overlay.remove();this.render();};choose(active?.id);
+    overlay.querySelector('#close').onclick=()=>{for(const {c} of cards){c.position={...c.position,...positions.get(c.id),manualPosition:true,manualSize:true,editorLocked:false};}this.dirty=true;this._positionDrawerAbort?.abort();this._positionDrawerAbort=null;document.removeEventListener('keydown',onPositionHistoryKey,true);positionObserver.disconnect();canvasResizeObserver.disconnect();overlay.remove();this.render();};choose(active?.id);
   }
   // Alpha 13.7.105: Kopien erhalten unabhängige IDs, Konfiguration und Profil-Layouts bleiben erhalten.
   cloneRoomForLayout(room){
