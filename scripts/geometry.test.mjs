@@ -137,12 +137,12 @@ test('automatic insertion respects position locks, groups and device layouts',()
   for(const card of [{position:{editorLocked:true}},{position:{manualPosition:true}},{groupId:'group'},{deviceLayouts:{phone:{x:10}}}])assert.equal(g.canAutomaticallyMoveForInsertion(card),false);
   assert.equal(g.canAutomaticallyMoveForInsertion({position:{manualSize:true}}),true);
 });
-test('automatic frame fitting respects size and layout locks',()=>{
+test('automatic frame fitting protects outside editor but permits explicit editing',()=>{
   const g=fixture().manager;
   assert.equal(g.canAutomaticallyFitFrame({}),true);
   assert.equal(g.canAutomaticallyFitFrame({position:{manualSize:true}}),false);
   assert.equal(g.canAutomaticallyFitFrame({position:{manualSize:true}},true),true);
-  assert.equal(g.canAutomaticallyFitFrame({position:{editorLocked:true}},true),false);
+  assert.equal(g.canAutomaticallyFitFrame({position:{editorLocked:true}},true),true);
 });
 
 test('automatic collision blockers respect manual position and layout locks',()=>{
@@ -340,7 +340,7 @@ test('position update moves locked card repeatedly without resizing or clearing 
   const end=source.indexOf('// Apply a single atomic batch resize',start);
   const card={id:'a',position:{x:0,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}]]);
-  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,isEditorLocked:c=>c.position.editorLocked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},active:null});
+  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,isEditorLocked:c=>c.position.editorLocked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},active:null});
   for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},false,true);
   assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true});
 });
@@ -351,9 +351,9 @@ test('automatic arrangement reserves locked cards unless override is enabled',()
   const positions=new Map([['a',{x:12,y:12,w:100,h:80}],['b',{x:200,y:12,w:100,h:80}]]);
   const manager=fixture().manager;manager.cardKind=()=> 'test';
   for(const ignore of [false,true]){
-    const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,ignorePositionLocks:()=>ignore,overlay:{querySelector:()=>({value:'keep'})}});
+    const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,navigationObstacle:()=>null,ignorePositionLocks:()=>ignore,overlay:{querySelector:()=>({value:'keep'})}});
     assert.ok(plan);assert.equal(plan.has('a'),ignore);assert.ok(plan.has('b'));
-    assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),12));
+    assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),8));
   }
 });
 
@@ -401,14 +401,14 @@ test('current dashboard download round trips all project metadata without sharin
   })();
 });
 
-test('ideal size excludes protected cards and preserves locks',async()=>{
+test('ideal size includes protected cards during editing and preserves stored flags',async()=>{
   const start=source.indexOf('const idealSize=async'),end=source.indexOf("overlay.querySelector('#ideal-size-selected').onclick",start);
   const a={id:'a',position:{manualSize:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}],['b',{x:150,y:0,w:100,h:80}]]);
   const changed=[],fitted=[],result={};
   const manager={t:(de,en)=>en,externalVariant:()=>false,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[5])};
   const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),isEditorLocked:()=>false,width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:(c,q)=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){}});
-  await run(true);assert.deepEqual(changed,['b']);assert.deepEqual(fitted,['b']);assert.equal(a.position.manualSize,true);
+  await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b']);assert.equal(a.position.manualSize,true);
 });
 test('block drag pushes neighbors atomically and preserves relative offsets',()=>{
   const startIndex=source.indexOf('        if(!start.resizeAxis){\n          const movingIds='),endIndex=source.indexOf('        update(start.c,q,true,false);',startIndex);
@@ -417,7 +417,7 @@ test('block drag pushes neighbors atomically and preserves relative offsets',()=
   const a={id:'a'},b={id:'b'},c={id:'c',position:{manualPosition:true}};
   const positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:0,y:100,w:80,h:80}],['c',{x:100,y:0,w:80,h:80}]]);
   const base=new Map(positions),start={c:a,q:base.get('a'),groupStart:new Map([['a',base.get('a')],['b',base.get('b')]]),pushBase:base};
-  const run=vm.runInNewContext('(function(){'+source.slice(startIndex,endIndex)+'}).bind(manager)',{manager,start,q:{x:100,y:0,w:80,h:80},positions,cards:[{c:a},{c:b},{c}],width:400,height:300,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
+  const run=vm.runInNewContext('(function(){'+source.slice(startIndex,endIndex)+'}).bind(manager)',{manager,start,q:{x:100,y:0,w:80,h:80},positions,cards:[{c:a},{c:b},{c}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
   run();assert.equal(positions.get('a').x,100);assert.equal(positions.get('b').x,100);assert.equal(positions.get('b').y,100);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('c'),0),false);assert.equal(c.position.manualPosition,true);
 });
 
@@ -434,3 +434,15 @@ test('selection toggles individual cards and never retains a deselected active c
   api.selectCard('a');api.selectCard('c',{shiftKey:true});assert.deepEqual([...selectedIds],['a','b','c']);
   api.selectCard('b');assert.deepEqual([...selectedIds],['b']);assert.equal(api.active(),'b');
 });
+
+ test('automatic packing uses free space around navigation on all four edges',()=>{
+ const start=source.indexOf('const planAutoLayout=()=>'),end=source.indexOf('const applyAutoLayout=',start);
+ const manager=fixture().manager;manager.cardKind=()=> 'test';
+ for(const obstacle of [{x:100,y:0,w:100,h:40},{x:100,y:260,w:100,h:40},{x:0,y:0,w:40,h:100},{x:260,y:0,w:40,h:100}]){
+ const cards=Array.from({length:4},(_,i)=>({c:{id:String(i),position:{editorLocked:true}}}));
+ const positions=new Map(cards.map(({c})=>[c.id,{x:0,y:0,w:80,h:80}]));
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards,positions,width:300,height:300,dynamicHeight:false,gap:8,navigationObstacle:()=>obstacle,ignorePositionLocks:()=>true,overlay:{querySelector:()=>({value:'keep'})}});
+ assert.ok(plan);assert.equal(plan.size,4);const values=[...plan.values()];
+ for(const [i,q] of values.entries()){assert.equal(q.w,80);assert.equal(q.h,80);assert.ok(q.x>=0&&q.y>=0&&q.x+q.w<=300&&q.y+q.h<=300);assert.ok(manager.rectanglesClear(q,obstacle,8));for(const other of values.slice(i+1))assert.ok(manager.rectanglesClear(q,other,8));}
+ }
+ });
