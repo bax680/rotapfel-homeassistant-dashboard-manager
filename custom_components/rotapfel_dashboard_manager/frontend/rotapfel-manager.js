@@ -3091,7 +3091,7 @@ class RotapfelDashboardManager extends HTMLElement {
       return this.minimumFrameHeight(Math.round(w*ratio));
     };
     const ignorePositionLocks=()=>overlay.querySelector('#ignore-position-locks').checked;
-    const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};manual=false;}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
+    const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=h;
       const v={x:clamp(Math.round(q.x),0,width-w),y:Math.max(0,Math.round(q.y)),w,h:finalH};const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(manual&&(w!==prior.w||h!==prior.h))delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();if(active===c)choose(c.id);};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
@@ -3573,7 +3573,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
     overlay.querySelector('#editor-lock').onchange=ev=>{if(!active)return;rememberChange();active.position={...(active.position||positions.get(active.id)),editorLocked:ev.target.checked};this.dirty=true;choose(active.id);};
     const idealSize=async (all,resultId='ideal-size-result')=>{
       const result=overlay.querySelector('#'+resultId);
-      const targets=cards.filter(({c})=>(all||selectedIds.has(c.id))&&!isEditorLocked(c));
+      const targets=cards.filter(({c})=>(all||selectedIds.has(c.id))&&!isEditorLocked(c)&&c.position?.manualSize!==true);
       if(!targets.length){result.textContent=this.t("Wähle Karten ohne Größen- oder Layoutsperre aus.","Select cards with no size or layout lock.");return;}
       const buttons=['#ideal-size-selected','#ideal-size-all','#auto-layout-tab'].map(q=>overlay.querySelector(q));
       buttons.forEach(b=>b.disabled=true);
@@ -3588,7 +3588,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
           if(q.w!==old.w||q.h!==old.h||q.x!==old.x||q.y!==old.y)changes.push({c,q});
         }
         if(!overlay.isConnected)return;
-        if(changes.length){rememberChange();for(const {c,q} of changes){if(c.position)c.position.manualSize=false;update(c,q,false);}syncSelection();}
+        if(changes.length){rememberChange();for(const {c,q} of changes){if(!isEditorLocked(c)&&c.position?.manualSize!==true)update(c,q,false);}syncSelection();}
+        for(const {c} of targets){if(!isEditorLocked(c)&&c.position?.manualSize!==true)this.autoFitExternalFrames(tab,overlay,positions,update,false,c.id);}scheduleFit();
         result.textContent=`${changes.length} ${this.t("Karten angepasst","cards resized")} · ${skipped} ${this.t("mit Ersatzmaß. Andere Geräteprofile bleiben unverändert.","used fallback sizes. Other device profiles are preserved.")}`;
       }finally{buttons.forEach(b=>b.disabled=false);}
     };
@@ -3616,7 +3617,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
     };
     overlay.querySelector('#apply-pos').onclick=()=>{if(!active)return;const q={};for(const k of ['x','y','w','h'])q[k]=Number(overlay.querySelector('#pos-'+k).value);if(Object.values(q).some(v=>!Number.isFinite(v)))return;const old=positions.get(active.id);if(old&&q.w!==old.w&&q.h===old.h){const h=heightForWidth(active,old,q.w);if(h!==null)q.h=h;}rememberChange();update(active,q);};
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(mobileMultiSelect&&!positionTestActive&&!overlay.classList.contains('position-touch-drag')){ev.stopPropagation();selectCard(el.dataset.id,{ctrlKey:true});}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||ev.button!==0||positionTestActive||ev.target.closest('button'))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;selectCard(c.id,ev);if(ev.target.closest('[data-resize-axis]')&&isEditorLocked(c)){start=null;return;}start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map(groupMembers(c.id).map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||ev.button!==0||positionTestActive||ev.target.closest('button'))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id))selectCard(c.id,ev);if(ev.target.closest('[data-resize-axis]')&&isEditorLocked(c)){start=null;return;}start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;if(start.resizeAxis==='x'){const h=heightForWidth(start.c,start.q,q.w);if(h!==null)q.h=h;}}else{q.x+=dx;q.y+=dy;}const gridActive=overlay.querySelector('#snap').checked&&!ev.altKey;
         const magnetActive=overlay.querySelector('#magnet').checked&&!ev.altKey;
@@ -3728,7 +3729,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · mindestens 12 px Abstand.\n
           const moved=positions.get(start.c.id),deltaX=moved.x-start.q.x,deltaY=moved.y-start.q.y;
           // Constrain the shared displacement so every member remains on canvas.
           let minDx=-Infinity,maxDx=Infinity,minDy=-Infinity,maxDy=Infinity;
-          for(const [id,original] of start.groupStart){minDx=Math.max(minDx,-original.x);maxDx=Math.min(maxDx,width-original.w-original.x);minDy=Math.max(minDy,-original.y);}
+          for(const [id,original] of start.groupStart){minDx=Math.max(minDx,-original.x);maxDx=Math.min(maxDx,width-original.w-original.x);minDy=Math.max(minDy,-original.y);if(this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed)maxDy=Math.min(maxDy,height-original.h-original.y);}
           const dx2=clamp(deltaX,minDx,maxDx),dy2=clamp(deltaY,minDy,maxDy);
           for(const [id,original] of start.groupStart){const member=cards.find(v=>v.c.id===id)?.c;if(member)update(member,{...original,x:original.x+dx2,y:original.y+dy2},true,true);}
         }
