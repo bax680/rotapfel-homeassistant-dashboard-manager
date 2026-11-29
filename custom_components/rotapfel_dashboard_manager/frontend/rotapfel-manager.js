@@ -2384,7 +2384,7 @@ class RotapfelDashboardManager extends HTMLElement {
   // declared defaults, then an isolated unscaled render. Never infer a
   // 'native' size from the already scaled positioning frame.
   async standardExternalSize(card){
-    const cfg=this.externalConfig(card)||{};
+    const cfg=(card.type==='custom'?card.custom_config:this.externalConfig(card))||{};
     const numeric=(obj,keys)=>{for(const k of keys){
       const n=Number(obj?.[k]);if(Number.isFinite(n)&&n>0)return n;
     }return null;};
@@ -2393,7 +2393,7 @@ class RotapfelDashboardManager extends HTMLElement {
     let w=numeric(cfg,widthKeys),h=numeric(cfg,heightKeys);
     const tag=cfg.type?.replace(/^custom:/,'');
     if(!tag)return null;
-    if(card.type==='custom'&&card.variant!=='ha-native'){if(!await this.ensureGenericCustomResource(tag))return null;}else if(card.variant==='ha-native'){return null;}else if(!await this.ensureExternalResource(card))return null;
+    if(card.type==='custom'&&card.variant!=='ha-native'){if(!await this.ensureGenericCustomResource(tag))return null;}else if(card.variant!=='ha-native'&&!await this.ensureExternalResource(card))return null;
     const ctor=customElements.get(tag);
     const defaults=ctor?.defaultConfig||ctor?.defaults||ctor?.DEFAULT_CONFIG||{};
     w??=numeric(defaults,widthKeys);
@@ -2403,13 +2403,14 @@ class RotapfelDashboardManager extends HTMLElement {
     // expose a unique width; use a stable host width for their measurement.
     const probe=document.createElement('div');
     probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;width:max-content;max-width:none;contain:layout style;z-index:-1';
-    const host=document.createElement(tag);
+    const native=card.variant==='ha-native'&&card.type==='custom';
+    const host=native?(await window.loadCardHelpers()).createCardElement(structuredClone(cfg)):document.createElement(tag);
     const probeWidth=w||this.idealCardDimensions(card,1000).w;
     host.style.cssText=`display:block;width:${probeWidth}px;max-width:none`;
     probe.append(host);this.shadowRoot.append(probe);
     try{
       if(typeof host.setConfig!=='function')return null;
-      host.setConfig(cfg);host.hass=this._hass;
+      if(!native)host.setConfig(cfg);host.hass=this._hass;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if(host.updateComplete)await Promise.race([host.updateComplete,new Promise(resolve=>setTimeout(resolve,800))]);
       const surface=this.findExternalSurface(host);
