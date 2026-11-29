@@ -504,9 +504,9 @@ test('automatic arrangement rejects overlap before changing any card',()=>{
  assert.equal(apply(new Map([['a',{x:110,y:0,w:80,h:80}]])),false);assert.equal(positions.get('a').x,0);
  assert.equal(apply(new Map([['a',{x:200,y:0,w:80,h:80}]])),true);assert.equal(positions.get('a').x,200);
 });
-test('iPhone selection remains single even with modifier keys',()=>{
+test('iPhone supports explicit multi-selection and deselection',()=>{
  const start=source.indexOf('const selectCard=(id,ev)=>'),end=source.indexOf('const choose=id=>',start);
  const cards=['a','b'].map(id=>({c:{id}})),selectedIds=new Set();
  const run=vm.runInNewContext('(function(){let selectionOrder=[],selectionAnchor=null,mobileMultiSelect=true;'+source.slice(start,end)+'return selectCard;}).call(manager)',{manager:{_deviceLayoutProfile:'iphone'},cards,selectedIds,choose(){}});
- run('a');run('b',{ctrlKey:true});assert.deepEqual([...selectedIds],['b']);run('a',{shiftKey:true});assert.deepEqual([...selectedIds],['a']);
+ run('a');run('b',{ctrlKey:true});assert.deepEqual([...selectedIds],['a','b']);run('a',{ctrlKey:true});assert.deepEqual([...selectedIds],['b']);run('a');assert.deepEqual([...selectedIds],['a']);
 });
