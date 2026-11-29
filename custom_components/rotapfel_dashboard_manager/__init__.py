@@ -546,7 +546,7 @@ class RotapfelView(HomeAssistantView):
                             location = f"{tab['name']} / {room['name']} / {message('Karte', 'Card')} {index}"
                             if not isinstance(card, dict):
                                 raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültiges Kartenformat", "Invalid card format"))
-                            if card.get("type") not in ("placeholder", "entity", "custom", "label"):
+                            if card.get("type") not in ("placeholder", "custom", "label"):
                                 raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültiger Kartentyp", "Invalid card type"))
                             if not isinstance(card.get("id"), str):
                                 raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültige Karten-ID", "Invalid card ID"))
@@ -558,20 +558,9 @@ class RotapfelView(HomeAssistantView):
                                     raise web.HTTPBadRequest(text="Invalid card design")
                             if card["type"] == "custom":
                                 config = card.get("custom_config")
-                                legacy = card.get("custom")
-                                if config is not None:
-                                    pattern = (
-                                        r"[a-z][a-z0-9-]*" if card.get("variant") == "ha-native"
-                                        else r"custom:[a-z0-9_-]+"
-                                    )
-                                    if not isinstance(config, dict) or not isinstance(config.get("type"), str) or not re.fullmatch(pattern, config["type"], re.IGNORECASE):
-                                        raise web.HTTPBadRequest(text="Invalid custom card configuration")
-                                elif not isinstance(legacy, dict):
-                                    raise web.HTTPBadRequest(text="Missing custom card configuration")
-                            if card["type"] == "entity":
-                                eid = card.get("entity_id")
-                                if not isinstance(eid, str) or len(eid) > 255 or not re.fullmatch(r"(?:light|switch|sensor|binary_sensor|climate|cover|input_boolean)\.[a-z0-9_]+", eid):
-                                    raise web.HTTPBadRequest(text="Invalid entity ID")
+                                pattern = r"[a-z][a-z0-9-]*" if card.get("variant") == "ha-native" else r"custom:[a-z0-9_-]+"
+                                if not isinstance(config, dict) or not isinstance(config.get("type"), str) or not re.fullmatch(pattern, config["type"], re.IGNORECASE):
+                                    raise web.HTTPBadRequest(text="Invalid card configuration")
                 theme = body.get("theme", "light")
                 if theme not in {"light", "dark"}:
                     raise web.HTTPBadRequest(text="Invalid theme")
