@@ -2040,20 +2040,6 @@ class RotapfelDashboardManager extends HTMLElement {
         if(free(x,y)){return makePlan(x,y);}
       }
     }
-    // Move the existing arrangement only when every card can move and the
-    // entire result fits. Keep protected layouts intact.
-    const movable=occupied.length>0&&occupied.every(({c:card})=>
-      this.canAutomaticallyMoveForInsertion(card));
-    if(movable&&!nav){
-      const candidate={x:gap,y:gap,w,h};
-      for(const [dx,dy] of [[w+gap,0],[-(w+gap),0],[0,h+gap]]){
-        const shifted=occupied.map(p=>({...p,x:p.x+dx,y:p.y+dy}));
-        const within=p=>p.x>=0&&p.y>=0&&p.x+p.w<=width&&p.y+p.h<=height;
-        const clearsCandidate=p=>this.rectanglesClear(candidate,p,gap);
-        if(!shifted.every(p=>within(p)&&clearsCandidate(p)))continue;
-        return makePlan(gap,gap,shifted);
-      }
-    }
     return null;
   }
   applyCardPlacement(card,plan){
@@ -3064,7 +3050,7 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const select=overlay.querySelector('#selected');let active=cards[0]?.c;
     const selectedIds=new Set(active?[active.id]:[]);let selectionAnchor=active?.id??null;let selectionOrder=active?[active.id]:[];
-    const referenceCard=()=>{const chosen=selectionOrder.map(id=>cards.find(v=>v.c.id===id)?.c).filter(c=>c&&selectedIds.has(c.id));return chosen.find(isEditorLocked)||chosen[0]||null;};
+    const referenceCard=()=>{const chosen=selectionOrder.map(id=>cards.find(v=>v.c.id===id)?.c).filter(c=>c&&selectedIds.has(c.id));return chosen[0]||null;};
     const groupMembers=id=>{const c=cards.find(v=>v.c.id===id)?.c;return c?.groupId?cards.filter(v=>v.c.groupId===c.groupId).map(v=>v.c):c?[c]:[];};
     const updateGroupControls=()=>{const members=cards.filter(v=>selectedIds.has(v.c.id)).map(v=>v.c);const current=active?.groupId;overlay.querySelector('#group-cards').disabled=members.length<2;overlay.querySelector('#ungroup-cards').disabled=!current;overlay.querySelector('#ungroup-all-cards').disabled=!cards.some(v=>v.c.groupId);overlay.querySelector('#group-status').textContent=current?`${this.t("Gruppe:","Group:")} ${groupMembers(active.id).length} ${this.t("Karten · Ziehen bewegt alle gemeinsam","cards · Drag to move them together")}`:this.t("Keine Gruppe ausgewählt","No group selected");};
     overlay.querySelector('#group-cards').onclick=()=>{const chosen=cards.filter(v=>selectedIds.has(v.c.id)).map(v=>v.c);if(chosen.length<2)return;rememberChange();const id=this.uid();for(const c of chosen)c.groupId=id;this.dirty=true;syncSelection();};
