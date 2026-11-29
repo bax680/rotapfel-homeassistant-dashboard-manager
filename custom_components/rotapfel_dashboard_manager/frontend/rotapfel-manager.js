@@ -564,7 +564,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const e=s=>this.esc(s),kind=this.cardKind(c),st=this.cardState(c),state=st?.state||'unavailable';
     if(this.externalVariant(c)||c.type==='custom'){
       const design=this.design(c);
-      return `<div class="nexus-preview external-card-preview ${this.autoCardHeight(c)?'auto-card-height':'manual-card-height'}" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${this.autoCardHeight(c)?160:design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${['wrapper','sync'].includes(c.design?.external_mode||'original')?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.type==='custom'?(c.custom_config?.type||c.custom?.card_type||'Custom Card'):c.variant)} …</div></div>`;
+      return `<div class="nexus-preview external-card-preview ${this.autoCardHeight(c)?'auto-card-height':'manual-card-height'}" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${this.autoCardHeight(c)?160:design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${['wrapper','sync'].includes(c.design?.external_mode||'original')?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.type==='custom'?(c.custom_config?.type||'Custom Card'):c.variant)} …</div></div>`;
     }
     const cls=kind==='window'&&['window','door','opening','garage_door'].includes(st?.attributes?.device_class)?(state==='off'?'closed':state==='on'?'open':'unknown'):(state==='on'?'on':state==='off'?'off':'unknown');
     const icon={light:'💡',switch:'⏻',window:'▣',sensor:'◉',climate:'♨',cover:'▤',placeholder:'▧',custom:'◇',entity:'◈'}[kind];
@@ -864,14 +864,10 @@ class RotapfelDashboardManager extends HTMLElement {
         const h=Math.max(1,Number(pos.h??pos.height??design.height)||110);
         const x=Math.max(0,Number(pos.x)||0),y=Math.max(0,Number(pos.y)||0);
         let card;
-        if(this.externalVariant(c)){
-          card=this.externalConfig(c);
-        }else if(c.type==='custom'&&c.custom_config&&typeof c.custom_config==='object'){
+        if(c.type==='custom'&&c.custom_config&&typeof c.custom_config==='object'){
           card=structuredClone(c.custom_config);
         }else if(c.type==='label'){
           card={type:'custom:rotapfel-label-card',text:c.title,vertical:c.variant==='label-vertical',design:{...c.design,...this.design(c)}};
-        }else if(c.type==='entity'&&c.entity_id){
-          card={type:'custom:rotapfel-entity-card',entity:c.entity_id,name:c.title,design:structuredClone(c.design||{}),display:structuredClone(c.display||{})};
         }else{
           card={type:'markdown',content:c.title||this.t("Platzhalter","Placeholder")};
         }
@@ -3185,7 +3181,7 @@ class RotapfelDashboardManager extends HTMLElement {
       }).sort((a,b)=>Math.min(...a.members.map(v=>v.i))-Math.min(...b.members.map(v=>v.i)));
       // Sort remaining single cards by their actual rendered card type.
       const cardType=({c})=>this.externalVariant(c)
-        ||(c.type==='custom'&&(c.custom_config?.type||c.custom?.card_type))
+        ||(c.type==='custom'&&(c.custom_config?.type))
         ||this.cardKind(c);
       // The first single-card type should be the type already used by a group.
       // This makes the next card of that type continue immediately after its group.
@@ -3948,7 +3944,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       }
       if(choice==='custom'||choice.startsWith('approved:')){
         const type=choice.startsWith('approved:')?choice.slice(9):'';
-        const c={id:this.uid(),type:'custom',title:type?type.slice(7):this.t("Neue Custom Card","New custom card"),custom:{card_type:type,configuration:type?JSON.stringify({type},null,2):''}};
+        const c={id:this.uid(),type:'custom',title:type?type.slice(7):this.t("Neue Custom Card","New custom card"),custom_config:type?{type}:undefined};
         this.configureCustomCard(c,async()=>{if(!await this.placeNewCard(room,c))return;room.cards.push(c);this._selectedCards={...(this._selectedCards||{}),[room.id]:c.id};change();},true);return;
       }
     };
@@ -3958,12 +3954,11 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
     const esc=v=>this.esc(v);
     const stored=c.custom_config&&typeof c.custom_config==='object'?c.custom_config:null;
-    const legacy=c.custom||{};
-    const initialType=stored?.type||legacy.card_type||'';
+    const initialType=stored?.type||'';
     const catalog=this.allowedCustomTypes([...new Set([...this.fixedCustomTypes(),...(this._customCardAllowed||[]),...(this._customCardCatalog||[])])]);
     const knownTypes=[...new Set([...catalog,initialType].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
     const typeOptions=knownTypes.map(type=>`<option value="${esc(type)}">${esc(type.replace(/^custom:/,'').replace(/-/g,' '))}</option>`).join('');
-    const initialText=stored?JSON.stringify(stored,null,2):legacy.configuration||'{}';
+    const initialText=stored?JSON.stringify(stored,null,2):'{}';
     overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(620px,96vw);max-height:90vh;overflow:auto"><h2>${this.t("Eigene Custom Card","Custom card")}</h2><p class="muted">${this.t("Kartentyp auswählen, um eine YAML-Vorlage einzufügen, oder eine vollständige YAML-/JSON-Konfiguration übernehmen. Beispiel-Entitäten bitte durch vorhandene Entitäten ersetzen.","Select a card type to insert a YAML template, or provide a complete YAML or JSON configuration. Replace example entities with existing entities.")}</p><label>${this.t("Titel","Title")}<input id="custom-title" value="${esc(c.title)}" maxlength="80"></label><label>${this.t("Installierte Custom Cards","Installed custom cards")}<select id="custom-type-select" style="width:100%"><option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>${typeOptions}<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option></select></label><p id="custom-marketplace-status" class="muted" style="font-size:12px;margin:6px 0">${this.t("Kartenabgleich läuft automatisch im Hintergrund.","Card discovery runs in the background.")}</p><label>${this.t("Home-Assistant-Entität","Home Assistant entity")} <button class="secondary" type="button" id="custom-pick-entity">${this.t("Entität auswählen …","Select entity …")}</button> <span id="custom-entity-label" class="muted"></span></label><label>${this.t("Custom-Card-Typ","Custom card type")}<input id="custom-type" value="${esc(initialType)}" placeholder="custom:..."></label><div id="custom-quick-fields" style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:10px 0"><strong>${this.t("Schnelleinstellungen","Quick settings")}</strong><p class="muted" style="font-size:12px;margin:6px 0">${this.t("Nur für unterstützte Kartentypen. YAML bleibt frei bearbeitbar.","Available for supported card types. You can still edit the YAML directly.")}</p><label>${this.t("Anzeigename","Display name")}<input id="custom-quick-name" placeholder="${this.t("Kartenname","Card name")}"></label><label>Icon<select id="custom-quick-icon"></select></label><label>${this.t("Iconfarbe","Icon color")}<select id="custom-quick-color"><option value="">${this.t("Nicht festlegen","Use default")}</option><option value="blue">${this.t("Blau","Blue")}</option><option value="green">${this.t("Grün","Green")}</option><option value="red">${this.t("Rot","Red")}</option><option value="orange">Orange</option><option value="purple">${this.t("Violett","Purple")}</option></select></label></div><label>${this.t("Konfiguration (YAML oder JSON, mit oder ohne type)","Configuration (YAML or JSON, with or without type)")}<textarea id="custom-config" rows="11" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(initialText)}</textarea></label><p id="custom-error" style="color:var(--error-color,#c33)" role="alert"></p><div class="actions"><button id="custom-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="custom-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
     this.shadowRoot.appendChild(overlay);
     const select=overlay.querySelector('#custom-type-select'),typeInput=overlay.querySelector('#custom-type');
@@ -3989,7 +3984,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       return ['type: '+type,...(templates[type]||[])].join('\n');
     };
     let generatedTemplate='';
-    let templateManaged=!stored&&!String(legacy.configuration||'').trim();
+    let templateManaged=!stored;
     const applyTypeTemplate=type=>{
       if(!type||type==='__manual__')return;
       const existing=configInput.value.trim();
@@ -4243,7 +4238,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         if(!this.allowedCustomTypes([card_type]).length)throw Error(this.t('Kartentyp ist nicht freigegeben. Bitte im Hauptmanager freigeben.','Card type is not allowed. Enable it in the main manager.'));
         c.title=title.slice(0,80);
         c.custom_config={...options,type:card_type};
-        delete c.custom;
         overlay.remove();change();
       }catch(e){
         error.textContent=this.t("Konfiguration konnte nicht übernommen werden: ","Could not apply the configuration: ")+((typeof e?.body?.message==='string'?e.body.message:typeof e?.message==='string'?e.message:JSON.stringify(e?.body||e)));
