@@ -102,6 +102,7 @@ class RotapfelDashboardManager extends HTMLElement {
     this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
   }
   disconnectedCallback(){
+    this._positionEditor?.close();
     this._previewResizeObserver?.disconnect();
     this._canvasCardObserver?.disconnect();
     this._roomCardObserver?.disconnect();
@@ -1178,7 +1179,11 @@ class RotapfelDashboardManager extends HTMLElement {
       this.render();
     }
   }
-  render(){if(!this.isConnected)return;this._previewResizeObserver?.disconnect();this._canvasCardObserver?.disconnect();this._roomCardObserver?.disconnect();if(!this.shadowRoot)this.attachShadow({mode:'open'});
+  render(){
+    if(!this.isConnected)return;
+    const reopenPositionEditor=!!this._positionEditor;
+    this._positionEditor?.close();
+    this._previewResizeObserver?.disconnect();this._canvasCardObserver?.disconnect();this._roomCardObserver?.disconnect();if(!this.shadowRoot)this.attachShadow({mode:'open'});
     const e=s=>this.esc(s), d=this.items?.find(x=>x.id===this.editing);
     this.shadowRoot.innerHTML=`<style>
     :host{display:block;min-height:100%;background:var(--primary-background-color);color:var(--primary-text-color);font-family:Arial,sans-serif}
@@ -1194,7 +1199,7 @@ class RotapfelDashboardManager extends HTMLElement {
     .room{margin-top:14px}.card{padding:12px;margin:9px 0;border-style:dashed}.muted{opacity:.7;font-size:13px}.error{color:var(--error-color,#c22)}
     .card-preview{box-sizing:border-box;background:var(--card-bg)!important;color:var(--card-fg)!important;display:flex;align-items:center;gap:14px;border-radius:16px;padding:16px;margin-top:12px;min-height:76px;background:var(--secondary-background-color,#e9edf1);border:1px solid var(--divider-color,#ddd)}
     .card.dragging{opacity:.4}.card.drag-over{outline:3px dashed var(--primary-color,#168fc0);outline-offset:2px}.card-preview{container-type:inline-size}
-    .position-workspace{position:relative;box-sizing:border-box;border:2px solid #5a9cb8;background-color:#f6f8fa;background-image:linear-gradient(#dbe4ea 1px,transparent 1px),linear-gradient(90deg,#dbe4ea 1px,transparent 1px);background-size:40px 40px;overflow:hidden}.position-tile{position:absolute;box-sizing:border-box;cursor:grab;border:1px solid #7b9bac;border-radius:10px;box-shadow:0 2px 5px #0002;overflow:hidden;touch-action:none}.position-tile:active{cursor:grabbing}.position-tile .card-preview{margin:0;height:100%;min-height:0!important}.position-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.position-tools button{padding:7px 12px}.position-tile.selected{outline:3px solid #009ac4;outline-offset:1px}.canvas-scroll{overflow-x:auto;max-width:100%;padding:8px 0}.canvas-fixed{box-sizing:border-box;border:2px dashed var(--primary-color,#168fc0);padding:10px;min-height:100px}.canvas-meta{font-size:12px;opacity:.75;margin:10px 0}.cards-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}.cards-grid>.card{min-width:0;margin:0;grid-column:span var(--span,2)}
+    .position-workspace{position:relative;box-sizing:border-box;border:2px solid #5a9cb8;background-color:#f6f8fa;background-image:linear-gradient(#dbe4ea 1px,transparent 1px),linear-gradient(90deg,#dbe4ea 1px,transparent 1px);background-size:40px 40px;overflow:hidden}.position-tile{position:absolute;box-sizing:border-box;cursor:grab;border:1px solid #7b9bac;border-radius:10px;box-shadow:0 2px 5px #0002;overflow:hidden;touch-action:none}.position-tile:active{cursor:grabbing}.position-tile .card-preview{margin:0;height:100%;min-height:0!important}.position-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.position-tools button{padding:7px 12px}.canvas-scroll{overflow-x:auto;max-width:100%;padding:8px 0}.canvas-fixed{box-sizing:border-box;border:2px dashed var(--primary-color,#168fc0);padding:10px;min-height:100px}.canvas-meta{font-size:12px;opacity:.75;margin:10px 0}.cards-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}.cards-grid>.card{min-width:0;margin:0;grid-column:span var(--span,2)}
     .canvas-preview.room-test-mode{background-image:none!important;border-color:transparent!important;background-color:transparent!important}.canvas-preview.room-test-mode .position-tile{border-color:transparent!important;box-shadow:none!important;cursor:default}.canvas-preview.room-test-mode .external-card-slot{pointer-events:auto!important}.room-test-toggle[aria-pressed="true"]{background:var(--primary-color,#0399ca)!important;color:white!important;outline:2px solid var(--primary-color,#0399ca)}
     .preview-zoom-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}.preview-zoom-controls select{width:auto;min-width:110px}.preview-zoom-controls .zoom-status{font-size:13px;opacity:.8}.preview-viewport{width:100%;min-width:0;overflow:hidden;position:relative}.preview-scaled{position:relative;transform-origin:top left;will-change:transform}.preview-scaled .canvas-preview{max-width:none}.preview-zoom-hint{font-size:12px;opacity:.7;margin-top:6px}
     .overview-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.brand{display:flex;align-items:center;gap:16px}.brand img{width:62px;height:62px;object-fit:cover;border-radius:50%}.canvas-preview{position:relative;box-sizing:border-box;background:#f6f8fa;background-image:linear-gradient(#dbe4ea 1px,transparent 1px),linear-gradient(90deg,#dbe4ea 1px,transparent 1px);border:2px solid #5a9cb8;overflow:hidden}.canvas-preview .position-tile{cursor:default;box-shadow:none}.canvas-preview .card-preview{margin:0;height:100%;min-height:0!important}.edit-room-list{margin-top:20px}.edit-room-list>summary{cursor:pointer;font-weight:700;padding:10px;background:var(--secondary-background-color,#eee);border-radius:8px}main.theme-dark{background:#171c24;color:#f4f5f7;border-radius:14px}main.theme-dark article,main.theme-dark .room,main.theme-dark .card{background:#232b36;color:#f4f5f7;border-color:#455061}main.theme-dark button.secondary{background:#46515f;color:#fff}
@@ -1424,7 +1429,17 @@ class RotapfelDashboardManager extends HTMLElement {
     root.querySelector('#import-dashboard-backup')?.addEventListener('click',()=>root.querySelector('#dashboard-backup-file')?.click());root.querySelector('#dashboard-backup-file')?.addEventListener('change',async ev=>{const file=ev.target.files?.[0];ev.target.value='';await this.importDashboardBackup(file);});
     root.querySelector('#create')?.addEventListener('click',()=>open());root.querySelector('#save').onclick=async()=>{const name=root.querySelector('[name=name]').value.trim(),profile=root.querySelector('[name=profile]').value;if(!name)return;dlg.close();await this.act(this.editId?'update':'create',{id:this.editId,name,profile});this.render();};
     root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){this.downloadDashboardBackup(x);}else if(['publish','update','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile='fire_hd';this.layout=JSON.parse(JSON.stringify(x.tabs||[]));this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){if(await this.act('duplicate',{id})){this.render();window.location.reload();}}});
-    if(d){this.bindEditor();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();}
+    if(d){
+      this.bindEditor();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();
+      const tab=this.layout.find(item=>item.id===this.tabId);
+      if(reopenPositionEditor&&tab&&this.effectiveCanvas(tab).mode==='fixed')this.openPositionEditor(tab);
+      else if(this._positionSelection){
+        const rooms=tab?.rooms||[];
+        this.positionSelectionFor(tab,rooms.find(room=>room.id===this._activeRoomByTab?.[tab?.id])||rooms[0]);
+      }
+    }else{
+      this._positionSelection=null;
+    }
   }
   normalizedProfiles(profiles,canvas){
     const base=canvas||this.canvas||{width:1920,height:1080};
@@ -2027,23 +2042,43 @@ class RotapfelDashboardManager extends HTMLElement {
       <div class="editor-actions editor-card-actions" role="group" aria-label="${this.t("Karte verwalten","Manage card")}"><button class="secondary" data-side-action="rename">${this.t("Umbenennen","Rename")}</button><button class="secondary" data-side-action="duplicate">${this.t("Karte duplizieren","Duplicate card")}</button><button class="secondary" data-side-action="save-library">${this.t("In Kartenbibliothek speichern","Save to card library")}</button><button class="secondary" data-side-action="copy">${this.t("Karte kopieren","Copy card")}</button><button class="secondary" data-side-action="transfer">${this.t("In anderen Raum/Tab…","Move or copy to another room/tab…")}</button><button class="secondary" data-side-action="left" ${cards.indexOf(active)===0?'disabled':''}>${this.t("← Zurück","← Previous")}</button><button class="secondary" data-side-action="right" ${cards.indexOf(active)===cards.length-1?'disabled':''}>${this.t("Weiter →","Next →")}</button><button class="secondary layout-action-danger" data-side-action="remove">${this.t("Karte entfernen","Remove card")}</button></div>`:`<p class="muted">${this.t("Wähle links eine Karte aus.","Select a card on the left.")}</p>`}</aside></div></details>`;
   }
 
+  positionSelectionFor(tab,room){
+    const ids=new Set((room?.cards||[]).map(card=>card.id));
+    let selection=this._positionSelection;
+    if(!selection||selection.tab!==tab||selection.room!==room){
+      const first=ids.values().next().value;
+      selection={tab,room,ids:first===undefined?new Set():new Set([first]),activeId:first,anchor:first};
+      this._positionSelection=selection;
+    }
+    for(const id of selection.ids)if(!ids.has(id))selection.ids.delete(id);
+    if(!selection.ids.has(selection.activeId))selection.activeId=[...selection.ids].at(-1);
+    if(!selection.ids.has(selection.anchor))selection.anchor=selection.activeId;
+    return selection;
+  }
+
   openPositionEditor(tab){
     this.refreshCustomCardCatalog();
     const cv=this.effectiveCanvas(tab),width=Math.max(320,Number(cv.width)||1920),displayHeight=Math.max(240,Number(cv.height)||1080),dynamicHeight=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false,gap=Math.max(0,Number(cv.gap)||0),cols=Math.max(1,Number(cv.columns)||12);
     let height=displayHeight;
     if(cv.mode!=='fixed'){alert(this.t("Bitte zuerst unter Dashboard-Maße / Raster eine feste Pixelgröße wählen.","First select fixed pixel dimensions under Dashboard dimensions / grid."));return;}
+    this._positionEditor?.close();
     const rooms=tab.rooms||[];
     const activeRoom=rooms.find(r=>r.id===this._activeRoomByTab?.[tab.id])||rooms[0];
     const cards=(activeRoom?.cards||[]).map(c=>({c,room:activeRoom}));
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
     const pitch=(width-(cols-1)*gap)/cols+gap;
+    const selection=this.positionSelectionFor(tab,activeRoom);
     const snap=v=>Math.round(v/Math.max(1,Number(overlay?.querySelector('#snap-size')?.value)||10))*(Math.max(1,Number(overlay?.querySelector('#snap-size')?.value)||10));
     const initial=(c,i)=>{const w=clamp(Number(c.position?.w ?? Math.round(this.design(c).width*width/4)),76,width),h=Math.max(60,Number(c.position?.h ?? this.design(c).height));return {x:clamp(Number(c.position?.x ?? ((i%3)*Math.min(400,Math.floor(width/3)))),0,width-w),y:Math.max(0,Number(c.position?.y ?? (Math.floor(i/3)*160))),w,h};};
     const positions=new Map(cards.map(({c},i)=>[c.id,initial(c,i)]));
     const overlay=document.createElement('div');overlay.className='rotapfel-position-overlay';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--primary-background-color,#fff);color:var(--primary-text-color,#222);display:flex;flex-direction:column;box-sizing:border-box';
     overlay.innerHTML=`<div class="position-tools" style="padding:10px 16px;margin:0;border-bottom:1px solid #9995"><strong>${this.t("Positionierungsfläche","Positioning canvas")} · ${this.esc(tab.name)}</strong><label style="margin:0;display:flex;align-items:center;gap:6px">${this.t("Raum","Room")} <select id="position-room" style="width:auto;max-width:220px">${rooms.map(r=>`<option value="${this.esc(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${this.esc(r.name)}</option>`).join('')}</select></label><span id="position-height-label">${width} × ${height} CSS-px</span><button id="position-test-toggle" type="button" class="secondary" aria-pressed="false">${this.t("▶ Testen","▶ Test")}</button><button id="position-mobile-options" type="button" class="secondary" aria-expanded="false" aria-controls="position-options-panel">${this.t("⚙ Kartenoptionen","⚙ Card options")}</button><button id="position-nav-toggle" type="button" class="secondary" aria-expanded="false">${this.t("☰ Navigation","☰ Navigation")}</button><button id="position-touch-mode" type="button" class="secondary" aria-pressed="false">${this.t("↕ Scrollen","↕ Scroll")}</button><button id="position-mobile-select" type="button" class="secondary" aria-pressed="false">${this.t("☑ Karten auswählen","☑ Select cards")}</button><button id="position-mobile-select-all" type="button" class="secondary">${this.t("Alle auswählen","Select all")}</button><span id="position-test-hint" class="muted" hidden>${this.t("Live-Test: Bedienung steuert echte Home-Assistant-Geräte.","Live test: Actions control real Home Assistant devices.")}</span><label style="margin:0"><input id="snap" type="checkbox" style="width:auto;display:inline"> ${this.t("Raster","Grid")}</label><label style="margin:0"><input id="magnet" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Magnet","Snap")}</label><label style="margin:0;display:flex;align-items:center;gap:4px">${this.t("Raster","Grid")} <select id="snap-size" style="width:auto"><option value="5">5 px</option><option value="10" selected>10 px</option><option value="20">20 px</option></select></label><label style="margin:0"><input id="snap-guides" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Hilfslinien","Guides")}</label><span class="muted" title="${this.t("Während des Ziehens Alt/Option gedrückt halten, um das Einrasten vorübergehend auszuschalten","Hold Alt/Option while dragging to temporarily disable snapping")}">Alt/Option = frei</span><button id="auto-fit-frames" class="secondary" title="${this.t("Kartenrahmen auf tatsächliche Kartengröße anpassen","Fit frames to actual card sizes")}">${this.t("Rahmen automatisch anpassen","Fit frame automatically")}</button><span class="muted" id="multi-count">${this.t("0 Karten ausgewählt","0 cards selected")}</span><button id="close" class="secondary" style="margin-left:auto">${this.t("Zurück zum Layout-Editor","Back to layout editor")}</button></div><div class="position-editor-body"><div class="position-canvas-pane"><div class="position-workspace" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${cards.map(({c,room})=>this.renderCanvasTile(c,room,positions.get(c.id),true)).join('')}</div></div><aside class="position-options-pane" id="position-options-panel"><h3 style="margin:0">${this.t("Kartenoptionen","Card options")}</h3><div class="position-editor-actions"><button id="undo-position" class="secondary" disabled>${this.t("↶ Rückgängig","↶ Undo")}</button><button id="redo-position" class="secondary" disabled>${this.t("↷ Wiederholen","↷ Redo")}</button></div><div class="position-selection-sticky"><strong>${this.t("Kartenauswahl","Card selection")}</strong><label>${this.t("Karte","Card")}<select id="selected">${cards.map(({c,room})=>`<option value="${this.esc(c.id)}">${this.esc(room.name)} – ${this.esc(c.title)}</option>`).join('')}</select></label><div class="position-global-buttons"><button class="secondary" id="select-all-cards">${this.t("Alle Karten auswählen","Select all cards")}</button><button class="secondary" id="clear-multi">${this.t("Auswahl aufheben","Clear selection")}</button><p class="muted" id="align-hint">${this.t("Karten mit Cmd/Strg oder im Touch-Auswahlmodus auswählen.","Select cards with Cmd/Ctrl or in touch selection mode.")}</p></div><p class="muted" id="selection-summary" aria-live="polite"></p></div><details class="position-section" name="rotapfel-position-options" open><summary>${this.t("01 · Position, Größe & Rahmen","01 · Position, size & frame")}</summary>${[['x',this.t("X-Position","X position")],['y',this.t("Y-Position","Y position")],['w',this.t("Breite","Width")],['h',this.t("Höhe","Height")]].map(([k,label])=>`<label>${label} (px)<input type="number" id="pos-${k}" min="0" step="1"></label>`).join('')}<button id="apply-pos">${this.t("Position und Größe übernehmen","Apply position and size")}</button><button id="fit-active-frame" class="secondary" type="button">${this.t("Rahmen anpassen – aktive Karte","Fit frame – active card")}</button><button id="fit-selected-frames" class="secondary" type="button">${this.t("Rahmen anpassen – Auswahl","Fit frames – selection")}</button><button id="reset-native-size" class="secondary" type="button">${this.t("Auf Standardgröße zurücksetzen","Reset to default size")}</button><label title="${this.t("Beim Ändern der Breite die Höhe proportional an die gemessene Custom Card anpassen","Adjust height proportionally when resizing a custom card")}"><input id="auto-height-on-width" type="checkbox" checked style="width:auto"> ${this.t("Höhe bei Breitenänderung automatisch anpassen (Custom Cards)","Adjust height automatically when changing width (custom cards)")}</label><p class="muted">${this.t("Karte ziehen; am rechten Rand Breite, am unteren Rand Höhe oder an der Ecke beide Maße ändern. Änderungen anschließend im Layout-Editor speichern.","Drag the card to move it. Resize from the right edge, bottom edge or corner. Save afterward in the layout editor.")}</p><p class="muted">${this.t("Mindestens zwei Karten mit Cmd/Strg auswählen. Referenz ist die erste ausgewählte Karte.","Select at least two cards with Cmd/Ctrl. The first selected card is the reference.")}</p><div class="align-grid"><button class="secondary" data-bulk-size="width">${this.t("Gleiche Breite","Match width")}</button><button class="secondary" data-bulk-size="height">${this.t("Gleiche Höhe","Match height")}</button><button class="secondary" data-bulk-size="both">${this.t("Gleiche Größe","Match size")}</button></div><label>${this.t("Gemeinsam proportional skalieren (%)","Scale together proportionally (%)")}<input id="bulk-scale-percent" type="number" min="10" max="300" step="5" value="110"></label><button class="secondary" id="bulk-scale-apply">${this.t("Auswahl skalieren","Scale selection")}</button><p class="muted" id="bulk-size-hint">${this.t("Mindestens zwei Karten auswählen.","Select at least two cards.")}</p><div class="align-tools"><strong>${this.t("Ideale Kartengröße","Ideal card size")}</strong><p class="muted">${this.t("Profilbreite nutzen und die Höhe auf den benötigten Karteninhalt begrenzen. Keine automatische Neupositionierung.","Use the profile width and fit the height to the card content. Positions are preserved.")}</p><div class="align-grid"><button class="secondary" id="ideal-size-selected">${this.t("Ideale Größe – Auswahl","Ideal size – selection")}</button><button class="secondary" id="ideal-size-all">${this.t("Ideale Größe – alle Karten","Ideal size – all cards")}</button></div><p class="muted" id="ideal-size-result">${this.t("Gilt nur für den aktuellen Raum und das aktive Geräteprofil.","Applies only to the current room and active device profile.")}</p></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("02 · Anordnen, Ausrichten & Verteilen","02 · Arrange, align & distribute")}</summary><label><input id="auto-push-cards" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Nachbarkarten beim Verschieben automatisch weiterschieben","Automatically push neighboring cards while moving")}</label><p class="muted">${this.t("Aktiv: Nachbarkarten weichen aus. Inaktiv: Sie bleiben an ihrer Position.","Enabled: neighboring cards move aside. Disabled: they stay in place.")}</p><label>${this.t("Gemeinsamer Kartenabstand (px)","Shared card spacing (px)")} <input id="fixed-card-gap" type="number" min="0" max="200" step="1" value="8" style="width:76px"></label><div class="position-auto-layout-subsection" style="border-top:1px solid #9995;margin-top:14px;padding-top:10px"><strong>${this.t("Automatische Anordnung","Automatic arrangement")}</strong><div class="auto-layout-tools" style="border-top:1px solid #9995;padding-top:12px;display:grid;gap:7px"><label style="display:flex;align-items:center;gap:8px">${this.t("Anordnung innerhalb der Gruppen","Arrangement within groups")} <select id="auto-group-direction" style="width:auto"><option value="keep">${this.t("Bisherige Anordnung beibehalten","Keep existing arrangement")}</option><option value="horizontal">${this.t("Horizontal (nebeneinander)","Horizontal (side by side)")}</option><option value="vertical">${this.t("Vertikal (untereinander)","Vertical (stacked)")}</option></select></label><label style="display:flex;align-items:center;gap:8px">${this.t("Flächennutzung","Use of space")} <select id="auto-space-mode" style="width:auto"><option value="compact">${this.t("Enge Positionierung","Compact placement")}</option><option value="wide">${this.t("Großflächig verteilen","Spread across available space")}</option></select></label><span class="muted">${this.t("Abstand gemäß Dashboard-Einstellung","Spacing follows dashboard settings")}</span><button class="secondary" id="auto-layout-selection">${this.t("Auswahl automatisch anordnen","Arrange selection automatically")}</button><button class="secondary" id="auto-layout-tab">${this.t("Alle Karten automatisch anordnen","Arrange all cards automatically")}</button><span class="muted">${this.t("Wähle, ob Karten innerhalb einer Gruppe ihre bisherigen Abstände behalten oder horizontal/vertikal neu angeordnet werden. Gruppen haben Vorrang, Einzelkarten füllen freie Bereiche. Kartengrößen bleiben erhalten.","Keep existing spacing within groups, or rearrange them horizontally or vertically. Groups go first, then individual cards fill the gaps. Card sizes are preserved.")}</span></div></div><div class="align-tools"><strong>${this.t("Verteilen / Abstände","Distribute / space")}</strong><label>${this.t("Verteilungsmodus","Distribution mode")}<select id="distribution-mode"><option value="distribute">${this.t("Gleichmäßig verteilen","Distribute evenly")}</option><option value="fixed">${this.t("Fester Abstand","Fixed spacing")}</option></select></label><div id="distribution-fixed" hidden><label>${this.t("Ausrichtung","Alignment")} <select id="fixed-gap-alignment" style="width:auto"><option value="start">${this.t("Oben / Links","Top / Left")}</option><option value="center">${this.t("Mittig","Center")}</option><option value="end">${this.t("Unten / Rechts","Bottom / Right")}</option></select></label></div><div class="align-grid"><button class="secondary" data-distribution-axis="x">${this.t("Horizontal verteilen","Distribute horizontally")}</button><button class="secondary" data-distribution-axis="y">${this.t("Vertikal verteilen","Distribute vertically")}</button></div></div><p class="muted">${this.t("Strg/Cmd + Klick: mehrere Karten auswählen. Umschalt + Klick: Bereich auswählen.","Ctrl/Cmd + click selects multiple cards. Shift + click selects a range.")}</p><div class="align-tools"><div class="align-grid"><button class="secondary" data-align="left">${this.t("Links","Left")}</button><button class="secondary" data-align="hcenter">${this.t("Horizontal mittig","Center horizontally")}</button><button class="secondary" data-align="right">${this.t("Rechts","Right")}</button><button class="secondary" data-align="top">${this.t("Oben","Top")}</button><button class="secondary" data-align="vcenter">${this.t("Vertikal mittig","Center vertically")}</button><button class="secondary" data-align="bottom">${this.t("Unten","Bottom")}</button></div></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("03 · Kartengruppen","03 · Card groups")}</summary><p class="muted">${this.t("Mehrere Karten mit Strg/Cmd auswählen, gruppieren und anschließend durch Ziehen einer Gruppenkarte gemeinsam verschieben. Größen bleiben individuell.","Select multiple cards with Ctrl/Cmd, group them, then drag any member to move them together. Each card keeps its size.")}</p><div class="align-grid"><button class="secondary" id="group-cards">${this.t("Auswahl gruppieren","Group selection")}</button><button class="secondary" id="ungroup-cards">${this.t("Gruppe auflösen","Ungroup")}</button><button class="secondary" id="ungroup-all-cards">${this.t("Alle Gruppen auflösen","Ungroup all")}</button></div><p class="muted" id="group-status">${this.t("Keine Gruppe ausgewählt","No group selected")}</p></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("04 · Ebenenverwaltung","04 · Layer order")}</summary><p class="muted">${this.t("Höhere Ebenen liegen vor niedrigeren. Änderungen gelten für die ausgewählte Karte und können rückgängig gemacht werden.","Higher layers appear in front. Changes apply to the selected card and can be undone.")}</p><div class="align-grid"><button class="secondary" id="layer-back">${this.t("Ganz nach hinten","Send to back")}</button><button class="secondary" id="layer-down">${this.t("Eine Ebene zurück","Send backward")}</button><button class="secondary" id="layer-up">${this.t("Eine Ebene vor","Bring forward")}</button><button class="secondary" id="layer-front">${this.t("Ganz nach vorne","Bring to front")}</button></div></details></aside></div>`;
-    const style=document.createElement('style');style.textContent='.rotapfel-position-overlay .position-tile{touch-action:none}.rotapfel-position-overlay .position-tile .external-card-preview{height:100%!important;min-height:0!important;overflow:hidden!important;padding:0!important;position:relative!important}.rotapfel-position-overlay .position-tile .external-card-slot{pointer-events:none!important;overflow:visible!important;max-height:none!important}.rotapfel-position-overlay .position-tile .external-card-slot>*{pointer-events:none!important}.rotapfel-position-overlay .position-tile .card-preview{height:100%;min-height:0!important;box-sizing:border-box}.rotapfel-position-overlay .position-drag-handle{position:absolute;top:0;left:0;right:28px;height:19px;z-index:6;cursor:grab;touch-action:none;background:transparent}.rotapfel-position-overlay .position-resize-edge{position:absolute;z-index:5;background:transparent}.rotapfel-position-overlay .position-resize-right{right:0;top:12%;height:76%;width:10px;cursor:ew-resize}.rotapfel-position-overlay .position-resize-bottom{bottom:0;left:12%;width:76%;height:10px;cursor:ns-resize}.rotapfel-position-overlay .position-resize{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 49%,#009ac4 50%);z-index:5}.rotapfel-position-overlay aside label{display:block;margin:12px 0}.rotapfel-position-overlay aside input,.rotapfel-position-overlay aside select{width:100%;box-sizing:border-box}.rotapfel-position-overlay .position-tile.selected{outline:3px solid #009ac4}.rotapfel-position-overlay .position-tile.multi-selected{outline:3px solid #009ac4}.rotapfel-position-overlay .position-tile.reference-card{outline:4px solid #27ae60!important;outline-offset:2px}.rotapfel-position-overlay .position-tile.reference-card::after{content:"⊕ Referenz";position:absolute;top:4px;right:8px;background:#168c48;color:white;border-radius:5px;padding:2px 6px;font:700 12px sans-serif;z-index:20;pointer-events:none}.rotapfel-position-overlay .align-tools{display:grid;gap:9px;margin:12px 0;padding:10px 0;border-top:1px solid #9995;border-bottom:1px solid #9995}.rotapfel-position-overlay .align-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.rotapfel-position-overlay .align-grid button{font-size:11px;padding:7px 4px;white-space:normal}.rotapfel-position-overlay .align-tools strong{font-size:12px}';style.textContent+='\n.rotapfel-position-overlay .position-selection-sticky{position:sticky;top:0;z-index:25;background:var(--card-background-color,#fff);padding:8px 10px;border:1px solid #9995;border-radius:9px}.rotapfel-position-overlay .position-selection-sticky .muted{margin:4px 0}.rotapfel-position-overlay .position-selection-sticky #align-hint{grid-column:1/-1}';style.textContent+='\n.rotapfel-position-overlay .position-editor-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);flex:1;min-height:0;overflow:hidden}.rotapfel-position-overlay .position-canvas-pane{min-width:0;min-height:0;overflow:auto;padding:12px;box-sizing:border-box;background:#8882;position:relative}.rotapfel-position-overlay .position-workspace{transform-origin:top left}.rotapfel-position-overlay .position-options-pane{min-width:0;min-height:0;overflow-y:auto;border-left:1px solid #9995;padding:18px 20px;box-sizing:border-box}.rotapfel-position-overlay .position-options-pane .align-grid{gap:9px}.rotapfel-position-overlay .position-options-pane .align-grid button{font-size:13px;padding:11px 9px;min-height:43px}.rotapfel-position-overlay .position-options-pane .align-tools{gap:14px}.rotapfel-position-overlay .position-options-pane .align-tools strong{font-size:14px}.rotapfel-position-overlay .position-options-pane button{white-space:normal}.rotapfel-position-overlay .position-options-pane input[type=checkbox]{width:auto}.rotapfel-position-overlay .position-tools{flex-shrink:0}@media(max-width:800px){.rotapfel-position-overlay .position-options-pane{padding:10px}.rotapfel-position-overlay .position-options-pane .align-grid{grid-template-columns:1fr}}';style.textContent+='\n.rotapfel-position-overlay .position-section{border:1px solid #9995;border-radius:9px;margin:12px 0;overflow:hidden;padding:0 12px 10px}.rotapfel-position-overlay .position-section:not([open]){padding-bottom:0}.rotapfel-position-overlay .position-section>summary{cursor:pointer;font-weight:700;font-size:14px;padding:13px 2px;user-select:none}.rotapfel-position-overlay .position-section>summary:hover{color:var(--primary-color,#009ac4)}.rotapfel-position-overlay .position-global-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rotapfel-position-overlay .position-global-buttons button{min-height:42px}.rotapfel-position-overlay .position-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.rotapfel-position-overlay .position-editor-actions button{min-height:40px}';style.textContent+='\n.rotapfel-position-overlay .position-tile.position-collision{border:3px solid #e53935!important}.rotapfel-position-overlay .position-tile.selected,.rotapfel-position-overlay .position-tile.multi-selected{outline:3px solid #009ac4!important;outline-offset:-3px}.rotapfel-position-overlay .position-tile.reference-card{outline:4px solid #27ae60!important;outline-offset:-4px}.rotapfel-position-overlay:not(.position-test-active) .position-tile.selected::before,.rotapfel-position-overlay:not(.position-test-active) .position-tile.multi-selected::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--rotapfel-selection-color);z-index:21;pointer-events:none;border-radius:inherit}';
+    const style=document.createElement('style');style.textContent='.rotapfel-position-overlay .position-tile{touch-action:none}.rotapfel-position-overlay .position-tile .external-card-preview{height:100%!important;min-height:0!important;overflow:hidden!important;padding:0!important;position:relative!important}.rotapfel-position-overlay .position-tile .external-card-slot{pointer-events:none!important;overflow:visible!important;max-height:none!important}.rotapfel-position-overlay .position-tile .external-card-slot>*{pointer-events:none!important}.rotapfel-position-overlay .position-tile .card-preview{height:100%;min-height:0!important;box-sizing:border-box}.rotapfel-position-overlay .position-drag-handle{position:absolute;top:0;left:0;right:28px;height:19px;z-index:6;cursor:grab;touch-action:none;background:transparent}.rotapfel-position-overlay .position-resize-edge{position:absolute;z-index:5;background:transparent}.rotapfel-position-overlay .position-resize-right{right:0;top:12%;height:76%;width:10px;cursor:ew-resize}.rotapfel-position-overlay .position-resize-bottom{bottom:0;left:12%;width:76%;height:10px;cursor:ns-resize}.rotapfel-position-overlay .position-resize{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 49%,#009ac4 50%);z-index:5}.rotapfel-position-overlay aside label{display:block;margin:12px 0}.rotapfel-position-overlay aside input,.rotapfel-position-overlay aside select{width:100%;box-sizing:border-box}.rotapfel-position-overlay .align-tools{display:grid;gap:9px;margin:12px 0;padding:10px 0;border-top:1px solid #9995;border-bottom:1px solid #9995}.rotapfel-position-overlay .align-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.rotapfel-position-overlay .align-grid button{font-size:11px;padding:7px 4px;white-space:normal}.rotapfel-position-overlay .align-tools strong{font-size:12px}';style.textContent+='\n.rotapfel-position-overlay .position-selection-sticky{position:sticky;top:0;z-index:25;background:var(--card-background-color,#fff);padding:8px 10px;border:1px solid #9995;border-radius:9px}.rotapfel-position-overlay .position-selection-sticky .muted{margin:4px 0}.rotapfel-position-overlay .position-selection-sticky #align-hint{grid-column:1/-1}';style.textContent+='\n.rotapfel-position-overlay .position-editor-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);flex:1;min-height:0;overflow:hidden}.rotapfel-position-overlay .position-canvas-pane{min-width:0;min-height:0;overflow:auto;padding:12px;box-sizing:border-box;background:#8882;position:relative}.rotapfel-position-overlay .position-workspace{transform-origin:top left}.rotapfel-position-overlay .position-options-pane{min-width:0;min-height:0;overflow-y:auto;border-left:1px solid #9995;padding:18px 20px;box-sizing:border-box}.rotapfel-position-overlay .position-options-pane .align-grid{gap:9px}.rotapfel-position-overlay .position-options-pane .align-grid button{font-size:13px;padding:11px 9px;min-height:43px}.rotapfel-position-overlay .position-options-pane .align-tools{gap:14px}.rotapfel-position-overlay .position-options-pane .align-tools strong{font-size:14px}.rotapfel-position-overlay .position-options-pane button{white-space:normal}.rotapfel-position-overlay .position-options-pane input[type=checkbox]{width:auto}.rotapfel-position-overlay .position-tools{flex-shrink:0}@media(max-width:800px){.rotapfel-position-overlay .position-options-pane{padding:10px}.rotapfel-position-overlay .position-options-pane .align-grid{grid-template-columns:1fr}}';style.textContent+='\n.rotapfel-position-overlay .position-section{border:1px solid #9995;border-radius:9px;margin:12px 0;overflow:hidden;padding:0 12px 10px}.rotapfel-position-overlay .position-section:not([open]){padding-bottom:0}.rotapfel-position-overlay .position-section>summary{cursor:pointer;font-weight:700;font-size:14px;padding:13px 2px;user-select:none}.rotapfel-position-overlay .position-section>summary:hover{color:var(--primary-color,#009ac4)}.rotapfel-position-overlay .position-global-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rotapfel-position-overlay .position-global-buttons button{min-height:42px}.rotapfel-position-overlay .position-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.rotapfel-position-overlay .position-editor-actions button{min-height:40px}';style.textContent+='\n.rotapfel-position-overlay .position-tile.position-collision{border:3px solid #e53935!important}';
     style.textContent+=`
+.rotapfel-position-overlay .position-card-layer{position:absolute;inset:0;z-index:0}
+.rotapfel-position-overlay .position-selection-layer{position:absolute;inset:0;z-index:1;pointer-events:none}
+.rotapfel-position-overlay .position-selection-frame{position:absolute;box-sizing:border-box;border:3px solid #009ac4;border-radius:10px}
+.rotapfel-position-overlay .position-selection-frame[data-reference]{border:4px solid #27ae60}
 .rotapfel-position-overlay.position-test-active .position-workspace{background-image:none!important;background-color:transparent!important}.rotapfel-position-overlay.position-test-active .position-tile{outline:none!important;border-color:transparent!important;box-shadow:none!important;cursor:default!important}.rotapfel-position-overlay.position-test-active .position-resize,.rotapfel-position-overlay.position-test-active [data-resize-axis],.rotapfel-position-overlay.position-test-active .position-options-pane{display:none!important}.rotapfel-position-overlay.position-test-active .position-editor-body{grid-template-columns:minmax(0,1fr)}.rotapfel-position-overlay.position-test-active .position-tile .external-card-slot{pointer-events:auto!important}.rotapfel-position-overlay.position-test-active .position-tile .external-card-slot>*{pointer-events:auto!important}.rotapfel-position-overlay.position-test-active .position-drag-handle{display:none!important}.rotapfel-position-overlay.position-test-active .position-tile{touch-action:auto!important}.rotapfel-position-overlay.position-test-active .position-tile .external-card-preview{touch-action:auto!important}.rotapfel-position-overlay.position-test-active .position-tools #snap,.rotapfel-position-overlay.position-test-active .position-tools #snap-size,.rotapfel-position-overlay.position-test-active .position-tools #snap-guides{pointer-events:none}.rotapfel-position-overlay.position-test-active #position-test-toggle{background:var(--primary-color,#0399ca)!important;color:white!important}.rotapfel-position-overlay.position-test-active .position-canvas-pane{overflow:auto}
 /* Alpha 13.7.105: mobile-first editor controls, without changing card geometry. */
 .rotapfel-position-overlay #position-mobile-options{display:none}
@@ -2171,6 +2206,20 @@ class RotapfelDashboardManager extends HTMLElement {
 `;overlay.append(style);
     const canvasPane=overlay.querySelector('.position-canvas-pane');
     const canvasWorkspace=overlay.querySelector('.position-workspace');
+    const cardLayer=document.createElement('div');
+    cardLayer.className='position-card-layer';
+    cardLayer.append(...canvasWorkspace.children);
+    const selectionLayer=document.createElement('div');
+    selectionLayer.className='position-selection-layer';
+    selectionLayer.setAttribute('aria-hidden','true');
+    canvasWorkspace.append(cardLayer,selectionLayer);
+    const selectionFrames=new Map();
+    const updateSelectionFrame=(id,position)=>{
+      const frame=selectionFrames.get(id);
+      if(frame)Object.assign(frame.style,{
+        left:position.x+'px',top:position.y+'px',width:position.w+'px',height:position.h+'px'
+      });
+    };
     const heightLabel=overlay.querySelector('#position-height-label');
     const presentation=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
     const german=this.t('de','en')==='de';
@@ -2269,7 +2318,8 @@ class RotapfelDashboardManager extends HTMLElement {
       }
     };
     installMobileDrawer();
-    window.addEventListener('resize',installMobileDrawer,{signal:(this._positionDrawerAbort=new AbortController()).signal});
+    const editorEvents=new AbortController();
+    window.addEventListener('resize',installMobileDrawer,{signal:editorEvents.signal});
     mobileDrawerBackdrop.addEventListener('click',()=>{
       overlay.classList.remove('position-nav-expanded');
       navButton?.setAttribute('aria-expanded','false');
@@ -2441,7 +2491,6 @@ class RotapfelDashboardManager extends HTMLElement {
       for(const tile of overlay.querySelectorAll('.position-tile[data-id]')){
         const hit=collided.has(tile.dataset.id);
         tile.classList.toggle('position-collision',hit);
-        tile.style.removeProperty('outline');tile.style.removeProperty('outline-offset');
         tile.title=hit?this.t("Überlappung mit einer anderen Karte","Overlaps another card"):'';
       }
     };
@@ -2520,35 +2569,81 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!redoHistory.length)return;
       undoHistory.push(capturePositions());restorePositions(redoHistory.pop());refreshHistory();
     };
-    const select=overlay.querySelector('#selected');let active=cards[0]?.c;
-    const selectedIds=new Set(active?[active.id]:[]);let selectionAnchor=active?.id??null;let selectionOrder=active?[active.id]:[];
-    const referenceCard=()=>{const chosen=selectionOrder.map(id=>cards.find(v=>v.c.id===id)?.c).filter(c=>c&&selectedIds.has(c.id));return chosen[0]||null;};
+    const select=overlay.querySelector('#selected');
+    // Set iteration order is the selection order. The first surviving ID is the reference.
+    const selectedIds=selection.ids;
+    const cardsById=new Map(cards.map(({c})=>[c.id,c]));
+    let active=cardsById.get(selection.activeId);
+    const referenceCard=()=>cardsById.get(selectedIds.values().next().value)??null;
     const groupMembers=id=>{const c=cards.find(v=>v.c.id===id)?.c;return c?.groupId?cards.filter(v=>v.c.groupId===c.groupId).map(v=>v.c):c?[c]:[];};
     const updateGroupControls=()=>{const members=cards.filter(v=>selectedIds.has(v.c.id)).map(v=>v.c);const current=active?.groupId;overlay.querySelector('#group-cards').disabled=members.length<2;overlay.querySelector('#ungroup-cards').disabled=!current;overlay.querySelector('#ungroup-all-cards').disabled=!cards.some(v=>v.c.groupId);overlay.querySelector('#group-status').textContent=current?`${this.t("Gruppe:","Group:")} ${groupMembers(active.id).length} ${this.t("Karten · Ziehen bewegt alle gemeinsam","cards · Drag to move them together")}`:this.t("Keine Gruppe ausgewählt","No group selected");};
     overlay.querySelector('#group-cards').onclick=()=>{const chosen=cards.filter(v=>selectedIds.has(v.c.id)).map(v=>v.c);if(chosen.length<2)return;rememberChange();const id=this.uid();for(const c of chosen)c.groupId=id;this.dirty=true;syncSelection();};
     overlay.querySelector('#ungroup-cards').onclick=()=>{if(!active?.groupId)return;rememberChange();for(const c of groupMembers(active.id))delete c.groupId;this.dirty=true;syncSelection();};
     overlay.querySelector('#ungroup-all-cards').onclick=()=>{const grouped=cards.filter(v=>v.c.groupId).map(v=>v.c);if(!grouped.length)return;if(!window.confirm(`${this.t("Alle","All")} ${new Set(grouped.map(c=>c.groupId)).size} ${this.t("Kartengruppen im aktiven Raum auflösen? Die Karten bleiben unverändert.","Ungroup all cards in the active room? Card settings are preserved.")}`))return;rememberChange();for(const c of grouped)delete c.groupId;this.dirty=true;syncSelection();};
-    const syncSelection=()=>{overlay.querySelectorAll('.position-tile[data-id]').forEach(el=>{el.classList.toggle('selected',selectedIds.has(el.dataset.id)&&el.dataset.id===active?.id);el.classList.toggle('multi-selected',selectedIds.has(el.dataset.id)&&el.dataset.id!==active?.id);el.classList.toggle('reference-card',el.dataset.id===referenceCard()?.id);const marked=selectedIds.has(el.dataset.id),reference=el.dataset.id===referenceCard()?.id;el.style.setProperty('--rotapfel-selection-color',reference?'#27ae60':marked?'#009ac4':'transparent');});overlay.querySelector('#multi-count').textContent=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}`;updateGroupControls();const bulkEligible=cards.filter(({c})=>selectedIds.has(c.id));const ref=referenceCard();overlay.querySelector("#selection-summary").textContent=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}${ref?` · ${this.t("Referenz:","Reference:")} ${ref.title||ref.id}`:""}`;const canResize=selectedIds.size>=2&&bulkEligible.some(({c})=>c.id!==ref?.id);overlay.querySelectorAll('[data-bulk-size]').forEach(b=>b.disabled=!canResize);overlay.querySelector('#bulk-scale-apply').disabled=!canResize;overlay.querySelector('#bulk-size-hint').textContent=ref?`${this.t("Referenz:","Reference:")} ${ref.title||ref.id} · ${bulkEligible.length} ${this.t("bearbeitbar","editable")}`:this.t("Zuerst Karten auswählen.","Select cards first.");overlay.querySelectorAll('[data-align],[data-distribution-axis]').forEach(b=>{b.disabled=selectedIds.size<2;});};
+    const syncSelection=()=>{
+      const ref=referenceCard();
+      for(const [id,frame] of selectionFrames){
+        if(!selectedIds.has(id)){frame.remove();selectionFrames.delete(id);}
+      }
+      for(const id of selectedIds){
+        let frame=selectionFrames.get(id);
+        if(!frame){
+          frame=document.createElement('div');
+          frame.className='position-selection-frame';
+          frame.dataset.cardId=id;
+          selectionFrames.set(id,frame);
+          selectionLayer.append(frame);
+        }
+        frame.toggleAttribute('data-reference',id===ref?.id);
+        frame.style.zIndex=id===ref?.id?'1':'0';
+        updateSelectionFrame(id,positions.get(id));
+      }
+      for(const tile of overlay.querySelectorAll('.position-tile[data-id]')){
+        const id=tile.dataset.id,selected=selectedIds.has(id);
+        tile.classList.toggle('selected',selected&&id===active?.id);
+        tile.classList.toggle('multi-selected',selected&&id!==active?.id);
+        tile.classList.toggle('reference-card',id===ref?.id);
+      }
+      const count=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}`;
+      const referenceLabel=ref?`${this.t("Referenz:","Reference:")} ${ref.title||ref.id}`:'';
+      overlay.querySelector('#multi-count').textContent=count;
+      overlay.querySelector('#selection-summary').textContent=ref?`${count} · ${referenceLabel}`:count;
+      overlay.querySelector('#bulk-size-hint').textContent=ref
+        ?`${referenceLabel} · ${selectedIds.size} ${this.t("bearbeitbar","editable")}`
+        :this.t("Zuerst Karten auswählen.","Select cards first.");
+      overlay.querySelectorAll('[data-bulk-size],#bulk-scale-apply,[data-align],[data-distribution-axis]').forEach(button=>{
+        button.disabled=selectedIds.size<2;
+      });
+      updateGroupControls();
+    };
     let mobileMultiSelect=false;
     const selectCard=(id,ev)=>{
-      if(!cards.some(v=>v.c.id===id))return;
-      const toggle=!!(ev&&(ev.ctrlKey||ev.metaKey||mobileMultiSelect));
-      if(toggle){
-        if(selectedIds.has(id)){selectedIds.delete(id);selectionOrder=selectionOrder.filter(x=>x!==id);}
-        else{selectedIds.add(id);selectionOrder.push(id);}
+      if(!cardsById.has(id))return;
+      if(ev&&(ev.ctrlKey||ev.metaKey||mobileMultiSelect)){
+        if(!selectedIds.delete(id))selectedIds.add(id);
       }else if(ev?.shiftKey){
-        const from=cards.findIndex(v=>v.c.id===selectionAnchor),to=cards.findIndex(v=>v.c.id===id);
-        if(from<0){selectedIds.add(id);if(!selectionOrder.includes(id))selectionOrder.push(id);}
-        else for(let i=Math.min(from,to);i<=Math.max(from,to);i++){const cid=cards[i].c.id;if(!selectedIds.has(cid)){selectedIds.add(cid);selectionOrder.push(cid);}}
-      }else{selectedIds.clear();selectedIds.add(id);selectionOrder=[id];}
-      const next=selectedIds.has(id)?id:selectionOrder[selectionOrder.length-1];
-      selectionAnchor=next??null;choose(next);
+        const from=cards.findIndex(v=>v.c.id===selection.anchor),to=cards.findIndex(v=>v.c.id===id);
+        if(from<0)selectedIds.add(id);
+        else for(let i=Math.min(from,to);i<=Math.max(from,to);i++)selectedIds.add(cards[i].c.id);
+      }else{
+        selectedIds.clear();
+        selectedIds.add(id);
+      }
+      const next=selectedIds.has(id)?id:[...selectedIds].at(-1);
+      selection.anchor=next;
+      choose(next);
     };
     const choose=id=>{
-      active=selectedIds.has(id)?cards.find(v=>v.c.id===id)?.c:undefined;
-      select.value=active?.id??'';syncSelection();
-      const locked=!active,q=active&&positions.get(active.id);
-      for(const k of ['x','y','w','h']){const field=overlay.querySelector('#pos-'+k);field.value=q?Math.round(q[k]):'';field.disabled=locked;}
+      active=selectedIds.has(id)?cardsById.get(id):undefined;
+      selection.activeId=active?.id;
+      select.value=active?.id??'';
+      syncSelection();
+      const q=active&&positions.get(active.id);
+      for(const k of ['x','y','w','h']){
+        const field=overlay.querySelector('#pos-'+k);
+        field.value=q?Math.round(q[k]):'';
+        field.disabled=!q;
+      }
     };
     // Normalize the entire stack to unique, consecutive layers after every action.
     // A single click is one atomic change, including for cards that originally
@@ -2614,6 +2709,7 @@ class RotapfelDashboardManager extends HTMLElement {
       };
       if(!applyingLayoutBatch&&!clearsNavigation(v))return false;
       positions.set(c.id,v);
+      updateSelectionFrame(c.id,v);
       c.position={...c.position,...v};
       for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked','thermScale','therm_scale'])delete c.position[key];
       const el=tileFor(c.id);
@@ -3030,8 +3126,12 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     });
     overlay.querySelector('#position-mobile-select-all')?.addEventListener('click',()=>overlay.querySelector('#select-all-cards')?.click());
     overlay.querySelectorAll('[data-select-all-inline]').forEach(button=>button.addEventListener('click',()=>overlay.querySelector('#select-all-cards')?.click()));
-    overlay.querySelector('#select-all-cards').onclick=()=>{cards.forEach(({c})=>{if(!selectedIds.has(c.id)){selectedIds.add(c.id);selectionOrder.push(c.id);}});selectionAnchor=active?.id??selectionOrder[0]??null;choose(selectionAnchor);};
-    overlay.querySelector('#clear-multi').onclick=()=>{selectedIds.clear();selectionOrder=[];selectionAnchor=null;choose(undefined);};
+    overlay.querySelector('#select-all-cards').onclick=()=>{
+      for(const {c} of cards)selectedIds.add(c.id);
+      selection.anchor=active?.id??selectedIds.values().next().value;
+      choose(selection.anchor);
+    };
+    overlay.querySelector('#clear-multi').onclick=()=>{selectedIds.clear();selection.anchor=undefined;choose(undefined);};
     select.onchange=()=>selectCard(select.value);
     const idealSize=async (all,resultId='ideal-size-result')=>{
       const result=overlay.querySelector('#'+resultId);
@@ -3218,14 +3318,26 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       ev.preventDefault();ev.stopPropagation();
       overlay.querySelector(redo?'#redo-position':'#undo-position')?.click();
     };
-    document.addEventListener('keydown',onPositionHistoryKey,true);
+    document.addEventListener('keydown',onPositionHistoryKey,{capture:true,signal:editorEvents.signal});
     overlay.querySelector('#position-room').onchange=ev=>{
       const roomId=ev.target.value;
       this._activeRoomByTab={...(this._activeRoomByTab||{}),[tab.id]:roomId};
-      overlay.querySelector('#close').click();
-      this.openPositionEditor(tab);
+      this.render();
     };
-    overlay.querySelector('#close').onclick=()=>{for(const {c} of cards){c.position={...c.position,...positions.get(c.id)};}this.dirty=true;this._positionDrawerAbort?.abort();this._positionDrawerAbort=null;document.removeEventListener('keydown',onPositionHistoryKey,true);pendingFrameFits.clear();positionObserver.disconnect();canvasResizeObserver.disconnect();overlay.remove();this.render();};choose(active?.id);
+    const closePositionEditor=()=>{
+      this._positionEditor=null;
+      editorEvents.abort();
+      pendingFrameFits.clear();
+      positionObserver.disconnect();
+      canvasResizeObserver.disconnect();
+      overlay.remove();
+    };
+    this._positionEditor={close:closePositionEditor};
+    overlay.querySelector('#close').onclick=()=>{
+      closePositionEditor();
+      this.render();
+    };
+    choose(active?.id);
   }
   // Alpha 13.7.105: Kopien erhalten unabhängige IDs, Konfiguration und Profil-Layouts bleiben erhalten.
   cloneRoomForLayout(room){

@@ -116,11 +116,12 @@ Automatische Anpassung ohne weitere Benutzeraktion, kein unnötiger Rahmenübers
 AP12 hat Priorität 1 und integriert AP01, AP02 und AP10. Die folgenden eigenständigen Arbeitspakete bleiben Bestandteil der Gesamtplanung, auch wenn ein separates Zwischenrelease für AP12 erforderlich wird. Alle folgenden Checkboxen sind offen; keine Abnahme durch bloße Planung.
 
 #### AP04 – Auswahl- und Referenzrahmen (Priorität 2)
-- [ ] Grüner Referenzrahmen dauerhaft sichtbar, blaue Rahmen für alle weiteren ausgewählten Karten.
-- [ ] Abwahl und erneute Auswahl beliebig wiederholbar; keine veralteten Rahmen.
-- [ ] Referenz bei Abwahl automatisch neu zuweisen; keine Referenz bei leerer Auswahl.
-- [ ] Rahmen bei Verschieben, Skalieren und Gruppenbewegung erhalten und synchronisieren.
-- [ ] Chromium-Regression mit wiederholter Mehrfachauswahl, Referenzwechsel und tatsächlicher sichtbarer Rahmenzeichnung; Live-Abnahme.
+- [x] Grüner Referenzrahmen dauerhaft sichtbar, blaue Rahmen für alle weiteren ausgewählten Karten.
+- [x] Abwahl und erneute Auswahl beliebig wiederholbar; keine veralteten Rahmen.
+- [x] Referenz bei Abwahl automatisch neu zuweisen; keine Referenz bei leerer Auswahl. Die am längsten ausgewählte Karte ist die Referenz. „Alle auswählen“ ergänzt fehlende Karten in Raumreihenfolge.
+- [x] Rahmen bei Verschieben, Skalieren und Gruppenbewegung erhalten und synchronisieren.
+- [x] Chromium-Regression mit wiederholter Mehrfachauswahl, Referenzwechsel und tatsächlicher sichtbarer Rahmenzeichnung.
+- [ ] Live-Abnahme in Home Assistant.
 
 #### AP05 – Automatische Anordnung und Verteilung (Priorität 3)
 - [ ] Horizontale und vertikale Anordnung sowie horizontale und vertikale Verteilung kollisionsfrei.

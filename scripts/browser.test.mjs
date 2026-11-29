@@ -3,12 +3,12 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const base='custom_components/rotapfel_dashboard_manager/frontend/';
-const server=createServer(async(req,res)=>{try{if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<html><body></body></html>');return;}const file=req.url.slice(1);if(!/^[a-z0-9-]+[.]js$/.test(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type','text/javascript');res.end(await readFile(base+file));}catch{res.writeHead(404).end();}});
+const server=createServer(async(req,res)=>{try{if(req.url==='/favicon.ico'){res.writeHead(204).end();return;}if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<html><body></body></html>');return;}const file=req.url.slice(1);if(!/^[a-z0-9-]+[.]js$/.test(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type','text/javascript');res.end(await readFile(base+file));}catch{res.writeHead(404).end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
- browser=await chromium.launch({headless:true});
- const page=await browser.newPage();
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});
  page.on('console',m=>console.log('Browser console:',m.text()));
  page.on('pageerror',e=>console.error('Page error:',e));
  page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url());});
@@ -41,7 +41,7 @@ try{
   m.deviceProfiles={desktop:{width:800,height:600,fixed:true}};
   const cards=[{id:'a',type:'placeholder',title:'Light',position:{x:20,y:30,w:300,h:120}},{id:'b',type:'placeholder',title:'Second',position:{x:350,y:30,w:250,h:110}}];
   const tab={id:'tab',name:'Test',rooms:[{id:'room',name:'Room',cards}]};
-  m.layout=[tab];m.theme={};
+  m.layout=[tab];m.tabId=tab.id;m.items=[{id:m.editing,name:'Test'}];m.theme='light';
   Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:'none',kiosk:true})});
   document.body.append(m);
   m.openPositionEditor(tab);
@@ -49,15 +49,65 @@ try{
   window.testCards=cards;
  });
  page.on('dialog',d=>d.accept());
- const tile=id=>page.locator('rotapfel-dashboard-manager .position-tile[data-id="'+id+'"]');
- await tile('b').click({modifiers:['Control']});
- assert.equal(await page.locator('rotapfel-dashboard-manager .position-tile.selected, rotapfel-dashboard-manager .position-tile.multi-selected').count(),2);
- console.log('Browser: immediate multi-selection');
- const selectionPaint=await page.evaluate(()=>{const root=window.testManager.shadowRoot;return [...root.querySelectorAll('.position-tile.selected,.position-tile.multi-selected')].map(el=>({reference:el.classList.contains('reference-card'),paint:getComputedStyle(el,'::before').boxShadow,color:el.style.getPropertyValue('--rotapfel-selection-color')}));});
- assert.equal(selectionPaint.filter(x=>x.reference).length,1);
- for(const mark of selectionPaint){assert.notEqual(mark.paint,'none');assert.equal(mark.color,mark.reference?'#27ae60':'#009ac4');}
- console.log('Browser: reference and secondary selection paint verified');
- await page.locator('rotapfel-dashboard-manager #selected').selectOption('a');
+ const editor=page.locator('rotapfel-dashboard-manager .rotapfel-position-overlay');
+ const tile=id=>editor.locator('.position-tile[data-id="'+id+'"]');
+ const green=[39,174,96],blue=[0,154,196];
+ const checkFrames=async(expected)=>{
+   const marks=editor.locator('.position-selection-frame');
+   assert.equal(await marks.count(),Object.keys(expected).length);
+   const points=await Promise.all(['a','b'].map(async id=>{
+     const box=await tile(id).boundingBox();
+     return [Math.floor(box.x+box.width/2),Math.floor(box.y+1)];
+   }));
+   const png=(await page.screenshot({animations:'disabled'})).toString('base64');
+   const colors=await page.evaluate(async({png,points})=>{
+     const image=new Image();
+     image.src='data:image/png;base64,'+png;
+     await image.decode();
+     const canvas=document.createElement('canvas');
+     canvas.width=image.width;canvas.height=image.height;
+     const ctx=canvas.getContext('2d',{willReadFrequently:true});
+     ctx.drawImage(image,0,0);
+     return points.map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3));
+   },{png,points});
+   for(const [index,id] of ['a','b'].entries()){
+     if(expected[id])assert.deepEqual(colors[index],expected[id],id+' painted frame');
+     else{
+       assert.notDeepEqual(colors[index],green,id+' has no reference pixels');
+       assert.notDeepEqual(colors[index],blue,id+' has no selection pixels');
+     }
+   }
+ };
+ const geometry=async()=>({
+   stored:await page.evaluate(()=>window.testCards.map(card=>card.position)),
+   boxes:await Promise.all(['a','b'].map(id=>tile(id).boundingBox())),
+   measured:await editor.locator('.position-tile[data-id]').evaluateAll(tiles=>tiles.map(tile=>[tile.clientWidth,tile.clientHeight]))
+ });
+ const initialGeometry=await geometry();
+ for(let i=0;i<3;i++){
+   await checkFrames({a:green});
+   await tile('b').click({modifiers:['Control']});
+   await checkFrames({a:green,b:blue});
+   await tile('a').click({modifiers:['Control']});
+   await checkFrames({b:green});
+   await tile('b').click({modifiers:['Control']});
+   await checkFrames({});
+   assert.equal(await editor.locator('#selected').inputValue(),'');
+   await tile('a').click();
+ }
+ await editor.locator('#select-all-cards').evaluate(button=>button.click());
+ await checkFrames({a:green,b:blue});
+ assert.deepEqual(await geometry(),initialGeometry,'Selecting must preserve saved and measured geometry and spacing');
+ await page.evaluate(()=>window.testManager.render());
+ await checkFrames({a:green,b:blue});
+ await tile('a').evaluate(tile=>{
+   const lateContent=document.createElement('div');
+   Object.assign(lateContent.style,{position:'absolute',inset:'0',zIndex:'99999',pointerEvents:'none'});
+   lateContent.attachShadow({mode:'open'}).innerHTML='<div style="position:absolute;inset:0;background:white"></div>';
+   tile.append(lateContent);
+ });
+ await checkFrames({a:green,b:blue});
+ console.log('Browser: screenshot pixels confirm repeated selection, reference reassignment and late-content paint');
  await page.locator('rotapfel-dashboard-manager #snap').evaluate(e=>e.checked=false);
  await page.locator('rotapfel-dashboard-manager #magnet').evaluate(e=>e.checked=false);
  const grip=tile('a').locator('[data-resize-axis="xy"]');
@@ -66,25 +116,96 @@ try{
  const rect=await grip.boundingBox();
  const hit=await grip.evaluate(el=>{const r=el.getBoundingClientRect();return el.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;});
  assert.ok(hit,'Resize handle must receive pointer events');
- await page.evaluate(()=>{const root=window.testManager.shadowRoot;for(const type of ['pointerdown','pointermove','pointerup','lostpointercapture'])root.addEventListener(type,e=>{if(type!=='pointermove'||e.buttons)console.log('Pointer',type,e.target.className,e.buttons,e.clientX,e.clientY);},true);});
  await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x-35,rect.y-15,{steps:5});await page.mouse.up();
- await page.waitForTimeout(1000);
  assert.ok(await tile('a').locator('.card-preview').isVisible());
- const resized=await page.evaluate(()=>{const root=window.testManager.shadowRoot;return {...window.testCards[0].position,tile:root.querySelector('[data-id="a"]').style.cssText,nav:root.querySelector('.rotapfel-navigation-layout').innerHTML.slice(0,500)};});console.log('Resize geometry:',JSON.stringify(resized));
- assert.ok(resized.w<300,'Light card width must decrease');
- console.log('Browser: light resize remains visible');
+ const resized=(await geometry()).stored[0];
+ assert.ok(resized.w<300&&resized.h<120,'Diagonal resize must change both axes');
+ await checkFrames({a:green,b:blue});
+ for(const axis of ['x','y']){
+   const before=(await geometry()).stored[0];
+   const edge=tile('a').locator('[data-resize-axis="'+axis+'"]');
+   const box=await edge.boundingBox();
+   const x=box.x+box.width/2,y=box.y+box.height/2;
+   await page.mouse.move(x,y);await page.mouse.down();
+   await page.mouse.move(x+(axis==='x'?20:0),y+(axis==='y'?15:0),{steps:5});
+   await page.mouse.up();
+   const after=(await geometry()).stored[0];
+   assert.ok(after[axis==='x'?'w':'h']>before[axis==='x'?'w':'h']);
+   await checkFrames({a:green,b:blue});
+ }
+ const beforeDrag=(await geometry()).stored;
+ const cardBox=await tile('a').boundingBox();
+ const x=cardBox.x+cardBox.width/2,y=cardBox.y+cardBox.height/2;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+25,y+35,{steps:5});await page.mouse.up();
+ const afterDrag=(await geometry()).stored;
+ assert.ok(afterDrag[0].x>beforeDrag[0].x&&afterDrag[0].y>beforeDrag[0].y);
+ assert.equal(afterDrag[0].x-beforeDrag[0].x,afterDrag[1].x-beforeDrag[1].x);
+ assert.equal(afterDrag[0].y-beforeDrag[0].y,afterDrag[1].y-beforeDrag[1].y);
+ await checkFrames({a:green,b:blue});
+ await page.evaluate(()=>window.testManager.render());
+ await checkFrames({a:green,b:blue});
+ await editor.locator('#fit-selected-frames').evaluate(button=>button.click());
+ await checkFrames({a:green,b:blue});
+ await page.evaluate(()=>window.testManager.switchDeviceLayoutProfile('fire_hd'));
+ await checkFrames({a:green,b:blue});
+ await editor.locator('#close').evaluate(button=>button.click());
+ assert.equal(await editor.count(),0);
+ await page.evaluate(()=>{
+   const manager=window.testManager;
+   manager.openPositionEditor(manager.layout[0]);
+   manager.openPositionEditor(manager.layout[0]);
+ });
+ assert.equal(await editor.count(),1);
+ await checkFrames({a:green,b:blue});
+ console.log('Browser: frames follow all resize axes, group movement, frame fitting, redraw and profile changes');
  await page.locator('rotapfel-dashboard-manager #selected').selectOption('a');
  await page.locator('rotapfel-dashboard-manager #ideal-size-selected').evaluate(b=>b.click());
  await page.waitForTimeout(500);
  const ideal=await page.evaluate(()=>window.testManager.idealCardDimensions(window.testCards[0],800,null));
  assert.equal(await page.evaluate(()=>window.testCards[0].position.w),ideal.w);
  assert.equal(await page.evaluate(()=>window.testCards[1].position.w),250);
- console.log('Browser: ideal size targets selected light only');
+ await checkFrames({a:green});
+ const singleBefore=(await geometry()).stored;
+ const singleBox=await tile('a').boundingBox();
+ const singleX=singleBox.x+singleBox.width/2,singleY=singleBox.y+singleBox.height/2;
+ await page.mouse.move(singleX,singleY);await page.mouse.down();
+ await page.mouse.move(singleX,singleY+20,{steps:5});await page.mouse.up();
+ const singleAfter=(await geometry()).stored;
+ assert.ok(singleAfter[0].y>singleBefore[0].y);
+ assert.deepEqual(singleAfter[1],singleBefore[1]);
+ await checkFrames({a:green});
+ console.log('Browser: ideal sizing and individual movement preserve the reference');
  await page.evaluate(()=>{const m=window.testManager;const b=window.testCards[1];b.position.x=window.testCards[0].position.x;b.position.y=window.testCards[0].position.y; m.shadowRoot.querySelector('#selected').value='b';m.shadowRoot.querySelector('#selected').dispatchEvent(new Event('change'));for(const axis of ['x','y']){const f=m.shadowRoot.querySelector('#pos-'+axis);f.value=b.position[axis];f.dispatchEvent(new Event('change'));}});
  await page.locator('rotapfel-dashboard-manager #auto-layout-tab').evaluate(b=>b.click());
  await page.waitForTimeout(500);
  assert.ok(await page.evaluate(()=>{const [a,b]=window.testCards.map(c=>c.position);return a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y;}));
  console.log('Browser: automatic layout without overlap');
+
+ await page.evaluate(()=>{
+   const manager=window.testManager;
+   const tab=manager.layout[0];
+   tab.rooms.push({id:'other',name:'Other',cards:[{id:'c',type:'placeholder',title:'Other card'}]});
+   manager.layout.push({id:'empty',name:'Empty tab',rooms:[]});
+   manager.render();
+ });
+ await editor.locator('#position-room').selectOption('other');
+ assert.deepEqual(await editor.locator('[data-reference]').evaluateAll(frames=>frames.map(frame=>frame.dataset.cardId)),['c']);
+ await editor.locator('#position-room').selectOption('room');
+ await checkFrames({a:green});
+ await editor.locator('#select-all-cards').evaluate(button=>button.click());
+ await page.evaluate(()=>{
+   window.testCards.shift();
+   window.testManager.render();
+ });
+ assert.deepEqual(await editor.locator('[data-reference]').evaluateAll(frames=>frames.map(frame=>frame.dataset.cardId)),['b']);
+ assert.equal(await editor.locator('.position-selection-frame').count(),1);
+ await page.evaluate(()=>{
+   window.testManager.tabId='empty';
+   window.testManager.render();
+ });
+ assert.equal(await editor.locator('.position-selection-frame').count(),0);
+ assert.equal(await editor.locator('#selected').inputValue(),'');
+ console.log('Browser: room and tab switches and removal leave no stale frames');
 
  const thermostat=await page.evaluate(()=>{
    const m=window.testManager;

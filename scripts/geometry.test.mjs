@@ -365,7 +365,7 @@ test('position update moves legacy protected card and removes obsolete flags',()
   const end=source.indexOf('// Apply a batch resize',start);
   const card={id:'a',position:{x:0,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}]]);
-  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,tileFor:()=>null,refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
+  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,tileFor:()=>null,updateSelectionFrame(){},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
   for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},true);
   assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80});
   for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])assert.equal(key in card.position,false);
@@ -449,7 +449,17 @@ test('selection toggles individual cards and never retains a deselected active c
   const selectedIds=new Set(),select={value:''},positions=new Map(cards.map(({c})=>[c.id,{x:0,y:0,w:100,h:80}]));
   const fields=new Map();
   const overlay={querySelector:k=>{if(!fields.has(k))fields.set(k,{});return fields.get(k);}};
-  const api=vm.runInNewContext('(function(){let active,selectionAnchor=null,selectionOrder=[],mobileMultiSelect=false;'+source.slice(start,end)+'return {selectCard,active:()=>active?.id};})()',{cards,selectedIds,select,positions,overlay,syncSelection(){}});
+  const api=vm.runInNewContext('(function(){let active,mobileMultiSelect=false;'+source.slice(start,end)+'return {selectCard,active:()=>active?.id};})()',{cards,cardsById:new Map(cards.map(({c})=>[c.id,c])),selection:{},selectedIds,select,positions,overlay,syncSelection(){}});
+  for(let i=0;i<10;i++){
+    api.selectCard('a');
+    api.selectCard('b',{metaKey:true});
+    api.selectCard('a',{ctrlKey:true});
+    assert.deepEqual([...selectedIds],['b']);
+    api.selectCard('b',{ctrlKey:true});
+    assert.equal(api.active(),undefined);
+    assert.equal(select.value,'');
+    assert.equal(selectedIds.size,0);
+  }
   api.selectCard('a');api.selectCard('b',{metaKey:true});assert.deepEqual([...selectedIds],['a','b']);
   api.selectCard('b',{metaKey:true});assert.equal(api.active(),'a');assert.equal(select.value,'a');
   api.selectCard('a',{ctrlKey:true});assert.equal(selectedIds.size,0);assert.equal(api.active(),undefined);
@@ -517,7 +527,7 @@ test('automatic arrangement rejects overlap before changing any card',()=>{
 test('iPhone supports explicit multi-selection and deselection',()=>{
  const start=source.indexOf('const selectCard=(id,ev)=>'),end=source.indexOf('const choose=id=>',start);
  const cards=['a','b'].map(id=>({c:{id}})),selectedIds=new Set();
- const run=vm.runInNewContext('(function(){let selectionOrder=[],selectionAnchor=null,mobileMultiSelect=true;'+source.slice(start,end)+'return selectCard;}).call(manager)',{manager:{_deviceLayoutProfile:'iphone'},cards,selectedIds,choose(){}});
+ const run=vm.runInNewContext('(function(){let mobileMultiSelect=true;'+source.slice(start,end)+'return selectCard;}).call(manager)',{manager:{_deviceLayoutProfile:'iphone'},cards,cardsById:new Map(cards.map(({c})=>[c.id,c])),selection:{},selectedIds,choose(){}});
  run('a');run('b',{ctrlKey:true});assert.deepEqual([...selectedIds],['a','b']);run('a',{ctrlKey:true});assert.deepEqual([...selectedIds],['b']);run('a');assert.deepEqual([...selectedIds],['a']);
 });
 
@@ -543,3 +553,28 @@ test('manual resize pushes neighboring card without resizing it',()=>{
  const count=ctx.autoFitExternalFrames({rooms:[{cards:[card]}]},{querySelectorAll:()=>[tile]},positions,(c,q)=>positions.set(c.id,q));
  assert.equal(count,1);assert.deepEqual(rect(positions.get('a')),{x:0,y:0,w:204,h:154});assert.deepEqual(rect(positions.get('b')),{x:350,y:0,w:100,h:100});
  });
+
+test('position selection survives reopening, prunes removed IDs and never leaks rooms',()=>{
+  const start=source.indexOf('  positionSelectionFor(');
+  const end=source.indexOf('  openPositionEditor(',start);
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
+  const manager=new Manager();
+  const tab={id:'tab'},room={cards:[{id:'a'},{id:'b'},{id:'c'}]};
+  const selection=manager.positionSelectionFor(tab,room);
+  assert.deepEqual([...selection.ids],['a']);
+  selection.ids.add('c');
+  selection.ids.add('b');
+  selection.activeId='a';
+  assert.equal(manager.positionSelectionFor(tab,room),selection);
+  room.cards.shift();
+  manager.positionSelectionFor(tab,room);
+  assert.deepEqual([...selection.ids],['c','b']);
+  assert.equal(selection.activeId,'b');
+  assert.equal(selection.anchor,'b');
+  room.cards.length=0;
+  manager.positionSelectionFor(tab,room);
+  assert.deepEqual([...selection.ids],[]);
+  assert.equal(selection.activeId,undefined);
+  assert.equal(selection.anchor,undefined);
+  assert.deepEqual([...manager.positionSelectionFor(tab,{cards:[{id:'other'}]}).ids],['other']);
+});
