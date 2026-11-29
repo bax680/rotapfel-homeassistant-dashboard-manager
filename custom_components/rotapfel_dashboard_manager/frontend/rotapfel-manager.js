@@ -1,7 +1,7 @@
 import {normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13981';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.81';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13982';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.82';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
