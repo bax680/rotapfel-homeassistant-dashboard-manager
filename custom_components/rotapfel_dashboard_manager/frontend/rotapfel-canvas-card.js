@@ -103,7 +103,7 @@ export const rotapfelNavigationCss=`
       .rotapfel-tabs[data-mode="bar"] :is(a,span)[aria-current]{border-bottom:3px solid var(--primary-color)}
       .rotapfel-tabs[data-mode="buttons"] :is(a,span){border:1px solid var(--divider-color);border-radius:14px;background:var(--card-background-color)}
       .rotapfel-tabs :is(a,span)[aria-current]{font-weight:bold;color:var(--primary-color)}
-      .rotapfel-room-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0;margin:0 0 12px}
+      .rotapfel-navigation-layout>.rotapfel-room-tabs{position:absolute;z-index:10002;right:0;top:0;width:max-content;max-width:100%;margin:0;background:var(--card-background-color,#fff);border-radius:8px}.rotapfel-navigation-layout:has(>.rotapfel-tabs[data-position="right"])>.rotapfel-room-tabs{right:auto;left:0}.rotapfel-room-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0;margin:0 0 12px}
       .rotapfel-room-tabs .rotapfel-tab-item{display:inline-block;box-sizing:border-box;font:inherit;cursor:pointer;
         text-align:center;padding:9px 14px;border:1px solid var(--divider-color,#bbb);border-radius:8px;
         background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)}
@@ -361,7 +361,7 @@ class RotapfelCanvasCard extends HTMLElement {
         this._render();
       }
     });
-    if(roomTabs)root.append(roomTabs);
+    
     const controls=document.createElement('div');controls.style.cssText='display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 8px;font:12px var(--primary-font-family,Arial,sans-serif)';
     const profileLabel=document.createElement('span');profileLabel.textContent='Layout:';
     const profileSelect=document.createElement('select');profileSelect.setAttribute('aria-label',german?'Geräteprofil':'Device profile');profileSelect.style.cssText='max-width:180px;padding:5px;border-radius:6px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border:1px solid var(--divider-color,#bbb)';
@@ -376,6 +376,7 @@ class RotapfelCanvasCard extends HTMLElement {
     const surface=document.createElement('div');
     surface.className='rotapfel-navigation-surface';
     if(navigation)navigationLayout.append(navigation);
+    if(roomTabs)navigationLayout.append(roomTabs);
     navigationLayout.append(surface);
     const background=this._config.presentation?.background;
     this._backgroundLayer=null;
@@ -401,8 +402,8 @@ class RotapfelCanvasCard extends HTMLElement {
         const item=tile._rotapfelItem;if(!item)continue;
         const p=item.device_layouts?.[profile]||item.device_layouts?.fire_hd||item;
         const x=rotapfelNumber(p.x,0,10000,0),y=rotapfelNumber(p.y,0,100000,0);
-        const w=rotapfelNumber(p.w,0,10000,0),h=rotapfelNumber(p.h,0,100000,0);
-        for(const [key,value] of Object.entries({left:x,top:y,width:w,height:h}))tile.style[key]=value+'px';
+        const w=Math.min(width,rotapfelNumber(p.w,0,10000,0)),h=rotapfelNumber(p.h,0,100000,0);
+        for(const [key,value] of Object.entries({left:Math.min(x,Math.max(0,width-w)),top:y,width:w,height:h}))tile.style[key]=value+'px';
         tile.style.zIndex=String(rotapfelNumber(p.z,0,9999,0));
         maxBottom=Math.max(maxBottom,y+h);
       }
@@ -410,7 +411,7 @@ class RotapfelCanvasCard extends HTMLElement {
       const sideNavigation=['left','right'].includes(navigation?.dataset.position);
       const scale=Math.min(1,(surface.clientWidth||width)/width);
       canvas.style.transform=`scale(${scale})`;
-      const navigationHeight=roomTabs?roomTabs.offsetHeight+12:0;
+      const navigationHeight=0;
       const usableHeight=Math.max(1,height-Math.ceil(navigationHeight/scale));
       const expandable=profiles[profile]?.fixed===false||profile==='iphone';
       const effectiveHeight=expandable||navigationHeight
