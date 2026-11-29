@@ -1972,7 +1972,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return !card.groupId&&(interactive||this.canArrangePosition(card));
   }
   canArrangePosition(card,ignore=false){
-    return ignore||(!card.position?.editorLocked&&!card.position?.manualPosition);
+    return true;
   }
   canAutomaticallyMoveForInsertion(card){
     return this.canAutomaticallyMoveBlocker(card)&&!Object.keys(card.deviceLayouts||{}).length;
@@ -2515,7 +2515,7 @@ class RotapfelDashboardManager extends HTMLElement {
           // update() fits once before the lock is stored; fit again using it.
           this.fitCanvasCards(overlay);
         }
-        if(includeProtected&&card.position?.manualSize===true)card.position.manualSize=true;
+        
         if(positions.get(card.id)!==old)count++;
       }
     }
@@ -3146,7 +3146,7 @@ class RotapfelDashboardManager extends HTMLElement {
     let applyingLayoutBatch=false;
     const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=dynamicHeight?h:Math.min(h,height);
-      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
+      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v};delete c.position.editorLocked;delete c.position.manualSize;delete c.position.manualPosition;if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
@@ -3533,7 +3533,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           cards.forEach(({c})=>{
             const old=snapshot.get(c.id);if(!old)return;
             const wasLocked=isEditorLocked(c);
-            if(wasLocked)c.position={...c.position,editorLocked:false};
+            
             update(c,old.q,false);
             if(old.position===null)delete c.position;else c.position={...old.position};
           });
@@ -3596,9 +3596,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         const w=Math.min(width,this.minimumFrameWidth(Math.round(standard.w)));
         const h=Math.min(height,this.minimumFrameHeight(Math.round(standard.h)));
         rememberChange();
-        card.position={...(card.position||{}),manualSize:true};
+        card.position={...(card.position||{})};
         update(card,{x:before.x,y:before.y,w,h},false);
-        card.position={...card.position,manualSize:true};
+        card.position={...card.position};
         choose(card.id);
       }finally{button.disabled=false;}
     };
@@ -3758,7 +3758,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       overlay.querySelector('#close').click();
       this.openPositionEditor(tab);
     };
-    overlay.querySelector('#close').onclick=()=>{for(const {c} of cards){c.position={...c.position,...positions.get(c.id),manualPosition:true,manualSize:true,editorLocked:false};}this.dirty=true;this._positionDrawerAbort?.abort();this._positionDrawerAbort=null;document.removeEventListener('keydown',onPositionHistoryKey,true);positionObserver.disconnect();canvasResizeObserver.disconnect();overlay.remove();this.render();};choose(active?.id);
+    overlay.querySelector('#close').onclick=()=>{for(const {c} of cards){c.position={...c.position,...positions.get(c.id)};}this.dirty=true;this._positionDrawerAbort?.abort();this._positionDrawerAbort=null;document.removeEventListener('keydown',onPositionHistoryKey,true);positionObserver.disconnect();canvasResizeObserver.disconnect();overlay.remove();this.render();};choose(active?.id);
   }
   // Alpha 13.7.105: Kopien erhalten unabhängige IDs, Konfiguration und Profil-Layouts bleiben erhalten.
   cloneRoomForLayout(room){
@@ -4044,7 +4044,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       const plan=this.planCardPlacement(targetRoom,sourceCard,original,original,targetTab)||this.planCardPlacement(targetRoom,sourceCard,original,null,targetTab);
       if(!plan||plan.moves.length){dialog.querySelector('#transfer-error').textContent=this.t("Kein freier Platz im Ziel.","No free space at destination.");return;}
       const card=this.transferCard(sourceRoom,targetRoom,sourceCard,mode.value);
-      if(card)card.position={...card.position,...plan.position,manualPosition:true,manualSize:true};
+      if(card)card.position={...card.position,...plan.position};
       if(!card){dialog.querySelector('#transfer-error').textContent=this.t("Karte konnte nicht übertragen werden.","Card could not be transferred.");return;}
       if(!existingRoom)(targetTab.rooms||=[]).unshift(targetRoom);
       this._selectedCards={...(this._selectedCards||{}),[sourceRoom.id]:mode.value==='move'?sourceRoom.cards[0]?.id:this._selectedCards?.[sourceRoom.id],[targetRoom.id]:card.id};
