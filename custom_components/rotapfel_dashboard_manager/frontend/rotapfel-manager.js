@@ -2932,7 +2932,31 @@ class RotapfelDashboardManager extends HTMLElement {
     const scheduleFit=()=>{if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;if(overlay.isConnected)fitPositionCards();});};
     scheduleFit();
     requestAnimationFrame(()=>requestAnimationFrame(scheduleFit));
-    const positionObserver=new ResizeObserver(scheduleFit);
+    const pendingFrameFits=new Map();
+    let frameFitQueued=false;
+    const flushFrameFits=()=>{
+      frameFitQueued=false;
+      if(!overlay.isConnected){pendingFrameFits.clear();return;}
+      fitPositionCards();
+      for(const [id,request] of pendingFrameFits){
+        if(positions.get(id)!==request.position){pendingFrameFits.delete(id);continue;}
+        const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===id);
+        const slot=tile?.querySelector('.external-card-slot');
+        const signature=[slot?.dataset.fitWidth,slot?.dataset.fitHeight,slot?.dataset.fitScale].join(':');
+        if(!slot?.dataset.fitScale||signature===request.signature)continue;
+        request.signature=signature;
+        this.autoFitExternalFrames(tab,overlay,positions,update,id);
+        request.position=positions.get(id);
+      }
+    };
+    const queueFrameFits=()=>{if(!frameFitQueued){frameFitQueued=true;requestAnimationFrame(flushFrameFits);}};
+    const requestFrameFit=id=>{
+      const request={position:positions.get(id),signature:null};
+      pendingFrameFits.set(id,request);
+      queueFrameFits();
+      setTimeout(()=>{if(pendingFrameFits.get(id)===request)pendingFrameFits.delete(id);},5000);
+    };
+    const positionObserver=new ResizeObserver(()=>{scheduleFit();if(pendingFrameFits.size)queueFrameFits();});
     // Watch the frames as well as the cards: mouse resizing, numeric inputs,
     // initial layout and asynchronous card rendering all use one fit path.
     overlay.querySelectorAll('.position-tile').forEach(tile=>positionObserver.observe(tile));
@@ -3526,7 +3550,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     overlay.querySelector('#apply-pos').onclick=()=>{if(!active)return;const q={};for(const k of ['x','y','w','h'])q[k]=Number(overlay.querySelector('#pos-'+k).value);if(Object.values(q).some(v=>!Number.isFinite(v)))return;const old=positions.get(active.id);if(old&&q.w!==old.w&&q.h===old.h){const h=heightForWidth(active,old,q.w);if(h!==null)q.h=h;}rememberChange();update(active,q);};
     canvasWorkspace.addEventListener('click',ev=>{if(!positionTestActive&&!ev.target.closest('.position-tile'))overlay.querySelector('#clear-multi').click();});
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;if(start.resizeAxis==='x'){const h=heightForWidth(start.c,start.q,q.w);if(h!==null)q.h=h;}}else{q.x+=dx;q.y+=dy;}const gridActive=overlay.querySelector('#snap').checked&&!ev.altKey;
         const magnetActive=overlay.querySelector('#magnet').checked&&!ev.altKey;
@@ -3648,12 +3672,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(!finished.historyCaptured&&!finished.resizeAxis){if(!selectedIds.has(finished.c.id))selectCard(finished.c.id);return;}
           if(!finished.historyCaptured)return;
           scheduleFit();if(!finished.resizeAxis)return;
-          if(!this.externalVariant(finished.c)&&finished.c.type!=='custom'){this.fitCanvasCards(overlay);return;}
-          // Native cards also fit after vertical and diagonal resize.
-          let applied=positions.get(finished.c.id);
-          const refit=()=>{if(!overlay.isConnected||positions.get(finished.c.id)!==applied)return;fitPositionCards();this.autoFitExternalFrames(tab,overlay,positions,update,finished.c.id);applied=positions.get(finished.c.id);scheduleFit();};
-          requestAnimationFrame(()=>requestAnimationFrame(refit));
-          for(const delay of [150,450,900])setTimeout(refit,delay);
+          requestFrameFit(finished.c.id);
         };
         el.addEventListener('pointerup',finishResize);
         el.addEventListener('pointercancel',finishResize);
@@ -3679,7 +3698,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       overlay.querySelector('#close').click();
       this.openPositionEditor(tab);
     };
-    overlay.querySelector('#close').onclick=()=>{for(const {c} of cards){c.position={...c.position,...positions.get(c.id)};}this.dirty=true;this._positionDrawerAbort?.abort();this._positionDrawerAbort=null;document.removeEventListener('keydown',onPositionHistoryKey,true);positionObserver.disconnect();canvasResizeObserver.disconnect();overlay.remove();this.render();};choose(active?.id);
+    overlay.querySelector('#close').onclick=()=>{for(const {c} of cards){c.position={...c.position,...positions.get(c.id)};}this.dirty=true;this._positionDrawerAbort?.abort();this._positionDrawerAbort=null;document.removeEventListener('keydown',onPositionHistoryKey,true);pendingFrameFits.clear();positionObserver.disconnect();canvasResizeObserver.disconnect();overlay.remove();this.render();};choose(active?.id);
   }
   // Alpha 13.7.105: Kopien erhalten unabhängige IDs, Konfiguration und Profil-Layouts bleiben erhalten.
   cloneRoomForLayout(room){
