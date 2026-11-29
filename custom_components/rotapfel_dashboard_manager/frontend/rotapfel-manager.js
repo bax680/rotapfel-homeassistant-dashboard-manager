@@ -3638,8 +3638,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         showMagnetFeedback(raw,aligned,q,magnetActive);
         // Optional push chain, calculated atomically. A locked card or canvas
         // boundary aborts the push, leaving the collision warning in place.
-        if(!start.resizeAxis){
-          const movingIds=new Set(start.groupStart.keys());
+        {
+          const resizing=!!start.resizeAxis;
+          const movingIds=new Set(resizing?[start.c.id]:start.groupStart.keys());
           const push=overlay.querySelector('#auto-push-cards').checked;
           const intended={...q,w:start.q.w,h:start.q.h};
           intended.x=clamp(Math.round(intended.x),0,width-intended.w);
@@ -3655,9 +3656,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           let minDx=-Infinity,maxDx=Infinity,minDy=-Infinity,maxDy=Infinity;
           for(const original of start.groupStart.values()){minDx=Math.max(minDx,-original.x);maxDx=Math.min(maxDx,width-original.w-original.x);minDy=Math.max(minDy,-original.y);if(fixed)maxDy=Math.min(maxDy,height-original.h-original.y);}
           const dx=clamp(intended.x-start.q.x,minDx,maxDx),dy=clamp(intended.y-start.q.y,minDy,maxDy);
-          for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
+          if(resizing){next.set(start.c.id,{...start.q,w:Math.max(76,Math.min(width-start.q.x,Math.round(q.w))),h:Math.max(60,Math.min(fixed?height-start.q.y:Infinity,Math.round(q.h)))});}else for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
           if([...movingIds].some(id=>!inside(next.get(id))))return;
-          if(!push&&movingIds.size===1){update(start.c,next.get(start.c.id),true,true);return;}
+          if(!push&&!resizing&&movingIds.size===1){update(start.c,next.get(start.c.id),true,true);return;}
           const preferred=Math.abs(dx)>=Math.abs(dy)?
             (dx<0?['left','right','down','up']:['right','left','down','up']):
             (dy<0?['up','down','right','left']:['down','up','right','left']);
@@ -3717,12 +3718,11 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(solved){
             for(const {c:peer} of cards){
               const before=positions.get(peer.id),after=solved.get(peer.id);
-              if(before.x!==after.x||before.y!==after.y)update(peer,after,movingIds.has(peer.id),true);
+              if(before.x!==after.x||before.y!==after.y||before.w!==after.w||before.h!==after.h)update(peer,after,movingIds.has(peer.id),!(resizing&&peer.id===start.c.id));
             }
           }
           return;
         }
-        update(start.c,q,true,false);
         });const finishResize=ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           const finished=start;
