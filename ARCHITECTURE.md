@@ -13,7 +13,7 @@ Rotapfel owns placement, sizing, spacing, device layouts, navigation and publica
 - frontend/rotapfel-manager.js: 4,828 lines; manager UI, card configuration, resource discovery, placement, preview and publication.
 - frontend/rotapfel-canvas-card.js: 545 lines; published canvas and navigation rendering.
 - __init__.py: 641 lines; integration lifecycle, HTTP API, persistence and shared publication.
-- Existing resource paths: discoverResources/readResources and discoverCustomCardTypes/ensureGenericCustomResource.
+- Existing resource paths: discoverCustomCardTypes/ensureGenericCustomResource.
 - Existing configuration paths: configureNativeCard, configureCustomCard (canonical custom_config).
 - Existing geometry paths: cardPositions, planCardPlacement, planBatchInsertion, idealCardDimensions, idealCustomCardWidth, nativeFrameHeight, fittedFrameHeight, autoFitExternalFrames.
 - This is a structural inventory, not an exhaustive call graph or verified runtime audit.
