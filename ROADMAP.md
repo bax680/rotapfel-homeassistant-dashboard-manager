@@ -152,3 +152,6 @@ AP12 hat Priorität 1 und integriert AP01, AP02 und AP10. Die folgenden eigenst�
 - Bestehende Sonderpfade gezielt entfernen oder durch generische Mechanismen ersetzen. Kartenregistrierung und originale Konfigurationseditoren sind davon nicht betroffen.
 - Neue kompatible Custom Cards müssen ohne Änderung der Manager-Implementierung vermessen, skaliert und dargestellt werden können. Bei nicht messbaren oder inkompatiblen Karten generische Fehlerbehandlung statt typbezogener Workarounds.
 - Zusätzliche Abnahme: unbekannte synthetische Custom Card mit verschachteltem Shadow DOM und dynamischer Höhe ohne Registrierung eines speziellen Fit-Pfades testen; anschließend reale neue Custom Card prüfen.
+
+### AP12 – Entfernung interner Karten (Nutzerentscheidung)
+- [ ] Die drei ursprünglich fest integrierten Kartenimplementierungen vollständig entfernen, einschließlich eigener Ressourcen, Registrierungen, verwaister Konfigurationszweige und Sonderlogiken. Bisherige Kompatibilitätsanforderung für diese internen Implementierungen entfällt. Installierte HA-Originalkarten bleiben unberührt; allgemeine Fehlerbehandlung für nicht verfügbare Karten. Vor Abschluss Referenzen und Tests bereinigen.
