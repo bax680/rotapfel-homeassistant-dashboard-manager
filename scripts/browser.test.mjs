@@ -9,6 +9,7 @@ let browser;
 try{
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage();
+ page.on('console',m=>console.log('Browser console:',m.text()));
  page.on('pageerror',e=>console.error('Page error:',e));
  page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url());});
  await page.goto('http://127.0.0.1:'+server.address().port);
@@ -41,7 +42,7 @@ try{
   const cards=[{id:'a',type:'entity',entity_id:'light.test',title:'Light',position:{x:20,y:30,w:300,h:120}},{id:'b',type:'entity',entity_id:'light.second',title:'Second',position:{x:350,y:30,w:250,h:110}}];
   const tab={id:'tab',name:'Test',rooms:[{id:'room',name:'Room',cards}]};
   m.layout=[tab];m.theme={};
-  Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:{enabled:false}})});
+  Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:{enabled:false},showNavigation:false})});
   document.body.append(m);
   m.openPositionEditor(tab);
   window.testManager=m;
@@ -61,10 +62,11 @@ try{
  const rect=await grip.boundingBox();
  const hit=await grip.evaluate(el=>{const r=el.getBoundingClientRect();return el.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;});
  assert.ok(hit,'Resize handle must receive pointer events');
+ await page.evaluate(()=>{const root=window.testManager.shadowRoot;for(const type of ['pointerdown','pointermove','pointerup','lostpointercapture'])root.addEventListener(type,e=>{if(type!=='pointermove'||e.buttons)console.log('Pointer',type,e.target.className,e.buttons,e.clientX,e.clientY);},true);});
  await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x-35,rect.y-15,{steps:5});await page.mouse.up();
  await page.waitForTimeout(1000);
  assert.ok(await tile('a').locator('.nexus-preview').isVisible());
- const resized=await page.evaluate(()=>window.testCards[0].position);console.log('Resize geometry:',JSON.stringify(resized));
+ const resized=await page.evaluate(()=>{const root=window.testManager.shadowRoot;return {...window.testCards[0].position,tile:root.querySelector('[data-id="a"]').style.cssText,nav:root.querySelector('.rotapfel-navigation-layout').innerHTML.slice(0,500)};});console.log('Resize geometry:',JSON.stringify(resized));
  assert.ok(resized.w<300,'Light card width must decrease');
  console.log('Browser: light resize remains visible');
  await page.locator('rotapfel-dashboard-manager #selected').selectOption('a');
