@@ -2249,7 +2249,9 @@ class RotapfelDashboardManager extends HTMLElement {
       const preview=tile.querySelector('.external-card-preview');
       if(preview){preview.style.setProperty('height','100%','important');preview.style.setProperty('min-height','0','important');preview.style.setProperty('overflow','hidden','important');preview.style.setProperty('padding','0','important');preview.style.position='relative';}
       const host=slot.firstElementChild;
-      if(card.variant==='ha-native'){
+      const nativeThermostat=card.variant==='ha-native'&&card.custom_config?.type==='thermostat';
+      if(card.variant==='ha-native'&&!nativeThermostat){
+        delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;
         // Native Lovelace cards reflow at the selected width. Keep their
         // natural height measurable even when the saved frame clips them.
         slot.style.cssText='position:absolute;inset:0 auto auto 0;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;transform:none';
@@ -2262,7 +2264,7 @@ class RotapfelDashboardManager extends HTMLElement {
       // The ThermCard must use the same unscaled staging width in both the
       // positioning editor and the room overview. Reading host.offsetWidth
       // here made the preview depend on the previous render / zoom.
-      const intrinsicWidth=kind==='climate_cluster'?850:kind==='equinox'?430:
+      const intrinsicWidth=nativeThermostat?400:kind==='climate_cluster'?850:equinox?430:
         kind==='rotapfel_simple_thermcard'?400:kind==='generic_custom'?Math.max(76,tile.clientWidth-2):Math.max(100,host?.offsetWidth||400);
       slot.style.position='absolute';slot.style.left='0';slot.style.top='0';
       slot.style.width=intrinsicWidth+'px';slot.style.minWidth=intrinsicWidth+'px';slot.style.maxWidth='none';
@@ -2283,6 +2285,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const width=Math.max(1,tile.clientWidth-2),height=Math.max(1,tile.clientHeight-2);
       // Preserve the card's aspect ratio. Independent X/Y scaling distorted
       // text, icons and gauges, especially in narrow phone layouts.
+      slot.dataset.fitWidth=String(intrinsicWidth);slot.dataset.fitHeight=String(naturalHeight);
       const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:Math.max(0.03,Math.min(equinox?1:Infinity,width/intrinsicWidth,height/Math.max(1,naturalHeight)));
       // Auto-fitting a ThermCard locks its visual scale independently of the
       // frame geometry. A manual resize clears this lock below.
@@ -2482,8 +2485,10 @@ class RotapfelDashboardManager extends HTMLElement {
         // can be stretched to the saved frame and must not be measured.
         genericHeight=Math.max(surface.offsetHeight||0,surface.scrollHeight||0,host.offsetHeight||0,host.scrollHeight||0);
       }
-      const nativeHeight=native?this.nativeFrameHeight(tile):null;
-      const size=generic?{nativeWidth:old.w,nativeHeight:nativeHeight??genericHeight}:this.externalCardSize(card,tile);
+      const measuredW=Number(slot?.dataset.fitWidth),measuredH=Number(slot?.dataset.fitHeight);
+      const measured=measuredW>0&&measuredH>=8;
+      const nativeHeight=native&&!measured?this.nativeFrameHeight(tile):null;
+      const size=generic?{nativeWidth:old.w,nativeHeight:measured?measuredH:(nativeHeight??genericHeight)}:this.externalCardSize(card,tile);
       if(!size||generic&&(!Number.isFinite(size.nativeHeight)||size.nativeHeight<8))continue;
       const therm=this.externalVariant(card)==='rotapfel_simple_thermcard';
       // ThermCard: the button fits both axes to the measured visible card.
@@ -2492,8 +2497,8 @@ class RotapfelDashboardManager extends HTMLElement {
       const scale=Number.isFinite(liveScale)&&liveScale>0?liveScale:1;
       // Fit the frame to the *current visible size*, never to unscaled native
       // dimensions. Keep the scale stable after the frame has been resized.
-      const desiredW=therm?Math.max(76,Math.min(width,Math.ceil(size.nativeWidth*scale)+8)):old.w;
-      const desiredH=native?nativeHeight:generic?this.minimumFrameHeight(Math.ceil(genericHeight*scale)+Math.max(0,tile.offsetHeight-tile.clientHeight)):therm?Math.max(60,Math.ceil(size.nativeHeight*scale)+12):this.fittedFrameHeight(card,tile,old.w);
+      const desiredW=measured&&!therm?Math.max(76,Math.min(width,Math.ceil(measuredW*scale)+2+Math.max(0,tile.offsetWidth-tile.clientWidth))):therm?Math.max(76,Math.min(width,Math.ceil(size.nativeWidth*scale)+8)):old.w;
+      const desiredH=measured&&!therm?this.minimumFrameHeight(Math.ceil(measuredH*scale)+2+Math.max(0,tile.offsetHeight-tile.clientHeight)):native?nativeHeight:generic?this.minimumFrameHeight(Math.ceil(genericHeight*scale)+Math.max(0,tile.offsetHeight-tile.clientHeight)):therm?Math.max(60,Math.ceil(size.nativeHeight*scale)+12):this.fittedFrameHeight(card,tile,old.w);
       const fittedH=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false?desiredH:Math.min(height,desiredH);
       if(!Number.isFinite(fittedH)||!Number.isFinite(desiredW))continue;
       if(Math.abs(desiredW-old.w)>2||Math.abs(fittedH-old.h)>2){
