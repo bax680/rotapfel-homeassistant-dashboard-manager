@@ -1,7 +1,7 @@
 import {normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13976';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.76';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13977';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.77';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -696,7 +696,9 @@ class RotapfelDashboardManager extends HTMLElement {
       for(const el of root.querySelectorAll('[data-preview]')){
         if(el.dataset.preview!==c.id||this.externalVariant(c)||c.type==='custom'||c.type==='label')continue;
         const next=document.createElement('template');next.innerHTML=this.renderPreview(c);
-        el.replaceWith(next.content.firstElementChild);
+        const replacement=next.content.firstElementChild;
+        if(el.closest('.position-tile')){replacement.style.setProperty('box-sizing','border-box','important');replacement.style.setProperty('min-height','0','important');replacement.style.setProperty('max-height','100%','important');replacement.style.setProperty('max-width','100%','important');replacement.style.setProperty('overflow','hidden','important');}
+        el.replaceWith(replacement);
       }
     }
     this.bindToggles();this.bindClimateControls();this.updateExternalCards();
@@ -2241,6 +2243,7 @@ class RotapfelDashboardManager extends HTMLElement {
           preview.style.setProperty('box-sizing','border-box','important');
           preview.style.setProperty('max-width','100%','important');
           preview.style.setProperty('max-height','100%','important');
+          preview.style.setProperty('min-height','0','important');
           preview.style.setProperty('overflow','hidden','important');
         }
         continue;
@@ -2431,7 +2434,8 @@ class RotapfelDashboardManager extends HTMLElement {
     else if(kind==='equinox'){w=430;h=280;}
     else if(kind==='climate_cluster'){w=850;h=460;}
     else if(kind==='rotapfel_simple_thermcard'){w=450;h=180;}
-    else if(card.type==='custom'){w=320;h=/calendar|graph|chart|weather|picture|history|entities/.test(type)?240:100;}
+    else if(card.type==='custom'){w=/calendar/.test(type)?Math.min(480,width):320;h=/calendar|graph|chart|weather|picture|history|entities/.test(type)?240:100;}
+    else if(this.cardKind(card)==='light'||this.cardKind(card)==='switch'){w=Math.max(180,Math.min(420,150+name.length*7));h=86;}
     if(natural?.w>0&&natural?.h>0){w=natural.w;h=natural.h+8;}
     const fitted=Math.min(this.availableCardWidth(width),w);
     return {w:Math.round(fitted),h:this.minimumFrameHeight(Math.ceil(kind&&card.type!=='custom'?h*fitted/w:h))};
