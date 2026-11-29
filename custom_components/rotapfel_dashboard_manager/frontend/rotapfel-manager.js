@@ -649,7 +649,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return {...d.canvas?.presentation,
       background:this.backgroundFor(d.canvas,tab),
       tabs:(d.tabs||[]).filter(item=>routes.has(item.id)).map(item=>({
-        path:routes.get(item.id),legacyPath:this.tabRoute(item),label:item.navigationLabel?.trim()||item.name||this.t('Tab','Tab')
+        path:routes.get(item.id),label:item.navigationLabel?.trim()||item.name||this.t('Tab','Tab')
       })),
       path:routes.get(tab.id)
     };
@@ -1049,29 +1049,7 @@ class RotapfelDashboardManager extends HTMLElement {
   dashboardFromExport(payload){
     if(payload?.format==='rotapfel-dashboard-backup'&&payload.schema_version===1)return payload.dashboard;
     if(payload?.rotapfel_project?.schema_version===1)return payload.rotapfel_project.dashboard;
-    if(!Array.isArray(payload?.views)||!payload.views.length||payload.views.length>30)throw Error(this.t('Kein unterstützter Rotapfel-Export.','Not a supported Rotapfel export.'));
-    const tabs=[],first=payload.views[0]?.cards?.[0];
-    for(const view of payload.views){
-      const cv=view.cards?.[0];
-      if(view.cards?.length!==1||cv?.type!=='custom:rotapfel-canvas-card'||!Array.isArray(cv.elements))throw Error(this.t('Nur Rotapfel-Canvas-Dashboards werden unterstützt.','Only Rotapfel canvas dashboards are supported.'));
-      const tab={id:this.uid(),name:view.title||'Tab',rooms:[],canvas:{mode:'fixed',width:cv.canvas_width||1920,height:cv.canvas_height||1080,columns:12,gap:8,background:cv.presentation?.background}};
-      tab.navigationLabel=cv.presentation?.tabs?.find(t=>t.path===view.path)?.label||tab.name;
-      const rooms=new Map();
-      for(const room of cv.rooms||[]){const r={id:this.uid(),name:room.name||'Room',cards:[]};rooms.set(room.id,r);tab.rooms.push(r);}
-      for(const el of cv.elements){
-        if(!el.card||typeof el.card.type!=='string')throw Error(this.t('Ungültige Karte im Export.','Invalid card in export.'));
-        let room=rooms.get(el.room_id);
-        if(!room){room={id:tab.id+'-direct',name:this.t('Direkte Tab-Karten','Direct tab cards'),cards:[]};rooms.set(el.room_id,room);if(!tab.rooms.some(r=>r.id===room.id))tab.rooms.push(room);else room=tab.rooms.find(r=>r.id===room.id);}
-        const position={x:el.x,y:el.y,w:el.w,h:el.h,z:el.z||0};
-        const c={id:this.uid(),type:'custom',variant:el.card.type.startsWith('custom:')?'custom':'ha-native',title:el.card.name||el.card.title||el.card.type,custom_config:structuredClone(el.card),position,deviceLayouts:structuredClone(el.device_layouts||{}),design:structuredClone(el.design||{}),display:structuredClone(el.display||{})};
-        if(el.card.type==='custom:rotapfel-label-card'){c.type='label';c.variant=el.card.vertical?'label-vertical':'label';c.title=el.card.text||'';}
-        if(el.card.type==='custom:rotapfel-entity-card'){c.type='entity';c.entity_id=el.card.entity;c.title=el.card.name||el.card.entity;}
-        room.cards.push(c);
-      }
-      tabs.push(tab);
-    }
-    const presentation={...first.presentation};delete presentation.tabs;delete presentation.path;
-    return {name:payload.title||'Rotapfel',profile:'fire_hd',theme:'light',canvas:{mode:'fixed',width:first.canvas_width||1920,height:first.canvas_height||1080,columns:12,gap:8,presentation},deviceProfiles:structuredClone(first.device_profiles||{}),tabs};
+    throw Error(this.t("Nur aktuelle Rotapfel-Projektexporte werden unterstützt.","Only current Rotapfel project exports are supported."));
   }
   async importDashboardBackup(file){
     if(!file)return;
@@ -1678,19 +1656,11 @@ class RotapfelDashboardManager extends HTMLElement {
     return {fire_hd:{name:'Fire HD 10',width:Number(base.width)||1920,height:Number(base.height)||1080,fixed:true},desktop:{name:'Desktop',width:Number(base.width)||1920,height:Number(base.height)||1080,fixed:true},iphone:{name:'iPhone',width:402,height:874,fixed:false},...(profiles||{})};
   }
   async manageLayoutTemplates(){
-    // Central Home Assistant Store. Import browser templates once, without overwriting server entries.
-    const key='rotapfel_dashboard_layout_templates_v1';
+    // Central Home Assistant Store.
     let templates=[];
     try {
       const response=await this.api('layout_templates');
       templates=Array.isArray(response.templates)?response.templates:[];
-      const legacy=JSON.parse(localStorage.getItem(key)||'[]');
-      if(Array.isArray(legacy)&&legacy.length){
-        let changed=false;
-        for(const t of legacy){if(t&&typeof t.name==='string'&&!templates.some(v=>v.name.toLowerCase()===t.name.toLowerCase())){templates.push(t);changed=true;}}
-        if(changed){const saved=await this.api('save_layout_templates',{templates});templates=saved.templates;}
-        localStorage.removeItem(key);
-      }
     }catch(err){alert(this.t("Zentrale Layout-Vorlagen konnten nicht geladen werden: ","Could not load shared layout templates: ")+String(err));return;}
     const read=()=>templates;
     const persist=async next=>{const response=await this.api('save_layout_templates',{templates:next});templates=response.templates;};
@@ -1718,7 +1688,7 @@ class RotapfelDashboardManager extends HTMLElement {
     dlg.querySelector('#lt-load').onclick=()=>{
       const item=current();if(!item){status.textContent=this.t("Bitte eine Vorlage auswählen.","Select a template.");return;}
       if(!confirm(this.t("Die Vorlage „","The template “")+item.name+this.t("“ ersetzt das aktuelle Dashboard-Layout im Editor. Nicht gespeicherte Änderungen gehen verloren. Fortfahren?","” replaces the current dashboard layout in the editor. Unsaved changes will be lost. Continue?")))return;
-      this.layout=JSON.parse(JSON.stringify(item.tabs));this.removeLegacyLayoutProtection(this.layout);this.theme=item.theme||'light';this.canvas=JSON.parse(JSON.stringify(item.canvas));this.deviceProfiles=JSON.parse(JSON.stringify(item.deviceProfiles||{}));
+      this.layout=JSON.parse(JSON.stringify(item.tabs));this.theme=item.theme||'light';this.canvas=JSON.parse(JSON.stringify(item.canvas));this.deviceProfiles=JSON.parse(JSON.stringify(item.deviceProfiles||{}));
       this._deviceLayoutProfile='fire_hd';this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});
       this.tabId=this.layout[0]?.id;this.dirty=true;dlg.close();this.render();
     };
@@ -1830,15 +1800,6 @@ class RotapfelDashboardManager extends HTMLElement {
   collisionTolerance(){return 1;}
   minimumFrameWidth(value){return Math.max(76,value);}
   availableCardWidth(canvasWidth){return this.minimumFrameWidth(canvasWidth-24);}
-  removeLegacyLayoutProtection(tabs){
-    for(const tab of tabs||[])for(const room of tab.rooms||[])for(const card of room.cards||[]){
-      for(const geometry of [card.position,...Object.values(card.deviceLayouts||{})]){
-        if(!geometry||typeof geometry!=='object')continue;
-        for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked','thermScale','therm_scale'])delete geometry[key];
-      }
-    }
-    return tabs;
-  }
   minimumFrameHeight(value){return Math.max(60,value);}
   proportionalFrameHeight(width,nativeWidth,nativeHeight){return this.minimumFrameHeight(Math.round(width*nativeHeight/nativeWidth));}
   canAutomaticallyMoveBlocker(card){
@@ -4471,11 +4432,9 @@ class RotapfelSharedDashboards extends HTMLElement {
   async load() {
     if (!this.isConnected || !this._hass?.user?.id) return;
     const parts=location.pathname.split('/').filter(Boolean);
-    const legacyId=parts[0]?.match(/^rotapfel-shared-(.+)$/)?.[1];
-    const id=legacyId||parts[1]||this._panel?.config?.dashboard_id;
-    const query=new URLSearchParams(location.search);
-    const selected=legacyId?(query.get('rotapfel_tab')||parts[1]):(parts[2]||query.get('rotapfel_tab'));
-    const room=legacyId?parts[2]:parts[3];
+    const id=parts[1]||this._panel?.config?.dashboard_id;
+    const selected=parts[2];
+    const room=parts[3];
     const key = JSON.stringify([this._hass.user.id, id, selected, room]);
     if (this.request?.key === key) return;
     const request = {key};
@@ -4510,7 +4469,7 @@ class RotapfelSharedDashboards extends HTMLElement {
         return;
       }
       const views=result.layout.views;
-      const view=views.find(item=>item.path===selected||item.cards[0]?.presentation?.tabs?.some(tab=>tab.path===item.path&&tab.legacyPath===selected))||views[0];
+      const view=views.find(item=>item.path===selected)||views[0];
       const url=new URL(location.href);
       url.pathname='/'+result.url_path+'/'+view.path+(room?'/'+encodeURIComponent(room):'');
       url.searchParams.delete('rotapfel_tab');
