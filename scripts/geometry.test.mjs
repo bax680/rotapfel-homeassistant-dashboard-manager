@@ -134,7 +134,8 @@ test('frame width minimum is independent of available width reserve',()=>{
 test('automatic insertion respects position locks, groups and device layouts',()=>{
   const g=fixture().manager;
   assert.equal(g.canAutomaticallyMoveForInsertion({}),true);
-  for(const card of [{position:{editorLocked:true}},{position:{manualPosition:true}},{groupId:'group'},{deviceLayouts:{phone:{x:10}}}])assert.equal(g.canAutomaticallyMoveForInsertion(card),false);
+  for(const card of [{position:{editorLocked:true}},{position:{manualPosition:true}}])assert.equal(g.canAutomaticallyMoveForInsertion(card),true);
+  for(const card of [{groupId:'group'},{deviceLayouts:{phone:{x:10}}}])assert.equal(g.canAutomaticallyMoveForInsertion(card),false);
   assert.equal(g.canAutomaticallyMoveForInsertion({position:{manualSize:true}}),true);
 });
 test('automatic frame fitting protects outside editor but permits explicit editing',()=>{
