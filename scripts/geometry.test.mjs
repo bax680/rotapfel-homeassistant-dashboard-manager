@@ -333,8 +333,8 @@ test('interactive displacement repeatedly permits locked individual cards withou
   assert.equal(card.position.editorLocked,true);
   assert.equal(card.position.manualPosition,true);
   assert.equal(card.position.manualSize,true);
-  assert.equal(g.canAutomaticallyMoveForInsertion(card),false);
-  assert.equal(g.canArrangePosition(card),false);
+  assert.equal(g.canAutomaticallyMoveForInsertion(card),true);
+  assert.equal(g.canArrangePosition(card),true);
   assert.equal(g.canArrangePosition(card,true),true);
 });
 
