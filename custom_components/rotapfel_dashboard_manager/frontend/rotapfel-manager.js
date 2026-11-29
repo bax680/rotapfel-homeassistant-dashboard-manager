@@ -2463,7 +2463,6 @@ class RotapfelDashboardManager extends HTMLElement {
     const all=(tab.rooms||[]).flatMap(r=>r.cards||[]);
     const width=Number(this.effectiveCanvas(tab).width)||1920;
     const height=Number(this.effectiveCanvas(tab).height)||1080;
-    const gap=8;
     let count=0;
     for(const tile of tiles){
       const card=all.find(c=>c.id===tile.dataset.id);
@@ -2497,7 +2496,9 @@ class RotapfelDashboardManager extends HTMLElement {
       const fittedH=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false?desiredH:Math.min(height,desiredH);
       if(!Number.isFinite(fittedH)||!Number.isFinite(desiredW))continue;
       if(Math.abs(desiredW-old.w)>2||Math.abs(fittedH-old.h)>2){
-        update(card,{...old,w:desiredW,h:fittedH},false);
+        const proposed={...old,w:desiredW,h:fittedH};
+        if([...positions].some(([id,q])=>id!==card.id&&this.rectanglesIntersect(proposed,q,this.collisionTolerance())))continue;
+        if(update(card,proposed,false)===false)continue;
         if(therm){
           card.position.thermScale=scale;
           // update() fits once before the lock is stored; fit again using it.
