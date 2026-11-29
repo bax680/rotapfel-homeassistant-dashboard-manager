@@ -53,6 +53,10 @@ try{
  await tile('b').click({modifiers:['Control']});
  assert.equal(await page.locator('rotapfel-dashboard-manager .position-tile.selected, rotapfel-dashboard-manager .position-tile.multi-selected').count(),2);
  console.log('Browser: immediate multi-selection');
+ const selectionPaint=await page.evaluate(()=>{const root=window.testManager.shadowRoot;return [...root.querySelectorAll('.position-tile.selected,.position-tile.multi-selected')].map(el=>({reference:el.classList.contains('reference-card'),paint:getComputedStyle(el,'::before').boxShadow,color:el.style.getPropertyValue('--rotapfel-selection-color')}));});
+ assert.equal(selectionPaint.filter(x=>x.reference).length,1);
+ for(const mark of selectionPaint){assert.notEqual(mark.paint,'none');assert.equal(mark.color,mark.reference?'#27ae60':'#009ac4');}
+ console.log('Browser: reference and secondary selection paint verified');
  await page.locator('rotapfel-dashboard-manager #selected').selectOption('a');
  await page.locator('rotapfel-dashboard-manager #snap').evaluate(e=>e.checked=false);
  await page.locator('rotapfel-dashboard-manager #magnet').evaluate(e=>e.checked=false);
