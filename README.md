@@ -67,7 +67,7 @@ Beim Duplizieren einer Karte zeigt Rotapfel ebenfalls eine Einfügevorschau. **L
 
 ## Custom Cards und Lovelace-Ressourcen
 
-Die native Rotapfel-Entitätskarte und die mitgelieferte **Rotapfel Simple ThermCard** kannst du direkt im Manager auswählen. Bei Lovelace-Ressourcen im Storage-Modus versucht die Integration, die ThermCard-Ressource beim Start zu registrieren. Falls sie fehlt, füge `/rotapfel_dashboard_manager/rotapfel-simple-thermcard.js` als JavaScript-Modul hinzu. Ihr Kartentyp lautet `custom:rotapfel-simple-thermcard`.
+Native Home-Assistant-Karten und registrierte Custom Cards werden über ihre regulären Kartenkonfigurationen eingebunden. Während der Alpha-Phase werden ausschließlich aktuelle Rotapfel-Projektexporte unterstützt.
 
 Equinox, Climate Cluster Card und Mushroom sind optionale Erweiterungen. Installiere und registriere die jeweilige Lovelace-Ressource, wenn du den Kartentyp verwendest.
 
@@ -76,7 +76,7 @@ Equinox, Climate Cluster Card und Mushroom sind optionale Erweiterungen. Install
 | Equinox | [Im Marketplace öffnen](https://my.home-assistant.io/redirect/marketplace_repository/?owner=KipK&repository=equinox&category=plugin) · [Original-Repository](https://github.com/KipK/equinox) |
 | Climate Cluster Card | [Im Marketplace öffnen](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rickyfont94&repository=climate-cluster-card&category=plugin) · [Original-Repository](https://github.com/rickyfont94/climate-cluster-card) |
 
-Unter **Custom-Card-Ressourcen** im Hauptmanager kannst du die verfügbaren Zuordnungen prüfen und Kartentypen für den Layoutmanager freigeben. Equinox, Climate Cluster und Rotapfel Simple ThermCard bleiben fest integriert. Weitere Typen sind zunächst nicht freigegeben. Suche nach einem Typ, markiere die gewünschten Checkboxen oder verwende **Alle auswählen** / **Alle abwählen**. **Erneut suchen** aktualisiert den Katalog und erhält die Auswahl. Mit **Speichern** wird die Freigabeliste zentral in Home Assistant gespeichert; sie gilt browser- und geräteübergreifend. Neu erkannte Typen müssen ausdrücklich freigegeben werden. Die Freigabe betrifft die direkte Custom-Card-Auswahl und Konfiguration, nicht die Installation von Ressourcen, vorhandene Vorlagen oder importierte Dashboards. Die Erkennung kann abhängig von Ressourcen und Browserregistrierung unvollständig sein. Die drei fest integrierten Karten werden in der Freigabeliste nicht angezeigt. Nicht erkannte Kartentypen können manuell ergänzt werden. Marketplace-Namen werden als mögliche Kartentypen ausgewertet; ihre Nutzbarkeit hängt von der Registrierung ab. Neue Karten erhalten eine typabhängige ideale Größe; die Größenfunktion kann auch manuell skalierte Karten neu berechnen. Standardfarben orientieren sich am aktiven Theme. Die Navigationsleiste verwendet eine kompakte Darstellung. Der Custom-Card-Editor bietet für unterstützte Typen Schnelleinstellungen für Anzeigename, Icon und Iconfarbe. Individuelle Optionen stehen in der YAML- oder JSON-Konfiguration.
+Unter **Custom-Card-Ressourcen** im Hauptmanager kannst du die verfügbaren Zuordnungen prüfen und Kartentypen für den Layoutmanager freigeben. Alle Custom Cards werden regulär über die Freigabeliste ausgewählt. Suche nach einem Typ, markiere die gewünschten Checkboxen oder verwende **Alle auswählen** / **Alle abwählen**. **Erneut suchen** aktualisiert den Katalog und erhält die Auswahl. Mit **Speichern** wird die Freigabeliste zentral in Home Assistant gespeichert; sie gilt browser- und geräteübergreifend. Neu erkannte Typen müssen ausdrücklich freigegeben werden. Die Freigabe betrifft die direkte Custom-Card-Auswahl und Konfiguration, nicht die Installation von Ressourcen, vorhandene Vorlagen oder importierte Dashboards. Die Erkennung kann abhängig von Ressourcen und Browserregistrierung unvollständig sein. Nicht erkannte Kartentypen können manuell ergänzt werden. Marketplace-Namen werden als mögliche Kartentypen ausgewertet; ihre Nutzbarkeit hängt von der Registrierung ab. Neue Karten erhalten eine typabhängige ideale Größe; die Größenfunktion kann auch manuell skalierte Karten neu berechnen. Standardfarben orientieren sich am aktiven Theme. Die Navigationsleiste verwendet eine kompakte Darstellung. Der Custom-Card-Editor bietet für unterstützte Typen Schnelleinstellungen für Anzeigename, Icon und Iconfarbe. Individuelle Optionen stehen in der YAML- oder JSON-Konfiguration.
 
 ## Darstellung veröffentlichter Dashboards
 
@@ -121,7 +121,7 @@ Der Rotapfel-Editor selbst ist Administratoren vorbehalten. Der Zugriff auf das 
 
 ## Lizenz und Herkunft
 
-Die gebündelte **Rotapfel Simple ThermCard** basiert auf **DashHaus ORB** von **Krystian Czesak** (Copyright © 2026). Der MIT-Lizenztext und der ursprüngliche Copyright-Hinweis stehen in [LICENSE](LICENSE). Die Hinweise auf gebündelte Drittkomponenten, etwa React und ReactDOM, bleiben im JavaScript erhalten. [Upstream-Projekt](https://github.com/krystosterone/dashhaus)
+Historische Lizenzhinweise bleiben in [LICENSE](LICENSE) erhalten.
 
 Der eigenständige Rotapfel Dashboard Manager steht ebenfalls unter der [MIT-Lizenz](LICENSE). Copyright © 2026 Jan Schwamberger.
 
