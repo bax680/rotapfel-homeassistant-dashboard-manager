@@ -340,7 +340,7 @@ test('position update moves locked card repeatedly without resizing or clearing 
   const end=source.indexOf('// Apply a single atomic batch resize',start);
   const card={id:'a',position:{x:0,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}]]);
-  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,isEditorLocked:c=>c.position.editorLocked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},active:null});
+  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,isEditorLocked:c=>c.position.editorLocked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
   for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},false,true);
   assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true});
 });
@@ -465,4 +465,21 @@ test('selected arrangement leaves unselected cards and partial groups stationary
  const positions=new Map(cards.map(({c},i)=>[c.id,{x:i*90,y:0,w:80,h:80}]));
  const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]));}).call(manager)',{manager,cards,positions,width:500,height:300,dynamicHeight:false,gap:8,navigationObstacle:()=>null,ignorePositionLocks:()=>true,overlay:{querySelector:()=>({value:'keep'})}});
  assert.ok(plan);assert.deepEqual([...plan.keys()],['a']);for(const id of ['b','c','d'])assert.ok(manager.rectanglesClear(plan.get('a'),positions.get(id),8));
+});
+
+test('alignment can be repeated in all six directions using current geometry',()=>{
+ const start=source.indexOf('const applyAlignment=mode=>'),end=source.indexOf('const fixedGap=',start);
+ const cards=['a','b'].map(id=>({c:{id}})),positions=new Map([['a',{x:100,y:100,w:100,h:80}],['b',{x:250,y:200,w:60,h:40}]]);
+ const manager=fixture().manager;manager.normalizedProfiles=()=>({fire_hd:{fixed:true}});
+ const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return applyAlignment;}).call(manager)',{manager,cards,positions,selectedIds:new Set(['a','b']),referenceCard:()=>cards[0].c,isEditorLocked:()=>false,width:400,height:300,dynamicHeight:false,clearsNavigation:()=>true,rememberChange(){},syncSelection(){},update:(c,q)=>positions.set(c.id,q),alert:m=>{throw Error(m)}});
+ for(let i=0;i<10;i++)for(const [mode,axis,value] of [['left','x',100],['right','x',140],['hcenter','x',120],['top','y',100],['bottom','y',140],['vcenter','y',120]]){run(mode);assert.equal(positions.get('b')[axis],value);}
+ assert.deepEqual(positions.get('a'),{x:100,y:100,w:100,h:80});
+});
+test('native light ideal size accounts for optional entity ID and profile width',()=>{
+ const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  idealCustomCardWidth(',start);
+ const manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');const m=new manager();
+ Object.assign(m,{externalVariant:()=>null,cardKind:()=> 'light',availableCardWidth:w=>w,minimumFrameHeight:h=>h});
+ const card={title:'Bad',entity_id:'light.very_long_entity_identifier',display:{show_entity_id:true}};
+ const a=m.idealCardDimensions(card,400),b=m.idealCardDimensions({...card,display:{}},400);
+ assert.ok(a.w>b.w);assert.ok(a.h>b.h);assert.equal(m.idealCardDimensions(card,200).w,200);
 });
