@@ -2,7 +2,7 @@
 
 Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
 
-**Source Archive:** Alpha 13.9.80a · **Integrationsversion:** `0.2.0a13980.post1` · **Domain:** `rotapfel_dashboard_manager`
+**Source Archive:** Alpha 13.9.81 · **Integrationsversion:** `0.2.0a13981` · **Domain:** `rotapfel_dashboard_manager`
 
 ## Installation und erster Start
 
@@ -282,12 +282,12 @@ EN: Publication user checkboxes are aligned with names. Custom cards can expose 
 - EN: Ideal sizing respects size locks; improved frame fitting and temporary multi-selection. Cmd/Ctrl/Shift selection and shared dragging with collision checks. YAML schema 1 unchanged.
 
 
-## Alpha 13.9.80a
+## Alpha 13.9.81
 
 - DE: Kartenauswahl, gezieltes Abwählen und Unterscheidung zwischen Klick und Ziehen korrigiert.
 - EN: Fixed card selection, individual deselection and click versus drag handling.
 
-## Alpha 13.9.80a – Positionierung / Positioning
+## Alpha 13.9.81 – Positionierung / Positioning
 
 **DE:** Im Positionierungsmanager sind alle Karten frei bearbeitbar. Beim Schließen werden Position und Größe für Neueinfügungen geschützt. Mit Cmd/Ctrl lassen sich Karten einzeln zur Auswahl hinzufügen oder entfernen. Die automatische Anordnung berücksichtigt die tatsächliche Navigationsfläche; freie Bereiche daneben bleiben nutzbar. Beim Transfer wird die Zielposition geprüft; bei Platzmangel bleibt die Quellkarte erhalten. YAML-Schema 1 bleibt unverändert. Geräteprofilübergreifende Transferpositionen und die tatsächliche Browserdarstellung sind im Praxistest zu prüfen.
 
