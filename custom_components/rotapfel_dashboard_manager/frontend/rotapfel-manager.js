@@ -2288,7 +2288,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const width=Math.max(1,tile.clientWidth-2),height=Math.max(1,tile.clientHeight-2);
       // Preserve the card's aspect ratio. Independent X/Y scaling distorted
       // text, icons and gauges, especially in narrow phone layouts.
-      const fittedScale=Math.max(0.03,Math.min(width/intrinsicWidth,height/Math.max(1,naturalHeight)));
+      const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:Math.max(0.03,Math.min(width/intrinsicWidth,height/Math.max(1,naturalHeight)));
       // Auto-fitting a ThermCard locks its visual scale independently of the
       // frame geometry. A manual resize clears this lock below.
       const savedScale=kind==='rotapfel_simple_thermcard'?Number(card.position?.thermScale):NaN;
@@ -2765,7 +2765,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const navigationObstacle=()=>{
       if(!navigation||!navigation.isConnected)return null;
       const n=navigation.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect(),scale=workspaceScale||1;
-      return n.width&&n.height?{x:(n.left-c.left)/scale,y:(n.top-c.top)/scale,w:n.width/scale,h:n.height/scale}:null;
+      if(!n.width||!n.height)return null;const x=Math.floor((n.left-c.left)/scale),y=Math.floor((n.top-c.top)/scale);return {x,y,w:Math.ceil((n.right-c.left)/scale)-x,h:Math.ceil((n.bottom-c.top)/scale)-y};
     };
     const clearsNavigation=q=>{const n=navigationObstacle();return !n||!this.rectanglesOverlap(q,n,0);};
     const refreshCanvasHeight=()=>{
@@ -2775,6 +2775,8 @@ class RotapfelDashboardManager extends HTMLElement {
       if(heightLabel)heightLabel.textContent=`${width} × ${Math.ceil(dynamicHeight?bottom:height)} CSS-px (${dynamicHeight?this.t("Höhe dynamisch","Expandable height"):this.t("feste Displaygröße","fixed display size")})`;
     };
     this.shadowRoot.append(overlay);
+    const optionsPanel=overlay.querySelector('#position-options-panel');
+    optionsPanel?.querySelectorAll('details.position-section').forEach(section=>section.addEventListener('toggle',()=>{if(section.open)requestAnimationFrame(()=>{if(section.open)optionsPanel.scrollTop=0;});}));
     const mobileOptionsButton=overlay.querySelector('#position-mobile-options');
     const setMobileOptions=open=>{
       overlay.classList.toggle('position-mobile-options-open',!!open);
@@ -3135,7 +3137,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const ignorePositionLocks=()=>true;
     const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=dynamicHeight?h:Math.min(h,height);
-      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!clearsNavigation(v))return;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(manual&&(w!==prior.w||h!==prior.h))delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();if(active===c)choose(c.id);};
+      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!clearsNavigation(v))return;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
@@ -3277,6 +3279,7 @@ class RotapfelDashboardManager extends HTMLElement {
         !(chosen.some(v=>v.c.id===a.id)&&chosen.some(v=>v.c.id===b.id))&&
         (moved.has(a.id)||moved.has(b.id))&&overlaps(a,b)&&
         !overlaps(oldById.get(a.id),oldById.get(b.id))));
+      if((outOfBounds||collision)&&distribute){arrangeFixedGap(mode.endsWith('x')?'x':'y',Math.max(0,gap));return;}
       if(outOfBounds||collision){
         const issue=outOfBounds?this.t("Mindestens eine ausgewählte Karte würde den Displayrahmen verlassen.","At least one selected card would extend beyond the display."):this.t("Eine ausgewählte Karte würde eine nicht ausgewählte Karte überlagern.","A selected card would overlap an unselected card.");
         alert(this.t("Ausrichtung nicht übernommen: ","Could not apply alignment: ")+issue+this.t(" Bestehende Überlagerungen bleiben unverändert."," Existing overlaps are preserved."));
@@ -3494,11 +3497,12 @@ class RotapfelDashboardManager extends HTMLElement {
       return proposal;
     };
     const applyAutoLayout=(proposal)=>{
+      if([...proposal.values()].some(q=>!clearsNavigation(q)))return false;
       cards.forEach(({c})=>{
         const q=proposal.get(c.id),old=positions.get(c.id);
         if(q&&(old.x!==q.x||old.y!==q.y)){update(c,q,false,true);}
       });
-      refreshCanvasHeight();syncSelection();
+      refreshCanvasHeight();syncSelection();scheduleFit();return true;
     };
     // Store editor preferences per dashboard in this browser, independently of layout data.
     const prefsKey='rotapfel-auto-layout:'+String(this.editing||'default');
@@ -3516,7 +3520,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite (inklusive 12 px Rand). Es wurde nichts verändert.","At least one card or group exceeds the profile width with the configured spacing. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und dem eingestellten Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with the configured spacing. The layout is unchanged."));return;}
       const snapshot=new Map(cards.map(({c})=>[c.id,{position:c.position?{...c.position}:null,q:{...positions.get(c.id)}}]));
       const previousDirty=this.dirty;
-      rememberChange();applyAutoLayout(proposal);
+      rememberChange();if(!applyAutoLayout(proposal))return;
       // Let the browser paint the arrangement before asking for confirmation.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(!confirm(`${this.t("Automatische Tab-Anordnung übernehmen?\n\nFlächennutzung:","Apply automatic tab arrangement?\n\nUse of space:")} ${overlay.querySelector('#auto-space-mode').value==='wide'?this.t("Großflächig verteilen","Spread across available space"):this.t("Enge Positionierung","Compact placement")}
@@ -3714,7 +3718,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           const finished=start;
           start=null;hideGuides();
           if(ev.type!=='pointerup')return;
-          if(!finished.historyCaptured&&!finished.resizeAxis){selectCard(finished.c.id);return;}
+          if(!finished.historyCaptured&&!finished.resizeAxis){if(ev.pointerType!=='touch'||selectedIds.size<2)selectCard(finished.c.id);return;}
           if(!finished.resizeAxis||!finished.historyCaptured)return;
           // Native cards also fit after vertical and diagonal resize.
           let applied=positions.get(finished.c.id);
