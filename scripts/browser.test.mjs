@@ -85,5 +85,22 @@ try{
  await page.waitForTimeout(500);
  assert.ok(await page.evaluate(()=>{const [a,b]=window.testCards.map(c=>c.position);return a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y;}));
  console.log('Browser: automatic layout without overlap');
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{
+   await import('/rotapfel-canvas-card.js');
+   window.loadCardHelpers=async()=>({createCardElement(config){
+     const el=document.createElement('div');el.style.cssText='display:block;width:100%;height:220px';
+     const root=el.attachShadow({mode:'open'});root.innerHTML='<div class="card" style="height:220px"><svg width="200" height="150"><circle cx="75" cy="75" r="60" fill="orange"/></svg><div>Equinox fixture</div></div>';return el;
+   }});
+   const live=document.createElement('rotapfel-canvas-card');document.body.append(live);
+   live._manualProfile='iphone';
+   live.setConfig({canvas_width:800,canvas_height:600,device_profiles:{iphone:{width:390,height:844,fixed:false},desktop:{width:800,height:600,fixed:true}},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],presentation:{navigation:'none',showRoomTabs:true},elements:[{x:0,y:100,w:300,h:240,card:{type:'custom:equinox-card'},device_layouts:{iphone:{x:10,y:100,w:380,h:240}}}]});
+   window.liveCanvas=live;
+ });
+ await page.waitForFunction(()=>window.liveCanvas?.shadowRoot.querySelector('.external-fit')?.style.transform);
+ const live=await page.evaluate(()=>{const root=window.liveCanvas.shadowRoot,tile=root.querySelector('.tile'),fit=root.querySelector('.external-fit'),nav=root.querySelector('.rotapfel-room-tabs'),t=tile.getBoundingClientRect(),f=fit.getBoundingClientRect(),n=nav.getBoundingClientRect();return {roomOverlay:nav.parentElement.classList.contains('rotapfel-navigation-layout'),roomPosition:getComputedStyle(nav).position,cardFits:f.width<=t.width+1&&f.height<=t.height+1,withinViewport:t.right<=innerWidth+1,navClear:n.bottom<=t.top||n.right<=t.left||n.left>=t.right||n.top>=t.bottom};});
+ assert.deepEqual(live,{roomOverlay:true,roomPosition:'absolute',cardFits:true,withinViewport:true,navClear:true});
+ console.log('Browser: published iPhone Equinox fixture fits and compact room navigation is clear');
+
 
 }finally{await browser?.close();server.close();}
