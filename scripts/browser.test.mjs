@@ -27,4 +27,45 @@ try{
  });
  assert.deepEqual(result,{same:true,height:'100%',text:'On'});
  console.log('Browser: native preview identity and fitted style preserved');
+ await page.evaluate(async()=>{
+  const C=customElements.get('rotapfel-dashboard-manager');
+  const m=new C();
+  if(!m.shadowRoot)m.attachShadow({mode:'open'});
+  m.connectedCallback=()=>{};
+  m._hass={states:{'light.test':{state:'on',attributes:{friendly_name:'Light'}},'light.second':{state:'off',attributes:{friendly_name:'Second'}}},selectedLanguage:'en'};
+  m.editing='browser-test';m._deviceLayoutProfile='desktop';
+  m.canvas={mode:'fixed',width:800,height:600,columns:12,gap:8};
+  m.deviceProfiles={desktop:{width:800,height:600,fixed:true}};
+  const cards=[{id:'a',type:'entity',entity_id:'light.test',title:'Light',position:{x:20,y:30,w:300,h:120}},{id:'b',type:'entity',entity_id:'light.second',title:'Second',position:{x:350,y:30,w:250,h:110}}];
+  const tab={id:'tab',name:'Test',rooms:[{id:'room',name:'Room',cards}]};
+  m.layout=[tab];m.theme={};
+  Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:{enabled:false}})});
+  document.body.append(m);
+  m.openPositionEditor(tab);
+  window.testManager=m;
+  window.testCards=cards;
+ });
+ page.on('dialog',d=>d.accept());
+ const tile=id=>page.locator('rotapfel-dashboard-manager .position-tile[data-id="'+id+'"]');
+ await tile('b').click({modifiers:['Control']});
+ assert.equal(await page.locator('rotapfel-dashboard-manager .position-tile.selected, rotapfel-dashboard-manager .position-tile.multi-selected').count(),2);
+ console.log('Browser: immediate multi-selection');
+ const grip=tile('a').locator('[data-resize-axis="xy"]');
+ const rect=await grip.boundingBox();
+ await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x-35,rect.y-15,{steps:5});await page.mouse.up();
+ await page.waitForTimeout(1000);
+ assert.ok(await tile('a').locator('.nexus-preview').isVisible());
+ assert.ok(await page.evaluate(()=>window.testCards[0].position.w<300));
+ console.log('Browser: light resize remains visible');
+ await page.locator('rotapfel-dashboard-manager #selected').selectOption('a');
+ await page.locator('rotapfel-dashboard-manager #ideal-size-selected').evaluate(b=>b.click());
+ await page.waitForTimeout(500);
+ assert.equal(await page.evaluate(()=>window.testCards[0].position.w),180);
+ assert.equal(await page.evaluate(()=>window.testCards[1].position.w),250);
+ console.log('Browser: ideal size targets selected light only');
+ await page.locator('rotapfel-dashboard-manager #auto-layout-tab').evaluate(b=>b.click());
+ await page.waitForTimeout(500);
+ assert.ok(await page.evaluate(()=>{const [a,b]=window.testCards.map(c=>c.position);return a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y;}));
+ console.log('Browser: automatic layout without overlap');
+
 }finally{await browser?.close();server.close();}
