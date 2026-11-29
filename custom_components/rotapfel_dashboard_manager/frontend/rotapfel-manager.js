@@ -2272,7 +2272,7 @@ class RotapfelDashboardManager extends HTMLElement {
       slot.style.position='absolute';slot.style.left='0';slot.style.top='0';
       slot.style.width=intrinsicWidth+'px';slot.style.minWidth=intrinsicWidth+'px';slot.style.maxWidth='none';
       slot.style.height='auto';slot.style.maxHeight='none';slot.style.overflow='visible';
-      if(kind==='generic_custom'&&host){host.style.display='block';host.style.width='100%';host.style.maxWidth='100%';}
+      if(kind==='generic_custom'&&host){host.style.display='block';host.style.width='100%';host.style.maxWidth='100%';host.style.minHeight='0';slot.style.minHeight='1px';}
       slot.style.transformOrigin='0 0';slot.style.transform='none';
       let naturalHeight=kind==='climate_cluster'?0:kind==='equinox'?0:0;
       if(host){
@@ -3295,10 +3295,10 @@ class RotapfelDashboardManager extends HTMLElement {
       syncSelection();
     };
     const fixedGap=()=>this.manualDistributionGap(overlay.querySelector('#fixed-card-gap').value);
-    const arrangeFixedGap=axis=>{
+    const arrangeFixedGap=(axis,spacingOverride=null)=>{
       const chosen=cards.filter(({c})=>selectedIds.has(c.id)&&this.canArrangePosition(c,ignorePositionLocks())).map(({c})=>({c,q:{...positions.get(c.id)}}));
       if(chosen.length<2){alert(this.t("Bitte mindestens zwei Karten auswählen.","Select at least two cards."));return;}
-      const horizontal=axis==='x',gap=fixedGap(),ordered=chosen.sort((a,b)=>a.q[axis]-b.q[axis]);
+      const horizontal=axis==='x',gap=spacingOverride??fixedGap(),ordered=chosen.sort((a,b)=>a.q[axis]-b.q[axis]);
       const fixed=!!this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed;
       const overlaps=(a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance());
       const originals=new Map([...positions].map(([id,q])=>[id,{...q}]));
@@ -3567,6 +3567,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(this.externalVariant(c)||c.type==='custom'){try{natural=await this.standardExternalSize(c);}catch{}if(!natural)skipped++;}
           const {w,h}=this.idealCardDimensions(c,width,natural);
           const q={...old,w,h,x:Math.max(0,Math.min(old.x,width-w)),y:old.y};
+          if(c.position)delete c.position.thermScale;
           if(q.w!==old.w||q.h!==old.h||q.x!==old.x||q.y!==old.y)changes.push({c,q});
         }
         if(!overlay.isConnected)return;
@@ -3719,7 +3720,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           start=null;hideGuides();
           if(ev.type!=='pointerup')return;
           if(!finished.historyCaptured&&!finished.resizeAxis){if(ev.pointerType!=='touch'||selectedIds.size<2)selectCard(finished.c.id);return;}
-          if(!finished.resizeAxis||!finished.historyCaptured)return;
+          if(!finished.historyCaptured)return;
+          scheduleFit();if(!finished.resizeAxis)return;
           // Native cards also fit after vertical and diagonal resize.
           let applied=positions.get(finished.c.id);
           const refit=()=>{if(!overlay.isConnected||positions.get(finished.c.id)!==applied)return;this.autoFitExternalFrames(tab,overlay,positions,update,true,finished.c.id);applied=positions.get(finished.c.id);scheduleFit();};
