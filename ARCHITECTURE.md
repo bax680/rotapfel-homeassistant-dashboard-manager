@@ -20,11 +20,11 @@ Rotapfel owns placement, sizing, spacing, device layouts, navigation and publica
 
 ## Target boundaries
 1. Card registry: canonical type, installed/loaded/allowed/editor availability as separate states. One resource resolver with validated local URLs, shared loading promises and retryable failures.
-2. Card configuration: canonical Lovelace config; native or original custom editor where supported; YAML/JSON fallback; preserve unknown properties. Do not infer unsupported card options. Equinox and Climate Cluster become regular external cards. Preserve current presets as templates. Rotapfel Simple ThermCard remains first-party.
+2. Card configuration: canonical Lovelace config; native or original custom editor where supported; YAML/JSON fallback; preserve unknown properties. Do not infer unsupported card options. All native and external cards use the same configuration contract. No first-party functional cards.
 3. Geometry engine: pure functions for rectangle placement, collision, spacing, snapping and bounds. No card-type dependency. Explicit spacing in CSS pixels including zero; optional snap, no mandatory grid. Preserve locked cards and device-specific coordinates.
 4. Measurement adapter: measure rendered intrinsic content at selected width; distinguish wrapper from actual card surface; handle async content, hidden elements, resize loops and user edits. Explicit fallback for cards with no measurable intrinsic size. Do not promise removal of internal padding controlled by third-party cards.
 5. Preview and publication: share geometry semantics and configuration; published layout must match editor for same profile and viewport. Navigation reserves space only according to explicit layout policy.
-6. Persistence: retain dashboard IDs, permissions, profile layouts, templates and original config. No automatic deletion. Legacy variants remain readable until conversion is verified. No broad migration required for new dashboards; existing data must not silently disappear.
+6. Persistence: retain dashboard IDs, permissions, profile layouts, templates and original config. No automatic deletion. During alpha, only the current dashboard model is supported. Reject obsolete formats without conversion.
 7. UI: manager orchestrates modules; DE/EN strings; preserve mobile and desktop behavior.
 
 ## Quality gates
