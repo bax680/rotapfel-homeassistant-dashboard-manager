@@ -3,12 +3,14 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const base='custom_components/rotapfel_dashboard_manager/frontend/';
-const server=createServer(async(req,res)=>{try{if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<html><body></body></html>');return;}const file=req.url.slice(1);if(!/^[a-z0-9-]+\\.js$/.test(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type','text/javascript');res.end(await readFile(base+file));}catch{res.writeHead(404).end();}});
+const server=createServer(async(req,res)=>{try{if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<html><body></body></html>');return;}const file=req.url.slice(1);if(!/^[a-z0-9-]+[.]js$/.test(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type','text/javascript');res.end(await readFile(base+file));}catch{res.writeHead(404).end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage();
+ page.on('pageerror',e=>console.error('Page error:',e));
+ page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url());});
  await page.goto('http://127.0.0.1:'+server.address().port);
  const result=await page.evaluate(async()=>{
   await import('/rotapfel-manager.js');
