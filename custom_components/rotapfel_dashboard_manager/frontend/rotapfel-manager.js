@@ -2497,7 +2497,16 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!Number.isFinite(fittedH)||!Number.isFinite(desiredW))continue;
       if(Math.abs(desiredW-old.w)>2||Math.abs(fittedH-old.h)>2){
         const proposed={...old,w:desiredW,h:fittedH};
-        if([...positions].some(([id,q])=>id!==card.id&&this.rectanglesIntersect(proposed,q,this.collisionTolerance())))continue;
+        const others=[...positions].filter(([id])=>id!==card.id).map(([,q])=>q);
+        const free=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&q.y+q.h<=height&&!others.some(t=>this.rectanglesIntersect(q,t,this.collisionTolerance()));
+        if(!free(proposed)){
+          const xs=[0,old.x,...others.map(q=>q.x+q.w)];
+          const ys=[0,old.y,...others.map(q=>q.y+q.h)];
+          const candidates=xs.flatMap(x=>ys.map(y=>({...proposed,x,y}))).filter(free);
+          candidates.sort((a,b)=>Math.abs(a.x-old.x)+Math.abs(a.y-old.y)-Math.abs(b.x-old.x)-Math.abs(b.y-old.y));
+          if(!candidates.length)continue;
+          Object.assign(proposed,candidates[0]);
+        }
         if(update(card,proposed,false)===false)continue;
         if(therm){
           card.position.thermScale=scale;
