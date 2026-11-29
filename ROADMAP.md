@@ -9,7 +9,7 @@ Baseline: Alpha 13.9.66. Planned versions are provisional; no new release is imp
 - [x] Add syntax/version checks and CI; establish geometry regression fixtures.
 - [ ] Unify resource resolution and card configuration contracts.
 - [ ] Make Equinox and Climate Cluster regular selectable external cards; keep existing presets as templates.
-- [ ] Keep Rotapfel Simple ThermCard first-party.
+- [ ] Remove obsolete first-party functional cards.
 - [ ] Verify old configurations remain readable; no automatic deletion.
 - [ ] HA smoke test before release.
 
@@ -31,7 +31,7 @@ Baseline: Alpha 13.9.66. Planned versions are provisional; no new release is imp
 
 ## 13.9.70 – Regression / Gesamtabnahme
 - [ ] Automated checks pass.
-- [ ] HA native and external card matrix, including weather, calendar, Equinox, Climate Cluster and ThermCard.
+- [ ] HA native and external card matrix, including weather, calendar, Equinox, Climate Cluster.
 - [ ] Publish permissions, save/reopen, reload and rollback checks.
 - [ ] Document limitations and release notes DE/EN.
 
@@ -71,7 +71,7 @@ The following policy supersedes historical lock and mobile editing requirements 
 - [ ] Geometry and browser regressions, including actual rendered bounds; full CI before version bump and release.
 
 ### Device scope / Geräteumfang
-Notebook and desktop are the primary editing devices. Smartphones and tablets are display and operation devices for current acceptance. All device profiles remain editable on desktop. Existing mobile editing controls are retained but not a release gate. Dedicated touch editing for smartphones/tablets is deferred to a separate future milestone. Existing first-party cards remain compatible pending a separate migration/removal decision.
+Notebook and desktop are the primary editing devices. Smartphones and tablets are display and operation devices for current acceptance. All device profiles remain editable on desktop. Existing mobile editing controls are retained but not a release gate. Dedicated touch editing for smartphones/tablets is deferred to a separate future milestone. Only the current dashboard model is supported during alpha; obsolete functional cards and migration paths are removed.
 
 ## Alpha 13.9.83 – Rendering & Layout Stabilization (planned)
 Live acceptance 13.9.82: 54 passed, 12 failed. Preserve AP03, AP06–08 and insertion/persistence regressions.
@@ -101,7 +101,7 @@ Status: geplant; Live-Test 13.9.83 hat AP01/AP02 erneut geöffnet. AP10 wird int
 - [ ] AP12.03 Gemeinsame proportionale Skalierung und responsive Kartenstrategie; vollständige Inhalte bei horizontalem, vertikalem und diagonalem Resize.
 - [ ] AP12.04 Automatischer Fit beider Achsen bei Pointer-Release; unabhängige Nachmessung bei verzögertem Rendering, keine Feedbackschleifen; kollisionsfreie Übernahme.
 - [ ] AP12.05 Identischer Fit für einzelne, ausgewählte und alle Karten im Tab/Raum; nachvollziehbare Rückmeldung, idempotente Wiederholung.
-- [ ] AP12.06 Originalkarten: Equinox, HA Thermostat inklusive HVAC/Presets, Climate Cluster, Calendar Card Pro, Licht, Analoguhr, Rotapfel ThermCard und generische Custom Cards.
+- [ ] AP12.06 Originalkarten: Equinox, HA Thermostat inklusive HVAC/Presets, Climate Cluster, Calendar Card Pro, Licht, Analoguhr und generische Custom Cards.
 - [ ] AP12.07 Vollständige proportionale Tab-/Raumvorschauen ohne Mutation gespeicherter Geometrie.
 - [ ] AP12.08 Gemeinsame Rendering-/Skalierungsgrundlage für Manager, Vorschauen und veröffentlichtes Dashboard; Vergleich bei identischem Profil und gespeichertem Layout.
 - [ ] AP12.09 Regressionen: manuelle Kollisionsverschiebung, 0 px Abstand, Einfügen 8 px ohne Verschieben bestehender Karten, keine Sperren, Navigation, Geräteprofile, Speicherung/Publikation, Konfigurationsintegrität, DE/EN.
