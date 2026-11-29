@@ -692,14 +692,18 @@ class RotapfelDashboardManager extends HTMLElement {
   refreshStates(){
     this.refreshUpdateInfo();
     const root=this.shadowRoot;if(!root||!this.layout)return;
-    for(const tab of this.layout)for(const room of (tab.rooms||[]))for(const c of (room.cards||[])){
-      for(const el of root.querySelectorAll('[data-preview]')){
-        if(el.dataset.preview!==c.id||this.externalVariant(c)||c.type==='custom'||c.type==='label')continue;
-        const next=document.createElement('template');next.innerHTML=this.renderPreview(c);
-        const replacement=next.content.firstElementChild;
-        if(el.closest('.position-tile')){replacement.style.setProperty('box-sizing','border-box','important');replacement.style.setProperty('min-height','0','important');replacement.style.setProperty('max-height','100%','important');replacement.style.setProperty('max-width','100%','important');replacement.style.setProperty('overflow','hidden','important');}
-        el.replaceWith(replacement);
-      }
+    const cards=new Map(this.layout.flatMap(t=>(t.rooms||[]).flatMap(r=>r.cards||[])).map(c=>[String(c.id),c]));
+    for(const el of root.querySelectorAll('[data-preview]')){
+      const c=cards.get(el.dataset.preview);
+      if(!c||this.externalVariant(c)||c.type==='custom'||c.type==='label')continue;
+      const next=document.createElement('template');next.innerHTML=this.renderPreview(c);
+      const replacement=next.content.firstElementChild;
+      if(!replacement)continue;
+      if(el.closest('.position-tile')){
+        // Preserve the live preview node and its fitted geometry across HA state updates.
+        el.className=replacement.className;
+        el.replaceChildren(...replacement.childNodes);
+      }else el.replaceWith(replacement);
     }
     this.bindToggles();this.bindClimateControls();this.updateExternalCards();
   }
@@ -3726,7 +3730,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           const finished=start;
           start=null;hideGuides();
           if(ev.type!=='pointerup')return;
-          if(!finished.historyCaptured&&!finished.resizeAxis){if(ev.pointerType!=='touch'||selectedIds.size<2)selectCard(finished.c.id);return;}
+          if(!finished.historyCaptured&&!finished.resizeAxis){if(!selectedIds.has(finished.c.id))selectCard(finished.c.id);return;}
           if(!finished.historyCaptured)return;
           scheduleFit();if(!finished.resizeAxis)return;
           if(!this.externalVariant(finished.c)&&finished.c.type!=='custom'){this.fitCanvasCards(overlay);return;}
