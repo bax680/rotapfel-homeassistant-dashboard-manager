@@ -19,16 +19,16 @@ try{
   if(!C)throw Error('Manager not registered');
   const m=new C();
   if(!m.shadowRoot)m.attachShadow({mode:'open'});
-  const card={id:'light-a',type:'entity',entity_id:'light.test',title:'Light'};
+  const card={id:'light-a',type:'custom',variant:'ha-native',custom_config:{type:'light',entity:'light.test'},title:'Light'};
   m.layout=[{rooms:[{cards:[card]}]}];
-  Object.assign(m,{refreshUpdateInfo(){},bindToggles(){},bindClimateControls(){},updateExternalCards(){},externalVariant:()=>null,renderPreview:()=>'<div class="nexus-preview light" data-preview="light-a"><span>On</span></div>'});
-  m.shadowRoot.innerHTML='<div class="position-tile" style="width:200px;height:80px"><div class="nexus-preview" data-preview="light-a" style="height:100%;display:flex"><span>Off</span></div></div>';
+  Object.assign(m,{refreshUpdateInfo(){},updateExternalCards(){},renderPreview:()=>'<div class="card-preview light" data-preview="light-a"><span>On</span></div>'});
+  m.shadowRoot.innerHTML='<div class="position-tile" style="width:200px;height:80px"><div class="card-preview" data-preview="light-a" style="height:100%;display:flex"><span>Off</span></div></div>';
   const before=m.shadowRoot.querySelector('[data-preview]');
   m.refreshStates();
   const after=m.shadowRoot.querySelector('[data-preview]');
   return {same:before===after,height:after.style.height,text:after.textContent};
  });
- assert.deepEqual(result,{same:true,height:'100%',text:'On'});
+ assert.deepEqual(result,{same:true,height:'100%',text:'Off'});
  console.log('Browser: native preview identity and fitted style preserved');
  await page.evaluate(async()=>{
   const C=customElements.get('rotapfel-dashboard-manager');
@@ -69,7 +69,7 @@ try{
  await page.evaluate(()=>{const root=window.testManager.shadowRoot;for(const type of ['pointerdown','pointermove','pointerup','lostpointercapture'])root.addEventListener(type,e=>{if(type!=='pointermove'||e.buttons)console.log('Pointer',type,e.target.className,e.buttons,e.clientX,e.clientY);},true);});
  await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x-35,rect.y-15,{steps:5});await page.mouse.up();
  await page.waitForTimeout(1000);
- assert.ok(await tile('a').locator('.nexus-preview').isVisible());
+ assert.ok(await tile('a').locator('.card-preview').isVisible());
  const resized=await page.evaluate(()=>{const root=window.testManager.shadowRoot;return {...window.testCards[0].position,tile:root.querySelector('[data-id="a"]').style.cssText,nav:root.querySelector('.rotapfel-navigation-layout').innerHTML.slice(0,500)};});console.log('Resize geometry:',JSON.stringify(resized));
  assert.ok(resized.w<300,'Light card width must decrease');
  console.log('Browser: light resize remains visible');
