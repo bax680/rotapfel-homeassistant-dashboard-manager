@@ -192,7 +192,7 @@ class RotapfelDashboardManager extends HTMLElement {
       panel.innerHTML='<h3>'+this.t('Freigabe für den Layoutmanager','Layout manager allowlist')+'</h3><p>'+this.t('Wähle die verfügbaren Custom Cards aus.','Select the available custom cards.')+'</p><input id="allow-search" type="search" placeholder="'+this.t('Karten suchen','Search cards')+'"><div class="actions"><button id="allow-all" class="secondary">'+this.t('Alle auswählen','Select all')+'</button><button id="allow-none" class="secondary">'+this.t('Alle abwählen','Deselect all')+'</button></div><div id="allow-list" style="max-height:35vh;overflow:auto"></div><p id="allow-count"></p>';
       overlay.querySelector('.actions').before(panel);
       const search=panel.querySelector('#allow-search');search.value=query;
-      const manual=document.createElement('input');manual.placeholder='custom:calendar-card-pro';const addButton=document.createElement('button');addButton.className='secondary';addButton.textContent=this.t('Kartentyp ergänzen','Add card type');panel.append(manual,addButton);addButton.onclick=()=>{const t='custom:'+manual.value.trim().toLowerCase().replace(/^custom:/,'');if(!/^custom:[a-z][a-z0-9-]*-[a-z0-9-]+$/.test(t)||this.fixedCustomTypes().includes(t))return;catalog=[...new Set([...catalog,t])].sort();selected.add(t);query='';search.value='';manual.value='';drawList();};
+      const manual=document.createElement('input');manual.placeholder='custom:example-card';const addButton=document.createElement('button');addButton.className='secondary';addButton.textContent=this.t('Kartentyp ergänzen','Add card type');panel.append(manual,addButton);addButton.onclick=()=>{const t='custom:'+manual.value.trim().toLowerCase().replace(/^custom:/,'');if(!/^custom:[a-z][a-z0-9-]*-[a-z0-9-]+$/.test(t)||this.fixedCustomTypes().includes(t))return;catalog=[...new Set([...catalog,t])].sort();selected.add(t);query='';search.value='';manual.value='';drawList();};
       const fixed=new Set(this.fixedCustomTypes());
       const drawList=()=>{const list=panel.querySelector('#allow-list');list.replaceChildren();for(const t of catalog.filter(t=>!fixed.has(t)&&t.toLowerCase().includes(query.toLowerCase()))){const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:6px';const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.checked=fixed.has(t)||selected.has(t);input.disabled=fixed.has(t);input.onchange=()=>{if(input.checked)selected.add(t);else selected.delete(t);count();};label.append(input,document.createTextNode(t+' · '+(fixed.has(t)?this.t('Fest integriert','Built in'):customElements.get(t.slice(7))?this.t('Im Browser geladen','Loaded in browser'):this.t('Noch nicht im Browser geladen','Not yet loaded in browser'))));list.append(label);}count();};
       const count=()=>{panel.querySelector('#allow-count').textContent=this.t('Zusätzlich freigegeben: ','Additionally allowed: ')+selected.size;};
@@ -253,21 +253,12 @@ class RotapfelDashboardManager extends HTMLElement {
       for(const tab of (dashboard.tabs||[]))
         for(const room of (tab.rooms||[]))
           for(const card of (room.cards||[]))add(card.custom_config?.type);
-    const families={
-      mushroom:['entity','template','light','climate','cover','fan','person','title','chips','number','select','update','vacuum','alarm-control-panel','media-player','humidifier','lock'],
-      button:['button-card'],mini:['mini-graph-card','mini-media-player'],apexcharts:['apexcharts-card'],
-      'auto-entities':['auto-entities'],'stack-in-card':['stack-in-card'],
-      'layout-card':['layout-card'],'weather-chart':['weather-chart-card']
-    };
     try{
       const response=await this._hass.callWS({type:'lovelace/resources'});
       const resources=Array.isArray(response)?response:Array.isArray(response?.resources)?response.resources:[];
       for(const item of resources){
         const url=String(typeof item==='string'?item:item?.url||'').toLowerCase();
         if(!this.validResourceUrl(url))continue;
-        for(const [family,names] of Object.entries(families))
-          if(url.includes(family))for(const name of names)
-            add(family==='mushroom'?'mushroom-'+name+'-card':name);
         // Many Marketplace/HACS resources use their card's element name as
         // the JS bundle filename. Infer only clear -card filenames.
         const filename=url.split('?')[0].split('/').pop()?.replace(/\\.(?:min\\.)?m?js$/,'');
@@ -321,18 +312,11 @@ class RotapfelDashboardManager extends HTMLElement {
   async ensureGenericCustomResource(tag){
     if(customElements.get(tag))return true;
     if(!/^[a-z][a-z0-9-]*-[a-z0-9-]+$/.test(tag))throw Error(this.t("Ungültiger Custom-Card-Typ: ","Invalid custom card type: ")+tag);
-    // Prefer explicit known resource mappings, then discover generic modules.
-    // Locate their registered Lovelace module by family (e.g. mushroom-*).
-    const family=tag.split('-')[0].toLowerCase();
     let response;
     try{response=await this._hass.callWS({type:'lovelace/resources'});}
     catch(err){throw Error(this.t("Lovelace-Ressourcen konnten nicht gelesen werden: ","Could not read Lovelace resources: ")+String(err));}
     const list=Array.isArray(response)?response:Array.isArray(response?.resources)?response.resources:[];
-    const knownKey=Object.keys(this.resourceTags()).find(key=>this.resourceTags()[key]===tag);
-    const knownUrl=knownKey?this.manualResources()[knownKey]||this.readResources()[knownKey]:'';
-    const urls=[...new Set([knownUrl,...list.map(item=>typeof item==='string'?item:item?.url)
-      .filter(url=>this.validResourceUrl(url))
-      .filter(url=>new RegExp('(?:^|[/_.-])'+family+'(?:[/_.-]|$)','i').test(url.split('?')[0]))])].filter(url=>this.validResourceUrl(url));
+    const urls=[...new Set(list.map(item=>typeof item==='string'?item:item?.url).filter(url=>this.validResourceUrl(url)))];
     if(!urls.length){try{await this.nativeCardEditorHass();}catch{}if(customElements.get(tag))return true;}
     if(!urls.length)throw Error(this.t("Keine Lovelace-Ressource für ","No Lovelace resource for ")+tag+this.t(" gefunden. Bitte unter Einstellungen → Dashboards → Ressourcen prüfen."," found. Check Settings → Dashboards → Resources."));
     const failures=[];
@@ -371,7 +355,7 @@ class RotapfelDashboardManager extends HTMLElement {
         el.setConfig(structuredClone(cfg));
         if(el.localName==='hui-error-card'||el.localName==='hui-warning'){
           const message=el._error?.message||el.error?.message||el._config?.error||el._config?.message||this.t("Home Assistant hat die Kartenkonfiguration abgelehnt.","Home Assistant rejected the card configuration.");
-          const resourceHint=!customElements.get(tag)?' Der Kartentyp '+tag+this.t(" ist im Browser nicht registriert. Bitte die Mushroom-Ressource in Home Assistant prüfen."," is not registered in the browser. Check the Mushroom resource in Home Assistant."):'';
+          const resourceHint=!customElements.get(tag)?' Der Kartentyp '+tag+this.t(" ist im Browser nicht registriert. Bitte die Kartenressource in Home Assistant prüfen."," is not registered in the browser. Check the card resource in Home Assistant."):'';
           throw Error(String(message)+resourceHint);
         }
         el.hass=this._hass;
@@ -3810,47 +3794,17 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const knownTypes=[...new Set([...catalog,initialType].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
     const typeOptions=knownTypes.map(type=>`<option value="${esc(type)}">${esc(type.replace(/^custom:/,'').replace(/-/g,' '))}</option>`).join('');
     const initialText=stored?JSON.stringify(stored,null,2):'{}';
-    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(620px,96vw);max-height:90vh;overflow:auto"><h2>${this.t("Eigene Custom Card","Custom card")}</h2><p class="muted">${this.t("Kartentyp auswählen, um eine YAML-Vorlage einzufügen, oder eine vollständige YAML-/JSON-Konfiguration übernehmen. Beispiel-Entitäten bitte durch vorhandene Entitäten ersetzen.","Select a card type to insert a YAML template, or provide a complete YAML or JSON configuration. Replace example entities with existing entities.")}</p><label>${this.t("Titel","Title")}<input id="custom-title" value="${esc(c.title)}" maxlength="80"></label><label>${this.t("Installierte Custom Cards","Installed custom cards")}<select id="custom-type-select" style="width:100%"><option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>${typeOptions}<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option></select></label><p id="custom-marketplace-status" class="muted" style="font-size:12px;margin:6px 0">${this.t("Kartenabgleich läuft automatisch im Hintergrund.","Card discovery runs in the background.")}</p><label>${this.t("Home-Assistant-Entität","Home Assistant entity")} <button class="secondary" type="button" id="custom-pick-entity">${this.t("Entität auswählen …","Select entity …")}</button> <span id="custom-entity-label" class="muted"></span></label><label>${this.t("Custom-Card-Typ","Custom card type")}<input id="custom-type" value="${esc(initialType)}" placeholder="custom:..."></label><div id="custom-quick-fields" style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:10px 0"><strong>${this.t("Schnelleinstellungen","Quick settings")}</strong><p class="muted" style="font-size:12px;margin:6px 0">${this.t("Nur für unterstützte Kartentypen. YAML bleibt frei bearbeitbar.","Available for supported card types. You can still edit the YAML directly.")}</p><label>${this.t("Anzeigename","Display name")}<input id="custom-quick-name" placeholder="${this.t("Kartenname","Card name")}"></label><label>Icon<select id="custom-quick-icon"></select></label><label>${this.t("Iconfarbe","Icon color")}<select id="custom-quick-color"><option value="">${this.t("Nicht festlegen","Use default")}</option><option value="blue">${this.t("Blau","Blue")}</option><option value="green">${this.t("Grün","Green")}</option><option value="red">${this.t("Rot","Red")}</option><option value="orange">Orange</option><option value="purple">${this.t("Violett","Purple")}</option></select></label></div><label>${this.t("Konfiguration (YAML oder JSON, mit oder ohne type)","Configuration (YAML or JSON, with or without type)")}<textarea id="custom-config" rows="11" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(initialText)}</textarea></label><p id="custom-error" style="color:var(--error-color,#c33)" role="alert"></p><div class="actions"><button id="custom-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="custom-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
+    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(620px,96vw);max-height:90vh;overflow:auto"><h2>${this.t("Eigene Custom Card","Custom card")}</h2><p class="muted">${this.t("Kartentyp auswählen und Originaleditor oder YAML-/JSON-Konfiguration verwenden.","Select a card type and use its original editor or YAML/JSON configuration.")}</p><label>${this.t("Titel","Title")}<input id="custom-title" value="${esc(c.title)}" maxlength="80"></label><label>${this.t("Installierte Custom Cards","Installed custom cards")}<select id="custom-type-select" style="width:100%"><option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>${typeOptions}<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option></select></label><p id="custom-marketplace-status" class="muted" style="font-size:12px;margin:6px 0">${this.t("Kartenabgleich läuft automatisch im Hintergrund.","Card discovery runs in the background.")}</p><label>${this.t("Home-Assistant-Entität","Home Assistant entity")} <button class="secondary" type="button" id="custom-pick-entity">${this.t("Entität auswählen …","Select entity …")}</button> <span id="custom-entity-label" class="muted"></span></label><label>${this.t("Custom-Card-Typ","Custom card type")}<input id="custom-type" value="${esc(initialType)}" placeholder="custom:..."></label><label>${this.t("Konfiguration (YAML oder JSON, mit oder ohne type)","Configuration (YAML or JSON, with or without type)")}<textarea id="custom-config" rows="11" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(initialText)}</textarea></label><p id="custom-error" style="color:var(--error-color,#c33)" role="alert"></p><div class="actions"><button id="custom-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="custom-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
     this.shadowRoot.appendChild(overlay);
     const select=overlay.querySelector('#custom-type-select'),typeInput=overlay.querySelector('#custom-type');
     if(knownTypes.includes(initialType))select.value=initialType;
     else if(initialType)select.value='__manual__';
     const configInput=overlay.querySelector('#custom-config');
     const entityLabel=overlay.querySelector('#custom-entity-label');
-    const cardTemplate=type=>{
-      const templates={
-        'custom:mushroom-entity-card':['entity: light.example',this.t("name: Meine Karte","name: My card")],
-        'custom:mushroom-template-card':[this.t("primary: Meine Karte","primary: My card"),'secondary: Status','icon: mdi:home'],
-        'custom:mushroom-light-card':['entity: light.example',this.t("name: Beleuchtung","name: Lighting")],
-        'custom:mushroom-climate-card':['entity: climate.example',this.t("name: Heizung","name: Heating")],
-        'custom:mushroom-cover-card':['entity: cover.example',this.t("name: Rollladen","name: Shutter")],
-        'custom:mushroom-person-card':['entity: person.example'],
-        'custom:mushroom-title-card':[this.t("title: Meine Überschrift","title: My heading")],
-        'custom:mushroom-chips-card':['chips:','  - type: entity','    entity: light.example'],
-        'custom:mushroom-lock-card':['entity: lock.example'],
-        'custom:button-card':['entity: light.example',this.t("name: Meine Karte","name: My card")],
-        'custom:mini-graph-card':['entities:','  - sensor.example',this.t("name: Verlauf","name: History")],
-        'custom:apexcharts-card':['header:','  show: true',this.t("  title: Verlauf","  title: History"),'series:','  - entity: sensor.example'],
-      };
-      return ['type: '+type,...(templates[type]||[])].join('\n');
-    };
-    let generatedTemplate='';
-    let templateManaged=!stored;
-    const applyTypeTemplate=type=>{
-      if(!type||type==='__manual__')return;
-      const existing=configInput.value.trim();
-      if(!templateManaged&&existing&&existing!=='{}')return;
-      const selectedEntity=entityLabel?.textContent?.trim()||'';
-      generatedTemplate=cardTemplate(type);
-      if(selectedEntity&&/^(?:type:.*\\n)?entity:/m.test(generatedTemplate))
-        generatedTemplate=generatedTemplate.replace(/^entity:.*$/m,'entity: '+selectedEntity);
-      configInput.value=generatedTemplate;
-      templateManaged=true;
-    };
     select.onchange=()=>{
       if(select.value&&select.value!=='__manual__'){
         typeInput.value=select.value;
-        applyTypeTemplate(select.value);
+         if(!configInput.value.trim()||configInput.value.trim()==='{}')configInput.value=JSON.stringify({type:select.value},null,2);
       }
       typeInput.readOnly=select.value!=='__manual__'&&select.value!=='';
     };
@@ -3876,7 +3830,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       if(option)select.value=detected;
       else{select.value='__manual__';typeInput.readOnly=false;}
     };
-    configInput.addEventListener('input',()=>{generatedTemplate='';templateManaged=false;detectType();});
+    configInput.addEventListener('input',detectType);
     const getConfiguredEntity=()=>{
       try{const obj=JSON.parse(configInput.value);if(typeof obj?.entity==='string')return obj.entity;}catch(_e){}
       return configInput.value.match(/^entity:\s*['"]?([a-z_]+\.[a-z0-9_]+)['"]?\s*$/m)?.[1]||'';
@@ -3888,118 +3842,27 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       let obj;
       try{const raw=configInput.value.trim();try{obj=raw?JSON.parse(raw):{type};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error(this.t('Ungültige Konfiguration','Invalid configuration'));}
       catch(err){error.textContent=String(err.message||err);return;}
-      const multi=type==='custom:calendar-card-pro'||Array.isArray(obj.entities);
+      const multi=Array.isArray(obj.entities);
       const previous=multi?(obj.entities||[]).map(x=>typeof x==='string'?x:x?.entity).filter(Boolean):obj.entity;
       this.pickEntity(previous,selection=>{
         if(multi){
           const old=Array.isArray(obj.entities)?obj.entities:[];
-          obj.entities=selection.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(type==='custom:calendar-card-pro'?{entity:id}:id));
+          obj.entities=selection.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(old.some(x=>typeof x==='object')?{entity:id}:id));
           delete obj.entity;
-        }else{obj.entity=selection;if(templateManaged&&obj.name)obj.name=this._hass?.states?.[selection]?.attributes?.friendly_name||selection;}
-        configInput.value=JSON.stringify(obj,null,2);generatedTemplate=configInput.value;
+        }else{obj.entity=selection;}
+        configInput.value=JSON.stringify(obj,null,2);
         entityLabel.textContent=Array.isArray(selection)?selection.join(', '):selection;detectType();
-      },{multiple:multi,domains:type==='custom:calendar-card-pro'?['calendar']:null});
+       },{multiple:multi});
     };
     const multiButton=document.createElement('button');multiButton.type='button';multiButton.className='secondary';multiButton.textContent=this.t('Mehrere Entitäten auswählen','Select multiple entities');
     overlay.querySelector('#custom-pick-entity').after(multiButton);
     multiButton.onclick=async()=>{
       try{const raw=configInput.value.trim();let obj;try{obj=raw?JSON.parse(raw):{type:typeInput.value.trim()};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error(this.t('Ungültige Konfiguration','Invalid configuration'));
-        const old=Array.isArray(obj.entities)?obj.entities:[];this.pickEntity(old.map(x=>typeof x==='string'?x:x?.entity).filter(Boolean),ids=>{obj.entities=ids.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(typeInput.value.trim()==='custom:calendar-card-pro'?{entity:id}:id));delete obj.entity;configInput.value=JSON.stringify(obj,null,2);generatedTemplate=configInput.value;entityLabel.textContent=ids.join(', ');detectType();},{multiple:true});
+        const old=Array.isArray(obj.entities)?obj.entities:[];this.pickEntity(old.map(x=>typeof x==='string'?x:x?.entity).filter(Boolean),ids=>{obj.entities=ids.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(old.some(x=>typeof x==='object')?{entity:id}:id));delete obj.entity;configInput.value=JSON.stringify(obj,null,2);entityLabel.textContent=ids.join(', ');detectType();},{multiple:true});
       }catch(err){overlay.querySelector('#custom-error').textContent=String(err.message||err);}
     };
 
-    const quickFields=overlay.querySelector('#custom-quick-fields');
-    const quickName=overlay.querySelector('#custom-quick-name');
-    const quickIcon=overlay.querySelector('#custom-quick-icon');
-    const quickColor=overlay.querySelector('#custom-quick-color');
-    const iconChoices=[
-      ['mdi:home',this.t("Haus","Home")],['mdi:lightbulb',this.t("Licht","Light")],['mdi:power',this.t("Ein/Aus","On/off")],
-      ['mdi:thermometer',this.t("Temperatur","Temperature")],['mdi:radiator',this.t("Heizung","Heating")],
-      ['mdi:water-percent',this.t("Luftfeuchtigkeit","Humidity")],['mdi:window-closed',this.t("Fenster","Window")],
-      ['mdi:door',this.t("Tür","Door")],['mdi:motion-sensor',this.t("Bewegung","Motion")],
-      ['mdi:flash',this.t("Energie","Energy")],['mdi:battery',this.t("Batterie","Battery")],['mdi:fan',this.t("Lüfter","Fan")]
-    ];
-    const showQuickIcon=current=>{
-      const options=[new Option(this.t("Standard der Karte","Card default"),'')];
-      for(const [value,label] of iconChoices){
-        options.push(new Option(label+' ('+value+')',value));
-      }
-      if(current&&!iconChoices.some(([value])=>value===current)){
-        options.push(new Option(current,current));
-      }
-      options.push(new Option(this.t("Anderes MDI-Icon eingeben …","Enter another MDI icon …"),'__manual__'));
-      quickIcon.replaceChildren(...options);
-      quickIcon.value=current;
-    };
-    const quickProfile=()=>null;
-    const yamlScalar=key=>{
-      try{
-        const value=JSON.parse(configInput.value)?.[key];
-        return typeof value==='string'?value:'';
-      }catch(_error){
-        const line=configInput.value.split(/\r?\n/).find(value=>value.startsWith(key+':'));
-        if(!line)return '';
-        const raw=line.slice(key.length+1).trim();
-        if(raw.startsWith('"')&&raw.endsWith('"')){
-          try{return JSON.parse(raw);}catch(_ignored){}
-        }
-        return raw.replace(/^'|'$/g,'');
-      }
-    };
-    const refreshQuick=()=>{
-      const profile=quickProfile();
-      quickFields.hidden=!profile;
-      if(!profile)return;
-      quickName.value=yamlScalar(profile.name);
-      showQuickIcon(yamlScalar(profile.icon));
-      quickColor.value=yamlScalar(profile.color);
-    };
-    const setYamlField=(key,value)=>{
-      let obj;
-      try{obj=JSON.parse(configInput.value);}catch(_error){}
-      if(obj&&typeof obj==='object'&&!Array.isArray(obj)){
-        if(value)obj[key]=value;else delete obj[key];
-        configInput.value=JSON.stringify(obj,null,2);
-      }else{
-        const lines=configInput.value.split(/\r?\n/);
-        const index=lines.findIndex(line=>line.startsWith(key+':'));
-        if(index>=0){
-          if(value)lines[index]=key+': '+JSON.stringify(value);
-          else lines.splice(index,1);
-        }else if(value)lines.push(key+': '+JSON.stringify(value));
-        configInput.value=lines.join('\n');
-      }
-      templateManaged=false;
-      generatedTemplate='';
-    };
-    quickIcon.addEventListener('change',()=>{
-      const profile=quickProfile();
-      if(!profile)return;
-      const current=yamlScalar(profile.icon);
-      let value=quickIcon.value;
-      if(value==='__manual__'){
-        value=window.prompt(this.t("MDI-Icon eingeben (z. B. mdi:home)","Enter an MDI icon (e.g. mdi:home)"),current)?.trim();
-        if(!value){showQuickIcon(current);return;}
-        if(!/^mdi:[a-z0-9-]+$/.test(value)){
-          window.alert(this.t("Bitte einen gültigen MDI-Namen eingeben, z. B. mdi:home.","Enter a valid MDI name, such as mdi:home."));
-          showQuickIcon(current);
-          return;
-        }
-      }
-      setYamlField(profile.icon,value);
-      showQuickIcon(value);
-    });
-    for(const [element,field] of [[quickName,'name'],[quickColor,'color']]){
-      element.addEventListener('change',()=>{
-        const profile=quickProfile();
-        if(profile?.[field])setYamlField(profile[field],element.value.trim());
-      });
-    }
-    select.addEventListener('change',()=>queueMicrotask(refreshQuick));
-    configInput.addEventListener('input',refreshQuick);
-    typeInput.addEventListener('input',refreshQuick);
     detectType();
-    refreshQuick();
     const editorPanel=document.createElement('section');
     const editorButton=document.createElement('button');editorButton.type='button';editorButton.className='secondary';
     editorButton.textContent=this.t('Grafischen Editor öffnen','Open visual editor');
@@ -4044,7 +3907,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const syncVisual=async()=>{if(!visual)return;const editor=visual;try{const config=await readVisualConfig(visualType);if(visual!==editor)return;syncing=true;editor.setConfig(config);}catch(err){closeVisual();editorStatus.textContent=String(err.message||err);}finally{syncing=false;}};
     configInput.addEventListener('change',syncVisual);
     overlay.addEventListener('click',event=>{if(event.target.closest?.('#custom-pick-entity')||event.target===multiButton){if(visual)closeVisual();}});
-    quickFields.addEventListener('change',()=>queueMicrotask(syncVisual));
     select.addEventListener('change',()=>{if(visual&&typeInput.value.trim()!==visualType)closeVisual();});
     typeInput.addEventListener('input',()=>{if(visual&&typeInput.value.trim()!==visualType)closeVisual();});
     if(initialType)openVisual();
