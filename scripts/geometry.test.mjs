@@ -140,14 +140,15 @@ test('automatic insertion respects position locks, groups and device layouts',()
 test('automatic frame fitting protects outside editor but permits explicit editing',()=>{
   const g=fixture().manager;
   assert.equal(g.canAutomaticallyFitFrame({}),true);
-  assert.equal(g.canAutomaticallyFitFrame({position:{manualSize:true}}),false);
+  assert.equal(g.canAutomaticallyFitFrame({position:{manualSize:true}}),true);
   assert.equal(g.canAutomaticallyFitFrame({position:{manualSize:true}},true),true);
   assert.equal(g.canAutomaticallyFitFrame({position:{editorLocked:true}},true),true);
 });
 
-test('automatic collision blockers respect manual position and layout locks',()=>{
+test('automatic collision blockers ignore legacy locks but preserve groups',()=>{
   const g=fixture().manager;
-  for(const card of [{position:{editorLocked:true}},{position:{manualPosition:true}},{groupId:'g'}])assert.equal(g.canAutomaticallyMoveBlocker(card),false);
+  for(const card of [{position:{editorLocked:true}},{position:{manualPosition:true}}])assert.equal(g.canAutomaticallyMoveBlocker(card),true);
+  assert.equal(g.canAutomaticallyMoveBlocker({groupId:'g'}),false);
   assert.equal(g.canAutomaticallyMoveBlocker({position:{manualSize:true}}),true);
 });
 test('insertion rejects insufficient space without moving any existing card',()=>{
@@ -198,7 +199,7 @@ test('device profile switching preserves independent positions, sizes and locks'
 test('interactive pushing permits previously positioned cards but respects layout locks and groups',()=>{
   const g=fixture().manager;
   assert.equal(g.canAutomaticallyMoveBlocker({position:{manualPosition:true}},true),true);
-  assert.equal(g.canAutomaticallyMoveBlocker({position:{manualPosition:true}}),false);
+  assert.equal(g.canAutomaticallyMoveBlocker({position:{manualPosition:true}}),true);
   assert.equal(g.canAutomaticallyMoveBlocker({position:{editorLocked:true}},true),true);
   assert.equal(g.canAutomaticallyMoveBlocker({groupId:'g'},true),false);
   assert.equal(g.canAutomaticallyMoveBlocker({position:{manualSize:true}},true),true);
@@ -347,16 +348,16 @@ test('direct tab destination is created without mutating empty tab before transf
   assert.equal(tab.rooms[0].cards[0],card);
   assert.equal(manager.transferDestination(tab,'empty-direct'),room);
 });
-test('position update moves locked card repeatedly without resizing or clearing locks',()=>{
+test('position update moves legacy protected card and removes obsolete flags',()=>{
   const start=source.indexOf('const update=(c,q,manual=true,positionOnly=false)');
   const end=source.indexOf('// Apply a single atomic batch resize',start);
   const card={id:'a',position:{x:0,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}]]);
-  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,isEditorLocked:c=>c.position.editorLocked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
+  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,isEditorLocked:()=>false,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
   for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},false,true);
-  assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true});
+  assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80});
 });
-test('automatic arrangement reserves locked cards unless override is enabled',()=>{
+test('automatic arrangement ignores legacy locks',()=>{
   const start=source.indexOf('const planAutoLayout=(selection=null)=>');
   const end=source.indexOf('const applyAutoLayout=',start);
   const a={id:'a',position:{editorLocked:true}},b={id:'b',position:{}};
@@ -364,7 +365,7 @@ test('automatic arrangement reserves locked cards unless override is enabled',()
   const manager=fixture().manager;manager.cardKind=()=> 'test';
   for(const ignore of [false,true]){
     const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>null,ignorePositionLocks:()=>ignore,overlay:{querySelector:()=>({value:'keep'})}});
-    assert.ok(plan);assert.equal(plan.has('a'),ignore);assert.ok(plan.has('b'));
+    assert.ok(plan);assert.equal(plan.has('a'),true);assert.ok(plan.has('b'));
     assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),8));
   }
 });
