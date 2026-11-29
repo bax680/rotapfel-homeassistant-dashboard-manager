@@ -37,57 +37,6 @@ const rotapfelCardLanguage=(hass)=>{
   if(country)return ['DE','AT','CH'].includes(country)?'de':'en';
   return /^de(?:[-_]|$)/i.test(navigator.language)?'de':'en';
 };
-class RotapfelEntityCard extends HTMLElement {
-  setConfig(config){
-    if(!config||!config.entity)throw new Error(rotapfelCardLanguage(this._hass)==='de'?'Rotapfel-Entitätskarte benötigt entity':'Rotapfel entity card requires entity');
-    this._config=structuredClone(config);
-    if(!this.shadowRoot)this.attachShadow({mode:'open'});
-    this._render();
-  }
-  set hass(hass){this._hass=hass;if(this._config)this._render();}
-  getCardSize(){return 2;}
-  _render(){
-    const c=this._config,d=c.design||{},disp=c.display||{},entity=c.entity;
-    const german=rotapfelCardLanguage(this._hass)==='de';
-    const on=german?'Ein':'On',off=german?'Aus':'Off';
-    const state=this._hass?.states?.[entity],domain=entity.split('.')[0],raw=state?.state??'unavailable';
-    const unavailable=!state||['unavailable','unknown'].includes(raw);
-    const deviceClass=state?.attributes?.device_class;
-    let value=raw;
-    if(['light','switch','input_boolean'].includes(domain))value=raw==='on'?on:raw==='off'?off:raw;
-    else if(domain==='binary_sensor'&&['window','door','opening','garage_door'].includes(deviceClass))value=raw==='off'?(german?'Geschlossen':'Closed'):raw==='on'?(german?'Offen':'Open'):raw;
-    else if(domain==='sensor'&&state?.attributes?.unit_of_measurement)value=raw+' '+state.attributes.unit_of_measurement;
-    const icon={light:'💡',switch:'⏻',input_boolean:'⏻',binary_sensor:'▣',sensor:'◉',climate:'♨',cover:'▤'}[domain]||'◈';
-    const bg=rotapfelHex(d.bg,'#e5e7eb'),fg=rotapfelHex(d.fg,'#202124'),accent=rotapfelHex(d.accent,'#009ac4');
-    const opacity=rotapfelNumber(d.opacity,0,100,100)/100;
-    const rgb=[1,3,5].map(i=>parseInt(bg.slice(i,i+2),16));
-    const radius=rotapfelNumber(d.radius,0,48,12),border=rotapfelNumber(d.border_width,0,12,0);
-    const borderColor=rotapfelHex(d.border_color,'#64748b');
-    const shadow=d.shadow==='strong'?'0 12px 26px #0006':d.shadow==='soft'?'0 4px 12px #0003':'none';
-    const fontSize=rotapfelNumber(d.font_size,10,32,14),align=['left','center','right'].includes(d.text_align)?d.text_align:'left';
-    const toggle=['light','switch','input_boolean'].includes(domain)&&['on','off'].includes(raw);
-    const name=disp.show_name!==false?`<strong>${rotapfelEscape(c.name||entity)}</strong>`:'';
-    const id=disp.show_entity_id===true?`<small>${rotapfelEscape(entity)}</small>`:'';
-    const root=this.shadowRoot;
-    root.innerHTML=`<style>
-      :host{display:block;width:100%;height:100%;box-sizing:border-box}
-      .card{box-sizing:border-box;width:100%;height:100%;min-height:70px;display:flex;align-items:center;gap:12px;padding:14px;overflow:hidden;
-        background:rgba(${rgb.join(',')},${opacity});color:${fg};border:${border}px solid ${borderColor};border-radius:${radius}px;
-        box-shadow:${shadow};font-size:${fontSize}px;text-align:${align};font-family:var(--primary-font-family,Arial,sans-serif)}
-      .icon{flex:none;font-size:1.5em}.content{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px;overflow:hidden}
-      strong,small,.state{overflow-wrap:anywhere}small{font-size:.75em;opacity:.8}.state{font-weight:600}
-      button{border:0;border-radius:8px;background:${accent};color:white;padding:9px 12px;cursor:pointer;flex:none;font:inherit}
-      button:disabled{opacity:.5;cursor:default}
-    </style><div class="card"><span class="icon" aria-hidden="true">${icon}</span><div class="content">${name}${id}<span class="state">${rotapfelEscape(value)}</span></div>${toggle?`<button type="button" aria-label="${raw==='on'?(german?'Ausschalten':'Turn off'):(german?'Einschalten':'Turn on')}">${raw==='on'?on:off}</button>`:''}</div>`;
-    const btn=root.querySelector('button');if(btn)btn.onclick=async()=>{
-      if(!this._hass?.callService)return;
-      btn.disabled=true;
-      try{await this._hass.callService(domain,raw==='on'?'turn_off':'turn_on',{entity_id:entity});}
-      catch(e){console.error('Rotapfel: Schalten fehlgeschlagen',e);btn.disabled=false;}
-    };
-  }
-}
-if(!customElements.get('rotapfel-entity-card'))customElements.define('rotapfel-entity-card',RotapfelEntityCard);
 
 class RotapfelLabelCard extends HTMLElement {
   setConfig(config){
@@ -464,7 +413,7 @@ class RotapfelCanvasCard extends HTMLElement {
         for(const [key,value] of Object.entries({left:item.x,top:item.y,width:item.w,height:item.h}))tile.style[key]=rotapfelNumber(value,0,10000,0)+'px';
         const d=item.design||{};
         // External cards retain their own backgrounds. Apply non-invasive wrapper effects only.
-        if(item.card?.type!=='custom:rotapfel-entity-card'&&item.card?.type!=='custom:rotapfel-simple-thermcard'&&['wrapper','sync'].includes(d.external_mode||'original')){
+        if(['wrapper','sync'].includes(d.external_mode||'original')){
           if(d.bg&&/^#[0-9a-f]{6}$/i.test(d.bg)){const rgb=[1,3,5].map(i=>parseInt(d.bg.slice(i,i+2),16));tile.style.backgroundColor=`rgba(${rgb.join(',')},${rotapfelNumber(d.opacity,0,100,100)/100})`;}
           if(d.radius!=null)tile.style.borderRadius=rotapfelNumber(d.radius,0,48,12)+'px';
           if(d.border_width)tile.style.border=rotapfelNumber(d.border_width,0,12,0)+'px solid '+rotapfelHex(d.border_color,'#64748b');
@@ -474,7 +423,7 @@ class RotapfelCanvasCard extends HTMLElement {
         try{
           const card=helpers.createCardElement(item.card);
           if(this._hass)card.hass=this._hass;
-          if(['custom:rotapfel-entity-card','custom:rotapfel-label-card'].includes(item.card?.type)){
+          if(item.card?.type==='custom:rotapfel-label-card'){
             tile.append(card);
           }else{
             const host=document.createElement('div');host.className='external-fit';
