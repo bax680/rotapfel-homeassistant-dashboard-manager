@@ -1978,7 +1978,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return this.canAutomaticallyMoveBlocker(card)&&!Object.keys(card.deviceLayouts||{}).length;
   }
   canAutomaticallyFitFrame(card,includeProtected=false){
-    return includeProtected||(!card.position?.editorLocked&&!card.position?.manualSize);
+    return true;
   }
   insertionGap(value){return Math.max(8,Number(value)||8);}
   manualDistributionGap(value){return Math.max(0,Math.min(200,Math.round(Number(value)||0)));}
@@ -3170,13 +3170,8 @@ class RotapfelDashboardManager extends HTMLElement {
       bulkResize('scale',percent);
     };
     overlay.querySelector('#auto-fit-frames').onclick=()=>{
-      const protectedCount=[...overlay.querySelectorAll('.position-tile[data-id]')].filter(tile=>{
-        const card=cards.find(v=>v.c.id===tile.dataset.id)?.c;
-        return card&&(this.externalVariant(card)||card.type==='custom')&&card.position?.manualSize===true&&!isEditorLocked(card);
-      }).length;
-      const includeProtected=protectedCount>0&&confirm(`${protectedCount} ${this.t("Karte(n) haben eine manuell geschützte Größe. Sollen diese Größen für diese einmalige automatische Anpassung ausdrücklich überschrieben werden? Die manuelle Größensperre bleibt anschließend bestehen.","cards have a locked size. Override those sizes for this one adjustment? Their locks will be kept.")}`);
-      rememberChange();const count=this.autoFitExternalFrames(tab,overlay,positions,update,includeProtected);
-      if(!count)alert(this.t("Keine anpassbaren Kartenrahmen gefunden oder die Abmessungen passen bereits. Gesperrte Karten und nicht freigegebene manuelle Größen bleiben unverändert.","No eligible frames need resizing. Locked cards and unapproved manual sizes are preserved."));
+      rememberChange();const count=this.autoFitExternalFrames(tab,overlay,positions,update,true);
+      if(!count)alert(this.t("Keine anpassbaren Kartenrahmen gefunden oder die Abmessungen passen bereits.","No eligible frames need resizing."));
       else alert(`${count} ${this.t("Kartenrahmen angepasst. Bitte Ergebnis prüfen und erst danach im Layout-Editor speichern.","card frames resized. Review the result, then save in the layout editor.")}`);
     };
     // Plan alignment atomically. Never change an unselected tile. Selected tiles may overlap each
