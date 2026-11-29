@@ -524,7 +524,8 @@ class RotapfelDashboardManager extends HTMLElement {
       const preview=item.querySelector('.external-card-preview');
       if(!preview)continue;
       const available=Math.max(100,preview.clientWidth-8);
-      const width=kind==='climate_cluster'?850:kind==='equinox'||card.custom_config?.type==='custom:equinox-card'?430:400;
+      const width=Number(slot.dataset.stageWidth)||Math.max(76,host.offsetWidth||available);
+      slot.dataset.stageWidth=String(width);
       slot.style.setProperty('width',width+'px','important');
       slot.style.setProperty('height','auto','important');
       const measured=measureRotapfelCard(host);
@@ -2241,86 +2242,22 @@ class RotapfelDashboardManager extends HTMLElement {
         }
         continue;
       }
-      const id=slot.dataset.externalCard;
-      const card=(this.layout||[]).flatMap(t=>(t.rooms||[]).flatMap(r=>r.cards||[])).find(c=>c.id===id);
-      const kind=card&&(this.externalVariant(card)||(card.type==='custom'?'generic_custom':null));
-      if(!kind)continue;
       const preview=tile.querySelector('.external-card-preview');
-      if(preview){preview.style.setProperty('height','100%','important');preview.style.setProperty('min-height','0','important');preview.style.setProperty('overflow','hidden','important');preview.style.setProperty('padding','0','important');preview.style.position='relative';}
+      if(preview){preview.style.cssText+=';height:100%;min-height:0;overflow:hidden;padding:0;position:relative';}
       const host=slot.firstElementChild;
-      const nativeThermostat=card.variant==='ha-native'&&card.custom_config?.type==='thermostat';
-      if(card.variant==='ha-native'&&!nativeThermostat){
-        delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;
-        // Native Lovelace cards reflow at the selected width. Keep their
-        // natural height measurable even when the saved frame clips them.
-        slot.style.cssText='position:absolute;inset:0 auto auto 0;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;transform:none';
-        continue;
-      }
-      const equinox=kind==='equinox'||card.custom_config?.type==='custom:equinox-card';
-      const surface=equinox?this.findExternalSurface(host):null;
-      // Equinox uses its own responsive shadow-DOM surface. Its actual
-      // dimensions, not a guessed 430 x 310 box, define the scaling ratio.
-      // The ThermCard must use the same unscaled staging width in both the
-      // positioning editor and the room overview. Reading host.offsetWidth
-      // here made the preview depend on the previous render / zoom.
-      const intrinsicWidth=nativeThermostat?400:kind==='climate_cluster'?850:equinox?430:
-        kind==='rotapfel_simple_thermcard'?400:kind==='generic_custom'?Math.max(76,tile.clientWidth-2):Math.max(100,host?.offsetWidth||400);
-      slot.style.position='absolute';slot.style.left='0';slot.style.top='0';
-      slot.style.width=intrinsicWidth+'px';slot.style.minWidth=intrinsicWidth+'px';slot.style.maxWidth='none';
-      slot.style.height='auto';slot.style.maxHeight='none';slot.style.overflow='visible';
-      if((kind==='generic_custom'||equinox)&&host){host.style.display='block';host.style.width='100%';host.style.maxWidth='100%';host.style.minHeight='0';slot.style.minHeight='1px';}
-      slot.style.transformOrigin='0 0';slot.style.transform='none';
-      let naturalHeight=kind==='climate_cluster'?0:kind==='equinox'?0:0;
-      if(host){
-        naturalHeight=Math.max(naturalHeight,host.offsetHeight||0,host.scrollHeight||0);
-        if(host.shadowRoot&&kind!=='equinox'){
-          for(const el of host.shadowRoot.querySelectorAll('ha-card,.card,.container,.main,.wrapper'))
-            naturalHeight=Math.max(naturalHeight,el.scrollHeight||0,el.offsetHeight||0);
-        }
-      }
-      if(equinox)naturalHeight=Math.max(surface?.offsetHeight||0,surface?.scrollHeight||0,host?.offsetHeight||0,host?.scrollHeight||0,1);
-      if(kind==='climate_cluster')naturalHeight=Math.max(180,naturalHeight);
-      if(kind==='rotapfel_simple_thermcard')naturalHeight=Math.max(80,naturalHeight);
+      if(!host)continue;
       const width=Math.max(1,tile.clientWidth-2),height=Math.max(1,tile.clientHeight-2);
-      // Preserve the card's aspect ratio. Independent X/Y scaling distorted
-      // text, icons and gauges, especially in narrow phone layouts.
+      const stagingWidth=Number(slot.dataset.stageWidth)||Math.max(76,host.offsetWidth||width);
+      slot.dataset.stageWidth=String(stagingWidth);
+      Object.assign(slot.style,{position:'absolute',left:'0',top:'0',width:stagingWidth+'px',minWidth:stagingWidth+'px',maxWidth:'none',height:'auto',maxHeight:'none',overflow:'visible',transformOrigin:'0 0'});
       const measured=measureRotapfelCard(host);
-      if(measured){naturalHeight=measured.height;}
-      const measuredWidth=measured?.width||intrinsicWidth;
-      if(!measured){delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;continue;}
-      slot.dataset.fitWidth=String(measuredWidth);slot.dataset.fitHeight=String(naturalHeight);
-      const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:(calculateRotapfelFit(measuredWidth,naturalHeight,width,height)?.scale||1);
-      // Auto-fitting a ThermCard locks its visual scale independently of the
-      // frame geometry. A manual resize clears this lock below.
-      const savedScale=kind==='rotapfel_simple_thermcard'?Number(card.position?.thermScale):NaN;
-      let uniformScale=Number.isFinite(savedScale)&&savedScale>0?Math.min(3,savedScale):fittedScale;
-      if(kind==='rotapfel_simple_thermcard'&&host?.shadowRoot){
-        const painted=host.shadowRoot.querySelector('.hd')||[...host.shadowRoot.querySelectorAll('*')].find(n=>n.shadowRoot?.querySelector('.hd'))?.shadowRoot?.querySelector('.hd');
-        if(painted&&painted.offsetWidth>0&&painted.offsetHeight>0)
-          uniformScale=Math.max(.01,Math.min(uniformScale,(width-4)/painted.offsetWidth,(height-4)/painted.offsetHeight));
-      }
-      slot.style.transform=`scale(${uniformScale})`;
-      // Align the painted ThermCard's top-left corner with the positioning
-      // tile, rather than aligning its staging host (which has inner insets).
-      if(kind==='rotapfel_simple_thermcard'&&host?.shadowRoot){
-        let painted=host.shadowRoot.querySelector('.hd');
-        if(!painted){
-          const nested=[...host.shadowRoot.querySelectorAll('*')].find(n=>n.shadowRoot?.querySelector('.hd'));
-          painted=nested?.shadowRoot?.querySelector('.hd');
-        }
-        if(painted){
-          const tileRect=tile.getBoundingClientRect();
-          const cardRect=painted.getBoundingClientRect();
-          // Translation is expressed in rendered pixels; scale stays intact.
-          const outerZoom=tile.offsetWidth>0?tileRect.width/tile.offsetWidth:1;
-          const dx=(tileRect.left+2*outerZoom-cardRect.left)/Math.max(.01,outerZoom);
-          const dy=(tileRect.top+2*outerZoom-cardRect.top)/Math.max(.01,outerZoom);
-          if(Number.isFinite(dx)&&Number.isFinite(dy)&&Math.abs(dx)<300&&Math.abs(dy)<300)
-            slot.style.transform=`translate(${dx}px,${dy}px) scale(${uniformScale})`;
-        }
-      }
-      slot.dataset.fitScale=String(uniformScale);
-      slot.dataset.fitScaleY=String(uniformScale);
+      const fit=measured&&calculateRotapfelFit(measured.width,measured.height,width,height);
+      if(!fit){delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;continue;}
+      slot.style.transform=`scale(${fit.scale})`;
+      slot.dataset.fitWidth=String(measured.width);
+      slot.dataset.fitHeight=String(measured.height);
+      slot.dataset.fitScale=String(fit.scale);
+      slot.dataset.fitScaleY=String(fit.scale);
     }
   }
   watchCanvasPreview(){
