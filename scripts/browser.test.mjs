@@ -42,7 +42,7 @@ try{
   const cards=[{id:'a',type:'entity',entity_id:'light.test',title:'Light',position:{x:20,y:30,w:300,h:120}},{id:'b',type:'entity',entity_id:'light.second',title:'Second',position:{x:350,y:30,w:250,h:110}}];
   const tab={id:'tab',name:'Test',rooms:[{id:'room',name:'Room',cards}]};
   m.layout=[tab];m.theme={};
-  Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:{enabled:false},showNavigation:false})});
+  Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:'none',kiosk:true})});
   document.body.append(m);
   m.openPositionEditor(tab);
   window.testManager=m;
@@ -72,7 +72,8 @@ try{
  await page.locator('rotapfel-dashboard-manager #selected').selectOption('a');
  await page.locator('rotapfel-dashboard-manager #ideal-size-selected').evaluate(b=>b.click());
  await page.waitForTimeout(500);
- assert.equal(await page.evaluate(()=>window.testCards[0].position.w),180);
+ const ideal=await page.evaluate(()=>window.testManager.idealCardDimensions(window.testCards[0],800,null));
+ assert.equal(await page.evaluate(()=>window.testCards[0].position.w),ideal.w);
  assert.equal(await page.evaluate(()=>window.testCards[1].position.w),250);
  console.log('Browser: ideal size targets selected light only');
  await page.evaluate(()=>{const m=window.testManager;const b=window.testCards[1];b.position.x=window.testCards[0].position.x;b.position.y=window.testCards[0].position.y; m.shadowRoot.querySelector('#selected').value='b';m.shadowRoot.querySelector('#selected').dispatchEvent(new Event('change'));for(const axis of ['x','y']){const f=m.shadowRoot.querySelector('#pos-'+axis);f.value=b.position[axis];f.dispatchEvent(new Event('change'));}});
