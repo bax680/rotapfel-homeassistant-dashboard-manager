@@ -340,7 +340,7 @@ test('position update moves locked card repeatedly without resizing or clearing 
   const end=source.indexOf('// Apply a single atomic batch resize',start);
   const card={id:'a',position:{x:0,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}]]);
-  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,isEditorLocked:c=>c.position.editorLocked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
+  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,isEditorLocked:c=>c.position.editorLocked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
   for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},false,true);
   assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true});
 });
@@ -482,4 +482,19 @@ test('native light ideal size accounts for optional entity ID and profile width'
  const card={title:'Bad',entity_id:'light.very_long_entity_identifier',display:{show_entity_id:true}};
  const a=m.idealCardDimensions(card,400),b=m.idealCardDimensions({...card,display:{}},400);
  assert.ok(a.w>b.w);assert.ok(a.h>b.h);assert.equal(m.idealCardDimensions(card,200).w,200);
+});
+
+test('automatic arrangement rejects overlap before changing any card',()=>{
+ const start=source.indexOf('const applyAutoLayout=(proposal)=>'),end=source.indexOf('// Store editor preferences',start);
+ const cards=['a','b'].map(id=>({c:{id}})),positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:100,y:0,w:80,h:80}]]);
+ const manager=fixture().manager;
+ const apply=vm.runInNewContext('(function(){let applyingLayoutBatch=false;'+source.slice(start,end)+'return applyAutoLayout;}).call(manager)',{manager,cards,positions,width:400,height:300,dynamicHeight:false,clearsNavigation:()=>true,update:(c,q)=>positions.set(c.id,q),refreshCanvasHeight(){},fitPositionCards(){},syncSelection(){},scheduleFit(){}});
+ assert.equal(apply(new Map([['a',{x:110,y:0,w:80,h:80}]])),false);assert.equal(positions.get('a').x,0);
+ assert.equal(apply(new Map([['a',{x:200,y:0,w:80,h:80}]])),true);assert.equal(positions.get('a').x,200);
+});
+test('iPhone selection remains single even with modifier keys',()=>{
+ const start=source.indexOf('const selectCard=(id,ev)=>'),end=source.indexOf('const choose=id=>',start);
+ const cards=['a','b'].map(id=>({c:{id}})),selectedIds=new Set();
+ const run=vm.runInNewContext('(function(){let selectionOrder=[],selectionAnchor=null,mobileMultiSelect=true;'+source.slice(start,end)+'return selectCard;}).call(manager)',{manager:{_deviceLayoutProfile:'iphone'},cards,selectedIds,choose(){}});
+ run('a');run('b',{ctrlKey:true});assert.deepEqual([...selectedIds],['b']);run('a',{shiftKey:true});assert.deepEqual([...selectedIds],['a']);
 });
