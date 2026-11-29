@@ -3140,9 +3140,10 @@ class RotapfelDashboardManager extends HTMLElement {
       return this.minimumFrameHeight(Math.round(w*ratio));
     };
     const ignorePositionLocks=()=>true;
+    let applyingLayoutBatch=false;
     const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=dynamicHeight?h:Math.min(h,height);
-      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);return true;};
+      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v,manualSize:manual&&(w!==prior.w||h!==prior.h)?true:prev.manualSize===true,manualPosition:manual&&(v.x!==prior.x||v.y!==prior.y)?true:prev.manualPosition===true};if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
@@ -3504,12 +3505,11 @@ class RotapfelDashboardManager extends HTMLElement {
       return proposal;
     };
     const applyAutoLayout=(proposal)=>{
-      if([...proposal.values()].some(q=>!clearsNavigation(q)))return false;
-      cards.forEach(({c})=>{
-        const q=proposal.get(c.id),old=positions.get(c.id);
-        if(q&&(old.x!==q.x||old.y!==q.y)){update(c,q,false,true);}
-      });
-      refreshCanvasHeight();syncSelection();scheduleFit();return true;
+      const final=cards.map(({c})=>({id:c.id,...(proposal.get(c.id)||positions.get(c.id))}));
+      if(final.some((q,i)=>proposal.has(q.id)&&(!clearsNavigation(q)||q.x<0||q.y<0||q.x+q.w>width||(!dynamicHeight&&q.y+q.h>height)))||final.some((q,i)=>final.slice(i+1).some(other=>(proposal.has(q.id)||proposal.has(other.id))&&this.rectanglesOverlap(q,other,0))))return false;
+      applyingLayoutBatch=true;
+      try{cards.forEach(({c})=>{const q=proposal.get(c.id),old=positions.get(c.id);if(q&&(old.x!==q.x||old.y!==q.y))update(c,q,false,true);});}finally{applyingLayoutBatch=false;}
+      refreshCanvasHeight();fitPositionCards();syncSelection();scheduleFit();return true;
     };
     // Store editor preferences per dashboard in this browser, independently of layout data.
     const prefsKey='rotapfel-auto-layout:'+String(this.editing||'default');
@@ -3527,7 +3527,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite (inklusive 12 px Rand). Es wurde nichts verändert.","At least one card or group exceeds the profile width with the configured spacing. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und dem eingestellten Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with the configured spacing. The layout is unchanged."));return;}
       const snapshot=new Map(cards.map(({c})=>[c.id,{position:c.position?{...c.position}:null,q:{...positions.get(c.id)}}]));
       const previousDirty=this.dirty;
-      rememberChange();if(!applyAutoLayout(proposal))return;
+      rememberChange();if(!applyAutoLayout(proposal)){alert(this.t('Anordnung würde Karten überlagern oder Displaygrenzen verletzen. Keine Änderung vorgenommen.','Arrangement would overlap cards or exceed display bounds. No changes applied.'));return;}
       // Let the browser paint the arrangement before asking for confirmation.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(!confirm(`${this.t("Automatische Tab-Anordnung übernehmen?\n\nFlächennutzung:","Apply automatic tab arrangement?\n\nUse of space:")} ${overlay.querySelector('#auto-space-mode').value==='wide'?this.t("Großflächig verteilen","Spread across available space"):this.t("Enge Positionierung","Compact placement")}
@@ -3578,9 +3578,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(q.w!==old.w||q.h!==old.h||q.x!==old.x||q.y!==old.y)changes.push({c,q});
         }
         if(!overlay.isConnected)return;
-        if(changes.length){rememberChange();for(const {c,q} of changes){update(c,q,false);}syncSelection();}
+        let appliedCount=0;if(changes.length){rememberChange();for(const {c,q} of changes){const before=positions.get(c.id);update(c,q,false);if(positions.get(c.id)!==before)appliedCount++;}syncSelection();}
         for(let pass=0;pass<3;pass++){await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));if(!overlay.isConnected)return;fitPositionCards();for(const {c} of targets){this.autoFitExternalFrames(tab,overlay,positions,update,true,c.id);}}scheduleFit();
-        result.textContent=`${changes.length} ${this.t("Karten angepasst","cards resized")} · ${skipped} ${this.t("mit Ersatzmaß. Andere Geräteprofile bleiben unverändert.","used fallback sizes. Other device profiles are preserved.")}`;
+        result.textContent=`${appliedCount} ${this.t("Karten angepasst","cards resized")} · ${skipped} ${this.t("mit Ersatzmaß. Andere Geräteprofile bleiben unverändert.","used fallback sizes. Other device profiles are preserved.")}`;
       }finally{buttons.forEach(b=>b.disabled=false);}
     };
     overlay.querySelector('#ideal-size-selected').onclick=()=>idealSize(false);
