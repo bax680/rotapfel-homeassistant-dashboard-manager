@@ -525,7 +525,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!preview)continue;
       const available=Math.max(100,preview.clientWidth-8);
       const surface=this.findExternalSurface(host);
-      const nativeWidth=kind==='climate_cluster'?850:kind==='equinox'?430:400;
+      const nativeWidth=kind==='climate_cluster'?850:equinox?430:400;
       const width=Math.max(100,nativeWidth);
       // Measure before transform; offset dimensions do not include scaling.
       const height=Math.max(kind==='climate_cluster'?400:kind==='equinox'?260:180,
@@ -2255,7 +2255,8 @@ class RotapfelDashboardManager extends HTMLElement {
         slot.style.cssText='position:absolute;inset:0 auto auto 0;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;transform:none';
         continue;
       }
-      const surface=kind==='equinox'?this.findExternalSurface(host):null;
+      const equinox=kind==='equinox'||card.custom_config?.type==='custom:equinox-card';
+      const surface=equinox?this.findExternalSurface(host):null;
       // Equinox uses its own responsive shadow-DOM surface. Its actual
       // dimensions, not a guessed 430 x 310 box, define the scaling ratio.
       // The ThermCard must use the same unscaled staging width in both the
@@ -2266,7 +2267,7 @@ class RotapfelDashboardManager extends HTMLElement {
       slot.style.position='absolute';slot.style.left='0';slot.style.top='0';
       slot.style.width=intrinsicWidth+'px';slot.style.minWidth=intrinsicWidth+'px';slot.style.maxWidth='none';
       slot.style.height='auto';slot.style.maxHeight='none';slot.style.overflow='visible';
-      if(kind==='generic_custom'&&host){host.style.display='block';host.style.width='100%';host.style.maxWidth='100%';host.style.minHeight='0';slot.style.minHeight='1px';}
+      if((kind==='generic_custom'||equinox)&&host){host.style.display='block';host.style.width='100%';host.style.maxWidth='100%';host.style.minHeight='0';slot.style.minHeight='1px';}
       slot.style.transformOrigin='0 0';slot.style.transform='none';
       let naturalHeight=kind==='climate_cluster'?0:kind==='equinox'?0:0;
       if(host){
@@ -2276,13 +2277,13 @@ class RotapfelDashboardManager extends HTMLElement {
             naturalHeight=Math.max(naturalHeight,el.scrollHeight||0,el.offsetHeight||0);
         }
       }
-      if(kind==='equinox')naturalHeight=surface?.offsetHeight>40&&surface.offsetHeight<1000?surface.offsetHeight:220;
+      if(equinox)naturalHeight=Math.max(surface?.offsetHeight||0,surface?.scrollHeight||0,host?.offsetHeight||0,host?.scrollHeight||0,1);
       if(kind==='climate_cluster')naturalHeight=Math.max(180,naturalHeight);
       if(kind==='rotapfel_simple_thermcard')naturalHeight=Math.max(80,naturalHeight);
       const width=Math.max(1,tile.clientWidth-2),height=Math.max(1,tile.clientHeight-2);
       // Preserve the card's aspect ratio. Independent X/Y scaling distorted
       // text, icons and gauges, especially in narrow phone layouts.
-      const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:Math.max(0.03,Math.min(width/intrinsicWidth,height/Math.max(1,naturalHeight)));
+      const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:Math.max(0.03,Math.min(equinox?1:Infinity,width/intrinsicWidth,height/Math.max(1,naturalHeight)));
       // Auto-fitting a ThermCard locks its visual scale independently of the
       // frame geometry. A manual resize clears this lock below.
       const savedScale=kind==='rotapfel_simple_thermcard'?Number(card.position?.thermScale):NaN;
@@ -2747,7 +2748,7 @@ class RotapfelDashboardManager extends HTMLElement {
     navigationLayout.className='rotapfel-navigation-layout';
     const navigationSurface=document.createElement('div');
     navigationSurface.className='rotapfel-navigation-surface';
-    if(roomTabs)preview.append(roomTabs);
+    if(roomTabs)navigationLayout.append(roomTabs);
     preview.append(navigationLayout);
     if(navigation)navigationLayout.append(navigation);
     navigationLayout.append(navigationSurface);
