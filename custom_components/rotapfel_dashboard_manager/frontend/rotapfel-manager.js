@@ -3257,9 +3257,9 @@ class RotapfelDashboardManager extends HTMLElement {
           // For three or more cards, distribute between the two outermost cards.
           const first=ordered[0],last=ordered[ordered.length-1];
           const total=ordered.reduce((sum,v)=>sum+v.q.h,0);
-          const span=Math.max(last.q.y+last.q.h-first.q.y,total);
+          const span=Math.max(last.q.y+last.q.h-first.q.y,total+fixedGap()*(ordered.length-1));
           const available=dynamicHeight?Math.max(height,span):height;
-          if(total>available){alert(this.t("Nicht genügend vertikaler Platz.","Insufficient vertical space."));return;}
+          if(total+fixedGap()*(ordered.length-1)>available){alert(this.t("Nicht genügend vertikaler Platz.","Insufficient vertical space."));return;}
           const extent=Math.min(available,span),spacing=(extent-total)/(ordered.length-1);
           let cursor=Math.max(0,Math.min(first.q.y,available-extent));
           ordered.forEach(item=>{item.q.y=Math.round(cursor);cursor+=item.q.h+spacing;});
@@ -3286,10 +3286,8 @@ class RotapfelDashboardManager extends HTMLElement {
       const collision=rectangles.some((a,i)=>rectangles.slice(i+1).some(b=>
         // Alignment is allowed to overlap cards within the selection.
         // Only newly introduced intersections with unselected cards block it.
-        !(chosen.some(v=>v.c.id===a.id)&&chosen.some(v=>v.c.id===b.id))&&
-        (moved.has(a.id)||moved.has(b.id))&&overlaps(a,b)&&
-        !overlaps(oldById.get(a.id),oldById.get(b.id))));
-      if((outOfBounds||collision)&&distribute){arrangeFixedGap(mode.endsWith('x')?'x':'y',Math.max(0,gap));return;}
+        (distribute?(selectedIds.has(a.id)||selectedIds.has(b.id))&&this.rectanglesOverlap(a,b,0):!(selectedIds.has(a.id)&&selectedIds.has(b.id))&&(moved.has(a.id)||moved.has(b.id))&&overlaps(a,b)&&!overlaps(oldById.get(a.id),oldById.get(b.id)))));
+      if((outOfBounds||collision)&&distribute){arrangeFixedGap(mode.endsWith('x')?'x':'y',fixedGap());return;}
       if(outOfBounds||collision){
         const issue=outOfBounds?this.t("Mindestens eine ausgewählte Karte würde den Displayrahmen verlassen.","At least one selected card would extend beyond the display."):this.t("Eine ausgewählte Karte würde eine nicht ausgewählte Karte überlagern.","A selected card would overlap an unselected card.");
         alert(this.t("Ausrichtung nicht übernommen: ","Could not apply alignment: ")+issue+this.t(" Bestehende Überlagerungen bleiben unverändert."," Existing overlaps are preserved."));
@@ -3401,13 +3399,15 @@ class RotapfelDashboardManager extends HTMLElement {
         }
         if(possible)solution=next;
       }
+      if(solution){const all=[...solution];if(all.some(([id,a],i)=>all.slice(i+1).some(([other,b])=>(movedIds.has(id)||movedIds.has(other)||a.x!==originals.get(id).x||a.y!==originals.get(id).y||b.x!==originals.get(other).x||b.y!==originals.get(other).y)&&this.rectanglesOverlap(a,b,0))))solution=null;}
       if(!solution){
         alert(this.t("Keine kollisionsfreie Anordnung möglich. Gesperrte Karten und Displaygrenzen bleiben unverändert.","No arrangement fits without overlaps. Locked cards and display boundaries are preserved."));return;
       }
       const changes=cards.filter(({c})=>{const a=originals.get(c.id),b=solution.get(c.id);return a.x!==b.x||a.y!==b.y;});
       if(!changes.length)return;
       rememberChange();
-      for(const {c} of changes)update(c,solution.get(c.id),false,true);
+      applyingLayoutBatch=true;try{for(const {c} of changes)update(c,solution.get(c.id),false,true);}finally{applyingLayoutBatch=false;}
+      refreshCanvasHeight();fitPositionCards();scheduleFit();
       syncSelection();
     };
     overlay.querySelector('#distribution-mode').onchange=()=>{overlay.querySelector('#distribution-fixed').hidden=overlay.querySelector('#distribution-mode').value!=='fixed';};
