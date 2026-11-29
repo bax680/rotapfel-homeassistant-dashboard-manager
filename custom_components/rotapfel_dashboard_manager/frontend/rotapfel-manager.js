@@ -1854,7 +1854,7 @@ class RotapfelDashboardManager extends HTMLElement {
     dlg.querySelector('#lt-load').onclick=()=>{
       const item=current();if(!item){status.textContent=this.t("Bitte eine Vorlage auswählen.","Select a template.");return;}
       if(!confirm(this.t("Die Vorlage „","The template “")+item.name+this.t("“ ersetzt das aktuelle Dashboard-Layout im Editor. Nicht gespeicherte Änderungen gehen verloren. Fortfahren?","” replaces the current dashboard layout in the editor. Unsaved changes will be lost. Continue?")))return;
-      this.layout=JSON.parse(JSON.stringify(item.tabs));this.theme=item.theme||'light';this.canvas=JSON.parse(JSON.stringify(item.canvas));this.deviceProfiles=JSON.parse(JSON.stringify(item.deviceProfiles||{}));
+      this.layout=JSON.parse(JSON.stringify(item.tabs));this.removeLegacyLayoutProtection(this.layout);this.theme=item.theme||'light';this.canvas=JSON.parse(JSON.stringify(item.canvas));this.deviceProfiles=JSON.parse(JSON.stringify(item.deviceProfiles||{}));
       this._deviceLayoutProfile='fire_hd';this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});
       this.tabId=this.layout[0]?.id;this.dirty=true;dlg.close();this.render();
     };
@@ -1966,19 +1966,19 @@ class RotapfelDashboardManager extends HTMLElement {
   collisionTolerance(){return 1;}
   minimumFrameWidth(value){return Math.max(76,value);}
   availableCardWidth(canvasWidth){return this.minimumFrameWidth(canvasWidth-24);}
+  removeLegacyLayoutProtection(tabs){
+    for(const tab of tabs||[])for(const room of tab.rooms||[])for(const card of room.cards||[]){
+      for(const geometry of [card.position,...Object.values(card.deviceLayouts||{})]){
+        if(!geometry||typeof geometry!=='object')continue;
+        for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])delete geometry[key];
+      }
+    }
+    return tabs;
+  }
   minimumFrameHeight(value){return Math.max(60,value);}
   proportionalFrameHeight(width,nativeWidth,nativeHeight){return this.minimumFrameHeight(Math.round(width*nativeHeight/nativeWidth));}
-  canAutomaticallyMoveBlocker(card,interactive=false){
+  canAutomaticallyMoveBlocker(card){
     return !card.groupId;
-  }
-  canArrangePosition(card,ignore=false){
-    return true;
-  }
-  canAutomaticallyMoveForInsertion(card){
-    return this.canAutomaticallyMoveBlocker(card)&&!Object.keys(card.deviceLayouts||{}).length;
-  }
-  canAutomaticallyFitFrame(card,includeProtected=false){
-    return true;
   }
   insertionGap(value){return Math.max(8,Number(value)||8);}
   manualDistributionGap(value){return Math.max(0,Math.min(200,Math.round(Number(value)||0)));}
@@ -2459,7 +2459,7 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   // Move cards only when necessary, preserving the current order and positions.
   // The frame fit must never silently introduce an overlap.
-  autoFitExternalFrames(tab,overlay,positions,update,includeProtected=false,onlyCardId=null){
+  autoFitExternalFrames(tab,overlay,positions,update,onlyCardId=null){
     const tiles=[...overlay.querySelectorAll('.position-tile[data-id]')];
     const all=(tab.rooms||[]).flatMap(r=>r.cards||[]);
     const width=Number(this.effectiveCanvas(tab).width)||1920;
@@ -3146,7 +3146,7 @@ class RotapfelDashboardManager extends HTMLElement {
     let applyingLayoutBatch=false;
     const update=(c,q,manual=true,positionOnly=false)=>{if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=dynamicHeight?h:Math.min(h,height);
-      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v};delete c.position.editorLocked;delete c.position.manualSize;delete c.position.manualPosition;if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
+      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v};for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])delete c.position[key];if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
@@ -3170,7 +3170,7 @@ class RotapfelDashboardManager extends HTMLElement {
       bulkResize('scale',percent);
     };
     overlay.querySelector('#auto-fit-frames').onclick=()=>{
-      rememberChange();const count=this.autoFitExternalFrames(tab,overlay,positions,update,true);
+      rememberChange();const count=this.autoFitExternalFrames(tab,overlay,positions,update);
       if(!count)alert(this.t("Keine anpassbaren Kartenrahmen gefunden oder die Abmessungen passen bereits.","No eligible frames need resizing."));
       else alert(`${count} ${this.t("Kartenrahmen angepasst. Bitte Ergebnis prüfen und erst danach im Layout-Editor speichern.","card frames resized. Review the result, then save in the layout editor.")}`);
     };
@@ -3577,7 +3577,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         }
         if(!overlay.isConnected)return;
         let appliedCount=0;if(changes.length){rememberChange();for(const {c,q} of changes){const before=positions.get(c.id);update(c,q,false);if(positions.get(c.id)!==before)appliedCount++;}syncSelection();}
-        for(let pass=0;pass<3;pass++){await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));if(!overlay.isConnected)return;fitPositionCards();for(const {c} of targets){this.autoFitExternalFrames(tab,overlay,positions,update,true,c.id);}}scheduleFit();
+        for(let pass=0;pass<3;pass++){await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));if(!overlay.isConnected)return;fitPositionCards();for(const {c} of targets){this.autoFitExternalFrames(tab,overlay,positions,update,c.id);}}scheduleFit();
         result.textContent=`${appliedCount} ${this.t("Karten angepasst","cards resized")} · ${skipped} ${this.t("mit Ersatzmaß. Andere Geräteprofile bleiben unverändert.","used fallback sizes. Other device profiles are preserved.")}`;
       }finally{buttons.forEach(b=>b.disabled=false);}
     };
@@ -3730,7 +3730,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(!this.externalVariant(finished.c)&&finished.c.type!=='custom'){this.fitCanvasCards(overlay);return;}
           // Native cards also fit after vertical and diagonal resize.
           let applied=positions.get(finished.c.id);
-          const refit=()=>{if(!overlay.isConnected||positions.get(finished.c.id)!==applied)return;this.autoFitExternalFrames(tab,overlay,positions,update,true,finished.c.id);applied=positions.get(finished.c.id);scheduleFit();};
+          const refit=()=>{if(!overlay.isConnected||positions.get(finished.c.id)!==applied)return;this.autoFitExternalFrames(tab,overlay,positions,update,finished.c.id);applied=positions.get(finished.c.id);scheduleFit();};
           requestAnimationFrame(()=>requestAnimationFrame(refit));
           for(const delay of [150,450,900])setTimeout(refit,delay);
         };
