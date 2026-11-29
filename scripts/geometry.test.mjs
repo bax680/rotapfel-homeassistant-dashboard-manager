@@ -345,7 +345,7 @@ test('position update moves locked card repeatedly without resizing or clearing 
   assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true});
 });
 test('automatic arrangement reserves locked cards unless override is enabled',()=>{
-  const start=source.indexOf('const planAutoLayout=()=>');
+  const start=source.indexOf('const planAutoLayout=(selection=null)=>');
   const end=source.indexOf('const applyAutoLayout=',start);
   const a={id:'a',position:{editorLocked:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:12,y:12,w:100,h:80}],['b',{x:200,y:12,w:100,h:80}]]);
@@ -407,8 +407,8 @@ test('ideal size includes protected cards during editing and preserves stored fl
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}],['b',{x:150,y:0,w:100,h:80}]]);
   const changed=[],fitted=[],result={};
   const manager={t:(de,en)=>en,externalVariant:()=>false,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[5])};
-  const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),isEditorLocked:()=>false,width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:(c,q)=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){}});
-  await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b']);assert.equal(a.position.manualSize,true);
+  const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),isEditorLocked:()=>false,width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:(c,q)=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
+  await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b','a','b','a','b']);assert.equal(a.position.manualSize,true);
 });
 test('block drag pushes neighbors atomically and preserves relative offsets',()=>{
   const startIndex=source.indexOf('        if(!start.resizeAxis){\n          const movingIds='),endIndex=source.indexOf('        update(start.c,q,true,false);',startIndex);
@@ -436,7 +436,7 @@ test('selection toggles individual cards and never retains a deselected active c
 });
 
  test('automatic packing uses free space around navigation on all four edges',()=>{
- const start=source.indexOf('const planAutoLayout=()=>'),end=source.indexOf('const applyAutoLayout=',start);
+ const start=source.indexOf('const planAutoLayout=(selection=null)=>'),end=source.indexOf('const applyAutoLayout=',start);
  const manager=fixture().manager;manager.cardKind=()=> 'test';
  for(const obstacle of [{x:100,y:0,w:100,h:40},{x:100,y:260,w:100,h:40},{x:0,y:0,w:40,h:100},{x:260,y:0,w:40,h:100}]){
  const cards=Array.from({length:4},(_,i)=>({c:{id:String(i),position:{editorLocked:true}}}));
@@ -456,4 +456,13 @@ test('insertion avoids navigation on each edge without moving existing cards',()
 test('transfer destination planning supports empty tabs and rejects full navigation obstacle',()=>{
  const f=fixture();const target={id:'target',rooms:[]},room={id:'target-direct',cards:[]};f.manager.measurePlacementNavigation=()=>({x:0,y:0,w:400,h:300});
  assert.equal(f.manager.planCardPlacement(room,{},null,null,target),null);assert.equal(target.rooms.length,0);f.manager.measurePlacementNavigation=()=>null;assert.ok(f.manager.planCardPlacement(room,{},null,null,target));assert.equal(room.cards.length,0);
+});
+
+test('selected arrangement leaves unselected cards and partial groups stationary',()=>{
+ const start=source.indexOf('const planAutoLayout=(selection=null)=>'),end=source.indexOf('const applyAutoLayout=',start);
+ const manager=fixture().manager;manager.cardKind=()=> 'test';
+ const cards=[{c:{id:'a'}},{c:{id:'b'}},{c:{id:'c',groupId:'g'}},{c:{id:'d',groupId:'g'}}];
+ const positions=new Map(cards.map(({c},i)=>[c.id,{x:i*90,y:0,w:80,h:80}]));
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]));}).call(manager)',{manager,cards,positions,width:500,height:300,dynamicHeight:false,gap:8,navigationObstacle:()=>null,ignorePositionLocks:()=>true,overlay:{querySelector:()=>({value:'keep'})}});
+ assert.ok(plan);assert.deepEqual([...plan.keys()],['a']);for(const id of ['b','c','d'])assert.ok(manager.rectanglesClear(plan.get('a'),positions.get(id),8));
 });
