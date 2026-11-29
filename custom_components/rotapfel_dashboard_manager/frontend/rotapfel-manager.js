@@ -856,7 +856,7 @@ class RotapfelDashboardManager extends HTMLElement {
           ['center',t('Oben mittig','Top center')],['top',t('Oben links','Top left')],
           ['bottom',t('Unten mittig','Bottom center')],['left',t('Links','Left')],['right',t('Rechts','Right')]
         ],settings.navigationPosition||'center')}</select></label>
-        <label><input type="checkbox" id="presentation-room-tabs" style="width:auto" ${settings.showRoomTabs!==false?'checked':''}> ${t('Raumtabs anzeigen','Show room tabs')}</label>
+        <label><input type="checkbox" id="presentation-room-tabs" style="width:auto" ${settings.showRoomTabs!==false?'checked':''}> ${t('Raumauswahl anzeigen (Raumtabs)','Show room selection (room tabs)')}</label>
         <small>${t('Ohne Raumtabs erscheinen die Karten aller Räume im jeweiligen Dashboard-Tab.','Hiding room tabs displays cards from all rooms in each dashboard tab.')}</small>
         ${styleControls('navigation-style',t('Stil der Dashboard-Navigation','Dashboard navigation style'),settings.navigationStyle)}
         ${styleControls('room-tab-style',t('Stil der Raumtabs','Room tab style'),settings.roomTabStyle)}`}
@@ -3061,11 +3061,11 @@ class RotapfelDashboardManager extends HTMLElement {
     let mobileMultiSelect=false;
     const selectCard=(id,ev)=>{
       if(!cards.some(v=>v.c.id===id))return;
-      const toggle=this._deviceLayoutProfile!=='iphone'&&!!(ev&&(ev.ctrlKey||ev.metaKey||mobileMultiSelect));
+      const toggle=!!(ev&&(ev.ctrlKey||ev.metaKey||mobileMultiSelect));
       if(toggle){
         if(selectedIds.has(id)){selectedIds.delete(id);selectionOrder=selectionOrder.filter(x=>x!==id);}
         else{selectedIds.add(id);selectionOrder.push(id);}
-      }else if(this._deviceLayoutProfile!=='iphone'&&ev?.shiftKey){
+      }else if(ev?.shiftKey){
         const from=cards.findIndex(v=>v.c.id===selectionAnchor),to=cards.findIndex(v=>v.c.id===id);
         if(from<0){selectedIds.add(id);if(!selectionOrder.includes(id))selectionOrder.push(id);}
         else for(let i=Math.min(from,to);i<=Math.max(from,to);i++){const cid=cards[i].c.id;if(!selectedIds.has(cid)){selectedIds.add(cid);selectionOrder.push(cid);}}
@@ -3122,7 +3122,7 @@ class RotapfelDashboardManager extends HTMLElement {
     // Keep the card's measured aspect ratio when its width changes. Do not
     // interfere with explicitly edited heights or with native HA cards.
     const heightForWidth=(c,old,w)=>{
-      if(!this.externalVariant(c)||!overlay.querySelector('#auto-height-on-width')?.checked)return null;
+      if(!(this.externalVariant(c)||c.type==='custom')||!overlay.querySelector('#auto-height-on-width')?.checked)return null;
       const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const measured=this.externalCardSize(c,tile);
       const ratio=measured?.nativeWidth>0&&measured?.nativeHeight>0
