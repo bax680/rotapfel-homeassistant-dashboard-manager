@@ -57,3 +57,18 @@ A card can be placed independently of its type, with explicit spacing down to ze
 - Regression coverage must exercise repeated collision displacement, lock preservation and both checkbox states.
 - Fix transfers into tabs without rooms using a direct-tab destination; preserve card geometry and profile data.
 - Investigate compact navigation footprint and dynamic translation of system-generated room labels and canvas metadata.
+
+## Alpha 13.9.82 – Unified Collision & Rendering Engine (planned)
+The following policy supersedes historical lock and mobile editing requirements above. New dashboards use no position or size locks. Insertion preserves existing geometry; manual movement and resizing push neighbors without resizing them. Reject invalid layouts atomically.
+- [ ] AP01: consistent original native and external card rendering across editor and publication.
+- [ ] AP02: asynchronous frame fitting, including Equinox and native thermostat.
+- [ ] AP03: collision-safe resizing and rollback when no space exists.
+- [ ] AP04: immediately visible selection and reference frames.
+- [ ] AP05: collision-free arrangement/distribution using the existing shared pixel spacing field (0, 8 and custom values); insertion retains its separate 8 px default.
+- [ ] AP06: actual compact tab navigation bounds as obstacles.
+- [ ] AP07: compact room navigation using the same policy.
+- [ ] AP08: published iPhone profile rendering, navigation and card operation; profile editing on notebook/desktop.
+- [ ] Geometry and browser regressions, including actual rendered bounds; full CI before version bump and release.
+
+### Device scope / Geräteumfang
+Notebook and desktop are the primary editing devices. Smartphones and tablets are display and operation devices for current acceptance. All device profiles remain editable on desktop. Existing mobile editing controls are retained but not a release gate. Dedicated touch editing for smartphones/tablets is deferred to a separate future milestone. Existing first-party cards remain compatible pending a separate migration/removal decision.
