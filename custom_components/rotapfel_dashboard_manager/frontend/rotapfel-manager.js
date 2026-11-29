@@ -1020,7 +1020,7 @@ class RotapfelDashboardManager extends HTMLElement {
           const p=c.deviceLayouts?.[profile]||pos;
           layouts[profile]={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
         }
-        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:layouts,card,design:c.design||{},display:c.display||{},therm_scale:this.externalVariant(c)==='rotapfel_simple_thermcard'&&Number(pos.thermScale)>0?Number(pos.thermScale):null});
+        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:layouts,card,design:c.design||{},display:c.display||{}});
       }
       const presentation=this.presentationFor(d,tab);
       const path=presentation.path;
@@ -1970,7 +1970,7 @@ class RotapfelDashboardManager extends HTMLElement {
     for(const tab of tabs||[])for(const room of tab.rooms||[])for(const card of room.cards||[]){
       for(const geometry of [card.position,...Object.values(card.deviceLayouts||{})]){
         if(!geometry||typeof geometry!=='object')continue;
-        for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])delete geometry[key];
+        for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked','thermScale','therm_scale'])delete geometry[key];
       }
     }
     return tabs;
@@ -2411,33 +2411,14 @@ class RotapfelDashboardManager extends HTMLElement {
     for(const tile of tiles){
       const card=all.find(c=>c.id===tile.dataset.id);
       if(onlyCardId&&card?.id!==onlyCardId)continue;
-      if(!card||!(this.externalVariant(card)||card.type==='custom'))continue;
+      if(!card)continue;
       const old=positions.get(card.id);
       if(!old)continue;
-      const generic=card.type==='custom';
       const slot=tile.querySelector('.external-card-slot');
-      const host=slot?.firstElementChild;
-      let genericHeight=0;
-      const native=card.variant==='ha-native';
-      if(generic&&!native&&host){
-        const surface=this.findExternalSurface(host)||host;
-        // The unscaled ha-card is the source of truth. The outer wrapper
-        // can be stretched to the saved frame and must not be measured.
-        genericHeight=Math.max(surface.offsetHeight||0,surface.scrollHeight||0,host.offsetHeight||0,host.scrollHeight||0);
-      }
-      const measuredW=Number(slot?.dataset.fitWidth),measuredH=Number(slot?.dataset.fitHeight);
-      const measured=measuredW>0&&measuredH>=8;
-      const nativeHeight=native&&!measured?this.nativeFrameHeight(tile):null;
-      const size=generic?{nativeWidth:old.w,nativeHeight:measured?measuredH:(nativeHeight??genericHeight)}:this.externalCardSize(card,tile);
-      if(!size||generic&&(!Number.isFinite(size.nativeHeight)||size.nativeHeight<8))continue;
-      const therm=this.externalVariant(card)==='rotapfel_simple_thermcard';
-      // Fit both axes using the shared measured surface when available.
-      const liveScale=Number(slot?.dataset.fitScale);
-      const scale=Number.isFinite(liveScale)&&liveScale>0?liveScale:1;
-      // Fit the frame to the *current visible size*, never to unscaled native
-      // dimensions. Keep the scale stable after the frame has been resized.
-      const desiredW=measured&&!therm?Math.max(76,Math.min(width,Math.ceil(measuredW*scale)+2+Math.max(0,tile.offsetWidth-tile.clientWidth))):therm?Math.max(76,Math.min(width,Math.ceil(size.nativeWidth*scale)+8)):old.w;
-      const desiredH=measured&&!therm?this.minimumFrameHeight(Math.ceil(measuredH*scale)+2+Math.max(0,tile.offsetHeight-tile.clientHeight)):native?nativeHeight:generic?this.minimumFrameHeight(Math.ceil(genericHeight*scale)+Math.max(0,tile.offsetHeight-tile.clientHeight)):therm?Math.max(60,Math.ceil(size.nativeHeight*scale)+12):this.fittedFrameHeight(card,tile,old.w);
+      const measuredW=Number(slot?.dataset.fitWidth),measuredH=Number(slot?.dataset.fitHeight),scale=Number(slot?.dataset.fitScale);
+      if(![measuredW,measuredH,scale].every(v=>Number.isFinite(v)&&v>0))continue;
+      const desiredW=Math.max(76,Math.ceil(measuredW*scale)+2+Math.max(0,tile.offsetWidth-tile.clientWidth));
+      const desiredH=this.minimumFrameHeight(Math.ceil(measuredH*scale)+2+Math.max(0,tile.offsetHeight-tile.clientHeight));
       const fittedH=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false?desiredH:Math.min(height,desiredH);
       if(!Number.isFinite(fittedH)||!Number.isFinite(desiredW))continue;
       if(Math.abs(desiredW-old.w)>2||Math.abs(fittedH-old.h)>2){
@@ -2454,11 +2435,7 @@ class RotapfelDashboardManager extends HTMLElement {
           Object.assign(proposed,candidates[0]);
         }
         if(update(card,proposed,false)===false)continue;
-        if(therm){
-          card.position.thermScale=scale;
-          // update() fits once before the lock is stored; fit again using it.
-          this.fitCanvasCards(overlay);
-        }
+
         
         if(positions.get(card.id)!==old)count++;
       }
@@ -3090,7 +3067,7 @@ class RotapfelDashboardManager extends HTMLElement {
     let applyingLayoutBatch=false;
     const update=(c,q,manual=true,positionOnly=false)=>{if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=dynamicHeight?h:Math.min(h,height);
-      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v};for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])delete c.position[key];if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
+      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v};for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked','thermScale','therm_scale'])delete c.position[key];const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
