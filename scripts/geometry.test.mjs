@@ -15,7 +15,7 @@ function fixture(cards=[], gap=0, width=400, height=300) {
   const tab={id:'tab',rooms:[room]};
   const cv={width,height,gap,columns:12};
   const manager=new Geometry();
-  Object.assign(manager,{layout:[tab],effectiveCanvas:()=>cv,design:()=>({width:1,height:80}),externalVariant:()=>null,idealCardDimensions:()=>({w:100,h:80})});
+  Object.assign(manager,{layout:[tab],effectiveCanvas:()=>cv,design:()=>({width:1,height:80}),idealCardDimensions:()=>({w:100,h:80})});
   return {manager,room,tab,cv,plan:(target=null,size=null)=>manager.planCardPlacement(room,{},size,target)};
 }
 const rect=p=>JSON.parse(JSON.stringify(p));
@@ -402,7 +402,7 @@ test('ideal size includes every selected card regardless of legacy attributes',a
   const a={id:'a',position:{manualSize:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}],['b',{x:150,y:0,w:100,h:80}]]);
   const changed=[],fitted=[],result={};
-  const manager={t:(de,en)=>en,externalVariant:()=>false,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[4])};
+  const manager={t:(de,en)=>en,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[4])};
   const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:(c,q)=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
   await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b','a','b','a','b']);assert.equal(a.position.manualSize,true);
 });
@@ -474,7 +474,7 @@ test('alignment can be repeated in all six directions using current geometry',()
 test('native light ideal size accounts for optional entity ID and profile width',()=>{
  const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  idealCustomCardWidth(',start);
  const manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');const m=new manager();
- Object.assign(m,{externalVariant:()=>null,cardKind:()=> 'light',availableCardWidth:w=>w,minimumFrameHeight:h=>h});
+ Object.assign(m,{cardKind:()=> 'light',availableCardWidth:w=>w,minimumFrameHeight:h=>h});
  const card={title:'Bad',entity_id:'light.very_long_entity_identifier',display:{show_entity_id:true}};
  const a=m.idealCardDimensions(card,400),b=m.idealCardDimensions({...card,display:{}},400);
  assert.ok(a.w>b.w);assert.ok(a.h>b.h);assert.equal(m.idealCardDimensions(card,200).w,200);
@@ -513,7 +513,7 @@ test('manual resize pushes neighboring card without resizing it',()=>{
  const positions=new Map([['a',{x:0,y:0,w:350,h:200}],['b',{x:350,y:0,w:100,h:100}]]);
  const slot={dataset:{fitWidth:'400',fitHeight:'300',fitScale:'0.5'}};
  const tile={dataset:{id:'a'},offsetWidth:350,clientWidth:348,offsetHeight:200,clientHeight:198,querySelector:()=>slot};
- const ctx=Object.assign(new Fit(),{effectiveCanvas:()=>({width:500,height:400}),externalVariant:()=>null,minimumFrameHeight:v=>Math.max(60,v),normalizedProfiles:()=>({fire_hd:{fixed:true}}),rectanglesOverlap:manager.rectanglesOverlap.bind(manager)});
+ const ctx=Object.assign(new Fit(),{effectiveCanvas:()=>({width:500,height:400}),minimumFrameHeight:v=>Math.max(60,v),normalizedProfiles:()=>({fire_hd:{fixed:true}}),rectanglesOverlap:manager.rectanglesOverlap.bind(manager)});
  const count=ctx.autoFitExternalFrames({rooms:[{cards:[card]}]},{querySelectorAll:()=>[tile]},positions,(c,q)=>positions.set(c.id,q));
  assert.equal(count,1);assert.deepEqual(rect(positions.get('a')),{x:0,y:0,w:204,h:154});assert.deepEqual(rect(positions.get('b')),{x:350,y:0,w:100,h:100});
  });
