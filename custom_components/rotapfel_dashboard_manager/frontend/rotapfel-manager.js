@@ -2498,7 +2498,8 @@ class RotapfelDashboardManager extends HTMLElement {
       if(Math.abs(desiredW-old.w)>2||Math.abs(fittedH-old.h)>2){
         const proposed={...old,w:desiredW,h:fittedH};
         const others=[...positions].filter(([id])=>id!==card.id).map(([,q])=>q);
-        const free=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&q.y+q.h<=height&&!others.some(t=>this.rectanglesIntersect(q,t,this.collisionTolerance()));
+        const dynamic=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false;
+        const free=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(dynamic||q.y+q.h<=height)&&!others.some(t=>this.rectanglesIntersect(q,t,this.collisionTolerance()));
         if(!free(proposed)){
           const xs=[0,old.x,...others.map(q=>q.x+q.w)];
           const ys=[0,old.y,...others.map(q=>q.y+q.h)];
