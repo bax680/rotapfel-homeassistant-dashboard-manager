@@ -1969,7 +1969,7 @@ class RotapfelDashboardManager extends HTMLElement {
   minimumFrameHeight(value){return Math.max(60,value);}
   proportionalFrameHeight(width,nativeWidth,nativeHeight){return this.minimumFrameHeight(Math.round(width*nativeHeight/nativeWidth));}
   canAutomaticallyMoveBlocker(card,interactive=false){
-    return !card.groupId&&(interactive||this.canArrangePosition(card));
+    return !card.groupId;
   }
   canArrangePosition(card,ignore=false){
     return true;
@@ -2468,7 +2468,7 @@ class RotapfelDashboardManager extends HTMLElement {
     for(const tile of tiles){
       const card=all.find(c=>c.id===tile.dataset.id);
       if(onlyCardId&&card?.id!==onlyCardId)continue;
-      if(!card||!(this.externalVariant(card)||card.type==='custom')||!this.canAutomaticallyFitFrame(card,includeProtected))continue;
+      if(!card||!(this.externalVariant(card)||card.type==='custom'))continue;
       const old=positions.get(card.id);
       if(!old)continue;
       const generic=card.type==='custom';
@@ -3023,7 +3023,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const capturePositions=()=>new Map(cards.map(({c})=>[c.id,{q:{...positions.get(c.id)},position:c.position?{...c.position}:null,groupId:c.groupId||null}]));
     const initialPositions=capturePositions();
     const tileFor=id=>[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===id);
-    const isEditorLocked=c=>false; // Editing session: stored protection applies only outside the editor.
+
     const layerOf=c=>Math.max(0,Math.min(9999,Math.round(Number(c.position?.z)||0)));
     const applyLayerStyle=c=>{const el=tileFor(c.id);if(el)el.style.zIndex=String(layerOf(c));};
     const undoHistory=[],redoHistory=[];
@@ -3069,7 +3069,7 @@ class RotapfelDashboardManager extends HTMLElement {
     overlay.querySelector('#group-cards').onclick=()=>{const chosen=cards.filter(v=>selectedIds.has(v.c.id)).map(v=>v.c);if(chosen.length<2)return;rememberChange();const id=this.uid();for(const c of chosen)c.groupId=id;this.dirty=true;syncSelection();};
     overlay.querySelector('#ungroup-cards').onclick=()=>{if(!active?.groupId)return;rememberChange();for(const c of groupMembers(active.id))delete c.groupId;this.dirty=true;syncSelection();};
     overlay.querySelector('#ungroup-all-cards').onclick=()=>{const grouped=cards.filter(v=>v.c.groupId).map(v=>v.c);if(!grouped.length)return;if(!window.confirm(`${this.t("Alle","All")} ${new Set(grouped.map(c=>c.groupId)).size} ${this.t("Kartengruppen im aktiven Raum auflösen? Die Karten bleiben unverändert.","Ungroup all cards in the active room? Card settings are preserved.")}`))return;rememberChange();for(const c of grouped)delete c.groupId;this.dirty=true;syncSelection();};
-    const syncSelection=()=>{overlay.querySelectorAll('.position-tile[data-id]').forEach(el=>{el.classList.toggle('selected',selectedIds.has(el.dataset.id)&&el.dataset.id===active?.id);el.classList.toggle('multi-selected',selectedIds.has(el.dataset.id)&&el.dataset.id!==active?.id);el.classList.toggle('reference-card',el.dataset.id===referenceCard()?.id);const marked=selectedIds.has(el.dataset.id),reference=el.dataset.id===referenceCard()?.id;el.style.setProperty('--rotapfel-selection-color',reference?'#27ae60':marked?'#009ac4':'transparent');});overlay.querySelector('#multi-count').textContent=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}`;updateGroupControls();const bulkEligible=cards.filter(({c})=>selectedIds.has(c.id)&&!isEditorLocked(c));const ref=referenceCard();overlay.querySelector("#selection-summary").textContent=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}${ref?` · ${this.t("Referenz:","Reference:")} ${ref.title||ref.id}`:""}`;const canResize=selectedIds.size>=2&&bulkEligible.some(({c})=>c.id!==ref?.id);overlay.querySelectorAll('[data-bulk-size]').forEach(b=>b.disabled=!canResize);overlay.querySelector('#bulk-scale-apply').disabled=!canResize;overlay.querySelector('#bulk-size-hint').textContent=ref?`${this.t("Referenz:","Reference:")} ${ref.title||ref.id}${isEditorLocked(ref)?' (gesperrt)':''} · ${bulkEligible.length} ${this.t("bearbeitbar","editable")}`:this.t("Zuerst Karten auswählen.","Select cards first.");overlay.querySelectorAll('[data-align],[data-distribution-axis]').forEach(b=>{b.disabled=selectedIds.size<2;});};
+    const syncSelection=()=>{overlay.querySelectorAll('.position-tile[data-id]').forEach(el=>{el.classList.toggle('selected',selectedIds.has(el.dataset.id)&&el.dataset.id===active?.id);el.classList.toggle('multi-selected',selectedIds.has(el.dataset.id)&&el.dataset.id!==active?.id);el.classList.toggle('reference-card',el.dataset.id===referenceCard()?.id);const marked=selectedIds.has(el.dataset.id),reference=el.dataset.id===referenceCard()?.id;el.style.setProperty('--rotapfel-selection-color',reference?'#27ae60':marked?'#009ac4':'transparent');});overlay.querySelector('#multi-count').textContent=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}`;updateGroupControls();const bulkEligible=cards.filter(({c})=>selectedIds.has(c.id));const ref=referenceCard();overlay.querySelector("#selection-summary").textContent=`${selectedIds.size} ${this.t("Karten ausgewählt","cards selected")}${ref?` · ${this.t("Referenz:","Reference:")} ${ref.title||ref.id}`:""}`;const canResize=selectedIds.size>=2&&bulkEligible.some(({c})=>c.id!==ref?.id);overlay.querySelectorAll('[data-bulk-size]').forEach(b=>b.disabled=!canResize);overlay.querySelector('#bulk-scale-apply').disabled=!canResize;overlay.querySelector('#bulk-size-hint').textContent=ref?`${this.t("Referenz:","Reference:")} ${ref.title||ref.id} · ${bulkEligible.length} ${this.t("bearbeitbar","editable")}`:this.t("Zuerst Karten auswählen.","Select cards first.");overlay.querySelectorAll('[data-align],[data-distribution-axis]').forEach(b=>{b.disabled=selectedIds.size<2;});};
     let mobileMultiSelect=false;
     const selectCard=(id,ev)=>{
       if(!cards.some(v=>v.c.id===id))return;
@@ -3088,7 +3088,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const choose=id=>{
       active=selectedIds.has(id)?cards.find(v=>v.c.id===id)?.c:undefined;
       select.value=active?.id??'';syncSelection();
-      const locked=!active||isEditorLocked(active),q=active&&positions.get(active.id);
+      const locked=!active,q=active&&positions.get(active.id);
       for(const k of ['x','y','w','h']){const field=overlay.querySelector('#pos-'+k);field.value=q?Math.round(q[k]):'';field.disabled=locked;}
     };
     // Normalize the entire stack to unique, consecutive layers after every action.
@@ -3096,7 +3096,7 @@ class RotapfelDashboardManager extends HTMLElement {
     // shared z=0 (where changing a numeric z alone may not change visible order).
     const layerPeers=()=>cards.map(({c},i)=>({c,i,z:layerOf(c)})).sort((a,b)=>a.z-b.z||a.i-b.i);
     const changeLayer=action=>{
-      if(!active||isEditorLocked(active))return;
+      if(!active)return;
       const order=layerPeers().map(v=>v.c);
       const from=order.indexOf(active);
       if(from<0)return;
@@ -3142,15 +3142,15 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!Number.isFinite(ratio)||ratio<=0)return null;
       return this.minimumFrameHeight(Math.round(w*ratio));
     };
-    const ignorePositionLocks=()=>true;
+
     let applyingLayoutBatch=false;
-    const update=(c,q,manual=true,positionOnly=false)=>{if(isEditorLocked(c)&&!positionOnly)return;if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
+    const update=(c,q,manual=true,positionOnly=false)=>{if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
       const finalH=dynamicHeight?h:Math.min(h,height);
       const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v};delete c.position.editorLocked;delete c.position.manualSize;delete c.position.manualPosition;if(w!==prior.w||v.h!==prior.h)delete c.position.thermScale;const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
     // Apply a single atomic batch resize to selected, unlocked cards; update() handles
     // canvas boundaries, manual-size protection and visual refresh. One undo step.
     const bulkResize=(mode,percent=100)=>{
-      const chosen=cards.filter(({c})=>selectedIds.has(c.id)&&!isEditorLocked(c));
+      const chosen=cards.filter(({c})=>selectedIds.has(c.id));
       const reference=referenceCard();if(!reference||selectedIds.size<2||!chosen.some(({c})=>c.id!==reference.id))return;
       const ref=positions.get(reference.id);if(!ref)return;
       const proposals=chosen.filter(({c})=>c.id!==reference.id).map(({c})=>{
@@ -3178,7 +3178,7 @@ class RotapfelDashboardManager extends HTMLElement {
     // other intentionally; new overlaps with unselected tiles are blocked.
     const applyAlignment=mode=>{
       const distribute=mode.startsWith('distribute')||mode.startsWith('gap');
-      const chosen=cards.filter(({c})=>selectedIds.has(c.id)&&(distribute?this.canArrangePosition(c,ignorePositionLocks()):!isEditorLocked(c))).map(({c})=>({c,q:{...positions.get(c.id)}}));
+      const chosen=cards.filter(({c})=>selectedIds.has(c.id)).map(({c})=>({c,q:{...positions.get(c.id)}}));
       const refCard=referenceCard(),refRect=refCard&&positions.get(refCard.id);
       if(selectedIds.size<2||chosen.length<2){if(distribute)alert(this.t("Zum Verteilen mindestens zwei Karten auswählen.","Select at least two cards to distribute them."));return;}
       if(!distribute&&(!refRect||!chosen.some(({c})=>c.id!==refCard.id)))return;
@@ -3300,7 +3300,7 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const fixedGap=()=>this.manualDistributionGap(overlay.querySelector('#fixed-card-gap').value);
     const arrangeFixedGap=(axis,spacingOverride=null)=>{
-      const chosen=cards.filter(({c})=>selectedIds.has(c.id)&&this.canArrangePosition(c,ignorePositionLocks())).map(({c})=>({c,q:{...positions.get(c.id)}}));
+      const chosen=cards.filter(({c})=>selectedIds.has(c.id)).map(({c})=>({c,q:{...positions.get(c.id)}}));
       if(chosen.length<2){alert(this.t("Bitte mindestens zwei Karten auswählen.","Select at least two cards."));return;}
       const horizontal=axis==='x',gap=spacingOverride??fixedGap(),ordered=chosen.sort((a,b)=>a.q[axis]-b.q[axis]);
       const fixed=!!this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed;
@@ -3386,7 +3386,7 @@ class RotapfelDashboardManager extends HTMLElement {
           const id=queue.shift(),a=next.get(id);
           for(const {c} of cards){
             if(c.id===id||!overlaps(a,next.get(c.id)))continue;
-            if(movedIds.has(c.id)||!this.canAutomaticallyMoveBlocker(c,ignorePositionLocks())||touched.has(c.id)){possible=false;break;}
+            if(movedIds.has(c.id)||!this.canAutomaticallyMoveBlocker(c)||touched.has(c.id)){possible=false;break;}
             const q=next.get(c.id);
             q[axis]=Math.round(a[axis]+a[size]+gap);
             if(!inside(q)){possible=false;break;}
@@ -3397,7 +3397,7 @@ class RotapfelDashboardManager extends HTMLElement {
       }
       if(solution){const all=[...solution];if(all.some(([id,a],i)=>all.slice(i+1).some(([other,b])=>(movedIds.has(id)||movedIds.has(other)||a.x!==originals.get(id).x||a.y!==originals.get(id).y||b.x!==originals.get(other).x||b.y!==originals.get(other).y)&&this.rectanglesOverlap(a,b,0))))solution=null;}
       if(!solution){
-        alert(this.t("Keine kollisionsfreie Anordnung möglich. Gesperrte Karten und Displaygrenzen bleiben unverändert.","No arrangement fits without overlaps. Locked cards and display boundaries are preserved."));return;
+        alert(this.t("Keine kollisionsfreie Anordnung möglich. Gruppen und Displaygrenzen werden berücksichtigt.","No arrangement fits without overlaps. Groups and display boundaries are respected."));return;
       }
       const changes=cards.filter(({c})=>{const a=originals.get(c.id),b=solution.get(c.id);return a.x!==b.x||a.y!==b.y;});
       if(!changes.length)return;
@@ -3416,8 +3416,8 @@ class RotapfelDashboardManager extends HTMLElement {
     const planAutoLayout=(selection=null)=>{
       const spacing=fixedGap(),margin=0,usable=width;
       const all=cards.map(({c},i)=>({c,i,q:{...positions.get(c.id)}}));
-      const protectedGroups=new Set(all.filter(v=>(selection&&!selection.has(v.c.id)||!this.canArrangePosition(v.c,ignorePositionLocks()))&&v.c.groupId).map(v=>v.c.groupId));
-      const stationary=all.filter(v=>(selection&&!selection.has(v.c.id))||!this.canArrangePosition(v.c,ignorePositionLocks())||protectedGroups.has(v.c.groupId));
+      const protectedGroups=new Set(all.filter(v=>(selection&&!selection.has(v.c.id))&&v.c.groupId).map(v=>v.c.groupId));
+      const stationary=all.filter(v=>(selection&&!selection.has(v.c.id))||protectedGroups.has(v.c.groupId));
       // A group is a rigid unit: preserve each member's relative position and size.
       const groups=new Map(),singles=[];
       for(const v of all){
@@ -3532,7 +3532,7 @@ class RotapfelDashboardManager extends HTMLElement {
 ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\n\nAbbrechen stellt die vorherigen Positionen wieder her.","Groups first · Individual cards by type · Configured spacing.\n\nCancel to restore the previous positions.")}`)){
           cards.forEach(({c})=>{
             const old=snapshot.get(c.id);if(!old)return;
-            const wasLocked=isEditorLocked(c);
+
             
             update(c,old.q,false);
             if(old.position===null)delete c.position;else c.position={...old.position};
@@ -3584,7 +3584,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     overlay.querySelector('#ideal-size-selected').onclick=()=>idealSize(false);
     overlay.querySelector('#ideal-size-all').onclick=()=>idealSize(true);
     overlay.querySelector('#reset-native-size').onclick=async()=>{
-      if(!active||isEditorLocked(active))return;
+      if(!active)return;
       const card=active;
       const before=positions.get(card.id);if(!before)return;
       const button=overlay.querySelector('#reset-native-size');
@@ -3605,7 +3605,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     overlay.querySelector('#apply-pos').onclick=()=>{if(!active)return;const q={};for(const k of ['x','y','w','h'])q[k]=Number(overlay.querySelector('#pos-'+k).value);if(Object.values(q).some(v=>!Number.isFinite(v)))return;const old=positions.get(active.id);if(old&&q.w!==old.w&&q.h===old.h){const h=heightForWidth(active,old,q.w);if(h!==null)q.h=h;}rememberChange();update(active,q);};
     canvasWorkspace.addEventListener('click',ev=>{if(!positionTestActive&&!ev.target.closest('.position-tile'))overlay.querySelector('#clear-multi').click();});
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);if(ev.target.closest('[data-resize-axis]')&&isEditorLocked(c)){start=null;return;}start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;if(start.resizeAxis==='x'){const h=heightForWidth(start.c,start.q,q.w);if(h!==null)q.h=h;}}else{q.x+=dx;q.y+=dy;}const gridActive=overlay.querySelector('#snap').checked&&!ev.altKey;
         const magnetActive=overlay.querySelector('#magnet').checked&&!ev.altKey;
