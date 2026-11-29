@@ -105,6 +105,12 @@ async def async_setup(hass, config):
 async def async_setup_entry(hass, entry):
     store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
     data = await store.async_load() or {"dashboards": []}
+    # Alpha clean start: discard all pre-AP12 template collections once.
+    if data.get("template_generation") != "ap12-current":
+        for key in ("card_library", "layout_templates", "design_templates"):
+            data.pop(key, None)
+        data["template_generation"] = "ap12-current"
+        await store.async_save(data)
     lock = asyncio.Lock()
     state = {"store": store, "data": data, "lock": lock, "shared_panels": {}}
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = state
