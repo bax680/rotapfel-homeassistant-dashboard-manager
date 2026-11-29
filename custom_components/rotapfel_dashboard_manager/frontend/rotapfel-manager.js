@@ -2478,7 +2478,7 @@ class RotapfelDashboardManager extends HTMLElement {
       let genericHeight=0;
       const native=card.variant==='ha-native';
       if(generic&&!native&&host){
-        const surface=host.shadowRoot?.querySelector('ha-card')||host;
+        const surface=this.findExternalSurface(host)||host;
         // The unscaled ha-card is the source of truth. The outer wrapper
         // can be stretched to the saved frame and must not be measured.
         genericHeight=Math.max(surface.offsetHeight||0,surface.scrollHeight||0);
@@ -2505,7 +2505,7 @@ class RotapfelDashboardManager extends HTMLElement {
           this.fitCanvasCards(overlay);
         }
         if(includeProtected&&card.position?.manualSize===true)card.position.manualSize=true;
-        count++;
+        if(positions.get(card.id)!==old)count++;
       }
     }
     return count;
