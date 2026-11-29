@@ -107,7 +107,6 @@ class RotapfelDashboardManager extends HTMLElement {
     if(c.type==='label')return 'label';
     if(c.type==='custom')return 'custom';
     if(c.type!=='entity'||!c.entity_id)return 'placeholder';
-    if(['equinox','climate_cluster','rotapfel_simple_thermcard','rotapfel_climate'].includes(c.variant))return 'climate';
     const domain=c.entity_id.split('.')[0];
     if(domain==='light')return 'light';
     if(domain==='switch'||domain==='input_boolean')return 'switch';
@@ -626,24 +625,6 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   async load(){try{const result=await this.api('dashboards');this.items=result.dashboards;this._installedVersion=result.version;this._country=result.country;this.error='';}catch(e){this.error=String(e);}this.render();this.refreshCustomCardCatalog();}
   async act(action,data){try{this.items=(await this.api(action,data)).dashboards;this.error='';return true;}catch(e){this.error=String(e);this.render();return false;}}
-  migrateLegacyThermCards(tabs){
-    let count=0;
-    for(const tab of tabs||[])for(const room of tab.rooms||[])for(const card of room.cards||[]){
-      if(card.variant!=='dashhaus_orb')continue;
-      card.variant='rotapfel_simple_thermcard';
-      // Preserve entity, title, design, position and all compatible external options.
-      if(card.external_options?.type==='custom:dashhaus-orb')delete card.external_options.type;
-      count++;
-    }
-    return count;
-  }
-  async persistMigration(count){
-    if(!count)return;
-    const ok=await this.act('save_layout',{id:this.editing,tabs:this.layout,theme:this.theme,canvas:this.canvas,deviceProfiles:this.deviceProfiles});
-    if(ok){this.dirty=false;this._migrationMessage=`${count} ${this.t("bisherige ThermCard-Karte(n) automatisch umgewandelt und gespeichert.","existing ThermCards converted and saved automatically.")}`;}
-    else{this.dirty=true;this._migrationMessage=this.t("Umwandlung vorbereitet, aber Speichern fehlgeschlagen. Bitte „Layout speichern“ versuchen.","Conversion is ready, but saving failed. Try “Save layout”.");}
-    this.render();
-  }
   tabSlug(tab){
     return (tab.name||'tab').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'tab';
   }
@@ -1628,7 +1609,7 @@ class RotapfelDashboardManager extends HTMLElement {
     input,select{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border-radius:8px;background:var(--primary-background-color,#fff);color:var(--primary-text-color,#222);border:1px solid var(--divider-color,#aaa)}
     </style><div class="rotapfel-mobile-header"><button id="rotapfel-ha-menu" aria-label="${this.t("Home Assistant Seitenleiste öffnen","Open Home Assistant sidebar")}" title="${this.t("Home Assistant Menü","Home Assistant menu")}">☰</button><strong>Rotapfel Control Manager</strong></div><main class="${!d?'overview':''} ${d&&this.theme==='dark'?'theme-dark':''}"><div style="font-size:12px;opacity:.75;margin:0 0 12px" title="${this.t("Frontend-Build der installierten Integration","Frontend build of the installed integration")}">Rotapfel Control Manager · Alpha ${ROTAPFEL_FRONTEND_ALPHA} · Build ${ROTAPFEL_FRONTEND_VERSION}</div>${d?`<div class="top"><div><button class="secondary" id="back">${this.t("← Übersicht","← Overview")}</button><h1>${e(d.name)}</h1><div class="muted">${this.t("Layout-Editor","Layout editor")} · ${e(d.profile)} ${this.dirty?this.t("· Ungespeicherte Änderungen","· Unsaved changes"):''}</div></div><button id="save-layout" ${this.dirty?'':'disabled'}>${this.t("Layout speichern","Save layout")}</button></div>
 <div class="layout-control-panel">
-        ${this._migrationMessage?`<p class="muted" role="status">${e(this._migrationMessage)}</p>`:""}<details class="layout-control-group" open><summary>${this.t("01 · Design & Raster","01 · Design & grid")}</summary><div class="layout-control-content"><button class="secondary" id="canvas-settings">${this.t("Dashboard-Maße / Raster","Dashboard dimensions / grid")}</button><button class="secondary" id="dashboard-appearance">${this.t("Dashboard-Darstellung","Dashboard appearance")}</button><button class="secondary" id="dashboard-navigation-settings">${this.t("Navigation konfigurieren","Configure navigation")}</button><strong>${this.t("Designprofil","Design profile")}</strong><select id="theme-select"><option value="light" ${this.theme==='light'?'selected':''}>${this.t("Hell","Light")}</option><option value="dark" ${this.theme==='dark'?'selected':''}>${this.t("Dunkel","Dark")}</option></select><span class="muted">${this.t("Kartendesign pro Dashboard · Farben und Maße pro Karte","Design per dashboard · Colors and dimensions per card")}</span></div></details>
+        <details class="layout-control-group" open><summary>${this.t("01 · Design & Raster","01 · Design & grid")}</summary><div class="layout-control-content"><button class="secondary" id="canvas-settings">${this.t("Dashboard-Maße / Raster","Dashboard dimensions / grid")}</button><button class="secondary" id="dashboard-appearance">${this.t("Dashboard-Darstellung","Dashboard appearance")}</button><button class="secondary" id="dashboard-navigation-settings">${this.t("Navigation konfigurieren","Configure navigation")}</button><strong>${this.t("Designprofil","Design profile")}</strong><select id="theme-select"><option value="light" ${this.theme==='light'?'selected':''}>${this.t("Hell","Light")}</option><option value="dark" ${this.theme==='dark'?'selected':''}>${this.t("Dunkel","Dark")}</option></select><span class="muted">${this.t("Kartendesign pro Dashboard · Farben und Maße pro Karte","Design per dashboard · Colors and dimensions per card")}</span></div></details>
         <details class="layout-control-group" open><summary>${this.t("02 · Geräteprofile & Vorlagen","02 · Device profiles & templates")}</summary><div class="layout-control-content"><strong>${this.t("Geräteprofil","Device profile")}</strong><select id="device-layout-profile" style="width:auto;min-width:180px"><option value="fire_hd" ${this._deviceLayoutProfile==='fire_hd'||!this._deviceLayoutProfile?'selected':''}>Fire HD 10 · 1920 × 1080</option><option value="desktop" ${this._deviceLayoutProfile==='desktop'?'selected':''}>Desktop · 1920 × 1080</option><option value="iphone" ${this._deviceLayoutProfile==='iphone'?'selected':''}>iPhone · 402 × 874</option>${Object.entries(this.deviceProfiles||{}).filter(([key])=>!['fire_hd','desktop','iphone'].includes(key)).map(([key,p])=>`<option value="${e(key)}" ${this._deviceLayoutProfile===key?'selected':''}>${e(p.name)} · ${p.width} × ${p.height}</option>`).join('')}</select><button class="secondary" id="manage-device-profiles">${this.t("Profile verwalten","Manage profiles")}</button><button class="secondary" id="manage-layout-templates">${this.t("Layout-Vorlagen","Layout templates")}</button><label style="flex:1 1 100%;display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer"><input type="checkbox" id="show-mobile-layout-selector" style="flex:none;width:18px;height:18px;margin:0" ${this.canvas?.show_mobile_layout_selector===true?'checked':''}><span>${this.t("Manuelle Layout-Auswahl im Smartphone-Dashboard anzeigen","Show manual layout selection on smartphone dashboards")}</span></label><span id="device-profile-status" class="muted">${this.t("Alpha 13.7.105: Positionen und Größen sind je Profil getrennt. Änderungen mit „Layout speichern“ sichern.","Alpha 13.7.105: Positions and sizes are stored per profile. Choose “Save layout” to keep your changes.")}</span></div></details>
     </div>
     <section class="layout-band layout-band-tabs" aria-labelledby="rotapfel-tabs-heading"><div class="toolbar"><h2 id="rotapfel-tabs-heading">Tabs</h2><button id="add-tab">${this.t("+ Tab","+ Tab")}</button></div>
@@ -2351,7 +2332,7 @@ class RotapfelDashboardManager extends HTMLElement {
       <div class="room-editor layout-band layout-band-cards"><div><div class="room-sort-bar"><strong>${this.t("Karten","Cards")} (${cards.length})</strong><select class="room-sort" aria-label="${this.t("Karten sortieren","Sort cards")}"><option value="position" ${sort==='position'?'selected':''}>${this.t("Reihenfolge","Order")}</option><option value="az" ${sort==='az'?'selected':''}>Name A–Z</option><option value="za" ${sort==='za'?'selected':''}>Name Z–A</option></select></div><div class="room-card-list">${ordered.map(c=>`<div class="room-card-item ${active?.id===c.id?'selected':''}" data-card="${e(c.id)}" title="${e(c.title)}" role="button" tabindex="0" aria-pressed="${active?.id===c.id}"><div class="room-card-head"><input type="checkbox" tabindex="-1" aria-label="${this.t("Karte auswählen","Select card")}" ${active?.id===c.id?'checked':''}><span><strong>${e(c.title)}</strong><br><span class="muted">${e(this.cardKindLabel(c))}</span></span></div>${this.renderPreview(c)}<div class="room-card-meta">${this.design(c).width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(c)}</div></div>`).join('')}</div>${!cards.length?`<p class="muted">${this.t("Noch keine Karten. Füge oben eine Karte hinzu.","No cards yet. Add a card above.")}</p>`:''}</div>
       <aside class="room-editor-side">${active?`<h4 class="editor-card-title">${e(active.title)}</h4>
       <p class="entity-label">${e(active.custom_config?.entity||active.entity_id||this.cardKindLabel(active))} · ${info.width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(active)}</p>
-      <div class="editor-actions">${active.type==='entity'?`<button class="secondary" data-side-action="entity">${this.t("Entität ändern","Change entity")}</button>`:''}${active.type==='custom'?`<button class="secondary" data-side-action="custom">${this.t("Karte konfigurieren","Configure card")}</button>`:''}${this.externalVariant(active)?`<button class="secondary" data-side-action="thermostat">${this.t("Thermostat konfigurieren","Configure thermostat")}</button>`:''}<button class="secondary" data-side-action="design">Design</button><button class="secondary" data-side-action="position">Position</button></div>
+      <div class="editor-actions">${active.type==='entity'?`<button class="secondary" data-side-action="entity">${this.t("Entität ändern","Change entity")}</button>`:''}${active.type==='custom'?`<button class="secondary" data-side-action="custom">${this.t("Karte konfigurieren","Configure card")}</button>`:''}<button class="secondary" data-side-action="design">Design</button><button class="secondary" data-side-action="position">Position</button></div>
       <div class="editor-actions editor-card-actions" role="group" aria-label="${this.t("Karte verwalten","Manage card")}"><button class="secondary" data-side-action="rename">${this.t("Umbenennen","Rename")}</button><button class="secondary" data-side-action="duplicate">${this.t("Karte duplizieren","Duplicate card")}</button><button class="secondary" data-side-action="save-library">${this.t("In Kartenbibliothek speichern","Save to card library")}</button><button class="secondary" data-side-action="copy">${this.t("Karte kopieren","Copy card")}</button><button class="secondary" data-side-action="transfer">${this.t("In anderen Raum/Tab…","Move or copy to another room/tab…")}</button><button class="secondary" data-side-action="left" ${cards.indexOf(active)===0?'disabled':''}>${this.t("← Zurück","← Previous")}</button><button class="secondary" data-side-action="right" ${cards.indexOf(active)===cards.length-1?'disabled':''}>${this.t("Weiter →","Next →")}</button><button class="secondary layout-action-danger" data-side-action="remove">${this.t("Karte entfernen","Remove card")}</button></div>`:`<p class="muted">${this.t("Wähle links eine Karte aus.","Select a card on the left.")}</p>`}</aside></div></details>`;
   }
 
@@ -3649,11 +3630,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
   }
   applyCardTitle(card,title){
     card.title=title;
-    if(card.variant==='rotapfel_simple_thermcard'){
-      card.external_options={...card.external_options,card_name:title};
-    }else if(this.externalVariant(card)&&card.external_options?.name!==undefined){
-      card.external_options.name=title;
-    }
     const config=card.custom_config;
     if(!config)return;
     if(config.type==='custom:mushroom-template-card')config.primary=title;
@@ -3957,12 +3933,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const hass=await this.nativeCardEditorHass();
     const overlay=document.createElement('div');overlay.className='card-type-overlay';overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
     const catalog=[
-      ['nexus',this.t("Rotapfel – automatische Entitätskarte","Rotapfel – Automatic entity card"),'Rotapfel',this.t("Erkennt den Entitätstyp automatisch.","Detects the entity type automatically.")],
-      ['light',this.t("Rotapfel – Licht","Rotapfel – Light"),this.t("Licht & Schalter","Lights & switches"),this.t("Für Licht-Entitäten.","For light entities.")],
-      ['switch',this.t("Rotapfel – Schalter","Rotapfel – Switch"),this.t("Licht & Schalter","Lights & switches"),this.t("Für Schalter und input_boolean.","For switches and input booleans.")],
-      ['sensor',this.t("Rotapfel – Sensor","Rotapfel – Sensor"),this.t("Sensoren & Kontakte","Sensors & contacts"),this.t("Zeigt Sensorwerte an.","Displays sensor readings.")],
-      ['window',this.t("Rotapfel – Fenster / Tür","Rotapfel – Window / door"),this.t("Sensoren & Kontakte","Sensors & contacts"),this.t("Für binäre Fenster- und Türkontakte.","For binary window and door contacts.")],
-      ['rotapfel_climate',this.t("Rotapfel Standard – Thermostatsteuerung","Rotapfel standard thermostat controls"),this.t("Heizung","Heating"),this.t("Interne Thermostatkarte.","Built-in thermostat card.")],
       ['label-horizontal',this.t("Beschriftung horizontal","Horizontal label"),this.t("Sonstige","Other"),this.t("Leserichtung von links nach rechts.","Reads from left to right.")],
       ['label-vertical',this.t("Beschriftung vertikal","Vertical label"),this.t("Sonstige","Other"),this.t("Leserichtung von unten nach oben.","Reads from bottom to top.")],
       ['placeholder',this.t("Freie Platzhalterkarte","Placeholder card"),this.t("Sonstige","Other"),this.t("Karte ohne Entität.","Card without an entity.")],
@@ -4015,34 +3985,11 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         });
         return;
       }
-      if(choice.startsWith('template:')){
-        const variant=choice.slice(9);
-        this.pickEntity(null,eid=>{
-          const title=this._hass.states[eid]?.attributes?.friendly_name||eid;
-          const config=this.externalConfig({variant,entity_id:eid,title});
-          if(!config)return;
-          const c={id:this.uid(),type:'custom',title,custom_config:config};
-          this.configureCustomCard(c,async()=>{
-            if(!await this.placeNewCard(room,c))return;
-            room.cards.push(c);
-            this._selectedCards={...(this._selectedCards||{}),[room.id]:c.id};
-            change();
-          },true);
-        },{domains:['climate']});
-        return;
-      }
       if(choice==='custom'||choice.startsWith('approved:')){
         const type=choice.startsWith('approved:')?choice.slice(9):'';
         const c={id:this.uid(),type:'custom',title:type?type.slice(7):this.t("Neue Custom Card","New custom card"),custom:{card_type:type,configuration:type?JSON.stringify({type},null,2):''}};
         this.configureCustomCard(c,async()=>{if(!await this.placeNewCard(room,c))return;room.cards.push(c);this._selectedCards={...(this._selectedCards||{}),[room.id]:c.id};change();},true);return;
       }
-      const domains={light:['light'],switch:['switch','input_boolean'],sensor:['sensor'],window:['binary_sensor'],equinox:['climate'],climate_cluster:['climate'],rotapfel_simple_thermcard:['climate'],rotapfel_climate:['climate']};
-      this.pickEntity(null,async eid=>{
-        if(domains[choice]&&!domains[choice].includes(eid.split('.')[0])){alert(this.t("Bitte eine passende Entität auswählen: ","Select a compatible entity: ")+domains[choice].join(', '));return;}
-        const c={id:this.uid(),type:'entity',entity_id:eid,title:this._hass.states[eid]?.attributes?.friendly_name||eid};
-        if(['equinox','climate_cluster','rotapfel_simple_thermcard','rotapfel_climate'].includes(choice))c.variant=choice;else if(choice!=='nexus')c.variant='nexus-'+choice;
-        if(!await this.placeNewCard(room,c))return;room.cards.push(c);this._selectedCards={...(this._selectedCards||{}),[room.id]:c.id};change();
-      },{domains:domains[choice]||null});
     };
   }
   configureCustomCard(c,change,isNew=false){
@@ -4077,8 +4024,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         'custom:button-card':['entity: light.example',this.t("name: Meine Karte","name: My card")],
         'custom:mini-graph-card':['entities:','  - sensor.example',this.t("name: Verlauf","name: History")],
         'custom:apexcharts-card':['header:','  show: true',this.t("  title: Verlauf","  title: History"),'series:','  - entity: sensor.example'],
-        'custom:climate-cluster-card':['entity: climate.example',this.t("name: Heizung","name: Heating")],
-        'custom:equinox-card':['entity: climate.example']
       };
       return ['type: '+type,...(templates[type]||[])].join('\n');
     };
