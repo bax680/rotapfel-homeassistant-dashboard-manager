@@ -85,6 +85,34 @@ try{
  await page.waitForTimeout(500);
  assert.ok(await page.evaluate(()=>{const [a,b]=window.testCards.map(c=>c.position);return a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y;}));
  console.log('Browser: automatic layout without overlap');
+
+ const thermostat=await page.evaluate(()=>{
+   const m=window.testManager;
+   const card={id:'thermostat-fixture',type:'custom',variant:'ha-native',custom_config:{type:'thermostat'}};
+   const tab={rooms:[{cards:[card]}]};
+   const oldLayout=m.layout;m.layout=[tab];
+   const wrapper=document.createElement('div');
+   wrapper.innerHTML='<div class="position-tile" data-id="thermostat-fixture" style="position:relative;box-sizing:border-box;width:350px;height:200px"><div class="external-card-preview" style="height:100%"><div class="external-card-slot" data-external-card="thermostat-fixture"></div></div></div>';
+   m.shadowRoot.append(wrapper);
+   const tile=wrapper.firstElementChild,slot=tile.querySelector('.external-card-slot');
+   const host=document.createElement('div');host.style.cssText='display:block;width:100%;height:300px';
+   const shadow=host.attachShadow({mode:'open'});
+   shadow.innerHTML='<ha-card style="display:block;height:300px"><div style="height:220px">Temperature</div><div style="height:40px">HVAC modes</div><div style="height:40px">Presets</div></ha-card>';
+   slot.append(host);
+   m.fitCanvasCards(wrapper);
+   const scale=Number(slot.dataset.fitScale);
+   const positions=new Map([[card.id,{x:0,y:0,w:350,h:200}]]);
+   m.autoFitExternalFrames(tab,wrapper,positions,(c,q)=>{positions.set(c.id,q);tile.style.width=q.w+'px';tile.style.height=q.h+'px';});
+   m.fitCanvasCards(wrapper);
+   const q=positions.get(card.id),t=tile.getBoundingClientRect(),h=host.getBoundingClientRect();
+   const controls=[...shadow.querySelectorAll('div')].every(el=>{const r=el.getBoundingClientRect();return r.bottom<=t.bottom+1&&r.right<=t.right+1;});
+   const result={scale,shrunkWidth:q.w<350,controls,fit:h.width<=t.width+1&&h.height<=t.height+1,uniform:slot.dataset.fitScale===slot.dataset.fitScaleY};
+   wrapper.remove();m.layout=oldLayout;return result;
+ });
+ assert.ok(thermostat.scale>0&&thermostat.scale<1);
+ assert.deepEqual({...thermostat,scale:0},{scale:0,shrunkWidth:true,controls:true,fit:true,uniform:true});
+ console.log('Browser: native thermostat fixture retains HVAC and presets after two-axis frame fit');
+
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{
    await import('/rotapfel-canvas-card.js');
