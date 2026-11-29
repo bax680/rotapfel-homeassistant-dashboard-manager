@@ -517,3 +517,16 @@ test('manual resize pushes neighboring card without resizing it',()=>{
  vm.runInNewContext('(function(){'+source.slice(begin,end)+'}).call(manager)',{manager,start,q:{x:0,y:0,w:150,h:80},positions,cards:[{c:a},{c:b}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
  assert.equal(positions.get('a').w,150);assert.equal(positions.get('b').w,80);assert.equal(positions.get('b').h,80);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('b'),0),false);
 });
+
+ test('measured external frame fits both axes without moving neighbors',()=>{
+ const start=source.indexOf('  autoFitExternalFrames('),end=source.indexOf('  // Alpha',start);
+ const manager=fixture().manager;
+ const Fit=vm.runInNewContext('(class Fit { '+source.slice(start,end)+' })');
+ const card={id:'a',type:'custom',variant:'ha-native',custom_config:{type:'thermostat'}};
+ const positions=new Map([['a',{x:0,y:0,w:350,h:200}],['b',{x:350,y:0,w:100,h:100}]]);
+ const slot={dataset:{fitWidth:'400',fitHeight:'300',fitScale:'0.5'}};
+ const tile={dataset:{id:'a'},offsetWidth:350,clientWidth:348,offsetHeight:200,clientHeight:198,querySelector:()=>slot};
+ const ctx=Object.assign(new Fit(),{effectiveCanvas:()=>({width:500,height:400}),externalVariant:()=>null,minimumFrameHeight:v=>Math.max(60,v),normalizedProfiles:()=>({fire_hd:{fixed:true}}),rectanglesOverlap:manager.rectanglesOverlap.bind(manager)});
+ const count=ctx.autoFitExternalFrames({rooms:[{cards:[card]}]},{querySelectorAll:()=>[tile]},positions,(c,q)=>positions.set(c.id,q));
+ assert.equal(count,1);assert.deepEqual(rect(positions.get('a')),{x:0,y:0,w:204,h:154});assert.deepEqual(rect(positions.get('b')),{x:350,y:0,w:100,h:100});
+ });
