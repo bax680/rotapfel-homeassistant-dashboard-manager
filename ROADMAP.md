@@ -109,3 +109,38 @@ Status: geplant; Live-Test 13.9.83 hat AP01/AP02 erneut geöffnet. AP10 wird int
 
 ### Freigabekriterien
 Automatische Anpassung ohne weitere Benutzeraktion, kein unnötiger Rahmenüberstand (max. 2 logische px Messtoleranz je Achse, ohne absichtliche Karteninnenabstände), keine abgeschnittenen konfigurierten Inhalte, keine unerwarteten Geometrieänderungen oder Überlappungen. Bei Platzmangel sichere Rückmeldung statt ungültiger Geometrie. Vollständige CI vor Testrelease; Live-Abnahme vor Abschluss AP12. Version erst nach bestandener CI anheben; Release-Tag ausschließlich auf finalen versionskonsistenten grünen Commit setzen. AP04/AP05/AP11 separat weiterführen.
+
+
+### Ergänzender Gesamtarbeitsplan Alpha 13.9.84 – verbindlicher späterer Abgleich
+
+AP12 hat Priorität 1 und integriert AP01, AP02 und AP10. Die folgenden eigenständigen Arbeitspakete bleiben Bestandteil der Gesamtplanung, auch wenn ein separates Zwischenrelease für AP12 erforderlich wird. Alle folgenden Checkboxen sind offen; keine Abnahme durch bloße Planung.
+
+#### AP04 – Auswahl- und Referenzrahmen (Priorität 2)
+- [ ] Grüner Referenzrahmen dauerhaft sichtbar, blaue Rahmen für alle weiteren ausgewählten Karten.
+- [ ] Abwahl und erneute Auswahl beliebig wiederholbar; keine veralteten Rahmen.
+- [ ] Referenz bei Abwahl automatisch neu zuweisen; keine Referenz bei leerer Auswahl.
+- [ ] Rahmen bei Verschieben, Skalieren und Gruppenbewegung erhalten und synchronisieren.
+- [ ] Chromium-Regression mit wiederholter Mehrfachauswahl, Referenzwechsel und tatsächlicher sichtbarer Rahmenzeichnung; Live-Abnahme.
+
+#### AP05 – Automatische Anordnung und Verteilung (Priorität 3)
+- [ ] Horizontale und vertikale Anordnung sowie horizontale und vertikale Verteilung kollisionsfrei.
+- [ ] Nicht ausgewählte Karten und Navigation als stationäre Hindernisse berücksichtigen.
+- [ ] Gemeinsamen einstellbaren Abstand (insbesondere 0, 8 und 20 px) einhalten; Kartengrößen erhalten.
+- [ ] Gemischte Kartengrößen, wiederholte Ausführung, exakte gerundete Endgeometrie und Platzmangel prüfen; bei unmöglicher Anordnung keine Teiländerung.
+- [ ] Geometrie-, Chromium- und Live-Regression auf Basis der neuen AP12-Rahmengeometrie.
+
+#### AP11 – Originale HA-Seitenleistensteuerung auf iPhone (Priorität 4)
+- [ ] Kompaktes Menüsymbol neben der Dashboardnavigation auf iPhone.
+- [ ] Originale Home-Assistant-Seitenleiste ein-/ausblenden; HA-Benutzereinstellungen respektieren.
+- [ ] Menüsymbol im Kioskmodus bzw. bei deaktivierter Seitenleiste ausblenden.
+- [ ] Alle Navigationspositionen unterstützen; keine Überlappung mit Karten oder Raumnavigation.
+- [ ] Browser-Regression und Live-Test auf iPhone; bestehende Desktop-/Fire-HD-Darstellung und HA-Bedienung erhalten.
+
+#### AP09 – Sperrenentfernung (Regression)
+- [ ] Keine Positions-/Größensperren oder Sperrdialoge erneut einführen; alte Attribute ohne Geometrieverlust bereinigen; wiederholtes Verschieben und Skalieren prüfen.
+
+#### Abgleich vor Abschluss
+- [ ] AP12 inklusive AP01/AP02/AP10 vollständig umgesetzt und live abgenommen.
+- [ ] AP04, AP05 und AP11 separat umgesetzt und abgenommen.
+- [ ] AP09 sowie AP03/AP06/AP07/AP08 und Einfüge-/Speicherregressionen bestanden.
+- [ ] Vollständige CI, DE/EN Release Notes und Kurzbeschreibung; Release-Tag auf finalem versionskonsistentem grünen Commit. Zwischenrelease nicht als Gesamtabschluss werten.
