@@ -150,14 +150,26 @@ test('automatic collision blockers respect manual position and layout locks',()=
   for(const card of [{position:{editorLocked:true}},{position:{manualPosition:true}},{groupId:'g'}])assert.equal(g.canAutomaticallyMoveBlocker(card),false);
   assert.equal(g.canAutomaticallyMoveBlocker({position:{manualSize:true}}),true);
 });
-test('insertion fallback moves only unprotected cards without mutating the source',()=>{
+test('insertion rejects insufficient space without moving any existing card',()=>{
   const card={position:{x:8,y:0,w:280,h:300}};
-  const plan=fixture([card]).plan();
-  assert.equal(plan.moves.length,1);
-  assert.equal(plan.moves[0].x,116);
-  assert.equal(card.position.x,8);
-  for(const extra of [{position:{...card.position,manualPosition:true}},{position:{...card.position,editorLocked:true}},{groupId:'g'},{deviceLayouts:{iphone:{x:8}}}])assert.equal(fixture([{...card,...extra}]).plan(),null);
+  for(const extra of [{},{position:{...card.position,manualPosition:true}},{position:{...card.position,editorLocked:true}},{groupId:'g'},{deviceLayouts:{iphone:{x:8}}}]){
+    const existing={...card,...extra};
+    const before=rect(existing);
+    assert.equal(fixture([existing]).plan(),null);
+    assert.deepEqual(existing,before);
+  }
 });
+test('insertion uses available space without relocating existing cards',()=>{
+  const card={position:{x:8,y:0,w:280,h:300}};
+  const before=rect(card);
+  const f=fixture([card],0,420,300);
+  const plan=f.plan();
+  assert.ok(plan);
+  assert.equal(plan.moves.length,0);
+  assert.ok(f.manager.rectanglesClear(plan.position,card.position,8));
+  assert.deepEqual(card,before);
+});
+
 
 const profileStart=source.indexOf('  switchDeviceLayoutProfile(');
 const profileEnd=source.indexOf('  canvasDialog(',profileStart);
