@@ -2014,19 +2014,17 @@ class RotapfelDashboardManager extends HTMLElement {
     finally{probe.remove();}
   }
   idealCardDimensions(card,width,natural=null){
-    const name=String(card.title||card.name||''),type=card.custom_config?.type||'';
+    const name=String(card.title||card.name||'');
     let w= Math.max(180,Math.min(360,112+name.length*7)),h=86;
     if(card.type==='label'){w=card.variant==='label-vertical'?76:Math.max(100,Math.min(600,40+name.length*11));h=card.variant==='label-vertical'?Math.max(100,40+name.length*11):60;}
-    else if(card.type==='custom'){w=/calendar/.test(type)?Math.min(480,width):320;h=/calendar|graph|chart|weather|picture|history|entities/.test(type)?240:100;}
-    else if(this.cardKind(card)==='light'||this.cardKind(card)==='switch'){const showName=card.display?.show_name!==false,showId=card.display?.show_entity_id===true;const labelWidth=Math.max(showName?name.length*7:0,showId?String(card.entity_id||'').length*6:0,48);w=Math.max(180,Math.min(420,132+labelWidth));h=showId?100:86;}
+    else if(card.type==='custom'){w=320;h=100;}
     if(natural?.w>0&&natural?.h>0){w=natural.w;h=natural.h+8;}
     const fitted=Math.min(this.availableCardWidth(width),w);
     return {w:Math.round(fitted),h:this.minimumFrameHeight(Math.ceil(h))};
   }
   idealCustomCardWidth(card,currentWidth,canvasWidth){
     const available=this.availableCardWidth(canvasWidth);
-    const type=card.custom_config?.type;
-    const preferred=type==='custom:mushroom-entity-card'?320:Math.max(220,currentWidth);
+    const preferred=Math.max(220,currentWidth);
     return Math.min(available,preferred);
   }
   nativeFrameHeight(tile){
@@ -3447,14 +3445,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
   }
   applyCardTitle(card,title){
     card.title=title;
-    const config=card.custom_config;
-    if(!config)return;
-    if(config.type==='custom:mushroom-template-card')config.primary=title;
-    else if(config.name!==undefined||[
-      'custom:mushroom-entity-card','custom:mushroom-light-card',
-      'custom:mushroom-climate-card','custom:mushroom-cover-card','custom:button-card'
-    ].includes(config.type))config.name=title;
-    else if(config.title!==undefined)config.title=title;
+    // The manager title is metadata; original card configuration is edited separately.
   }
   libraryCardData(card){
     const result=JSON.parse(JSON.stringify(card));
@@ -3940,15 +3931,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       quickIcon.replaceChildren(...options);
       quickIcon.value=current;
     };
-    const quickProfiles={
-      'custom:mushroom-entity-card':{name:'name',icon:'icon',color:'icon_color'},
-      'custom:mushroom-light-card':{name:'name',icon:'icon',color:'icon_color'},
-      'custom:mushroom-climate-card':{name:'name',icon:'icon',color:'icon_color'},
-      'custom:mushroom-cover-card':{name:'name',icon:'icon',color:'icon_color'},
-      'custom:mushroom-template-card':{name:'primary',icon:'icon',color:'icon_color'},
-      'custom:button-card':{name:'name',icon:'icon',color:'color'}
-    };
-    const quickProfile=()=>quickProfiles[typeInput.value.trim().toLowerCase()];
+    const quickProfile=()=>null;
     const yamlScalar=key=>{
       try{
         const value=JSON.parse(configInput.value)?.[key];
