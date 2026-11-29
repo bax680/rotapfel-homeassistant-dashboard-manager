@@ -3175,7 +3175,7 @@ class RotapfelDashboardManager extends HTMLElement {
       bulkResize('scale',percent);
     };
     overlay.querySelector('#auto-fit-frames').onclick=()=>{
-      rememberChange();const count=this.autoFitExternalFrames(tab,overlay,positions,update);
+      rememberChange();fitPositionCards();const count=this.autoFitExternalFrames(tab,overlay,positions,update);
       if(!count)alert(this.t("Keine anpassbaren Kartenrahmen gefunden oder die Abmessungen passen bereits.","No eligible frames need resizing."));
       else alert(`${count} ${this.t("Kartenrahmen angepasst. Bitte Ergebnis prüfen und erst danach im Layout-Editor speichern.","card frames resized. Review the result, then save in the layout editor.")}`);
     };
@@ -3735,7 +3735,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(!this.externalVariant(finished.c)&&finished.c.type!=='custom'){this.fitCanvasCards(overlay);return;}
           // Native cards also fit after vertical and diagonal resize.
           let applied=positions.get(finished.c.id);
-          const refit=()=>{if(!overlay.isConnected||positions.get(finished.c.id)!==applied)return;this.autoFitExternalFrames(tab,overlay,positions,update,finished.c.id);applied=positions.get(finished.c.id);scheduleFit();};
+          const refit=()=>{if(!overlay.isConnected||positions.get(finished.c.id)!==applied)return;fitPositionCards();this.autoFitExternalFrames(tab,overlay,positions,update,finished.c.id);applied=positions.get(finished.c.id);scheduleFit();};
           requestAnimationFrame(()=>requestAnimationFrame(refit));
           for(const delay of [150,450,900])setTimeout(refit,delay);
         };
