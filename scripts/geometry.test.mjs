@@ -199,7 +199,7 @@ function resourceFixture(failAll=false){
   const attempts=[];
   const ResourceManager=vm.runInNewContext('(class ResourceManager {\n'+source.slice(resourceStart,resourceEnd)+'\n})',{customElements:{get:()=>registered}});
   const manager=new ResourceManager();
-  Object.assign(manager,{_hass:{callWS:async()=>[{url:'/local/test-first.js'},{url:'/local/test-second.js'}]},resourceTags:()=>({}),manualResources:()=>({}),readResources:()=>({}),validResourceUrl:url=>typeof url==='string'&&url.startsWith('/local/'),t:(de,en)=>en,loadCustomResourceModule:async url=>{attempts.push(url);if(failAll||url.includes('first'))throw Error('offline');registered=true;}});
+  Object.assign(manager,{_hass:{callWS:async()=>[{url:'/local/test-first.js'},{url:'/local/test-second.js'}]},validResourceUrl:url=>typeof url==='string'&&url.startsWith('/local/'),t:(de,en)=>en,loadCustomResourceModule:async url=>{attempts.push(url);if(failAll||url.includes('first'))throw Error('offline');registered=true;}});
   return {manager,attempts};
 }
 test('custom resource discovery continues after a failed candidate',async()=>{
@@ -471,13 +471,13 @@ test('alignment can be repeated in all six directions using current geometry',()
  for(let i=0;i<10;i++)for(const [mode,axis,value] of [['left','x',100],['right','x',140],['hcenter','x',120],['top','y',100],['bottom','y',140],['vcenter','y',120]]){run(mode);assert.equal(positions.get('b')[axis],value);}
  assert.deepEqual(positions.get('a'),{x:100,y:100,w:100,h:80});
 });
-test('native light ideal size accounts for optional entity ID and profile width',()=>{
+test('functional cards use identical fallback size regardless of type',()=>{
  const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  idealCustomCardWidth(',start);
- const manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');const m=new manager();
- Object.assign(m,{cardKind:()=> 'light',availableCardWidth:w=>w,minimumFrameHeight:h=>h});
- const card={title:'Bad',entity_id:'light.very_long_entity_identifier',display:{show_entity_id:true}};
- const a=m.idealCardDimensions(card,400),b=m.idealCardDimensions({...card,display:{}},400);
- assert.ok(a.w>b.w);assert.ok(a.h>b.h);assert.equal(m.idealCardDimensions(card,200).w,200);
+ const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');const m=new Manager();
+ Object.assign(m,{availableCardWidth:w=>w,minimumFrameHeight:h=>h});
+ const a=m.idealCardDimensions({type:'custom',custom_config:{type:'light'}},400);
+ const b=m.idealCardDimensions({type:'custom',custom_config:{type:'custom:example-card'}},400);
+ assert.deepEqual(rect(a),rect(b));assert.equal(a.w,320);assert.equal(a.h,100);
 });
 
 test('automatic arrangement rejects overlap before changing any card',()=>{
