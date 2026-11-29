@@ -328,6 +328,29 @@ test('navigation preserves routes and falls back from whitespace labels',()=>{
   assert.equal(result.navigationPosition,'bottom');
 });
 const canvasSource=readFileSync(new URL('../custom_components/rotapfel_dashboard_manager/frontend/rotapfel-canvas-card.js',import.meta.url),'utf8');
+test('native sidebar availability respects both kiosk modes and Home Assistant preferences',()=>{
+  const start=canvasSource.indexOf('function canShowRotapfelSidebar');
+  const end=canvasSource.indexOf('function rotapfelHomeAssistantMain',start);
+  const canShow=vm.runInNewContext('('+canvasSource.slice(start,end).trim()+')',{URLSearchParams});
+  for(const preference of ['auto','docked'])assert.equal(canShow({dockedSidebar:preference},{},''),true);
+  assert.equal(canShow(null,{},''),false);
+  assert.equal(canShow({dockedSidebar:'always_hidden'},{},''),false);
+  assert.equal(canShow({kioskMode:true},{},'?rotapfel_exit_kiosk'),false);
+  assert.equal(canShow({}, {kiosk:true},''),false);
+  assert.equal(canShow({}, {kiosk:true},'?rotapfel_exit_kiosk'),true);
+  assert.equal(canShow({}, {shared:true},''),false);
+});
+
+test('navigation measurement converts painted overlap to canvas coordinates',()=>{
+  const start=canvasSource.indexOf('function measureRotapfelNavigationObstacles');
+  const end=canvasSource.indexOf('export function renderRotapfelNavigation',start);
+  const measure=vm.runInNewContext('('+canvasSource.slice(start,end).trim()+')');
+  const element=(left,top,right,bottom)=>({getBoundingClientRect:()=>({left,top,right,bottom,width:right-left,height:bottom-top})});
+  const canvas={...element(100,100,300,250),offsetWidth:400};
+  const result=measure(canvas,[element(80,100,100,200),element(130,80,170,120),element(250,230,310,260),null]);
+  assert.deepEqual(rect(result),[{x:60,y:0,w:80,h:40},{x:300,y:260,w:100,h:40}]);
+});
+
 test('published navigation uses path fallback for blank labels',()=>{
   const start=canvasSource.indexOf('function renderRotapfelNavigation(');
   const end=canvasSource.indexOf('class RotapfelCanvasCard',start);
@@ -481,13 +504,13 @@ test('selection toggles individual cards and never retains a deselected active c
 
 test('insertion avoids navigation on each edge without moving existing cards',()=>{
  for(const nav of [{x:120,y:0,w:160,h:50},{x:120,y:250,w:160,h:50},{x:0,y:0,w:60,h:150},{x:340,y:0,w:60,h:150}]){
- const card={position:{x:150,y:100,w:100,h:80,manualPosition:true}};const f=fixture([card]);const before=rect(card);f.manager.measurePlacementNavigation=()=>nav;
+ const card={position:{x:150,y:100,w:100,h:80,manualPosition:true}};const f=fixture([card]);const before=rect(card);f.manager.measurePlacementNavigation=()=>[nav];
  const plan=f.plan();assert.ok(plan);assert.ok(f.manager.rectanglesClear(plan.position,nav,8));assert.equal(plan.moves.length,0);assert.deepEqual(card,before);assert.equal(f.plan({x:nav.x,y:nav.y}),null);
  }
 });
 test('transfer destination planning supports empty tabs and rejects full navigation obstacle',()=>{
- const f=fixture();const target={id:'target',rooms:[]},room={id:'target-direct',cards:[]};f.manager.measurePlacementNavigation=()=>({x:0,y:0,w:400,h:300});
- assert.equal(f.manager.planCardPlacement(room,{},null,null,target),null);assert.equal(target.rooms.length,0);f.manager.measurePlacementNavigation=()=>null;assert.ok(f.manager.planCardPlacement(room,{},null,null,target));assert.equal(room.cards.length,0);
+ const f=fixture();const target={id:'target',rooms:[]},room={id:'target-direct',cards:[]};f.manager.measurePlacementNavigation=()=>[{x:0,y:0,w:400,h:300}];
+ assert.equal(f.manager.planCardPlacement(room,{},null,null,target),null);assert.equal(target.rooms.length,0);f.manager.measurePlacementNavigation=()=>[];assert.ok(f.manager.planCardPlacement(room,{},null,null,target));assert.equal(room.cards.length,0);
 });
 
 test('selected arrangement leaves unselected cards and partial groups stationary',()=>{

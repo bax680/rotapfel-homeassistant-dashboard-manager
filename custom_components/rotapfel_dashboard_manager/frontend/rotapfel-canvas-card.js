@@ -109,8 +109,21 @@ export const rotapfelNavigationCss=`
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-background] .rotapfel-tab-item:not([aria-current]){background:var(--rotapfel-tab-background)}
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-active-background] .rotapfel-tab-item[aria-current]{background:var(--rotapfel-tab-active-background)}
       .rotapfel-menu{cursor:pointer}
-      .rotapfel-tabs[data-wide] .rotapfel-menu{display:none}
-      .rotapfel-tabs[data-wide]:not(:has(a,span)){display:none}
+      .rotapfel-navigation-layout>.rotapfel-tabs[hidden],.rotapfel-tabs>.rotapfel-menu[hidden]{display:none!important}
+      .rotapfel-navigation-layout[data-compact]{display:grid;grid-template:"tabs" auto "rooms" auto "surface" auto / minmax(0,1fr)}
+      .rotapfel-navigation-layout[data-compact]:has(>.rotapfel-tabs[data-position="bottom"]){grid-template-areas:"rooms" "surface" "tabs"}
+      .rotapfel-navigation-layout[data-compact]:has(>.rotapfel-tabs[data-position="left"]){grid-template:"rooms rooms" auto "tabs surface" auto / fit-content(35%) minmax(0,1fr)}
+      .rotapfel-navigation-layout[data-compact]:has(>.rotapfel-tabs[data-position="right"]){grid-template:"rooms rooms" auto "surface tabs" auto / minmax(0,1fr) fit-content(35%)}
+      .rotapfel-navigation-layout[data-compact]>.rotapfel-tabs{grid-area:tabs;position:static;transform:none;max-width:100%;min-width:0;align-self:start;padding:2px 4px}
+      .rotapfel-navigation-layout[data-compact]>.rotapfel-tabs:is([data-position="center"],[data-position="bottom"]){justify-self:center}
+      .rotapfel-navigation-layout[data-compact]>.rotapfel-tabs[data-position="left"]{margin-inline-end:4px}
+      .rotapfel-navigation-layout[data-compact]>.rotapfel-tabs[data-position="right"]{margin-inline-start:4px}
+      .rotapfel-navigation-layout[data-compact]>.rotapfel-room-tabs{grid-area:rooms;position:static;justify-self:end;min-width:0;padding:4px}
+      .rotapfel-navigation-layout[data-compact]>.rotapfel-navigation-surface{grid-area:surface}
+      .rotapfel-navigation-layout[data-compact] .rotapfel-menu{display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0;font-size:20px;line-height:1}
+
+      .rotapfel-navigation-layout:not([data-compact]) .rotapfel-tabs[data-wide] .rotapfel-menu{display:none}
+      .rotapfel-navigation-layout:not([data-compact]) .rotapfel-tabs[data-wide]:not(:has(a,span)){display:none}
 `;
 
 export function normalizeRotapfelTabStyle(style={}){
@@ -169,7 +182,35 @@ function roomRoutes(rooms){
   return routes;
 }
 
-export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,onMenu}={}){
+export function canShowRotapfelSidebar(hass,cfg,search){
+  return !!hass&&!hass.kioskMode&&hass.dockedSidebar!=='always_hidden'&&!cfg?.shared&&
+    !(cfg?.kiosk===true&&!new URLSearchParams(search).has('rotapfel_exit_kiosk'));
+}
+
+function rotapfelHomeAssistantMain(element){
+  for(let node=element;node;node=node.getRootNode().host){
+    const main=node.closest('home-assistant-main');
+    if(main)return main;
+  }
+  return null;
+}
+
+export function measureRotapfelNavigationObstacles(canvas,controls){
+  const bounds=canvas.getBoundingClientRect();
+  const scale=bounds.width/canvas.offsetWidth;
+  if(!scale||!bounds.height)return [];
+  return controls.flatMap(control=>{
+    if(!control)return [];
+    const r=control.getBoundingClientRect();
+    const left=Math.max(r.left,bounds.left),right=Math.min(r.right,bounds.right);
+    const top=Math.max(r.top,bounds.top),bottom=Math.min(r.bottom,bounds.bottom);
+    return right>left+0.01&&bottom>top+0.01
+      ?[{x:(left-bounds.left)/scale,y:(top-bounds.top)/scale,w:(right-left)/scale,h:(bottom-top)/scale}]
+      :[];
+  });
+}
+
+export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,showSidebar=true,onMenu}={}){
   if(!cfg)return;
   const url=new URL(location.href);
   const kiosk=cfg.kiosk===true&&!url.searchParams.has('rotapfel_exit_kiosk');
@@ -182,12 +223,13 @@ export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,on
     ?(['center','top','bottom','left','right'].includes(cfg.navigationPosition)?cfg.navigationPosition:'center')
     :'top';
   nav.setAttribute('aria-label',german?'Dashboard-Tabs':'Dashboard tabs');
-  if(!kiosk&&!cfg.shared){
+  if(!cfg.shared&&(onMenu||(!kiosk&&showSidebar))){
     const menu=document.createElement('button');
     menu.className='rotapfel-menu';
     menu.type='button';
     menu.textContent='☰';
-    menu.setAttribute('aria-label',german?'Home Assistant Menü öffnen':'Open Home Assistant menu');
+    menu.hidden=!!onMenu;
+    menu.setAttribute('aria-label',german?'Home Assistant Seitenleiste umschalten':'Toggle Home Assistant sidebar');
     if(preview)menu.disabled=true;
     else menu.onclick=onMenu;
     nav.append(menu);
@@ -228,15 +270,18 @@ class RotapfelCanvasCard extends HTMLElement {
   }
   set hass(hass){
     const firstHass=!this._hass;
+    const kioskChanged=this._hass?.kioskMode!==hass?.kioskMode;
     this._hass=hass;
     if(firstHass&&this._backgroundLayer)this._setBackground(this._backgroundLayer,this._config?.presentation?.background);
     if(this._config&&this._language!==rotapfelCardLanguage(hass))this._render();
+    if(kioskChanged)this._applyChrome();
+    this._syncSidebarMenu?.();
     for(const card of this._cards||[])card.hass=hass;
   }
   getCardSize(){return 8;}
   connectedCallback(){
     this._panelPath=location.pathname.split('/')[1];
-    this._onRoute=()=>this._applyChrome();
+    this._onRoute=()=>{this._applyChrome();this._syncSidebarMenu?.();};
     window.addEventListener('location-changed',this._onRoute);
     window.addEventListener('popstate',this._onRoute);
     if(this._config)this._render();
@@ -246,7 +291,7 @@ class RotapfelCanvasCard extends HTMLElement {
     this._chromeStyles=[];
     const settings=this._config?.presentation;
     if(!this.isConnected||!settings||location.pathname.split('/')[1]!==this._panelPath)return;
-    const kiosk=settings.kiosk===true&&!new URLSearchParams(location.search).has('rotapfel_exit_kiosk');
+    const kiosk=this._hass?.kioskMode||(settings.kiosk===true&&!new URLSearchParams(location.search).has('rotapfel_exit_kiosk'));
     const inject=(root,css)=>{
       const style=document.createElement('style');
       style.textContent=css;
@@ -287,6 +332,8 @@ class RotapfelCanvasCard extends HTMLElement {
     this._resizeObserver?.disconnect();
     this._cardFitObservers?.forEach(observer=>observer.disconnect());
     this._cardFitObservers=[];
+    this._sidebarObserver?.disconnect();
+    this._syncSidebarMenu=null;
     const root=this.shadowRoot;root.replaceChildren();
     const language=this._language=rotapfelCardLanguage(this._hass);
     const german=language==='de';
@@ -310,7 +357,10 @@ class RotapfelCanvasCard extends HTMLElement {
     `;
     const navigation=renderRotapfelNavigation(this._config.presentation,{
       german,wide:window.innerWidth>=870,
-      onMenu:()=>this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}))
+      onMenu:()=>{
+        if(!canShowRotapfelSidebar(this._hass,this._config.presentation,location.search))return;
+        this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
+      }
     });
     this._applyChrome();
     const rooms=Array.isArray(this._config.rooms)?this._config.rooms:[];
@@ -349,6 +399,31 @@ class RotapfelCanvasCard extends HTMLElement {
     if(navigation)navigationLayout.append(navigation);
     if(roomTabs)navigationLayout.append(roomTabs);
     navigationLayout.append(surface);
+    const menu=navigation?.querySelector('.rotapfel-menu');
+    const hasTabs=!!navigation?.querySelector('.rotapfel-tab-item');
+    const compactViewport=window.matchMedia('(max-width: 767px), (max-width: 870px) and (pointer: coarse)');
+    let main,drawer;
+    const syncExpanded=()=>menu?.setAttribute('aria-expanded',String(!!drawer?.open));
+    this._sidebarObserver=new MutationObserver(()=>this._syncSidebarMenu?.());
+    this._syncSidebarMenu=()=>{
+      const compact=compactViewport.matches;
+      navigationLayout.toggleAttribute('data-compact',compact);
+      if(!menu)return;
+      const nextMain=rotapfelHomeAssistantMain(this);
+      const nextDrawer=nextMain?.shadowRoot?.querySelector('ha-drawer, mwc-drawer');
+      if(nextMain!==main||nextDrawer!==drawer){
+        this._sidebarObserver.disconnect();
+        main=nextMain;drawer=nextDrawer;
+        if(main)this._sidebarObserver.observe(main,{attributes:true,attributeFilter:['modal']});
+        if(drawer)this._sidebarObserver.observe(drawer,{attributes:true,attributeFilter:['open']});
+      }
+      // The native shell owns the drawer and its user preference.
+      menu.hidden=!drawer||!canShowRotapfelSidebar(this._hass,this._config.presentation,location.search)||
+        (compact&&main.narrow===false);
+      navigation.hidden=!hasTabs&&menu.hidden;
+      if(drawer)syncExpanded();
+      else menu.removeAttribute('aria-expanded');
+    };
     const background=this._config.presentation?.background;
     this._backgroundLayer=null;
     if(background){
@@ -365,6 +440,7 @@ class RotapfelCanvasCard extends HTMLElement {
     const canvas=document.createElement('div');canvas.className='canvas';canvas.style.width=width+'px';canvas.style.height=height+'px';surface.append(canvas);viewport.append(navigationLayout);root.append(viewport);
     if(this._backgroundLayer)this._setBackground(this._backgroundLayer,background);
     const fit=()=>{
+      this._syncSidebarMenu?.();
       const profile=resolveProfile(),dims=dimensions(profile);
       width=rotapfelNumber(dims.width,320,10000,baseWidth);height=rotapfelNumber(dims.height,240,10000,baseHeight);
       canvas.style.width=width+'px';
@@ -448,6 +524,8 @@ class RotapfelCanvasCard extends HTMLElement {
   disconnectedCallback(){
     window.removeEventListener('location-changed',this._onRoute);
     window.removeEventListener('popstate',this._onRoute);
+    this._sidebarObserver?.disconnect();
+    this._syncSidebarMenu=null;
     for(const style of this._chromeStyles||[])style.remove();
     this._chromeStyles=[];
     if(this._windowResizeHandler)window.removeEventListener('resize',this._windowResizeHandler);this._resizeObserver?.disconnect();this._cardFitObservers?.forEach(observer=>observer.disconnect());}
