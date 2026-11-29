@@ -352,6 +352,35 @@ try{
  await checkFrames({a:green,b:blue});
  console.log('Browser: AP05 geometry, navigation, undo/redo, atomic rejection and save/reload verified');
 
+ await page.evaluate(()=>{
+   const manager=window.testManager;
+   const room={id:'late-room',name:'Late room',cards:[
+     {id:'late',type:'custom',title:'Late card',custom_config:{type:'custom:late-card'},position:{x:30,y:30,w:350,h:200}},
+     {id:'stationary',type:'placeholder',title:'Stationary',position:{x:400,y:30,w:100,h:100}}
+   ]};
+   manager.layout=[{id:'late-tab',name:'Late tab',rooms:[room]}];
+   manager.tabId='late-tab';
+   manager.presentationFor=()=>({kiosk:true,navigation:'none',showRoomTabs:false});
+   manager.render();
+ });
+ const lateTile=tile('late');
+ const lateSlot=lateTile.locator('.external-card-slot');
+ assert.equal(await lateSlot.locator('*').count(),0);
+ await clickEditor('#fit-active-frame');
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await lateSlot.evaluate(slot=>{
+   const host=document.createElement('div');
+   host.style.cssText='display:block;width:400px;height:300px';
+   host.attachShadow({mode:'open'}).innerHTML='<div class="card" style="width:400px;height:300px"></div>';
+   slot.replaceChildren(host);
+ });
+ await page.waitForFunction(()=>{
+   const root=window.testManager.shadowRoot;
+   return Number.parseFloat(root.querySelector('.position-tile[data-id="late"]').style.width)<350;
+ },null,{timeout:4000});
+ assert.equal(await tile('stationary').evaluate(el=>el.style.cssText.includes('left: 400px;')),true);
+ console.log('Browser: AP12 frame fit resumes when a card mounts after the fit request');
+
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{
    await import('/rotapfel-canvas-card.js');
@@ -359,15 +388,108 @@ try{
      const el=document.createElement('div');el.style.cssText='display:block;width:100%;height:220px';
      const root=el.attachShadow({mode:'open'});root.innerHTML='<div class="card" style="height:220px"><svg width="200" height="150"><circle cx="75" cy="75" r="60" fill="orange"/></svg><div>generic SVG fixture</div></div>';return el;
    }});
-   const live=document.createElement('rotapfel-canvas-card');document.body.append(live);
+   window.testManager.remove();
+   const main=document.createElement('home-assistant-main');
+   main.style.display='block';
+   main.narrow=true;
+   const shell=main.attachShadow({mode:'open'});
+   const drawer=document.createElement('ha-drawer');
+   drawer.style.display='block';
+   drawer.open=false;
+   drawer.append(document.createElement('ha-sidebar'));
+   main.addEventListener('hass-toggle-menu',event=>{
+     if(!event.composed||!event.bubbles)throw Error('Native menu event must cross shadow roots');
+     drawer.open=!drawer.open;
+     drawer.toggleAttribute('open',drawer.open);
+   });
+   const live=document.createElement('rotapfel-canvas-card');
+   drawer.append(live);shell.append(drawer);document.body.append(main);
+   live.hass={dockedSidebar:'auto',selectedLanguage:'en'};
+   window.nativeShell=main;
    live._manualProfile='iphone';
    live.setConfig({canvas_width:800,canvas_height:600,device_profiles:{iphone:{width:390,height:844,fixed:false},desktop:{width:800,height:600,fixed:true}},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],presentation:{navigation:'none',showRoomTabs:true},elements:[{x:0,y:100,w:300,h:240,card:{type:'custom:example-svg-card'},device_layouts:{iphone:{x:10,y:100,w:380,h:240}}}]});
    window.liveCanvas=live;
  });
  await page.waitForFunction(()=>window.liveCanvas?.shadowRoot.querySelector('.external-fit')?.style.transform);
  const live=await page.evaluate(()=>{const root=window.liveCanvas.shadowRoot,tile=root.querySelector('.tile'),fit=root.querySelector('.external-fit'),nav=root.querySelector('.rotapfel-room-tabs'),t=tile.getBoundingClientRect(),f=fit.getBoundingClientRect(),n=nav.getBoundingClientRect();return {roomOverlay:nav.parentElement.classList.contains('rotapfel-navigation-layout'),roomPosition:getComputedStyle(nav).position,cardFits:f.width<=t.width+1&&f.height<=t.height+1,withinViewport:t.right<=innerWidth+1,navClear:n.bottom<=t.top||n.right<=t.left||n.left>=t.right||n.top>=t.bottom};});
- assert.deepEqual(live,{roomOverlay:true,roomPosition:'absolute',cardFits:true,withinViewport:true,navClear:true});
+ assert.deepEqual(live,{roomOverlay:true,roomPosition:'static',cardFits:true,withinViewport:true,navClear:true});
  console.log('Browser: published iPhone generic SVG fixture fits and compact room navigation is clear');
+
+ const liveCard=page.locator('rotapfel-canvas-card');
+ const menu=liveCard.locator('.rotapfel-menu');
+ const nativeDrawer=page.locator('home-assistant-main ha-drawer');
+ await page.evaluate(()=>{
+   window.setSidebarFixture=(position,overrides={})=>{
+     window.liveCanvas.setConfig({
+       canvas_width:800,canvas_height:600,
+       device_profiles:{iphone:{width:390,height:600,fixed:false},fire_hd:{width:1024,height:600,fixed:true},desktop:{width:1440,height:600,fixed:true}},
+       rooms:[{id:'a',name:'Kitchen and dining room'},{id:'b',name:'Living room'}],
+       presentation:{
+         navigation:'bar',navigationPosition:position,showRoomTabs:true,
+         tabs:[{path:'overview',label:'Dashboard overview'},{path:'settings',label:'Settings'}],...overrides
+       },
+       elements:[{x:0,y:0,w:390,h:600,card:{type:'custom:example-svg-card'}}]
+     });
+   };
+ });
+ for(const position of ['top','center','bottom','left','right']){
+   await page.evaluate(position=>window.setSidebarFixture(position),position);
+   await liveCard.locator('.tile').waitFor({state:'visible'});
+   assert.equal(await menu.isVisible(),true);
+   const bounds=await liveCard.evaluate(card=>{
+     const root=card.shadowRoot;
+     const box=selector=>root.querySelector(selector).getBoundingClientRect();
+     const tabs=box('.rotapfel-tabs'),rooms=box('.rotapfel-room-tabs'),tile=box('.tile'),button=box('.rotapfel-menu');
+     const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+     return {
+       clear:!overlap(tabs,rooms)&&!overlap(tabs,tile)&&!overlap(rooms,tile),
+       touchTarget:button.width>=44&&button.height>=44,
+       placement:tabs.top>=tile.bottom-1?'bottom':tabs.right<=tile.left+1?'left':tabs.left>=tile.right-1?'right':'top',
+       centered:Math.abs((tabs.left+tabs.right)-(tile.left+tile.right))<=2
+     };
+   });
+   assert.equal(bounds.clear,true,position);
+   assert.equal(bounds.touchTarget,true,position);
+   assert.equal(bounds.placement,position==='center'?'top':position);
+   if(position==='center'||position==='bottom')assert.equal(bounds.centered,true,position);
+   await menu.click();
+   assert.equal(await nativeDrawer.getAttribute('open'),'');
+   assert.equal(await menu.getAttribute('aria-expanded'),'true');
+   await menu.click();
+   assert.equal(await nativeDrawer.getAttribute('open'),null);
+   assert.equal(await menu.getAttribute('aria-expanded'),'false');
+ }
+ assert.equal(await page.locator('ha-sidebar').count(),1);
+ await page.evaluate(()=>window.liveCanvas.hass={dockedSidebar:'always_hidden'});
+ assert.equal(await menu.isVisible(),false);
+ await page.evaluate(()=>window.liveCanvas.hass={dockedSidebar:'docked',kioskMode:true});
+ assert.equal(await menu.isVisible(),false);
+ await page.evaluate(()=>{
+   window.liveCanvas.hass={dockedSidebar:'auto'};
+   window.setSidebarFixture('top',{kiosk:true});
+ });
+ assert.equal(await menu.isVisible(),false);
+ await page.evaluate(()=>{
+   const url=new URL(location.href);url.searchParams.set('rotapfel_exit_kiosk','');
+   history.replaceState(null,'',url);window.dispatchEvent(new Event('location-changed'));
+ });
+ assert.equal(await menu.isVisible(),true);
+ await page.evaluate(()=>window.setSidebarFixture('top',{navigation:'none'}));
+ assert.equal(await menu.isVisible(),true);
+ await page.evaluate(()=>window.setSidebarFixture('top',{shared:true}));
+ assert.equal(await menu.count(),0);
+ for(const width of [1024,1366,1920]){
+   await page.setViewportSize({width,height:900});
+   await page.evaluate(profile=>{
+     window.nativeShell.narrow=false;
+     window.liveCanvas._manualProfile=profile;
+     window.setSidebarFixture('right');
+   },width===1024?'fire_hd':'desktop');
+   assert.equal(await menu.isVisible(),false);
+   assert.equal(await liveCard.locator('.rotapfel-tabs').evaluate(nav=>getComputedStyle(nav).position),'absolute');
+   assert.equal(await liveCard.locator('.rotapfel-tab-item').first().isVisible(),true);
+ }
+ console.log('Browser: AP11 native drawer events, preferences, all navigation positions and wide layouts verified');
 
 
 }finally{await browser?.close();server.close();}

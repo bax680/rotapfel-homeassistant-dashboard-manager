@@ -1,7 +1,7 @@
-import {measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13983';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.83';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13984';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.84';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -99,7 +99,7 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   openHASidebar(){
     // Home Assistant listens to this composed event from custom panels.
-    this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
+    if(canShowRotapfelSidebar(this._hass,null,location.search))this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
   }
   disconnectedCallback(){
     this._positionEditor?.close();
@@ -402,6 +402,8 @@ class RotapfelDashboardManager extends HTMLElement {
     return `<div class="card-preview" data-preview="${e(c.id)}" style="${this.cardVisualStyle(c)}">${e(c.title||this.t("Platzhalter","Placeholder"))}</div>`;
   }
   refreshStates(){
+    const sidebarMenu=this.shadowRoot?.querySelector('#rotapfel-ha-menu');
+    if(sidebarMenu)sidebarMenu.hidden=!canShowRotapfelSidebar(this._hass,null,location.search);
     this.refreshUpdateInfo();
     const root=this.shadowRoot;if(!root||!this.layout)return;
     this.updateExternalCards();
@@ -1412,7 +1414,11 @@ class RotapfelDashboardManager extends HTMLElement {
       };
       search.addEventListener('input',updateDashboardList);filter.addEventListener('change',updateDashboardList);sort.addEventListener('change',updateDashboardList);updateDashboardList();
     }
-    root.querySelector('#rotapfel-ha-menu')?.addEventListener('click',()=>this.openHASidebar());
+    const sidebarMenu=root.querySelector('#rotapfel-ha-menu');
+    if(sidebarMenu){
+      sidebarMenu.hidden=!canShowRotapfelSidebar(this._hass,null,location.search);
+      sidebarMenu.onclick=()=>this.openHASidebar();
+    }
     const language=root.querySelector('#rotapfel-language');
     if(language&&this._hass?.user?.id){
       const key='rotapfel-language:'+this._hass.user.id;
@@ -1606,16 +1612,24 @@ class RotapfelDashboardManager extends HTMLElement {
   rectanglesOverlap(a,b,tolerance=1){
     return Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>tolerance&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>tolerance;
   }
-  measurePlacementNavigation(tab,width,height){
-    if(typeof document==='undefined'||!this.shadowRoot)return null;
+  measurePlacementNavigation(tab,width,height,room){
+    if(typeof document==='undefined'||!this.shadowRoot)return [];
     const cfg=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
-    const nav=renderRotapfelNavigation(cfg,{german:this.t('de','en')==='de',preview:true,wide:width>=870});
-    if(!nav)return null;
+    const german=this.t('de','en')==='de',compact=this._deviceLayoutProfile==='iphone';
+    const nav=renderRotapfelNavigation(cfg,{
+      german,preview:true,wide:!compact&&width>=870,showSidebar:canShowRotapfelSidebar(this._hass,cfg,location.search)
+    });
+    const rooms=renderRotapfelRoomTabs(tab.rooms||[],room?.id,cfg,{german});
     const host=document.createElement('div');host.style.cssText='position:fixed;left:-20000px;top:0;visibility:hidden;';
     const style=document.createElement('style');style.textContent=rotapfelNavigationCss;
-    const layout=document.createElement('div');layout.className='rotapfel-navigation-layout';layout.style.cssText='width:'+width+'px;height:'+height+'px';
-    layout.append(nav);host.append(style,layout);this.shadowRoot.append(host);
-    try{const a=layout.getBoundingClientRect(),b=nav.getBoundingClientRect();return b.width&&b.height?{x:b.left-a.left,y:b.top-a.top,w:b.width,h:b.height}:null;}finally{host.remove();}
+    const layout=document.createElement('div');layout.className='rotapfel-navigation-layout';layout.style.width=width+'px';
+    layout.toggleAttribute('data-compact',compact);
+    const surface=document.createElement('div');
+    surface.className='rotapfel-navigation-surface';surface.style.height=height+'px';
+    if(nav)layout.append(nav);
+    if(rooms)layout.append(rooms);
+    layout.append(surface);host.append(style,layout);this.shadowRoot.append(host);
+    try{return measureRotapfelNavigationObstacles(surface,[nav,rooms]);}finally{host.remove();}
   }
   planCardPlacement(room,c,size=null,target=null,targetTab=null){
     const tab=targetTab||this.layout?.find(t=>(t.rooms||[]).some(r=>r.id===room.id));
@@ -1628,8 +1642,8 @@ class RotapfelDashboardManager extends HTMLElement {
     const w=Math.min(width-gap*2,size?.w??ideal.w);
     const h=Math.min(height-gap*2,size?.h??ideal.h);
     const occupied=this.cardPositions(tab,cv,room);
-    const nav=this.measurePlacementNavigation?.(tab,width,height);
-    const obstacles=nav?[...occupied,nav]:occupied;
+    const navigation=this.measurePlacementNavigation?.(tab,width,height,room)??[];
+    const obstacles=[...occupied,...navigation];
     const free=(x,y)=>x>=gap&&y>=gap&&x+w<=width-gap&&y+h<=height-gap&&
       obstacles.every(p=>this.rectanglesClear({x,y,w,h},p,gap));
     const makePlan=(x,y,moves=[])=>({width,height,occupied,position:{x,y,w,h},moves});
@@ -2331,7 +2345,11 @@ class RotapfelDashboardManager extends HTMLElement {
     const heightLabel=overlay.querySelector('#position-height-label');
     const presentation=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
     const german=this.t('de','en')==='de';
-    const navigation=renderRotapfelNavigation(presentation,{german,preview:true,wide:width>=870});
+    const compactNavigation=this._deviceLayoutProfile==='iphone';
+    const navigation=renderRotapfelNavigation(presentation,{
+      german,preview:true,wide:!compactNavigation&&width>=870,
+      showSidebar:canShowRotapfelSidebar(this._hass,presentation,location.search)
+    });
     const roomTabs=renderRotapfelRoomTabs(rooms,activeRoom?.id,presentation,{german,onRoom:id=>{
       const select=overlay.querySelector('#position-room');
       if(select.value===id)return;
@@ -2342,6 +2360,7 @@ class RotapfelDashboardManager extends HTMLElement {
     preview.className='position-navigation-preview';
     const navigationLayout=document.createElement('div');
     navigationLayout.className='rotapfel-navigation-layout';
+    navigationLayout.toggleAttribute('data-compact',compactNavigation);
     const navigationSurface=document.createElement('div');
     navigationSurface.className='rotapfel-navigation-surface';
     if(roomTabs)navigationLayout.append(roomTabs);
@@ -2366,15 +2385,7 @@ class RotapfelDashboardManager extends HTMLElement {
       navigation?.style.setProperty('background-color',presentation.background.color);
     }
     overlay.append(navStyle);
-    const surfaceObstacle=element=>{
-      if(!element?.isConnected)return null;
-      const r=element.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect();
-      if(!r.width||!r.height)return null;
-      const scale=c.width/Math.max(1,canvasWorkspace.offsetWidth)||workspaceScale||1;
-      const x=Math.floor((r.left-c.left)/scale),y=Math.floor((r.top-c.top)/scale);
-      return {x,y,w:Math.ceil((r.right-c.left)/scale)-x,h:Math.ceil((r.bottom-c.top)/scale)-y};
-    };
-    const navigationObstacles=()=>[surfaceObstacle(navigation),surfaceObstacle(roomTabs)].filter(Boolean);
+    const navigationObstacles=()=>measureRotapfelNavigationObstacles(canvasWorkspace,[navigation,roomTabs]);
     const clearsNavigation=q=>navigationObstacles().every(obstacle=>!this.rectanglesOverlap(q,obstacle,0));
     const refreshCanvasHeight=()=>{
       const bottom=dynamicHeight||height<displayHeight?Math.max(height,...[...positions.values()].map(q=>q.y+q.h+(dynamicHeight?16:0))):height;
@@ -2562,9 +2573,8 @@ class RotapfelDashboardManager extends HTMLElement {
       preview.style.width=`${Math.min(usableW,width)}px`;
       workspaceScale=Math.min((navigationSurface?.clientWidth||usableW)/width,1);
       canvasWorkspace.style.transform=`scale(${workspaceScale})`;
-      const barHeight=0;
-      const roomHeight=roomTabs?roomTabs.offsetHeight+12:0;
-      height=Math.max(1,displayHeight-Math.ceil((barHeight+roomHeight)/workspaceScale));
+      const roomHeight=!compactNavigation&&roomTabs?roomTabs.offsetHeight+12:0;
+      height=Math.max(1,displayHeight-Math.ceil(roomHeight/workspaceScale));
       refreshCanvasHeight();
     };
     const testToggle=overlay.querySelector('#position-test-toggle');
@@ -2635,12 +2645,27 @@ class RotapfelDashboardManager extends HTMLElement {
       queueFrameFits();
       setTimeout(()=>{if(pendingFrameFits.get(id)===request)pendingFrameFits.delete(id);},5000);
     };
-    const positionObserver=new ResizeObserver(()=>{scheduleFit();if(pendingFrameFits.size)queueFrameFits();});
-    // Watch the frames as well as the cards: mouse resizing, numeric inputs,
-    // initial layout and asynchronous card rendering all use one fit path.
+    const onCardGeometry=()=>{
+      scheduleFit();
+      if(pendingFrameFits.size)queueFrameFits();
+    };
+    const positionObserver=new ResizeObserver(onCardGeometry);
+    const observedHosts=new WeakMap();
+    const observeCardHost=slot=>{
+      const previous=observedHosts.get(slot),host=slot.firstElementChild;
+      if(previous===host)return;
+      if(previous)positionObserver.unobserve(previous);
+      if(host)positionObserver.observe(host);
+      observedHosts.set(slot,host);
+    };
+    const slotObserver=new MutationObserver(records=>{
+      for(const {target} of records)observeCardHost(target);
+      onCardGeometry();
+    });
     overlay.querySelectorAll('.position-tile').forEach(tile=>positionObserver.observe(tile));
     overlay.querySelectorAll('.position-tile .external-card-slot').forEach(slot=>{
-      if(slot.firstElementChild)positionObserver.observe(slot.firstElementChild);
+      observeCardHost(slot);
+      slotObserver.observe(slot,{childList:true});
     });
 
     const editorEntryDirty=this.dirty;
@@ -3240,6 +3265,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       this._positionEditor=null;
       editorEvents.abort();
       pendingFrameFits.clear();
+      slotObserver.disconnect();
       positionObserver.disconnect();
       canvasResizeObserver.disconnect();
       overlay.remove();
