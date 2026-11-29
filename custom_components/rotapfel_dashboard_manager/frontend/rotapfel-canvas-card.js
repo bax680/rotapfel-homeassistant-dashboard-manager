@@ -489,7 +489,8 @@ class RotapfelCanvasCard extends HTMLElement {
               const naturalW=Math.max(1,parseFloat(host.style.width)||tile.clientWidth);
               const surface=card.shadowRoot?.querySelector('ha-card,.card,.container,.main,.wrapper');
               const naturalH=Math.max(1,surface?.offsetHeight||0,card.scrollHeight||0,card.offsetHeight||0);
-              const factor=Math.min(1,tile.clientWidth/naturalW,tile.clientHeight/naturalH);
+              const measured=measureRotapfelCard(card);
+              const factor=calculateRotapfelFit(measured?.width||naturalW,measured?.height||naturalH,tile.clientWidth,tile.clientHeight)?.scale||1;
               host.style.transform=`scale(${factor})`;
             };
             const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(fitEquinox);}};
@@ -521,7 +522,8 @@ class RotapfelCanvasCard extends HTMLElement {
                 Math.max(80,card.scrollHeight||0,card.offsetHeight||0);
               const targetW=Math.max(1,tile.clientWidth),targetH=Math.max(1,tile.clientHeight);
               const savedScale=Number(item.therm_scale);
-              const factor=isTherm&&Number.isFinite(savedScale)&&savedScale>0?Math.min(3,savedScale):Math.min(targetW/intrinsicWidth,targetH/Math.max(1,naturalHeight));
+              const measured=measureRotapfelCard(card);
+              const factor=isTherm&&Number.isFinite(savedScale)&&savedScale>0?Math.min(3,savedScale):(calculateRotapfelFit(measured?.width||intrinsicWidth,measured?.height||naturalHeight,targetW,targetH)?.scale||1);
               if(isTherm&&card.shadowRoot){
                 const painted=card.shadowRoot.querySelector('.hd')||[...card.shadowRoot.querySelectorAll('*')].find(n=>n.shadowRoot?.querySelector('.hd'))?.shadowRoot?.querySelector('.hd');
                 if(painted&&painted.offsetWidth>0&&painted.offsetHeight>0){
