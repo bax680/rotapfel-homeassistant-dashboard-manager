@@ -103,9 +103,8 @@ test('automatic and manual spacing policies remain independent',()=>{
   assert.equal(g.manualDistributionGap(250),200);
 });
 
-test('special pair spacing and collision tolerance remain independent',()=>{
+test('collision tolerance and spacing remain independent',()=>{
   const g=fixture().manager;
-  assert.equal(g.pairDistributionGap(),12);
   assert.equal(g.collisionTolerance(),1);
   assert.equal(g.insertionGap(0),8);
   assert.equal(g.manualDistributionGap(0),0);
@@ -192,14 +191,14 @@ test('interactive pushing permits previously positioned cards but respects layou
 });
 
 const resourceStart=source.indexOf('  async ensureGenericCustomResource(');
-const resourceEnd=source.indexOf('  mountThermPreview(',resourceStart);
+const resourceEnd=source.indexOf('  async mountExternalCard(',resourceStart);
 assert.ok(resourceStart>=0&&resourceEnd>resourceStart);
 function resourceFixture(failAll=false){
   let registered=false;
   const attempts=[];
   const ResourceManager=vm.runInNewContext('(class ResourceManager {\n'+source.slice(resourceStart,resourceEnd)+'\n})',{customElements:{get:()=>registered}});
   const manager=new ResourceManager();
-  Object.assign(manager,{_hass:{callWS:async()=>[{url:'/local/test-first.js'},{url:'/local/test-second.js'}]},validResourceUrl:url=>typeof url==='string'&&url.startsWith('/local/'),t:(de,en)=>en,loadCustomResourceModule:async url=>{attempts.push(url);if(failAll||url.includes('first'))throw Error('offline');registered=true;}});
+  Object.assign(manager,{_hass:{callWS:async()=>[{url:'/local/test-first.js'},{url:'/local/test-second.js'}]},validResourceUrl:url=>typeof url==='string'&&url.startsWith('/local/'),t:(_de,en)=>en,loadCustomResourceModule:async url=>{attempts.push(url);if(failAll||url.includes('first'))throw Error('offline');registered=true;}});
   return {manager,attempts};
 }
 test('custom resource discovery continues after a failed candidate',async()=>{
@@ -213,13 +212,42 @@ test('custom resource discovery reports failed candidates',async()=>{
   assert.equal(attempts.length,2);
 });
 
+test('failed preview loading reports the original error and clears loading state',async()=>{
+  const start=source.indexOf('  async mountExternalCard(');
+  const end=source.indexOf('  mountExternalCards(',start);
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
+  const manager=new Manager();
+  manager.t=(_de,en)=>en;
+  manager.ensureGenericCustomResource=async()=>{throw Error('resource unavailable');};
+  const slot={dataset:{externalCard:'a'},isConnected:true};
+  await manager.mountExternalCard(slot,{id:'a',type:'custom',custom_config:{type:'custom:example-card'}});
+  assert.match(slot.textContent,/resource unavailable/);
+  assert.equal(slot.dataset.loading,undefined);
+  await manager.mountExternalCard(slot,{id:'a',type:'custom',custom_config:{type:42}});
+  assert.match(slot.textContent,/Custom card configuration is missing/);
+  assert.equal(slot.dataset.loading,undefined);
+});
+
+test('catalog discovers generic configured types and resource bundle names',async()=>{
+  const start=source.indexOf('  async discoverCustomCardTypes(');
+  const end=source.indexOf('  refreshCustomCardCatalog(',start);
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})',{
+    window:{customCards:[{name:'Another Card'}]},customElements:{}
+  });
+  const manager=new Manager();
+  manager.items=[{tabs:[{rooms:[{cards:[{custom_config:{type:'custom:stored-widget'}}]}]}]}];
+  manager.validResourceUrl=()=>true;
+  manager._hass={callWS:async({type})=>type==='lovelace/resources'?[{url:'/local/example-card.min.mjs?v=2'}]:[]};
+  assert.deepEqual([...await manager.discoverCustomCardTypes()],['custom:another-card','custom:example-card','custom:stored-widget']);
+});
+
 const transferStart=source.indexOf('  transferCard(');
 const transferEnd=source.indexOf('  openCardTransferDialog(',transferStart);
 assert.ok(transferStart>=0&&transferEnd>transferStart);
 const TransferManager=vm.runInNewContext('(class TransferManager {\n'+source.slice(transferStart,transferEnd)+'\n})');
 function transferFixture(){
   const manager=new TransferManager();
-  Object.assign(manager,{uid:()=> 'copy-id',t:(de,en)=>en});
+  Object.assign(manager,{uid:()=> 'copy-id',t:(_de,en)=>en});
   const card={id:'original',title:'Test',groupId:'g',custom_config:{type:'custom:test-card',entities:[{entity:'sensor.test'}]},position:{x:8,y:12,w:100,h:80},deviceLayouts:{iphone:{x:4,y:6,w:90,h:70}}};
   return {manager,card,from:{cards:[card]},to:{cards:[]}};
 }
@@ -291,7 +319,7 @@ const navEnd=source.indexOf('  presentationDialog(',navStart);
 const NavManager=vm.runInNewContext('(class NavManager {\n'+source.slice(navStart,navEnd)+'\n})');
 test('navigation preserves routes and falls back from whitespace labels',()=>{
   const manager=new NavManager();
-  Object.assign(manager,{backgroundFor:()=>({}),tabRoute:t=>t.id,t:(de,en)=>en});
+  Object.assign(manager,{backgroundFor:()=>({}),tabRoute:t=>t.id,t:(_de,en)=>en});
   const tabs=[{id:'a',name:'Living',navigationLabel:'   '},{id:'b',name:'Kitchen',navigationLabel:' Cooking '}];
   const result=manager.presentationFor({tabs,canvas:{presentation:{navigation:'bar',navigationPosition:'bottom'}}},tabs[1],new Map([['a','living'],['b','kitchen']]));
   assert.equal(result.tabs[0].label,'Living');
@@ -322,7 +350,7 @@ test('interactive displacement repeatedly permits locked individual cards withou
 });
 
 test('direct tab destination is created without mutating empty tab before transfer',()=>{
-  const manager=new TransferManager();manager.t=(de,en)=>en;manager.uid=()=> 'new';
+  const manager=new TransferManager();manager.t=(_de,en)=>en;manager.uid=()=> 'new';
   const tab={id:'empty',rooms:[]},card={id:'a',position:{x:20,y:30,w:100,h:80}},from={cards:[card]};
   const room=manager.transferDestination(tab,'empty-direct');
   assert.equal(tab.rooms.length,0);
@@ -333,12 +361,12 @@ test('direct tab destination is created without mutating empty tab before transf
   assert.equal(manager.transferDestination(tab,'empty-direct'),room);
 });
 test('position update moves legacy protected card and removes obsolete flags',()=>{
-  const start=source.indexOf('const update=(c,q,manual=true,positionOnly=false)');
-  const end=source.indexOf('// Apply a single atomic batch resize',start);
+  const start=source.indexOf('const update=(c,q,positionOnly=false)');
+  const end=source.indexOf('// Apply a batch resize',start);
   const card={id:'a',position:{x:0,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}]]);
-  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,overlay:{querySelectorAll:()=>[]},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
-  for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},false,true);
+  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,tileFor:()=>null,refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
+  for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},true);
   assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80});
   for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])assert.equal(key in card.position,false);
 });
@@ -348,17 +376,15 @@ test('automatic arrangement ignores legacy locks',()=>{
   const a={id:'a',position:{editorLocked:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:12,y:12,w:100,h:80}],['b',{x:200,y:12,w:100,h:80}]]);
   const manager=fixture().manager;manager.cardKind=()=> 'test';
-  for(const ignore of [false,true]){
-    const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>null,overlay:{querySelector:()=>({value:'keep'})}});
-    assert.ok(plan);assert.equal(plan.has('a'),true);assert.ok(plan.has('b'));
-    assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),8));
-  }
+  const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>null,overlay:{querySelector:()=>({value:'keep'})}});
+  assert.ok(plan);assert.equal(plan.has('a'),true);assert.ok(plan.has('b'));
+  assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),8));
 });
 
 test('dashboard export import restores project metadata and rejects legacy canvas',()=>{
   const start=source.indexOf('  dashboardBackupData('),end=source.indexOf('  async importDashboardBackup(',start);
   const Manager=vm.runInNewContext('(class Manager {\n'+source.slice(start,end)+'\n})',{structuredClone});
-  const m=new Manager();let id=0;m.uid=()=>String(++id);m.t=(de,en)=>en;
+  const m=new Manager();let id=0;m.uid=()=>String(++id);m.t=(_de,en)=>en;
   const d={name:'Test',profile:'fire_hd',tabs:[{id:'t',rooms:[{id:'r',cards:[{id:'c',groupId:'g',position:{editorLocked:true}}]}]}]};
   const backup=m.dashboardBackupData(d);
   assert.deepEqual(rect(m.dashboardFromExport({rotapfel_project:{schema_version:1,dashboard:backup}})),rect(backup));
@@ -376,7 +402,7 @@ test('current dashboard download round trips all project metadata without sharin
     structuredClone,Blob,URL:{createObjectURL(blob){downloaded=blob;return 'blob:test';},revokeObjectURL(){}},
     document:{createElement:()=>anchor},setTimeout(){},alert(){}
   });
-  const m=new Manager();m.t=(de,en)=>en;m.shadowRoot={appendChild(){}};
+  const m=new Manager();m.t=(_de,en)=>en;m.shadowRoot={appendChild(){}};
   m.exportDashboard=()=>({yaml:{title:'Test',views:[{title:'EG',cards:[]}]},warnings:[]});
   const d={id:'original',publication:{url_path:'original'},name:'Test',profile:'fire_hd',theme:'dark',
     canvas:{mode:'fixed',width:1920,height:1080,columns:12,gap:8,presentation:{background:{color:'#123456'},navigation:{position:'bottom'}}},
@@ -402,8 +428,8 @@ test('ideal size includes every selected card regardless of legacy attributes',a
   const a={id:'a',position:{manualSize:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}],['b',{x:150,y:0,w:100,h:80}]]);
   const changed=[],fitted=[],result={};
-  const manager={t:(de,en)=>en,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[4])};
-  const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:(c,q)=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
+  const manager={t:(_de,en)=>en,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[4])};
+  const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:c=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
   await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b','a','b','a','b']);assert.equal(a.position.manualSize,true);
 });
 test('block drag pushes neighbors atomically and preserves relative offsets',()=>{
@@ -472,7 +498,7 @@ test('alignment can be repeated in all six directions using current geometry',()
  assert.deepEqual(positions.get('a'),{x:100,y:100,w:100,h:80});
 });
 test('functional cards use identical fallback size regardless of type',()=>{
- const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  idealCustomCardWidth(',start);
+ const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  autoFitExternalFrames(',start);
  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');const m=new Manager();
  Object.assign(m,{availableCardWidth:w=>w,minimumFrameHeight:h=>h});
  const a=m.idealCardDimensions({type:'custom',custom_config:{type:'light'}},400);
@@ -506,7 +532,7 @@ test('manual resize pushes neighboring card without resizing it',()=>{
 });
 
  test('measured external frame fits both axes without moving neighbors',()=>{
- const start=source.indexOf('  autoFitExternalFrames('),end=source.indexOf('  // Alpha',start);
+ const start=source.indexOf('  autoFitExternalFrames('),end=source.indexOf('  renderCanvasTile(',start);
  const manager=fixture().manager;
  const Fit=vm.runInNewContext('(class Fit { '+source.slice(start,end)+' })');
  const card={id:'a',type:'custom',variant:'ha-native',custom_config:{type:'thermostat'}};

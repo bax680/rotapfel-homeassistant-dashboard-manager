@@ -24,7 +24,6 @@ export function calculateRotapfelFit(width,height,targetWidth,targetHeight){
 
 const rotapfelHex=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:fallback;
 const rotapfelNumber=(v,lo,hi,def)=>{const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):def;};
-const rotapfelEscape=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const rotapfelCardLanguage=(hass)=>{
   let override;
   if(hass?.user?.id){
@@ -45,7 +44,7 @@ class RotapfelLabelCard extends HTMLElement {
     const bg=rotapfelHex(d.bg,'#e5e7eb');
     const rgb=[1,3,5].map(i=>parseInt(bg.slice(i,i+2),16));
     root.innerHTML=`<style>
-      :host{box-sizing:border-box;width:100%;height:100%;display:grid;place-items:center;padding:8px;overflow:hidden;
+      :host{box-sizing:border-box;width:var(--rotapfel-frame-width,100%);height:var(--rotapfel-frame-height,100%);display:grid;place-items:center;padding:8px;overflow:hidden;
         background:rgba(${rgb.join(',')},${rotapfelNumber(d.opacity,0,100,0)/100});color:${rotapfelHex(d.fg,'#202124')};
         border:${rotapfelNumber(d.border_width,0,12,0)}px solid ${rotapfelHex(d.border_color,'#64748b')};
         border-radius:${rotapfelNumber(d.radius,0,48,12)}px;font-size:${rotapfelNumber(d.font_size,10,32,18)}px;font-weight:700}
@@ -302,7 +301,7 @@ class RotapfelCanvasCard extends HTMLElement {
       const candidates=[...custom,'iphone','fire_hd','desktop'];
       return candidates.reduce((best,key)=>Math.abs((profiles[key]?.width||baseWidth)-screen)<Math.abs((profiles[best]?.width||baseWidth)-screen)?key:best,screen<=600?'iphone':screen>=1600?'desktop':'fire_hd');
     };
-    const style=document.createElement('style');style.textContent=`:host{display:block;width:100%;min-width:0;overflow:visible!important}.viewport{width:100%;overflow-x:hidden;overflow-y:visible;position:relative}.canvas{position:relative;transform-origin:top left;background:transparent!important;background-image:none!important}.tile{position:absolute;box-sizing:border-box;overflow:hidden}.tile>*{width:100%;box-sizing:border-box}.tile>rotapfel-entity-card{height:100%}.external-fit{position:absolute;left:0;top:0;transform-origin:top left;overflow:visible}.external-fit>*{display:block;width:100%;box-sizing:border-box}`;
+    const style=document.createElement('style');style.textContent=`:host{display:block;width:100%;min-width:0;overflow:visible!important}.viewport{width:100%;overflow-x:hidden;overflow-y:visible;position:relative}.canvas{position:relative;transform-origin:top left;background:transparent!important;background-image:none!important}.tile{position:absolute;box-sizing:border-box;overflow:hidden}.tile>*{width:100%;box-sizing:border-box}.external-fit{position:absolute;left:0;top:0;transform-origin:top left;overflow:visible}.external-fit>*{display:block;width:100%;box-sizing:border-box}`;
     root.append(style);
     style.textContent+=`
       ${rotapfelNavigationCss}
@@ -376,18 +375,16 @@ class RotapfelCanvasCard extends HTMLElement {
         const x=rotapfelNumber(p.x,0,10000,0),y=rotapfelNumber(p.y,0,100000,0);
         const w=Math.min(width,rotapfelNumber(p.w,0,10000,0)),h=rotapfelNumber(p.h,0,100000,0);
         for(const [key,value] of Object.entries({left:Math.min(x,Math.max(0,width-w)),top:y,width:w,height:h}))tile.style[key]=value+'px';
+        tile.style.setProperty('--rotapfel-frame-width',w+'px');
+        tile.style.setProperty('--rotapfel-frame-height',h+'px');
         tile.style.zIndex=String(rotapfelNumber(p.z,0,9999,0));
         maxBottom=Math.max(maxBottom,y+h);
       }
       navigation?.toggleAttribute('data-wide',width>=870);
-      const sideNavigation=['left','right'].includes(navigation?.dataset.position);
       const scale=Math.min(1,(surface.clientWidth||width)/width);
       canvas.style.transform=`scale(${scale})`;
-      const navigationHeight=0;
-      const usableHeight=Math.max(1,height-Math.ceil(navigationHeight/scale));
       const expandable=profiles[profile]?.fixed===false||profile==='iphone';
-      const effectiveHeight=expandable||navigationHeight
-        ?Math.max(usableHeight,maxBottom+(expandable?16:0)):usableHeight;
+      const effectiveHeight=expandable?Math.max(height,maxBottom+16):height;
       canvas.style.height=effectiveHeight+'px';
       surface.style.height=Math.ceil(effectiveHeight*scale)+'px';
       this.style.minHeight='0';
@@ -407,13 +404,13 @@ class RotapfelCanvasCard extends HTMLElement {
       let helpers;
       try{helpers=await window.loadCardHelpers();}
       catch(e){console.error('Rotapfel: Card Helpers nicht verfügbar',e);return;}
-      if(viewport.parentNode!==root)return;
+      if(!this.isConnected||viewport.parentNode!==root)return;
       for(const item of this._config.elements.filter(item=>this._config.presentation?.showRoomTabs===false||!rooms.length||item.room_id==null||String(item.room_id)===String(this._activeRoomId))){
         const tile=document.createElement('div');tile.className='tile';tile._rotapfelItem=item;tile.style.background='transparent';tile.style.zIndex=String(rotapfelNumber(item.z,0,9999,0));
         for(const [key,value] of Object.entries({left:item.x,top:item.y,width:item.w,height:item.h}))tile.style[key]=rotapfelNumber(value,0,10000,0)+'px';
         const d=item.design||{};
         // External cards retain their own backgrounds. Apply non-invasive wrapper effects only.
-        if(['wrapper','sync'].includes(d.external_mode||'original')){
+        if(d.external_mode==='wrapper'){
           if(d.bg&&/^#[0-9a-f]{6}$/i.test(d.bg)){const rgb=[1,3,5].map(i=>parseInt(d.bg.slice(i,i+2),16));tile.style.backgroundColor=`rgba(${rgb.join(',')},${rotapfelNumber(d.opacity,0,100,100)/100})`;}
           if(d.radius!=null)tile.style.borderRadius=rotapfelNumber(d.radius,0,48,12)+'px';
           if(d.border_width)tile.style.border=rotapfelNumber(d.border_width,0,12,0)+'px solid '+rotapfelHex(d.border_color,'#64748b');
@@ -423,31 +420,28 @@ class RotapfelCanvasCard extends HTMLElement {
         try{
           const card=helpers.createCardElement(item.card);
           if(this._hass)card.hass=this._hass;
-          if(item.card?.type==='custom:rotapfel-label-card'){
-            tile.append(card);
-          }else{
-            const host=document.createElement('div');host.className='external-fit';
-            host.style.width=Math.max(76,Number(item.w)||tile.clientWidth)+'px';
-            host.append(card);tile.append(host);
-            let pending=false;
-            const updateFit=()=>{
-              pending=false;if(!host.isConnected)return;
-              const measured=measureRotapfelCard(card);
-              const fit=measured&&calculateRotapfelFit(measured.width,measured.height,tile.clientWidth,tile.clientHeight);
-              if(fit)host.style.transform=`scale(${fit.scale})`;
-            };
-            const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(updateFit);}};
-            const observer=new ResizeObserver(schedule);
-            observer.observe(tile);observer.observe(card);
-            this._cardFitObservers.push(observer);
-            requestAnimationFrame(()=>requestAnimationFrame(updateFit));
-          }
+          const host=document.createElement('div');host.className='external-fit';
+          host.style.width=Math.max(76,Number(item.w)||tile.clientWidth)+'px';
+          host.append(card);tile.append(host);
+          let pending=false;
+          const updateFit=()=>{
+            pending=false;if(!host.isConnected)return;
+            const measured=measureRotapfelCard(card);
+            const fit=measured&&calculateRotapfelFit(measured.width,measured.height,tile.clientWidth,tile.clientHeight);
+            if(fit)host.style.transform=`scale(${fit.scale})`;
+          };
+          const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(updateFit);}};
+          const observer=new ResizeObserver(schedule);
+          observer.observe(tile);observer.observe(card);
+          this._cardFitObservers.push(observer);
+          requestAnimationFrame(()=>requestAnimationFrame(updateFit));
           this._cards.push(card);
         }catch(error){
           const fallback=document.createElement('div');fallback.textContent=(german?'Karte nicht verfügbar: ':'Card unavailable: ')+String(error);tile.append(fallback);
         }
         canvas.append(tile);
       }
+      fit();
     };
     renderCards();requestAnimationFrame(fit);
   }

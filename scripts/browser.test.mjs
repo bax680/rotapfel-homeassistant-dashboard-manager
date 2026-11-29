@@ -39,7 +39,7 @@ try{
   m.editing='browser-test';m._deviceLayoutProfile='desktop';
   m.canvas={mode:'fixed',width:800,height:600,columns:12,gap:8};
   m.deviceProfiles={desktop:{width:800,height:600,fixed:true}};
-  const cards=[{id:'a',type:'entity',entity_id:'light.test',title:'Light',position:{x:20,y:30,w:300,h:120}},{id:'b',type:'entity',entity_id:'light.second',title:'Second',position:{x:350,y:30,w:250,h:110}}];
+  const cards=[{id:'a',type:'placeholder',title:'Light',position:{x:20,y:30,w:300,h:120}},{id:'b',type:'placeholder',title:'Second',position:{x:350,y:30,w:250,h:110}}];
   const tab={id:'tab',name:'Test',rooms:[{id:'room',name:'Room',cards}]};
   m.layout=[tab];m.theme={};
   Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:'none',kiosk:true})});
@@ -106,7 +106,8 @@ try{
    m.fitCanvasCards(wrapper);
    const q=positions.get(card.id),t=tile.getBoundingClientRect(),h=host.getBoundingClientRect();
    const controls=[...shadow.querySelectorAll('div')].every(el=>{const r=el.getBoundingClientRect();return r.bottom<=t.bottom+1&&r.right<=t.right+1;});
-   const result={scale,shrunkWidth:q.w<350,controls,fit:h.width<=t.width+1&&h.height<=t.height+1,uniform:slot.dataset.fitScale===slot.dataset.fitScaleY};
+   const transform=new DOMMatrix(getComputedStyle(slot).transform);
+   const result={scale,shrunkWidth:q.w<350,controls,fit:h.width<=t.width+1&&h.height<=t.height+1,uniform:transform.a===transform.d};
    wrapper.remove();m.layout=oldLayout;return result;
  });
  assert.ok(thermostat.scale>0&&thermostat.scale<1);
@@ -116,7 +117,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{
    await import('/rotapfel-canvas-card.js');
-   window.loadCardHelpers=async()=>({createCardElement(config){
+   window.loadCardHelpers=async()=>({createCardElement(){
      const el=document.createElement('div');el.style.cssText='display:block;width:100%;height:220px';
      const root=el.attachShadow({mode:'open'});root.innerHTML='<div class="card" style="height:220px"><svg width="200" height="150"><circle cx="75" cy="75" r="60" fill="orange"/></svg><div>generic SVG fixture</div></div>';return el;
    }});

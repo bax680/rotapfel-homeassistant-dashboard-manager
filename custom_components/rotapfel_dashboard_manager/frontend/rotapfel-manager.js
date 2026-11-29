@@ -95,13 +95,17 @@ class RotapfelDashboardManager extends HTMLElement {
       const main=app?.shadowRoot?.querySelector('home-assistant-main');
       const drawer=main?.shadowRoot?.querySelector('ha-drawer, mwc-drawer');
       if(drawer?.open){if(typeof drawer.close==='function')drawer.close();else drawer.open=false;}
-    }catch(_err){}
+    }catch{}
   }
   openHASidebar(){
     // Home Assistant listens to this composed event from custom panels.
     this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
   }
-  disconnectedCallback(){this._previewResizeObserver?.disconnect();}
+  disconnectedCallback(){
+    this._previewResizeObserver?.disconnect();
+    this._canvasCardObserver?.disconnect();
+    this._roomCardObserver?.disconnect();
+  }
   esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   cardKind(c){return c.type==='label'?'label':c.type==='custom'?'custom':'placeholder';}
   cardKindLabel(c){
@@ -123,7 +127,6 @@ class RotapfelDashboardManager extends HTMLElement {
   async resourceManager(){
     const overlay=document.createElement('div');
     overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
-    const esc=x=>this.esc(x);
     overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(720px,96vw);max-height:90vh;overflow:auto"><h2>${this.t("Custom-Card-Ressourcen","Custom card resources")}</h2><p class="muted">${this.t("Lese Home-Assistant-Ressourcen …","Reading Home Assistant resources …")}</p></div>`;
     this.shadowRoot.appendChild(overlay);
     let selected=new Set(),catalog=[],query="";
@@ -169,23 +172,26 @@ class RotapfelDashboardManager extends HTMLElement {
     const types=new Set();
     const add=(tag,explicit=false)=>{
       tag=String(tag||'').trim().replace(/^custom:/,'').toLowerCase();
-      if((explicit&&/^[a-z][a-z0-9-]*-[a-z0-9-]+$/.test(tag))||/^[a-z][a-z0-9-]*-card(?:-pro)?$/.test(tag)||/^[a-z][a-z0-9-]*-entities$/.test(tag)||['webrtc-camera','mini-media-player','stack-in-card'].includes(tag))
+      if((explicit&&/^[a-z][a-z0-9-]*-[a-z0-9-]+$/.test(tag))||/^[a-z][a-z0-9-]*-card(?:-pro)?$/.test(tag)||/^[a-z][a-z0-9-]*-entities$/.test(tag))
         types.add('custom:'+tag);
     };
     // Lovelace custom cards may register metadata in the global customCards
     // catalog, even when the browser cannot enumerate customElements.
     for(const item of (Array.isArray(window.customCards)?window.customCards:[])){
       add(item?.type,true);
-      add(item?.name?.toLowerCase().replace(/\\s+/g,'-'));
+      add(item?.name?.toLowerCase().replace(/\s+/g,'-'));
     }
     if(typeof customElements.getNames==='function')
       for(const name of customElements.getNames())add(name);
     // Include card types already configured in this manager, even when their
     // resource is not loaded in the current browser session.
-    for(const dashboard of (this.data?.dashboards||[]))
+    for(const dashboard of (this.items||[]))
       for(const tab of (dashboard.tabs||[]))
         for(const room of (tab.rooms||[]))
-          for(const card of (room.cards||[]))add(card.custom_config?.type);
+          for(const card of (room.cards||[])){
+            const type=card.custom_config?.type;
+            if(typeof type==='string'&&type.startsWith('custom:'))add(type,true);
+          }
     try{
       const response=await this._hass.callWS({type:'lovelace/resources'});
       const resources=Array.isArray(response)?response:Array.isArray(response?.resources)?response.resources:[];
@@ -194,7 +200,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(!this.validResourceUrl(url))continue;
         // Many Marketplace/HACS resources use their card's element name as
         // the JS bundle filename. Infer only clear -card filenames.
-        const filename=url.split('?')[0].split('/').pop()?.replace(/\\.(?:min\\.)?m?js$/,'');
+        const filename=url.split('?')[0].split('/').pop()?.replace(/\.(?:min\.)?m?js$/,'');
         if(filename)add(filename);
       }
     }catch(err){console.warn('Rotapfel: Custom-Card-Katalog',err);}
@@ -214,7 +220,7 @@ class RotapfelDashboardManager extends HTMLElement {
           installed:installed.length,
           matched:installed.filter(item=>{
             const candidates=[item.full_name?.split('/').pop(),item.name,item.file_name]
-              .filter(Boolean).map(value=>String(value).toLowerCase().replace(/\\.(?:min\\.)?m?js$/,''));
+              .filter(Boolean).map(value=>String(value).toLowerCase().replace(/\.(?:min\.)?m?js$/,''));
             return candidates.some(value=>value.length>3&&resourceUrls.some(url=>url.includes(value)));
           }).length,
           repositories:installed.map(item=>({name:item.name||item.full_name||item.id,full_name:item.full_name,installed_version:item.installed_version}))
@@ -225,8 +231,6 @@ class RotapfelDashboardManager extends HTMLElement {
       this._marketplaceCardReport=null;
       console.info('Rotapfel: Marketplace-Abgleich nicht verfügbar',err);
     }
-    // Explicitly known integrated cards remain selectable.
-
     this._customCardCatalog=[...types].sort((a,b)=>a.localeCompare(b,'de'));
     return this._customCardCatalog;
   }
@@ -264,7 +268,7 @@ class RotapfelDashboardManager extends HTMLElement {
     if(slot.dataset.loading==='1'||slot.dataset.mounted==='1')return;
     slot.dataset.loading='1';
     const isCustom=c.type==='custom';
-    const cfg=c.custom_config,tag=cfg?.type?.replace(/^custom:/,'');
+    const cfg=c.custom_config;
     try{
       if(c.variant==='ha-native'&&isCustom){
         const helpers=await window.loadCardHelpers();
@@ -279,6 +283,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(isCustom){
         if(!cfg||typeof cfg.type!=='string'||!cfg.type.startsWith('custom:'))throw Error(this.t("Custom-Card-Konfiguration fehlt. Bitte Karte erneut konfigurieren.","Custom card configuration is missing. Configure the card again."));
         if(!slot.isConnected||slot.dataset.externalCard!==c.id)return;
+        const tag=cfg.type.slice(7);
         // Match the published Lovelace renderer: instantiate the registered
         // custom element directly instead of the editor-only card helper.
         await this.ensureGenericCustomResource(tag);
@@ -297,7 +302,8 @@ class RotapfelDashboardManager extends HTMLElement {
         if(slot.closest('.room-card-item'))requestAnimationFrame(()=>requestAnimationFrame(()=>this.fitRoomCardPreviews()));
         return;
       }
-      if(slot.isConnected)slot.textContent=`${this.t("Karte konnte nicht geladen werden:","Could not load card:")} ${String(err)}`;
+    }catch(err){
+      if(slot.isConnected&&slot.dataset.externalCard===c.id)slot.textContent=`${this.t("Karte konnte nicht geladen werden:","Could not load card:")} ${String(err)}`;
     }finally{delete slot.dataset.loading;}
   }
   mountExternalCards(){
@@ -369,12 +375,12 @@ class RotapfelDashboardManager extends HTMLElement {
   updateExternalCards(){
     for(const slot of this.shadowRoot?.querySelectorAll('[data-external-card]')||[]){
       const el=slot.firstElementChild;
-      if(slot.dataset.mounted==='1'&&el&&this._hass)try{el.hass=this._hass;}catch(err){}
+      if(slot.dataset.mounted==='1'&&el&&this._hass)try{el.hass=this._hass;}catch{}
     }
   }
   design(c){const x=c.design||{};return {width:Math.min(4,Math.max(1,Number(x.width)||2)),height:Math.min(320,Math.max(76,Number(x.height)||110)),bg:/^#[0-9a-fA-F]{6}$/.test(x.bg||'')?x.bg:(this.theme==='dark'?'#293241':'#e5e7eb'),fg:/^#[0-9a-fA-F]{6}$/.test(x.fg||'')?x.fg:(this.theme==='dark'?'#f4f5f7':'#202124'),accent:/^#[0-9a-fA-F]{6}$/.test(x.accent||'')?x.accent:'#009ac4'};}
   cardVisualStyle(c){
-    if(c.type==='custom'&&!['wrapper','sync'].includes(c.design?.external_mode||'original'))return '';
+    if(c.type==='custom'&&c.design?.external_mode!=='wrapper')return '';
     const d=this.design(c),v=c.design||{},alpha=Math.max(0,Math.min(100,Number(v.opacity??100)))/100;
     const rgb=[1,3,5].map(i=>parseInt(d.bg.slice(i,i+2),16));
     const shadow=v.shadow==='strong'?'0 12px 26px #0006':v.shadow==='soft'?'0 4px 12px #0003':'none';
@@ -390,14 +396,13 @@ class RotapfelDashboardManager extends HTMLElement {
     const e=s=>this.esc(s);
     if(c.type==='custom'){
       const design=this.design(c);
-      return `<div class="card-preview external-card-preview manual-card-height" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${['wrapper','sync'].includes(c.design?.external_mode||'original')?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.custom_config?.type||'Card')} …</div></div>`;
+      return `<div class="card-preview external-card-preview manual-card-height" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${c.design?.external_mode==='wrapper'?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.custom_config?.type||'Card')} …</div></div>`;
     }
     return `<div class="card-preview" data-preview="${e(c.id)}" style="${this.cardVisualStyle(c)}">${e(c.title||this.t("Platzhalter","Placeholder"))}</div>`;
   }
   refreshStates(){
     this.refreshUpdateInfo();
     const root=this.shadowRoot;if(!root||!this.layout)return;
-    const cards=new Map(this.layout.flatMap(t=>(t.rooms||[]).flatMap(r=>r.cards||[])).map(c=>[String(c.id),c]));
     this.updateExternalCards();
   }
   uid(){return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;}
@@ -876,7 +881,7 @@ class RotapfelDashboardManager extends HTMLElement {
       this.items=result.dashboards;this.error='';this.render();
       alert(this.t("Dashboard „","Dashboard “")+name+this.t("“ wurde importiert. Bitte Entitäten und Custom-Card-Ressourcen prüfen, bevor du es veröffentlichst.","” was imported. Check its entities and custom card resources before publishing."));
     }catch(err){
-      if(newId){try{await this.api('delete',{id:newId});}catch(_){/* Retain the failure message. */}}
+      if(newId){try{await this.api('delete',{id:newId});}catch{/* Retain the failure message. */}}
       await this.load();
       alert(this.t("Import fehlgeschlagen; die angelegte Kopie wurde nach Möglichkeit entfernt.\n","Import failed. Rotapfel attempted to remove the copy.\n")+String(err.message||err));
     }
@@ -1173,7 +1178,7 @@ class RotapfelDashboardManager extends HTMLElement {
       this.render();
     }
   }
-  render(){if(!this.isConnected)return;this._previewResizeObserver?.disconnect();if(!this.shadowRoot)this.attachShadow({mode:'open'});
+  render(){if(!this.isConnected)return;this._previewResizeObserver?.disconnect();this._canvasCardObserver?.disconnect();this._roomCardObserver?.disconnect();if(!this.shadowRoot)this.attachShadow({mode:'open'});
     const e=s=>this.esc(s), d=this.items?.find(x=>x.id===this.editing);
     this.shadowRoot.innerHTML=`<style>
     :host{display:block;min-height:100%;background:var(--primary-background-color);color:var(--primary-text-color);font-family:Arial,sans-serif}
@@ -1378,14 +1383,14 @@ class RotapfelDashboardManager extends HTMLElement {
     if(list&&search&&filter&&sort){
       const viewCards=root.querySelector('#dashboard-view-cards'),viewTable=root.querySelector('#dashboard-view-table');
       let storedView='cards';
-      try{storedView=localStorage.getItem('rotapfel_dashboard_overview_view')==='table'?'table':'cards';}catch(_e){}
+      try{storedView=localStorage.getItem('rotapfel_dashboard_overview_view')==='table'?'table':'cards';}catch{}
       const setDashboardView=mode=>{
         const table=mode==='table';
         list.classList.toggle('dashboard-table',table);
         list.classList.toggle('grid',!table);
         viewCards?.setAttribute('aria-pressed',String(!table));
         viewTable?.setAttribute('aria-pressed',String(table));
-        try{localStorage.setItem('rotapfel_dashboard_overview_view',table?'table':'cards');}catch(_e){}
+        try{localStorage.setItem('rotapfel_dashboard_overview_view',table?'table':'cards');}catch{}
       };
       viewCards?.addEventListener('click',()=>setDashboardView('cards'));
       viewTable?.addEventListener('click',()=>setDashboardView('table'));
@@ -1566,7 +1571,6 @@ class RotapfelDashboardManager extends HTMLElement {
     });
   }
   // Edge contact is permitted when the requested clearance is zero.
-  pairDistributionGap(){return 12;}
   collisionTolerance(){return 1;}
   minimumFrameWidth(value){return Math.max(76,value);}
   availableCardWidth(canvasWidth){return this.minimumFrameWidth(canvasWidth-24);}
@@ -1851,7 +1855,6 @@ class RotapfelDashboardManager extends HTMLElement {
       slot.dataset.fitWidth=String(measured.width);
       slot.dataset.fitHeight=String(measured.height);
       slot.dataset.fitScale=String(fit.scale);
-      slot.dataset.fitScaleY=String(fit.scale);
     }
   }
   watchCanvasPreview(){
@@ -1865,24 +1868,6 @@ class RotapfelDashboardManager extends HTMLElement {
       if(slot.firstElementChild)observer.observe(slot.firstElementChild);
     });
     this._canvasCardObserver=observer;
-  }
-  // Locate the rendered card even when the custom element uses nested shadow roots.
-  findExternalSurface(host){
-    if(!host)return null;
-    const roots=[host.shadowRoot].filter(Boolean);
-    let fallback=null;
-    for(let i=0;i<roots.length;i++){
-      const root=roots[i];
-      const found=root.querySelector('ha-card');
-      if(found&&found.offsetWidth>50&&found.offsetHeight>40)return found;
-      fallback=fallback||found;
-      for(const el of root.querySelectorAll('*'))if(el.shadowRoot)roots.push(el.shadowRoot);
-    }
-    return fallback;
-  }
-  externalCardSize(card,tile){
-    const measured=measureRotapfelCard(tile?.querySelector('.external-card-slot')?.firstElementChild);
-    return measured?{nativeWidth:measured.width,nativeHeight:measured.height}:null;
   }
   // Standard dimensions: explicit card options first, then the card's own
   // declared defaults, then an isolated unscaled render. Never infer a
@@ -1917,13 +1902,11 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!native)host.setConfig(cfg);host.hass=this._hass;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if(host.updateComplete)await Promise.race([host.updateComplete,new Promise(resolve=>setTimeout(resolve,800))]);
-      const surface=this.findExternalSurface(host);
-      const rect=surface||host;
-      const mw=rect.offsetWidth,mh=rect.offsetHeight;
-      if(!w&&mw>50)w=mw;
-      if(!h&&mh>40)h=mh;
+      const measured=measureRotapfelCard(host);
+      if(!w&&measured?.width>50)w=measured.width;
+      if(!h&&measured?.height>40)h=measured.height;
       return w&&h?{w,h,source:'rendered'}:null;
-    }catch(err){return null;}
+    }catch{return null;}
     finally{probe.remove();}
   }
   idealCardDimensions(card,width,natural=null){
@@ -1934,26 +1917,6 @@ class RotapfelDashboardManager extends HTMLElement {
     if(natural?.w>0&&natural?.h>0){w=natural.w;h=natural.h+8;}
     const fitted=Math.min(this.availableCardWidth(width),w);
     return {w:Math.round(fitted),h:this.minimumFrameHeight(Math.ceil(h))};
-  }
-  idealCustomCardWidth(card,currentWidth,canvasWidth){
-    const available=this.availableCardWidth(canvasWidth);
-    const preferred=Math.max(220,currentWidth);
-    return Math.min(available,preferred);
-  }
-  nativeFrameHeight(tile){
-    const host=tile?.querySelector('.external-card-slot')?.firstElementChild;
-    if(!host||host.matches('hui-error-card,hui-warning'))return null;
-    const surface=this.findExternalSurface(host);
-    if(!surface&&!host.childElementCount&&!host.shadowRoot?.childElementCount)return null;
-    // Use layout dimensions instead of visual bounds, which may be zoomed.
-    const contentHeight=surface&&surface!==host?Math.max(surface.offsetHeight||0,surface.scrollHeight||0):Math.max(host.offsetHeight,host.scrollHeight);
-    if(contentHeight<8)return null;
-    return this.minimumFrameHeight(Math.ceil(contentHeight)+Math.max(0,tile.offsetHeight-tile.clientHeight));
-  }
-  fittedFrameHeight(card,tile,w){
-    const size=this.externalCardSize(card,tile);
-    if(!size)return null;
-    return this.proportionalFrameHeight(w,size.nativeWidth,size.nativeHeight);
   }
   // Move cards only when necessary, preserving the current order and positions.
   // The frame fit must never silently introduce an overlap.
@@ -1989,7 +1952,7 @@ class RotapfelDashboardManager extends HTMLElement {
           if(!candidates.length)continue;
           Object.assign(proposed,candidates[0]);
         }
-        if(update(card,proposed,false)===false)continue;
+        if(update(card,proposed)===false)continue;
 
         
         if(positions.get(card.id)!==old)count++;
@@ -2060,7 +2023,7 @@ class RotapfelDashboardManager extends HTMLElement {
       <div class="room-editor layout-band layout-band-cards"><div><div class="room-sort-bar"><strong>${this.t("Karten","Cards")} (${cards.length})</strong><select class="room-sort" aria-label="${this.t("Karten sortieren","Sort cards")}"><option value="position" ${sort==='position'?'selected':''}>${this.t("Reihenfolge","Order")}</option><option value="az" ${sort==='az'?'selected':''}>Name A–Z</option><option value="za" ${sort==='za'?'selected':''}>Name Z–A</option></select></div><div class="room-card-list">${ordered.map(c=>`<div class="room-card-item ${active?.id===c.id?'selected':''}" data-card="${e(c.id)}" title="${e(c.title)}" role="button" tabindex="0" aria-pressed="${active?.id===c.id}"><div class="room-card-head"><input type="checkbox" tabindex="-1" aria-label="${this.t("Karte auswählen","Select card")}" ${active?.id===c.id?'checked':''}><span><strong>${e(c.title)}</strong><br><span class="muted">${e(this.cardKindLabel(c))}</span></span></div>${this.renderPreview(c)}<div class="room-card-meta">${this.design(c).width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(c)}</div></div>`).join('')}</div>${!cards.length?`<p class="muted">${this.t("Noch keine Karten. Füge oben eine Karte hinzu.","No cards yet. Add a card above.")}</p>`:''}</div>
       <aside class="room-editor-side">${active?`<h4 class="editor-card-title">${e(active.title)}</h4>
       <p class="entity-label">${e(active.custom_config?.entity||active.entity_id||this.cardKindLabel(active))} · ${info.width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(active)}</p>
-      <div class="editor-actions">${active.type==='entity'?`<button class="secondary" data-side-action="entity">${this.t("Entität ändern","Change entity")}</button>`:''}${active.type==='custom'?`<button class="secondary" data-side-action="custom">${this.t("Karte konfigurieren","Configure card")}</button>`:''}<button class="secondary" data-side-action="design">Design</button><button class="secondary" data-side-action="position">Position</button></div>
+      <div class="editor-actions">${active.type==='custom'?`<button class="secondary" data-side-action="custom">${this.t("Karte konfigurieren","Configure card")}</button>`:''}<button class="secondary" data-side-action="design">Design</button><button class="secondary" data-side-action="position">Position</button></div>
       <div class="editor-actions editor-card-actions" role="group" aria-label="${this.t("Karte verwalten","Manage card")}"><button class="secondary" data-side-action="rename">${this.t("Umbenennen","Rename")}</button><button class="secondary" data-side-action="duplicate">${this.t("Karte duplizieren","Duplicate card")}</button><button class="secondary" data-side-action="save-library">${this.t("In Kartenbibliothek speichern","Save to card library")}</button><button class="secondary" data-side-action="copy">${this.t("Karte kopieren","Copy card")}</button><button class="secondary" data-side-action="transfer">${this.t("In anderen Raum/Tab…","Move or copy to another room/tab…")}</button><button class="secondary" data-side-action="left" ${cards.indexOf(active)===0?'disabled':''}>${this.t("← Zurück","← Previous")}</button><button class="secondary" data-side-action="right" ${cards.indexOf(active)===cards.length-1?'disabled':''}>${this.t("Weiter →","Next →")}</button><button class="secondary layout-action-danger" data-side-action="remove">${this.t("Karte entfernen","Remove card")}</button></div>`:`<p class="muted">${this.t("Wähle links eine Karte aus.","Select a card on the left.")}</p>`}</aside></div></details>`;
   }
 
@@ -2538,20 +2501,16 @@ class RotapfelDashboardManager extends HTMLElement {
       undoHistory.push(current);if(undoHistory.length>60)undoHistory.shift();
       redoHistory.length=0;refreshHistory();
     };
-    let restoringHistory=false;
     const restorePositions=snapshot=>{
-      restoringHistory=true;
-      try{
-        for(const {c} of cards){
-          const v=snapshot.get(c.id);if(!v)continue;
-          positions.set(c.id,{...v.q});
-          if(v.position===null)delete c.position;else c.position={...v.position};if(v.groupId)c.groupId=v.groupId;else delete c.groupId;
-          const el=[...overlay.querySelectorAll('.position-tile[data-id]')].find(x=>x.dataset.id===c.id);
-          if(el){el.style.zIndex=String(layerOf(c));el.style.left=v.q.x+'px';el.style.top=v.q.y+'px';el.style.width=v.q.w+'px';el.style.height=v.q.h+'px';}
-        }
-        this.dirty=editorEntryDirty||!sameSnapshot(initialPositions,capturePositions());
-        refreshCanvasHeight();fitPositionCards();if(active)choose(active.id);
-      }finally{restoringHistory=false;}
+      for(const {c} of cards){
+        const v=snapshot.get(c.id);if(!v)continue;
+        positions.set(c.id,{...v.q});
+        if(v.position===null)delete c.position;else c.position={...v.position};if(v.groupId)c.groupId=v.groupId;else delete c.groupId;
+        const el=[...overlay.querySelectorAll('.position-tile[data-id]')].find(x=>x.dataset.id===c.id);
+        if(el){el.style.zIndex=String(layerOf(c));el.style.left=v.q.x+'px';el.style.top=v.q.y+'px';el.style.width=v.q.w+'px';el.style.height=v.q.h+'px';}
+      }
+      this.dirty=editorEntryDirty||!sameSnapshot(initialPositions,capturePositions());
+      refreshCanvasHeight();fitPositionCards();if(active)choose(active.id);
     };
     overlay.querySelector('#undo-position').onclick=()=>{
       if(!undoHistory.length)return;
@@ -2631,24 +2590,39 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     for(const action of ['front','back','up','down'])
       overlay.querySelector('#layer-'+action).onclick=()=>changeLayer(action);
-    // Keep the card's measured aspect ratio when its width changes. Do not
-    // interfere with explicitly edited heights or with native HA cards.
+    // Preserve the measured aspect ratio on width-only changes when enabled.
     const heightForWidth=(c,old,w)=>{
       if(!overlay.querySelector('#auto-height-on-width')?.checked)return null;
-      const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
-      const measured=this.externalCardSize(c,tile);
-      const ratio=measured?.nativeWidth>0&&measured?.nativeHeight>0
-        ?measured.nativeHeight/measured.nativeWidth:old.h/Math.max(1,old.w);
-      if(!Number.isFinite(ratio)||ratio<=0)return null;
-      return this.minimumFrameHeight(Math.round(w*ratio));
+      const measured=measureRotapfelCard(tileFor(c.id)?.querySelector('.external-card-slot')?.firstElementChild);
+      const nativeWidth=measured?.width??Math.max(1,old.w),nativeHeight=measured?.height??old.h;
+      if(!Number.isFinite(nativeHeight/nativeWidth)||nativeHeight<=0)return null;
+      return this.proportionalFrameHeight(w,nativeWidth,nativeHeight);
     };
 
     let applyingLayoutBatch=false;
-    const update=(c,q,manual=true,positionOnly=false)=>{if(positionOnly){const old=positions.get(c.id);q={...q,w:old.w,h:old.h};}const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));const tile=[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===c.id);
+    const update=(c,q,positionOnly=false)=>{
+      if(positionOnly){
+        const old=positions.get(c.id);
+        q={...q,w:old.w,h:old.h};
+      }
+      const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));
       const finalH=dynamicHeight?h:Math.min(h,height);
-      const v={x:clamp(Math.round(q.x),0,width-w),y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),w,h:finalH};if(!applyingLayoutBatch&&!clearsNavigation(v))return false;const prior=positions.get(c.id)||v;positions.set(c.id,v);const prev=c.position||{};c.position={...prev,...v};for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked','thermScale','therm_scale'])delete c.position[key];const el=[...overlay.querySelectorAll('.position-tile')].find(el=>el.dataset.id===c.id);if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}this.dirty=true;if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}return true;};
-    // Apply a single atomic batch resize to selected, unlocked cards; update() handles
-    // canvas boundaries, manual-size protection and visual refresh. One undo step.
+      const v={
+        x:clamp(Math.round(q.x),0,width-w),
+        y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),
+        w,h:finalH
+      };
+      if(!applyingLayoutBatch&&!clearsNavigation(v))return false;
+      positions.set(c.id,v);
+      c.position={...c.position,...v};
+      for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked','thermScale','therm_scale'])delete c.position[key];
+      const el=tileFor(c.id);
+      if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}
+      this.dirty=true;
+      if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}
+      return true;
+    };
+    // Apply a batch resize to the selected cards in one undo step.
     const bulkResize=(mode,percent=100)=>{
       const chosen=cards.filter(({c})=>selectedIds.has(c.id));
       const reference=referenceCard();if(!reference||selectedIds.size<2||!chosen.some(({c})=>c.id!==reference.id))return;
@@ -2699,7 +2673,7 @@ class RotapfelDashboardManager extends HTMLElement {
           if(mode==='vcenter')q.y=(top+bottom-q.h)/2;
         });
       }else if(mode.startsWith('distribute')||mode.startsWith('gap')){
-        const horizontal=mode.endsWith('x'),axis=horizontal?'x':'y',size=horizontal?'w':'h';
+        const horizontal=mode.endsWith('x'),axis=horizontal?'x':'y';
         const ordered=[...chosen].sort((a,b)=>a.q[axis]-b.q[axis]);
         if(horizontal){
           // Spread over the ENTIRE profile width. Respect a 12 px outer margin.
@@ -2798,7 +2772,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(didMove)rememberChange();
       chosen.forEach(({c})=>{
         const q=proposed.get(c.id),old=positions.get(c.id);
-        if(q.x!==old.x||q.y!==old.y)update(c,q,!distribute,distribute);
+        if(q.x!==old.x||q.y!==old.y)update(c,q,distribute);
       });
       syncSelection();
     };
@@ -2811,8 +2785,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const overlaps=(a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance());
       const originals=new Map([...positions].map(([id,q])=>[id,{...q}]));
       const movedIds=new Set(ordered.map(v=>v.c.id));
-      const size=horizontal?'w':'h',cross=horizontal?'h':'w',otherAxis=horizontal?'y':'x';
-      const rawSpan=ordered.reduce((n,v)=>n+v.q[size],0)+gap*(ordered.length-1);
+      const size=horizontal?'w':'h',cross=horizontal?'h':'w';
       const lineLimit=horizontal?width:(fixed?height:Math.max(height,...[...originals.values()].map(q=>q.y+q.h)));
       const lines=[];let line=[],lineSpan=0;
       for(const item of ordered){
@@ -2906,7 +2879,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const changes=cards.filter(({c})=>{const a=originals.get(c.id),b=solution.get(c.id);return a.x!==b.x||a.y!==b.y;});
       if(!changes.length)return;
       rememberChange();
-      applyingLayoutBatch=true;try{for(const {c} of changes)update(c,solution.get(c.id),false,true);}finally{applyingLayoutBatch=false;}
+      applyingLayoutBatch=true;try{for(const {c} of changes)update(c,solution.get(c.id),true);}finally{applyingLayoutBatch=false;}
       refreshCanvasHeight();fitPositionCards();scheduleFit();
       syncSelection();
     };
@@ -2915,8 +2888,6 @@ class RotapfelDashboardManager extends HTMLElement {
     overlay.querySelectorAll('[data-align]').forEach(b=>b.onclick=()=>applyAlignment(b.dataset.align));
     // Alpha 13.5.17: deterministic, size-aware shelf packing of every card.
     // The arrangement is atomic: if all rectangles do not fit, nothing is changed.
-    // Position locks are respected unless the temporary override is enabled.
-    let autoLayoutUndo=null;
     const planAutoLayout=(selection=null)=>{
       const spacing=fixedGap(),margin=0,usable=width;
       const all=cards.map(({c},i)=>({c,i,q:{...positions.get(c.id)}}));
@@ -3008,9 +2979,9 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const applyAutoLayout=(proposal)=>{
       const final=cards.map(({c})=>({id:c.id,...(proposal.get(c.id)||positions.get(c.id))}));
-      if(final.some((q,i)=>proposal.has(q.id)&&(!clearsNavigation(q)||q.x<0||q.y<0||q.x+q.w>width||(!dynamicHeight&&q.y+q.h>height)))||final.some((q,i)=>final.slice(i+1).some(other=>(proposal.has(q.id)||proposal.has(other.id))&&this.rectanglesOverlap(q,other,0))))return false;
+      if(final.some(q=>proposal.has(q.id)&&(!clearsNavigation(q)||q.x<0||q.y<0||q.x+q.w>width||(!dynamicHeight&&q.y+q.h>height)))||final.some((q,i)=>final.slice(i+1).some(other=>(proposal.has(q.id)||proposal.has(other.id))&&this.rectanglesOverlap(q,other,0))))return false;
       applyingLayoutBatch=true;
-      try{cards.forEach(({c})=>{const q=proposal.get(c.id),old=positions.get(c.id);if(q&&(old.x!==q.x||old.y!==q.y))update(c,q,false,true);});}finally{applyingLayoutBatch=false;}
+      try{cards.forEach(({c})=>{const q=proposal.get(c.id),old=positions.get(c.id);if(q&&(old.x!==q.x||old.y!==q.y))update(c,q,true);});}finally{applyingLayoutBatch=false;}
       refreshCanvasHeight();fitPositionCards();syncSelection();scheduleFit();return true;
     };
     // Store editor preferences per dashboard in this browser, independently of layout data.
@@ -3019,8 +2990,8 @@ class RotapfelDashboardManager extends HTMLElement {
       const prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}');
       if(['keep','horizontal','vertical'].includes(prefs.group))overlay.querySelector('#auto-group-direction').value=prefs.group;
       if(['compact','wide'].includes(prefs.space))overlay.querySelector('#auto-space-mode').value=prefs.space;
-    }catch(e){}
-    const saveAutoPrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify({group:overlay.querySelector('#auto-group-direction').value,space:overlay.querySelector('#auto-space-mode').value}));}catch(e){}};
+    }catch{}
+    const saveAutoPrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify({group:overlay.querySelector('#auto-group-direction').value,space:overlay.querySelector('#auto-space-mode').value}));}catch{}};
     overlay.querySelector('#auto-group-direction').addEventListener('change',saveAutoPrefs);
     overlay.querySelector('#auto-space-mode').addEventListener('change',saveAutoPrefs);
     const runAutoLayout=(selection=null)=>{
@@ -3038,13 +3009,12 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
             const old=snapshot.get(c.id);if(!old)return;
 
             
-            update(c,old.q,false);
+            update(c,old.q);
             if(old.position===null)delete c.position;else c.position={...old.position};
           });
           this.dirty=previousDirty;undoHistory.pop();refreshHistory();
           if(active)choose(active.id);
         }else{
-          autoLayoutUndo=snapshot;
           refreshHistory();
         }
       }));
@@ -3080,7 +3050,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(q.w!==old.w||q.h!==old.h||q.x!==old.x||q.y!==old.y)changes.push({c,q});
         }
         if(!overlay.isConnected)return;
-        let appliedCount=0;if(changes.length){rememberChange();for(const {c,q} of changes){const before=positions.get(c.id);update(c,q,false);if(positions.get(c.id)!==before)appliedCount++;}syncSelection();}
+        let appliedCount=0;if(changes.length){rememberChange();for(const {c,q} of changes){const before=positions.get(c.id);update(c,q);if(positions.get(c.id)!==before)appliedCount++;}syncSelection();}
         for(let pass=0;pass<3;pass++){await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));if(!overlay.isConnected)return;fitPositionCards();for(const {c} of targets){this.autoFitExternalFrames(tab,overlay,positions,update,c.id);}}scheduleFit();
         result.textContent=`${appliedCount} ${this.t("Karten angepasst","cards resized")} · ${skipped} ${this.t("mit Ersatzmaß. Andere Geräteprofile bleiben unverändert.","used fallback sizes. Other device profiles are preserved.")}`;
       }finally{buttons.forEach(b=>b.disabled=false);}
@@ -3101,7 +3071,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         const h=Math.min(height,this.minimumFrameHeight(Math.round(standard.h)));
         rememberChange();
         card.position={...(card.position||{})};
-        update(card,{x:before.x,y:before.y,w,h},false);
+        update(card,{x:before.x,y:before.y,w,h});
         card.position={...card.position};
         choose(card.id);
       }finally{button.disabled=false;}
@@ -3122,7 +3092,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
             if(start.resizeAxis.includes('y'))q.h=snap(raw.h);
           }else{q.x=snap(raw.x);q.y=snap(raw.y);}
         }
-        const beforeMagnet={...q};
         // Magnetic edges are evaluated from the raw pointer position, so a
         // grid step cannot hide an edge that is actually within reach.
         const aligned=magnetize(start.c,{...raw},start.resizeAxis||'move',magnetActive);
@@ -3136,8 +3105,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           }
         }
         showMagnetFeedback(raw,aligned,q,magnetActive);
-        // Optional push chain, calculated atomically. A locked card or canvas
-        // boundary aborts the push, leaving the collision warning in place.
+        // Calculate the optional push chain before applying any movement.
         {
           const resizing=!!start.resizeAxis;
           const movingIds=new Set(resizing?[start.c.id]:start.groupStart.keys());
@@ -3158,7 +3126,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           const dx=clamp(intended.x-start.q.x,minDx,maxDx),dy=clamp(intended.y-start.q.y,minDy,maxDy);
           if(resizing){next.set(start.c.id,{...start.q,w:Math.max(76,Math.min(width-start.q.x,Math.round(q.w))),h:Math.max(60,Math.min(fixed?height-start.q.y:Infinity,Math.round(q.h)))});}else for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
           if([...movingIds].some(id=>!inside(next.get(id))))return;
-          if(!push&&!resizing&&movingIds.size===1){update(start.c,next.get(start.c.id),true,true);return;}
+          if(!push&&!resizing&&movingIds.size===1){update(start.c,next.get(start.c.id),true);return;}
           const preferred=Math.abs(dx)>=Math.abs(dy)?
             (dx<0?['left','right','down','up']:['right','left','down','up']):
             (dy<0?['up','down','right','left']:['down','up','right','left']);
@@ -3196,7 +3164,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
             if(!pair)return layout;
             const [a,b]=pair;
             // The dragged card is fixed. Only the obstructing card may move.
-            const movable=[a,b].filter(c=>push&&!movingIds.has(c.id)&&this.canAutomaticallyMoveBlocker(c,true));
+            const movable=[a,b].filter(c=>push&&!movingIds.has(c.id)&&this.canAutomaticallyMoveBlocker(c));
             if(!movable.length)return null;
             for(const c of movable){
               const other=c.id===a.id?b:a;
@@ -3218,7 +3186,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(solved){
             for(const {c:peer} of cards){
               const before=positions.get(peer.id),after=solved.get(peer.id);
-              if(before.x!==after.x||before.y!==after.y||before.w!==after.w||before.h!==after.h)update(peer,after,movingIds.has(peer.id),!(resizing&&peer.id===start.c.id));
+              if(before.x!==after.x||before.y!==after.y||before.w!==after.w||before.h!==after.h)update(peer,after,!(resizing&&peer.id===start.c.id));
             }
           }
           return;
@@ -3348,7 +3316,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       else if(a==='position')this.openPositionEditor(t);
       else if(a==='custom')this.configureCustomCard(c,change);
       else if(a==='rename'){const title=ask(this.t("Kartentitel","Card title"),c.title);if(title){this.applyCardTitle(c,title);change();}}
-      else if(a==='entity')this.pickEntity(c.entity_id,eid=>{c.entity_id=eid;change();});
       else if(a==='transfer'){this.openCardTransferDialog(t,r,c);}
       else if(a==='save-library'){this.saveCardToLibrary(c);}
       else if(a==='copy'){this._cardClipboard=JSON.parse(JSON.stringify(c));this.render();}
@@ -3625,7 +3592,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       if(!dialog.open)return;
       const editor=await cardClass?.getConfigElement?.();
       if(!dialog.open)return;
-      if(Object.keys(card.custom_config).length===1&&cardClass.getStubConfig&&field.value===JSON.stringify(card.custom_config,null,2)){
+      if(Object.keys(card.custom_config).length===1&&cardClass?.getStubConfig&&field.value===JSON.stringify(card.custom_config,null,2)){
         const stub=await cardClass.getStubConfig(this._hass,Object.keys(this._hass?.states||{}),[]);
         if(dialog.open&&stub&&field.value===JSON.stringify(card.custom_config,null,2))field.value=JSON.stringify({...stub,type},null,2);
       }
@@ -3662,7 +3629,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     ];
     for(const type of this._customCardAllowed||[]){catalog.push(['approved:'+type,type.slice(7),this.t('Freigegebene Custom Cards','Approved custom cards'),type]);}
     const favKey='rotapfel-card-favorites-v1';
-    let favorites=[];try{const saved=JSON.parse(localStorage.getItem(favKey)||'[]');if(Array.isArray(saved))favorites=saved.filter(v=>catalog.some(x=>x[0]===v));}catch(_e){}
+    let favorites=[];try{const saved=JSON.parse(localStorage.getItem(favKey)||'[]');if(Array.isArray(saved))favorites=saved.filter(v=>catalog.some(x=>x[0]===v));}catch{}
     const esc=v=>this.esc(v);
     overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(640px,96vw);max-height:90vh;overflow:auto"><h2>${this.t("Kartenbibliothek","Card library")}</h2><p class="muted">${this.t("Vorhandene Kartentypen suchen, filtern und als Favoriten markieren.","Search and filter card types and mark favorites.")}</p><label>${this.t("Suche","Search")}<input id="card-search" type="search" placeholder="${this.t("Name oder Kartentyp","Name or card type")}" autocomplete="off"></label><label>${this.t("Kategorie","Category")}<select id="card-category"><option value="">${this.t("Alle Kategorien","All categories")}</option><option value="Favoriten">${this.t("★ Favoriten","★ Favorites")}</option>${[...new Set(catalog.map(x=>x[2]))].map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label><div id="card-catalog" style="display:grid;gap:7px;max-height:42vh;overflow-y:auto;margin:12px 0"></div><p id="type-help" class="muted"></p><div class="actions"><button id="type-add">${this.t("Karte hinzufügen","Add card")}</button><button class="secondary" id="type-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
     this.shadowRoot.appendChild(overlay);
@@ -3674,7 +3641,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       if(!visible.some(x=>x[0]===selected)&&visible.length)selected=visible[0][0];
       list.innerHTML=visible.length?visible.map(x=>`<div style="display:flex;align-items:stretch;gap:6px"><button type="button" data-card-choice="${esc(x[0])}" class="${selected===x[0]?'':'secondary'}" style="flex:1;text-align:left;white-space:normal;padding:10px"><strong>${esc(x[1])}</strong><br><small>${esc(x[2])} · ${esc(x[3])}</small></button><button type="button" class="secondary" data-card-fav="${esc(x[0])}" aria-label="${favorites.includes(x[0])?this.t("Favorit entfernen","Remove from favorites"):this.t("Als Favorit markieren","Add to favorites")}" title="${this.t("Favorit","Favorite")}" style="min-width:44px">${favorites.includes(x[0])?'★':'☆'}</button></div>`).join(''):`<p class="muted">${this.t("Keine passenden Kartentypen gefunden.","No matching card types.")}</p>`;
       list.querySelectorAll('[data-card-choice]').forEach(btn=>btn.onclick=()=>{selected=btn.dataset.cardChoice;draw();});
-      list.querySelectorAll('[data-card-fav]').forEach(btn=>btn.onclick=()=>{const id=btn.dataset.cardFav;favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];try{localStorage.setItem(favKey,JSON.stringify(favorites));}catch(_e){}draw();});
+      list.querySelectorAll('[data-card-fav]').forEach(btn=>btn.onclick=()=>{const id=btn.dataset.cardFav;favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];try{localStorage.setItem(favKey,JSON.stringify(favorites));}catch{}draw();});
       help.textContent=visible.length?(catalog.find(x=>x[0]===selected)?.[3]||''):'';
       overlay.querySelector('#type-add').disabled=!visible.length;
     };
@@ -3709,11 +3676,11 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       if(choice==='custom'||choice.startsWith('approved:')){
         const type=choice.startsWith('approved:')?choice.slice(9):'';
         const c={id:this.uid(),type:'custom',title:type?type.slice(7):this.t("Neue Custom Card","New custom card"),custom_config:type?{type}:undefined};
-        this.configureCustomCard(c,async()=>{if(!await this.placeNewCard(room,c))return;room.cards.push(c);this._selectedCards={...(this._selectedCards||{}),[room.id]:c.id};change();},true);return;
+        this.configureCustomCard(c,async()=>{if(!await this.placeNewCard(room,c))return;room.cards.push(c);this._selectedCards={...(this._selectedCards||{}),[room.id]:c.id};change();});return;
       }
     };
   }
-  configureCustomCard(c,change,isNew=false){
+  configureCustomCard(c,change){
     if(c.variant==='ha-native')return this.configureNativeCard(c,change);
     const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
     const esc=v=>this.esc(v);
@@ -3749,8 +3716,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       // YAML and JSON are both accepted; read the type scalar without changing
       // the user's input or requiring an asynchronous request on every keystroke.
       let detected='';
-      try{const obj=JSON.parse(source);if(obj&&typeof obj.type==='string')detected=obj.type.trim();}catch(_e){
-        const match=source.match(/^\\s*type\\s*:\\s*['"]?(custom:[a-z0-9_-]+)['"]?\\s*(?:#.*)?$/im);
+      try{const obj=JSON.parse(source);if(obj&&typeof obj.type==='string')detected=obj.type.trim();}catch{
+        const match=source.match(/^\s*type\s*:\s*['"]?(custom:[a-z0-9_-]+)['"]?\s*(?:#.*)?$/im);
         if(match)detected=match[1];
       }
       if(!detected)return;
@@ -3761,7 +3728,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     };
     configInput.addEventListener('input',detectType);
     const getConfiguredEntity=()=>{
-      try{const obj=JSON.parse(configInput.value);if(typeof obj?.entity==='string')return obj.entity;}catch(_e){}
+      try{const obj=JSON.parse(configInput.value);if(typeof obj?.entity==='string')return obj.entity;}catch{}
       return configInput.value.match(/^entity:\s*['"]?([a-z_]+\.[a-z0-9_]+)['"]?\s*$/m)?.[1]||'';
     };
     entityLabel.textContent=getConfiguredEntity();
@@ -3860,7 +3827,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         let options={};
         if(configuration){
           try{options=JSON.parse(configuration);}
-          catch(_jsonError){
+          catch{
             const result=await this.api('parse_card_yaml',{yaml:configuration});
             options=result.config;
           }
@@ -3914,7 +3881,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       </details>
       <details open><summary><strong>${this.t("Größe","Size")}</strong></summary>
         <label>${this.t("Breite (1–4 Spalten)","Width (1–4 columns)")}<select id="d-width">${[1,2,3,4].map(n=>`<option value="${n}" ${n===x.width?'selected':''}>${n} ${this.t("von 4","of 4")}</option>`).join('')}</select></label>
-        <label>${this.t("Höhe (px)","Height (px)")}<input id="d-height" type="number" min="76" max="${external?1200:320}" value="${num(original.height,76,external?1200:320,x.height)}"></label>
+        <label>${this.t("Höhe (px)","Height (px)")}<input id="d-height" type="number" min="76" max="320" value="${num(original.height,76,320,x.height)}"></label>
       </details>
       </div>
       <div style="min-width:0">
@@ -3932,10 +3899,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     this.shadowRoot.appendChild(overlay);
     const el=id=>overlay.querySelector('#d-'+id);
 
-    const keys=['bg','fg','accent','border_color','opacity','border_width','radius','shadow','font_size','text_align','width','height'];
     const read=()=>({
       ...original,
-      width:Number(el('width').value),height:num(el('height').value,76,external?1200:320,110),
+      width:Number(el('width').value),height:Math.round(num(el('height').value,76,320,110)),
       ...(external?{external_mode:el('external-mode').value}:{}),
       bg:el('bg').value,fg:el('fg').value,accent:el('accent').value,
       border_color:el('border_color').value,opacity:num(el('opacity').value,0,100,100),
@@ -3952,7 +3918,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       box.innerHTML=external&&el('external-mode').value!=='wrapper'?`<div style="padding:16px;border:1px dashed #888;border-radius:8px">${this.esc('Custom Card')} ${this.t("– Originaldarstellung wird von der Karte selbst erzeugt.","– The card controls its own appearance.")}<div class="muted">${this.t("Farbvorschau oben ist eine Browser-Näherung. Die echte Karte wird nach Übernehmen neu geladen.","The browser preview approximates the colors. The actual card reloads after you apply the changes.")}</div></div>`:`<div style="${style}">${name}${id}<div style="margin-top:12px;color:${d.fg}">${external?this.t("Äußerer Kartencontainer – Vorschau","Outer card container preview"):this.esc(c.title||c.name||'')}</div><span style="display:inline-block;margin-top:10px;background:${d.accent};color:white;padding:5px 12px;border-radius:8px">${this.t("Akzent","Accent")}</span></div>`;
       for(const key of ['bg','fg','accent','border_color'])overlay.querySelector('#v-'+key).textContent=el(key).value;
       overlay.querySelector('#v-opacity').textContent=d.opacity+' %';
-      if(el('auto-height'))el('height').disabled=el('auto-height').checked;
     };
     if(external)el('external-mode').addEventListener('change',()=>{el('wrapper-options').style.display=el('external-mode').value==='wrapper'?'block':'none';});
     overlay.querySelectorAll('input,select').forEach(input=>{input.addEventListener('input',preview);input.addEventListener('change',preview);});
@@ -4019,9 +3984,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     };
     preview();
   }
-  pickEntity(current,callback,{domains=null,multiple=false}={}){
+  pickEntity(current,callback,{multiple=false}={}){
     const states=this._hass?.states||{};
-    const entries=Object.keys(states).filter(id=>!domains||domains.includes(id.split('.')[0])).sort();
+    const entries=Object.keys(states).sort();
     const allowed=[...new Set(entries.map(id=>id.split('.')[0]))].sort();
     const selected=new Set((Array.isArray(current)?current:[current]).filter(Boolean));
     const overlay=document.createElement('div');
