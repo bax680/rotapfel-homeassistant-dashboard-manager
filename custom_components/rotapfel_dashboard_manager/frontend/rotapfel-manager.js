@@ -108,8 +108,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const kind=this.cardKind(c);
     return kind==='label'?this.t("Beschriftung","Label"):kind;
   }
-  autoCardHeight(c){return false;}
-  cardHeightLabel(c){return this.autoCardHeight(c)?this.t("Automatisch","Automatic"):this.design(c).height+'px';}
+  cardHeightLabel(c){return this.design(c).height+'px';}
   validResourceUrl(url){
     if(typeof url!=='string')return false;
     // Local-only resources. Absolute URLs, data:, javascript: and protocol-relative paths are disallowed.
@@ -391,7 +390,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const e=s=>this.esc(s);
     if(c.type==='custom'){
       const design=this.design(c);
-      return `<div class="card-preview external-card-preview ${this.autoCardHeight(c)?'auto-card-height':'manual-card-height'}" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${this.autoCardHeight(c)?160:design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${['wrapper','sync'].includes(c.design?.external_mode||'original')?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.custom_config?.type||'Card')} …</div></div>`;
+      return `<div class="card-preview external-card-preview manual-card-height" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${['wrapper','sync'].includes(c.design?.external_mode||'original')?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.custom_config?.type||'Card')} …</div></div>`;
     }
     return `<div class="card-preview" data-preview="${e(c.id)}" style="${this.cardVisualStyle(c)}">${e(c.title||this.t("Platzhalter","Placeholder"))}</div>`;
   }
@@ -1254,12 +1253,8 @@ class RotapfelDashboardManager extends HTMLElement {
     /* Alpha 13.5.15: auto height only for original external cards, never persisted as a new position */
     .room-card-item .external-card-preview{height:auto!important;min-height:0!important;overflow:visible!important}
     /* Alpha 13.5.15: canvas frames always use their saved geometry. */
-    .canvas-preview .position-tile.auto-card-height{height:100%;overflow:hidden}
     .canvas-preview .position-tile .external-card-preview{height:100%!important;min-height:0!important;overflow:hidden!important;padding:0!important;position:relative!important}
     .canvas-preview:not(.room-test-mode) .position-tile .external-card-slot{pointer-events:none!important;overflow:visible!important;max-height:none!important}
-    .canvas-preview .position-tile.auto-card-height{height:100%!important;overflow:hidden}
-    .canvas-preview .position-tile.auto-card-height .external-card-preview{height:auto!important;min-height:0!important;overflow:visible}
-    .canvas-preview .position-tile.auto-card-height .external-card-slot{height:auto;min-height:0}
     .room-card-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
     .room-card-item{min-width:0;border:2px solid var(--divider-color,#ccc);border-radius:12px;padding:10px;background:var(--card-background-color,#fff);cursor:pointer}
     .room-card-item.selected{border-color:#009ac4;box-shadow:0 0 0 2px #009ac433}
@@ -2006,10 +2001,10 @@ class RotapfelDashboardManager extends HTMLElement {
   // The positioning editor adds only its resize grip; card content and
   // coordinate geometry use the same markup as the layout preview.
   renderCanvasTile(c,room,q,editing=false){
-    const e=v=>this.esc(v),auto=false;
+    const e=v=>this.esc(v);
     const attrs=editing?`data-id="${e(c.id)}"`:`title="${e(room.name)} – ${e(c.title)}"`;
     const size=`height:${q.h}px;z-index:${Math.max(0,Math.round(Number(c.position?.z)||0))}`;
-    return `<div class="position-tile ${auto?'auto-card-height':''}" ${attrs} style="left:${q.x}px;top:${q.y}px;width:${q.w}px;${size}">${this.renderPreview(c)}${editing?`<div class="position-drag-handle" title="${this.t("Karte einzeln ziehen","Drag individual card")}"></div><div class="position-resize-edge position-resize-right" data-resize-axis="x" title="${this.t("Nur Breite ändern","Resize width only")}"></div><div class="position-resize-edge position-resize-bottom" data-resize-axis="y" title="${this.t("Nur Höhe ändern","Resize height only")}"></div><div class="position-resize" data-resize-axis="xy" title="${this.t("Breite und Höhe ändern","Resize width and height")}"></div>`:''}</div>`;
+    return `<div class="position-tile" ${attrs} style="left:${q.x}px;top:${q.y}px;width:${q.w}px;${size}">${this.renderPreview(c)}${editing?`<div class="position-drag-handle" title="${this.t("Karte einzeln ziehen","Drag individual card")}"></div><div class="position-resize-edge position-resize-right" data-resize-axis="x" title="${this.t("Nur Breite ändern","Resize width only")}"></div><div class="position-resize-edge position-resize-bottom" data-resize-axis="y" title="${this.t("Nur Höhe ändern","Resize height only")}"></div><div class="position-resize" data-resize-axis="xy" title="${this.t("Breite und Höhe ändern","Resize width and height")}"></div>`:''}</div>`;
   }
   renderCanvasPreview(t,cv){
     if(cv.mode!=='fixed')return '';
@@ -3919,7 +3914,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       </details>
       <details open><summary><strong>${this.t("Größe","Size")}</strong></summary>
         <label>${this.t("Breite (1–4 Spalten)","Width (1–4 columns)")}<select id="d-width">${[1,2,3,4].map(n=>`<option value="${n}" ${n===x.width?'selected':''}>${n} ${this.t("von 4","of 4")}</option>`).join('')}</select></label>
-        ${external?`<label><input id="d-auto-height" type="checkbox" style="width:auto" ${this.autoCardHeight(c)?'checked':''}> ${this.t("Automatische Kartenhöhe","Automatic card height")}</label>`:''}
         <label>${this.t("Höhe (px)","Height (px)")}<input id="d-height" type="number" min="76" max="${external?1200:320}" value="${num(original.height,76,external?1200:320,x.height)}"></label>
       </details>
       </div>
@@ -3942,7 +3936,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const read=()=>({
       ...original,
       width:Number(el('width').value),height:num(el('height').value,76,external?1200:320,110),
-      ...(external?{auto_height:el('auto-height').checked,external_mode:el('external-mode').value}:{}),
+      ...(external?{external_mode:el('external-mode').value}:{}),
       bg:el('bg').value,fg:el('fg').value,accent:el('accent').value,
       border_color:el('border_color').value,opacity:num(el('opacity').value,0,100,100),
       border_width:num(el('border_width').value,0,12,0),radius:num(el('radius').value,0,48,12),
