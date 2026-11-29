@@ -497,55 +497,6 @@ class RotapfelDashboardManager extends HTMLElement {
       if(slot.dataset.mounted==='1'&&el&&this._hass)try{el.hass=this._hass;}catch(err){}
     }
   }
-  climateLimits(c){
-    const a=this.cardState(c)?.attributes||{};
-    const n=(v,f)=>Number.isFinite(Number(v))?Number(v):f;
-    return {min:n(a.min_temp,7),max:n(a.max_temp,35),step:Math.max(0.1,n(a.target_temp_step,0.5))};
-  }
-  climateMarkup(c,st){
-    const e=v=>this.esc(v),a=st?.attributes||{},limits=this.climateLimits(c);
-    const target=Number(a.temperature),hasTarget=a.temperature!=null&&Number.isFinite(target);
-    const current=Number(a.current_temperature),hasCurrent=a.current_temperature!=null&&Number.isFinite(current);
-    const mode=st?.state||'unavailable';
-    const allowed=Array.isArray(a.hvac_modes)?a.hvac_modes:[];
-    const operable=!!st&&!['unavailable','unknown'].includes(mode);
-    return `<div class="climate-controls" data-climate-controls="${e(c.id)}">
-      <div class="climate-values"><span>${this.t("Ist:","Current:")} <b>${hasCurrent?e(current.toFixed(1))+' °C':'–'}</b></span><span>${this.t("Soll:","Target:")} <b>${hasTarget?e(target.toFixed(1))+' °C':'–'}</b></span></div>
-      <div class="climate-actions">
-        <button type="button" class="climate-step" data-climate-step="-1" data-climate-id="${e(c.id)}" ${!operable||!hasTarget?'disabled':''} aria-label="${this.t("Solltemperatur senken","Lower target temperature")}">−</button>
-        <button type="button" class="climate-step" data-climate-step="1" data-climate-id="${e(c.id)}" ${!operable||!hasTarget?'disabled':''} aria-label="${this.t("Solltemperatur erhöhen","Raise target temperature")}">+</button>
-        ${['heat','off'].filter(m=>allowed.includes(m)).map(m=>`<button type="button" class="climate-mode ${mode===m?'active':''}" data-climate-mode="${m}" data-climate-id="${e(c.id)}" ${!operable?'disabled':''}>${m==='heat'?this.t("Heizen","Heat"):this.t("Aus","Off")}</button>`).join('')}
-      </div></div>`;
-  }
-  bindClimateControls(){
-    this.shadowRoot?.querySelectorAll('[data-climate-id]').forEach(b=>{
-      if((b.closest('.rotapfel-position-overlay')&&!b.closest('.position-test-active'))||(b.closest('.canvas-preview')&&!this._roomTestMode))return;
-      b.onclick=async ev=>{
-        ev.preventDefault();ev.stopPropagation();
-        if(b.disabled||b.dataset.busy)return;
-        const c=this.layout?.flatMap(t=>(t.rooms||[]).flatMap(r=>r.cards||[])).find(c=>c.id===b.dataset.climateId);
-        if(!c||this.cardKind(c)!=='climate'||!this._hass)return;
-        const st=this.cardState(c);if(!st||['unknown','unavailable'].includes(st.state))return;
-        let service,data;
-        if(b.dataset.climateStep){
-          const target=Number(st.attributes?.temperature);
-          if(!Number.isFinite(target))return;
-          const {min,max,step}=this.climateLimits(c);
-          const value=Math.round(Math.max(min,Math.min(max,target+Number(b.dataset.climateStep)*step))*100)/100;
-          if(value===target)return;
-          service='set_temperature';data={entity_id:c.entity_id,temperature:value};
-        }else{
-          const mode=b.dataset.climateMode;
-          if(!['heat','off'].includes(mode)||!st.attributes?.hvac_modes?.includes(mode))return;
-          service='set_hvac_mode';data={entity_id:c.entity_id,hvac_mode:mode};
-        }
-        b.dataset.busy='1';b.disabled=true;
-        try{await this._hass.callService('climate',service,data);}
-        catch(err){this.error=this.t("Thermostatsteuerung fehlgeschlagen: ","Thermostat control failed: ")+String(err);alert(this.error);}
-        finally{delete b.dataset.busy;b.disabled=false;}
-      };
-    });
-  }
   design(c){const x=c.design||{};return {width:Math.min(4,Math.max(1,Number(x.width)||2)),height:Math.min(320,Math.max(76,Number(x.height)||110)),bg:/^#[0-9a-fA-F]{6}$/.test(x.bg||'')?x.bg:(this.theme==='dark'?'#293241':'#e5e7eb'),fg:/^#[0-9a-fA-F]{6}$/.test(x.fg||'')?x.fg:(this.theme==='dark'?'#f4f5f7':'#202124'),accent:/^#[0-9a-fA-F]{6}$/.test(x.accent||'')?x.accent:'#009ac4'};}
   cardVisualStyle(c){
     if(this.externalVariant(c)&&!['wrapper','sync'].includes(c.design?.external_mode||'original'))return '';
@@ -561,48 +512,18 @@ class RotapfelDashboardManager extends HTMLElement {
       const design=this.design(c);
       return `<div data-preview="${this.esc(c.id)}" style="${this.cardVisualStyle(c)}box-sizing:border-box;width:100%;height:100%;min-height:60px;display:grid;place-items:center;padding:8px;overflow:hidden;font-weight:700;color:${design.fg}"><span style="${vertical?'writing-mode:vertical-rl;transform:rotate(180deg);':''}white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;max-width:100%;max-height:100%">${this.esc(c.title)}</span></div>`;
     }
-    const e=s=>this.esc(s),kind=this.cardKind(c),st=this.cardState(c),state=st?.state||'unavailable';
-    if(this.externalVariant(c)||c.type==='custom'){
+    const e=s=>this.esc(s);
+    if(c.type==='custom'){
       const design=this.design(c);
-      return `<div class="nexus-preview external-card-preview ${this.autoCardHeight(c)?'auto-card-height':'manual-card-height'}" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${this.autoCardHeight(c)?160:design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${['wrapper','sync'].includes(c.design?.external_mode||'original')?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.type==='custom'?(c.custom_config?.type||'Custom Card'):c.variant)} …</div></div>`;
+      return `<div class="nexus-preview external-card-preview ${this.autoCardHeight(c)?'auto-card-height':'manual-card-height'}" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};min-height:${this.autoCardHeight(c)?160:design.height}px;--manual-height:${design.height}px" data-preview="${e(c.id)}" data-wrapper="${['wrapper','sync'].includes(c.design?.external_mode||'original')?'true':'false'}"><div class="external-card-slot" data-external-card="${e(c.id)}">${this.t("Lade","Loading")} ${e(c.custom_config?.type||'Card')} …</div></div>`;
     }
-    const cls=kind==='window'&&['window','door','opening','garage_door'].includes(st?.attributes?.device_class)?(state==='off'?'closed':state==='on'?'open':'unknown'):(state==='on'?'on':state==='off'?'off':'unknown');
-    const icon={light:'💡',switch:'⏻',window:'▣',sensor:'◉',climate:'♨',cover:'▤',placeholder:'▧',custom:'◇',entity:'◈'}[kind];
-    const design=this.design(c);const showName=c.display?.show_name!==false;const showId=c.display?.show_entity_id===true;const toggle=['light','switch'].includes(kind)&&['on','off'].includes(state);
-    return `<div class="nexus-preview ${e(kind)} ${e(cls)}" style="${this.cardVisualStyle(c)}--card-bg:${design.bg};--card-fg:${design.fg};--card-accent:${design.accent};min-height:${design.height}px" data-preview="${e(c.id)}"><div class="nexus-icon">${icon}</div><div class="nexus-details">${showName?`<strong>${e(c.title)}</strong>`:""}${showId?`<small>${e(c.entity_id||this.t("Noch keine Entität","No entity yet"))}</small>`:""}<span class="nexus-state" data-state="${e(c.id)}">${e(c.type==='custom'?this.t("Custom Card – Import vorbereitet","Custom card ready to import"):this.stateLabel(c))}</span></div>${toggle?`<button class="nexus-toggle" data-toggle="${e(c.id)}" title="${state==='on'?this.t("Ausschalten","Turn off"):this.t("Einschalten","Turn on")}">${state==='on'?this.t("Ein","On"):this.t("Aus","Off")}</button>`:''}${kind==='climate'?this.climateMarkup(c,st):''}</div>`;
+    return `<div class="nexus-preview" data-preview="${e(c.id)}" style="${this.cardVisualStyle(c)}">${e(c.title||this.t("Platzhalter","Placeholder"))}</div>`;
   }
   refreshStates(){
     this.refreshUpdateInfo();
     const root=this.shadowRoot;if(!root||!this.layout)return;
     const cards=new Map(this.layout.flatMap(t=>(t.rooms||[]).flatMap(r=>r.cards||[])).map(c=>[String(c.id),c]));
-    for(const el of root.querySelectorAll('[data-preview]')){
-      const c=cards.get(el.dataset.preview);
-      if(!c||this.externalVariant(c)||c.type==='custom'||c.type==='label')continue;
-      const next=document.createElement('template');next.innerHTML=this.renderPreview(c);
-      const replacement=next.content.firstElementChild;
-      if(!replacement)continue;
-      if(el.closest('.position-tile')){
-        // Preserve the live preview node and its fitted geometry across HA state updates.
-        el.className=replacement.className;
-        el.replaceChildren(...replacement.childNodes);
-      }else el.replaceWith(replacement);
-    }
-    this.bindToggles();this.bindClimateControls();this.updateExternalCards();
-  }
-  bindToggles(){
-    this.shadowRoot?.querySelectorAll('[data-toggle]').forEach(b=>{if((b.closest('.rotapfel-position-overlay')&&!b.closest('.position-test-active'))||(b.closest('.canvas-preview')&&!this._roomTestMode))return;if(b.dataset.rotapfelToggleBound)return;b.dataset.rotapfelToggleBound='1';b.addEventListener('click',async(ev)=>{
-      ev.preventDefault();ev.stopPropagation();
-      if(b.dataset.busy==='1')return;
-      b.dataset.busy='1';
-      const c=this.layout?.flatMap(t=>(t.rooms||[]).flatMap(r=>r.cards||[])).find(c=>c.id===b.dataset.toggle);
-      if(!c)return;
-      const kind=this.cardKind(c),domain=c.entity_id.split('.')[0];
-      if(!['light','switch'].includes(kind))return;
-      b.disabled=true;
-      try{await this._hass.callService(domain,'toggle',{entity_id:c.entity_id});}
-      catch(err){this.error=this.t("Schalten fehlgeschlagen: ","Could not toggle: ")+String(err);this.render();}
-      finally{b.disabled=false;delete b.dataset.busy;}
-    });});
+    this.updateExternalCards();
   }
   uid(){return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;}
   async api(action,data){return this._hass.callApi(data?'POST':'GET',`rotapfel_dashboard_manager/${action}?language=${rotapfelLanguage(this._hass,this._country)}`,data);}
@@ -1645,7 +1566,7 @@ class RotapfelDashboardManager extends HTMLElement {
     root.querySelector('#import-dashboard-backup')?.addEventListener('click',()=>root.querySelector('#dashboard-backup-file')?.click());root.querySelector('#dashboard-backup-file')?.addEventListener('change',async ev=>{const file=ev.target.files?.[0];ev.target.value='';await this.importDashboardBackup(file);});
     root.querySelector('#create')?.addEventListener('click',()=>open());root.querySelector('#save').onclick=async()=>{const name=root.querySelector('[name=name]').value.trim(),profile=root.querySelector('[name=profile]').value;if(!name)return;dlg.close();await this.act(this.editId?'update':'create',{id:this.editId,name,profile});this.render();};
     root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){this.downloadDashboardBackup(x);}else if(['publish','update','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile='fire_hd';this.layout=JSON.parse(JSON.stringify(x.tabs||[]));this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));const migrated=this.migrateLegacyThermCards(this.layout);this.dirty=migrated>0;this._migrationMessage='';this.render();if(migrated)await this.persistMigration(migrated);}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){if(await this.act('duplicate',{id})){this.render();window.location.reload();}}});
-    if(d){this.bindEditor();this.bindToggles();this.bindClimateControls();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();}
+    if(d){this.bindEditor();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();}
   }
   normalizedProfiles(profiles,canvas){
     const base=canvas||this.canvas||{width:1920,height:1080};
@@ -2687,7 +2608,7 @@ class RotapfelDashboardManager extends HTMLElement {
       });
       // Keep the current in-memory positions and card instances; never re-render the editor.
       scaleWorkspace();
-      this.bindToggles();this.bindClimateControls();
+      
     };
     testToggle.onclick=()=>setPositionTest(!positionTestActive);
     refreshCanvasHeight();scaleWorkspace();
