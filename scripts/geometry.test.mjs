@@ -410,12 +410,12 @@ test('current dashboard download round trips all project metadata without sharin
   })();
 });
 
-test('ideal size includes protected cards during editing and preserves stored flags',async()=>{
+test('ideal size includes every selected card regardless of legacy attributes',async()=>{
   const start=source.indexOf('const idealSize=async'),end=source.indexOf("overlay.querySelector('#ideal-size-selected').onclick",start);
   const a={id:'a',position:{manualSize:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}],['b',{x:150,y:0,w:100,h:80}]]);
   const changed=[],fitted=[],result={};
-  const manager={t:(de,en)=>en,externalVariant:()=>false,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[5])};
+  const manager={t:(de,en)=>en,externalVariant:()=>false,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[4])};
   const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:(c,q)=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
   await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b','a','b','a','b']);assert.equal(a.position.manualSize,true);
 });
