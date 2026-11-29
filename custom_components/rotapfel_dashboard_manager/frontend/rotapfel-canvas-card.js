@@ -476,71 +476,19 @@ class RotapfelCanvasCard extends HTMLElement {
           if(this._hass)card.hass=this._hass;
           if(['custom:rotapfel-entity-card','custom:rotapfel-label-card'].includes(item.card?.type)){
             tile.append(card);
-          }else if(item.card?.type==='custom:equinox-card'){
-            // Keep native typography and aspect ratio. Fit tall Equinox content
-            // uniformly inside the saved tile instead of clipping its bottom.
-            const host=document.createElement('div');host.className='external-fit';
-            host.style.width='430px';
-            card.style.display='block';card.style.width='100%';card.style.maxWidth='100%';
-            card.style.boxSizing='border-box';host.append(card);tile.append(host);
-            let pending=false;
-            const fitEquinox=()=>{
-              pending=false;if(!host.isConnected)return;
-              const naturalW=Math.max(1,parseFloat(host.style.width)||tile.clientWidth);
-              const surface=card.shadowRoot?.querySelector('ha-card,.card,.container,.main,.wrapper');
-              const naturalH=Math.max(1,surface?.offsetHeight||0,card.scrollHeight||0,card.offsetHeight||0);
-              const measured=measureRotapfelCard(card);
-              const factor=calculateRotapfelFit(measured?.width||naturalW,measured?.height||naturalH,tile.clientWidth,tile.clientHeight)?.scale||1;
-              host.style.transform=`scale(${factor})`;
-            };
-            const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(fitEquinox);}};
-            const observer=new ResizeObserver(schedule);
-            observer.observe(tile);observer.observe(card);
-            this._cardFitObservers.push(observer);
-            requestAnimationFrame(()=>requestAnimationFrame(fitEquinox));
           }else{
-            // Mirror the manager's fixed-canvas preview: render the original
-            // custom card at its natural dimensions, then fit it into the
-            // SAVED tile. Do not change coordinates, card config or size.
-            const kind=String(item.card?.type||'');
-            const isEquinox=kind==='custom:equinox-card';
-            const isCluster=kind==='custom:climate-cluster-card';
-            const isTherm=kind==='custom:rotapfel-simple-thermcard';
-            const intrinsicWidth=isCluster?850:isEquinox?430:isTherm?400:Math.max(200,rotapfelNumber(item.w,76,10000,400));
-            const fitHost=document.createElement('div');fitHost.className='external-fit';
-            fitHost.style.width=intrinsicWidth+'px';fitHost.append(card);tile.append(fitHost);
+            const host=document.createElement('div');host.className='external-fit';
+            host.style.width=Math.max(76,Number(item.w)||tile.clientWidth)+'px';
+            host.append(card);tile.append(host);
+            let pending=false;
             const updateFit=()=>{
-              if(!fitHost.isConnected)return;
-              // A card's own responsive surface can have a different natural
-              // height than its host; read both without transformed rects.
-              let surface=null;
-              if(isEquinox&&card.shadowRoot){
-                surface=card.shadowRoot.querySelector('ha-card,.card,.container,.main,.wrapper');
-              }
-              const naturalHeight=isCluster?Math.max(180,card.scrollHeight||0,card.offsetHeight||0):isEquinox?
-                Math.max(270,surface?.offsetHeight||0,card.scrollHeight||0):
-                Math.max(80,card.scrollHeight||0,card.offsetHeight||0);
-              const targetW=Math.max(1,tile.clientWidth),targetH=Math.max(1,tile.clientHeight);
-              const savedScale=Number(item.therm_scale);
+              pending=false;if(!host.isConnected)return;
               const measured=measureRotapfelCard(card);
-              const factor=isTherm&&Number.isFinite(savedScale)&&savedScale>0?Math.min(3,savedScale):(calculateRotapfelFit(measured?.width||intrinsicWidth,measured?.height||naturalHeight,targetW,targetH)?.scale||1);
-              if(isTherm&&card.shadowRoot){
-                const painted=card.shadowRoot.querySelector('.hd')||[...card.shadowRoot.querySelectorAll('*')].find(n=>n.shadowRoot?.querySelector('.hd'))?.shadowRoot?.querySelector('.hd');
-                if(painted&&painted.offsetWidth>0&&painted.offsetHeight>0){
-                  const safeScale=Math.max(.01,Math.min(factor,(targetW-4)/painted.offsetWidth,(targetH-4)/painted.offsetHeight));
-                  fitHost.style.transform=`scale(${safeScale})`;
-                  const tileRect=tile.getBoundingClientRect(),paintedRect=painted.getBoundingClientRect();
-                  const zoom=tile.offsetWidth>0?tileRect.width/tile.offsetWidth:1;
-                  const dx=(tileRect.left+2*zoom-paintedRect.left)/Math.max(.01,zoom);
-                  const dy=(tileRect.top+2*zoom-paintedRect.top)/Math.max(.01,zoom);
-                  if(Number.isFinite(dx)&&Number.isFinite(dy)&&Math.abs(dx)<300&&Math.abs(dy)<300)
-                    fitHost.style.transform=`translate(${dx}px,${dy}px) scale(${safeScale})`;
-                  return;
-                }
-              }
-              fitHost.style.transform=`scale(${Math.max(0.01,factor)})`;
+              const fit=measured&&calculateRotapfelFit(measured.width,measured.height,tile.clientWidth,tile.clientHeight);
+              if(fit)host.style.transform=`scale(${fit.scale})`;
             };
-            const observer=new ResizeObserver(()=>requestAnimationFrame(updateFit));
+            const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(updateFit);}};
+            const observer=new ResizeObserver(schedule);
             observer.observe(tile);observer.observe(card);
             this._cardFitObservers.push(observer);
             requestAnimationFrame(()=>requestAnimationFrame(updateFit));
