@@ -131,17 +131,6 @@ test('frame width minimum is independent of available width reserve',()=>{
   assert.equal(g.availableCardWidth(101),77);
 });
 
-test('legacy protection is removed from base and profile geometry without changing coordinates',()=>{
- const g=fixture().manager;
- const geometry={x:10,y:20,w:100,h:80,editorLocked:true,manualSize:true,manualPosition:true,positionLocked:true,sizeLocked:true};
- const card={position:{...geometry},deviceLayouts:{iphone:{...geometry}},groupId:'g'};
- const tabs=[{rooms:[{cards:[card]}]}];
- g.removeLegacyLayoutProtection(tabs);
- assert.deepEqual(rect(card.position),{x:10,y:20,w:100,h:80});
- assert.deepEqual(rect(card.deviceLayouts.iphone),{x:10,y:20,w:100,h:80});
- assert.equal(card.groupId,'g');
- for(const method of ['canArrangePosition','canAutomaticallyFitFrame','canAutomaticallyMoveForInsertion'])assert.equal(typeof g[method],'undefined');
-});
 test('automatic collision blockers ignore legacy locks but preserve groups',()=>{
   const g=fixture().manager;
   for(const card of [{position:{editorLocked:true}},{position:{manualPosition:true}}])assert.equal(g.canAutomaticallyMoveBlocker(card),true);
@@ -366,7 +355,7 @@ test('automatic arrangement ignores legacy locks',()=>{
   }
 });
 
-test('dashboard export import restores project metadata and reconstructs legacy canvas',()=>{
+test('dashboard export import restores project metadata and rejects legacy canvas',()=>{
   const start=source.indexOf('  dashboardBackupData('),end=source.indexOf('  async importDashboardBackup(',start);
   const Manager=vm.runInNewContext('(class Manager {\n'+source.slice(start,end)+'\n})',{structuredClone});
   const m=new Manager();let id=0;m.uid=()=>String(++id);m.t=(de,en)=>en;
@@ -374,9 +363,7 @@ test('dashboard export import restores project metadata and reconstructs legacy 
   const backup=m.dashboardBackupData(d);
   assert.deepEqual(rect(m.dashboardFromExport({rotapfel_project:{schema_version:1,dashboard:backup}})),rect(backup));
   assert.deepEqual(rect(m.dashboardFromExport({format:'rotapfel-dashboard-backup',schema_version:1,dashboard:backup})),rect(backup));
-  const legacy=m.dashboardFromExport({title:'Legacy',views:[{title:'Room',cards:[{type:'custom:rotapfel-canvas-card',rooms:[{id:'r',name:'Room'}],elements:[{room_id:'r',x:10,y:20,w:100,h:80,card:{type:'markdown',content:'Hello'}}]}]}]});
-  assert.equal(legacy.tabs[0].rooms[0].cards[0].custom_config.content,'Hello');
-  assert.equal(legacy.tabs[0].rooms[0].cards[0].position.x,10);
+  assert.throws(()=>m.dashboardFromExport({title:'Legacy',views:[{title:'Room',cards:[{type:'custom:rotapfel-canvas-card',rooms:[{id:'r',name:'Room'}],elements:[{room_id:'r',x:10,y:20,w:100,h:80,card:{type:'markdown',content:'Hello'}}]}]}]}));
   assert.throws(()=>m.dashboardFromExport({views:[{cards:[{type:'markdown'}]}]}));
 });
 
