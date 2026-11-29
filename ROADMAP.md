@@ -144,3 +144,11 @@ AP12 hat Priorität 1 und integriert AP01, AP02 und AP10. Die folgenden eigenst�
 - [ ] AP04, AP05 und AP11 separat umgesetzt und abgenommen.
 - [ ] AP09 sowie AP03/AP06/AP07/AP08 und Einfüge-/Speicherregressionen bestanden.
 - [ ] Vollständige CI, DE/EN Release Notes und Kurzbeschreibung; Release-Tag auf finalem versionskonsistentem grünen Commit. Zwischenrelease nicht als Gesamtabschluss werten.
+
+
+### AP12 – verbindliche Architekturpräzisierung (29.11.2026)
+- Keine kartentyp-, namens- oder herstellerspezifischen Sonderbehandlungen in Vermessung, Skalierung, Rahmenberechnung und Vorschau. Keine festen Ausgangsbreiten/-höhen je Kartentyp, keine typabhängigen Skalierungsgrenzen oder gespeicherten Sonder-Skalierungsbindungen.
+- Alle Karten durch denselben render- und messwertbasierten Ablauf behandeln. Responsive oder dynamische Eigenschaften anhand des tatsächlichen Renderverhaltens erkennen, nicht anhand des Kartentyps. Originalkonfiguration und HA-Bedienung erhalten.
+- Bestehende Sonderpfade gezielt entfernen oder durch generische Mechanismen ersetzen. Kartenregistrierung und originale Konfigurationseditoren sind davon nicht betroffen.
+- Neue kompatible Custom Cards müssen ohne Änderung der Manager-Implementierung vermessen, skaliert und dargestellt werden können. Bei nicht messbaren oder inkompatiblen Karten generische Fehlerbehandlung statt typbezogener Workarounds.
+- Zusätzliche Abnahme: unbekannte synthetische Custom Card mit verschachteltem Shadow DOM und dynamischer Höhe ohne Registrierung eines speziellen Fit-Pfades testen; anschließend reale neue Custom Card prüfen.
