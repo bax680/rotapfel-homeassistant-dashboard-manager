@@ -83,3 +83,29 @@ Live acceptance 13.9.82: 54 passed, 12 failed. Preserve AP03, AP06–08 and inse
 - [ ] AP10: proportional full room/tab thumbnails.
 - [ ] AP11: original HA sidebar toggle beside iPhone navigation when enabled, hidden in kiosk mode.
 - [ ] Targeted browser regressions and full CI before version bump.
+
+
+## Alpha 13.9.84 – AP12: Neuaufbau der Karten-, Skalierungs- und Rahmenlogik
+
+Status: geplant; Live-Test 13.9.83 hat AP01/AP02 erneut geöffnet. AP10 wird integriert. AP04/AP05/AP11 bleiben offen. AP09 bleibt als Regression erhalten.
+
+### Live-Befunde
+- Rahmen passen teilweise nur bei exaktem diagonalem Resize; graue Überstände rechts/unten.
+- Automatischer Fit teilweise erst bei Bearbeitung der nächsten Karte; manueller Fit teilweise ohne Wirkung.
+- Screenshots zeigen unvollständige Equinox-Bögen/Skalen und native Temperaturanzeige im Manager gegenüber veröffentlichter Ansicht. Gleichheit von gespeichertem Stand und Profil ist vor Positionsvergleich zu verifizieren.
+- Tab-/Raumvorschauen waren bereits im vorherigen Test unvollständig. Bestehende synthetische Browserfixtures erkennen Live-Fehler nicht ausreichend.
+
+### Teilaufgaben (alle offen)
+- [ ] AP12.01 Bestandsanalyse: konkurrierende Fit-Pfade, Renderzeiten und Sonderfälle identifizieren; redundante Logik gezielt ersetzen.
+- [ ] AP12.02 Gemeinsame Messung: sichtbare Oberfläche, verschachtelte Shadow Roots, unskalierte Maße, Renderbereitschaft, ungültige Messwerte.
+- [ ] AP12.03 Gemeinsame proportionale Skalierung und responsive Kartenstrategie; vollständige Inhalte bei horizontalem, vertikalem und diagonalem Resize.
+- [ ] AP12.04 Automatischer Fit beider Achsen bei Pointer-Release; unabhängige Nachmessung bei verzögertem Rendering, keine Feedbackschleifen; kollisionsfreie Übernahme.
+- [ ] AP12.05 Identischer Fit für einzelne, ausgewählte und alle Karten im Tab/Raum; nachvollziehbare Rückmeldung, idempotente Wiederholung.
+- [ ] AP12.06 Originalkarten: Equinox, HA Thermostat inklusive HVAC/Presets, Climate Cluster, Calendar Card Pro, Licht, Analoguhr, Rotapfel ThermCard und generische Custom Cards.
+- [ ] AP12.07 Vollständige proportionale Tab-/Raumvorschauen ohne Mutation gespeicherter Geometrie.
+- [ ] AP12.08 Gemeinsame Rendering-/Skalierungsgrundlage für Manager, Vorschauen und veröffentlichtes Dashboard; Vergleich bei identischem Profil und gespeichertem Layout.
+- [ ] AP12.09 Regressionen: manuelle Kollisionsverschiebung, 0 px Abstand, Einfügen 8 px ohne Verschieben bestehender Karten, keine Sperren, Navigation, Geräteprofile, Speicherung/Publikation, Konfigurationsintegrität, DE/EN.
+- [ ] AP12.10 QA: Geometrie- und Chromium-Tests mit verzögertem Rendern, wiederholtem Resize aller Achsen, manuellem und Sammelfit, verschachteltem Shadow DOM, dynamischer Höhe, Kollisions-/Grenzfällen, Vorschau-/Publikationsvergleich. Synthetische Fixtures ausdrücklich von echten HA-Karten unterscheiden. Reale HA-Abnahme erforderlich.
+
+### Freigabekriterien
+Automatische Anpassung ohne weitere Benutzeraktion, kein unnötiger Rahmenüberstand (max. 2 logische px Messtoleranz je Achse, ohne absichtliche Karteninnenabstände), keine abgeschnittenen konfigurierten Inhalte, keine unerwarteten Geometrieänderungen oder Überlappungen. Bei Platzmangel sichere Rückmeldung statt ungültiger Geometrie. Vollständige CI vor Testrelease; Live-Abnahme vor Abschluss AP12. Version erst nach bestandener CI anheben; Release-Tag ausschließlich auf finalen versionskonsistenten grünen Commit setzen. AP04/AP05/AP11 separat weiterführen.
