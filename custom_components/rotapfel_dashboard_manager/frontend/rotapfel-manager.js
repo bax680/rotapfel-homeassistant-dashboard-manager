@@ -2056,6 +2056,114 @@ class RotapfelDashboardManager extends HTMLElement {
     return selection;
   }
 
+  planCardAlignment(positions,referenceId,mode){
+    const reference=positions.get(referenceId);
+    if(!reference)return null;
+    const horizontal=['left','hcenter','right'].includes(mode);
+    const axis=horizontal?'x':'y',size=horizontal?'w':'h';
+    const alignment=['left','top'].includes(mode)?0:['right','bottom'].includes(mode)?1:0.5;
+    return new Map([...positions].map(([id,q])=>[id,id===referenceId?q:{
+      ...q,[axis]:Math.round(reference[axis]+(reference[size]-q[size])*alignment)
+    }]));
+  }
+
+  planCardDistribution(positions,referenceId,axis,gap,alignment,width,height,obstacles,even=false){
+    const horizontal=axis==='x',crossAxis=horizontal?'y':'x';
+    const size=horizontal?'w':'h',crossSize=horizontal?'h':'w';
+    const axisLimit=horizontal?width:height;
+    if(positions.size<2)return null;
+    const ordered=[...positions].sort(([,a],[,b])=>a[axis]-b[axis]);
+    const total=ordered.reduce((sum,[,q])=>sum+q[size],0);
+    const minimum=total+gap*(ordered.length-1);
+    const roundedMinimum=ordered.reduce((sum,[,q],index)=>sum+(index===ordered.length-1?q[size]:Math.ceil(q[size])+gap),0);
+    const lines=[];
+    if(roundedMinimum<=axisLimit){
+      lines.push(ordered);
+    }else{
+      // Wrapped layouts use room order, which remains stable after moving the cards.
+      let line=[],end=0;
+      for(const item of positions){
+        const length=item[1][size];
+        if(length>axisLimit)return null;
+        if(line.length&&Math.ceil(end+gap)+length>axisLimit){
+          lines.push(line);line=[];end=0;
+        }
+        end=(line.length?Math.ceil(end+gap):0)+length;
+        line.push(item);
+      }
+      lines.push(line);
+    }
+    const minCross=Math.min(...ordered.map(([,q])=>q[crossAxis]));
+    const preserveCross=even&&lines.length===1;
+    const spread=preserveCross&&(horizontal||ordered.length>2);
+    const first=ordered[0][1],last=ordered.at(-1)[1];
+    const margin=horizontal&&spread&&minimum<=width-24?12:0;
+    const extent=horizontal?width-2*margin:Math.min(height,Math.max(minimum,Math.round(last.y-first.y)+last.h));
+    const spacing=spread?Math.max(gap,(extent-total)/(ordered.length-1)):gap;
+    const offsets=new Map();
+    let lineStart=0;
+    for(const line of lines){
+      const thickness=Math.max(...line.map(([,q])=>q[crossSize]));
+      let cursor=0,roundedEnd=0;
+      for(const [id,q] of line){
+        const crossOffset=preserveCross?q[crossAxis]-minCross:
+          (thickness-q[crossSize])*(alignment==='end'?1:alignment==='center'?0.5:0);
+        const start=Math.max(Math.round(cursor),Math.ceil(roundedEnd+(cursor>0?gap:0)));
+        offsets.set(id,{...q,[axis]:start,[crossAxis]:Math.round(lineStart+crossOffset)});
+        roundedEnd=start+q[size];
+        cursor+=q[size]+spacing;
+      }
+      lineStart=Math.ceil(lineStart+thickness+gap);
+    }
+    const anchor=offsets.has(referenceId)?referenceId:ordered[0][0];
+    const reference=positions.get(anchor),offset=offsets.get(anchor);
+    const origin=preserveCross
+      ?{x:horizontal?margin:minCross,y:horizontal?minCross:first.y}
+      :{x:reference.x-offset.x,y:reference.y-offset.y};
+    const translation=this.findCardArrangementOrigin(offsets,origin,width,height,obstacles);
+    return translation&&new Map([...offsets].map(([id,q])=>[id,{...q,x:q.x+translation.x,y:q.y+translation.y}]));
+  }
+
+  findCardArrangementOrigin(offsets,origin,width,height,obstacles){
+    const maxX=Math.floor(width-Math.max(...[...offsets.values()].map(q=>q.x+q.w)));
+    const maxY=Math.floor(height-Math.max(...[...offsets.values()].map(q=>q.y+q.h)));
+    if(maxX<0||maxY<0)return null;
+    const targetX=Math.max(0,Math.min(maxX,Math.round(origin.x)));
+    const targetY=Math.max(0,Math.min(maxY,Math.round(origin.y)));
+    // Each card/obstacle pair excludes a rectangle of integer translations.
+    // Touching edges are legal, so only strictly overlapping positions are excluded.
+    const blocked=[];
+    const xs=new Set([targetX]);
+    for(const q of offsets.values())for(const obstacle of obstacles){
+      const left=Math.floor(obstacle.x-q.x-q.w)+1,right=Math.ceil(obstacle.x+obstacle.w-q.x)-1;
+      const top=Math.floor(obstacle.y-q.y-q.h)+1,bottom=Math.ceil(obstacle.y+obstacle.h-q.y)-1;
+      if(left>maxX||right<0||top>maxY||bottom<0||left>right||top>bottom)continue;
+      blocked.push({left,right,top,bottom});
+      for(const x of [left-1,right+1])if(x>=0&&x<=maxX)xs.add(x);
+    }
+    blocked.sort((a,b)=>a.top-b.top||a.bottom-b.bottom);
+    let best=null,distance=Infinity;
+    for(const x of [...xs].sort((a,b)=>Math.abs(a-targetX)-Math.abs(b-targetX)||a-b)){
+      const dx=Math.abs(x-targetX);
+      if(dx>distance)break;
+      let start=0;
+      const consider=end=>{
+        if(start>end)return;
+        const y=Math.max(start,Math.min(end,targetY));
+        const cost=dx+Math.abs(y-targetY);
+        if(cost<distance){best={x,y};distance=cost;}
+      };
+      for(const interval of blocked){
+        if(x<interval.left||x>interval.right)continue;
+        consider(interval.top-1);
+        start=Math.max(start,interval.bottom+1);
+        if(start>maxY)break;
+      }
+      consider(maxY);
+    }
+    return best;
+  }
+
   openPositionEditor(tab){
     this.refreshCustomCardCatalog();
     const cv=this.effectiveCanvas(tab),width=Math.max(320,Number(cv.width)||1920),displayHeight=Math.max(240,Number(cv.height)||1080),dynamicHeight=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false,gap=Math.max(0,Number(cv.gap)||0),cols=Math.max(1,Number(cv.columns)||12);
@@ -2258,12 +2366,16 @@ class RotapfelDashboardManager extends HTMLElement {
       navigation?.style.setProperty('background-color',presentation.background.color);
     }
     overlay.append(navStyle);
-    const navigationObstacle=()=>{
-      if(!navigation||!navigation.isConnected)return null;
-      const n=navigation.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect(),scale=c.width/Math.max(1,canvasWorkspace.offsetWidth)||workspaceScale||1;
-      if(!n.width||!n.height)return null;const x=Math.floor((n.left-c.left)/scale),y=Math.floor((n.top-c.top)/scale);return {x,y,w:Math.ceil((n.right-c.left)/scale)-x,h:Math.ceil((n.bottom-c.top)/scale)-y};
+    const surfaceObstacle=element=>{
+      if(!element?.isConnected)return null;
+      const r=element.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect();
+      if(!r.width||!r.height)return null;
+      const scale=c.width/Math.max(1,canvasWorkspace.offsetWidth)||workspaceScale||1;
+      const x=Math.floor((r.left-c.left)/scale),y=Math.floor((r.top-c.top)/scale);
+      return {x,y,w:Math.ceil((r.right-c.left)/scale)-x,h:Math.ceil((r.bottom-c.top)/scale)-y};
     };
-    const clearsNavigation=q=>{const n=navigationObstacle();if(n&&this.rectanglesOverlap(q,n,0))return false;if(!roomTabs?.isConnected)return true;const r=roomTabs.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect(),scale=c.width/Math.max(1,canvasWorkspace.offsetWidth)||workspaceScale||1;return !this.rectanglesOverlap(q,{x:(r.left-c.left)/scale,y:(r.top-c.top)/scale,w:r.width/scale,h:r.height/scale},0);};
+    const navigationObstacles=()=>[surfaceObstacle(navigation),surfaceObstacle(roomTabs)].filter(Boolean);
+    const clearsNavigation=q=>navigationObstacles().every(obstacle=>!this.rectanglesOverlap(q,obstacle,0));
     const refreshCanvasHeight=()=>{
       const bottom=dynamicHeight||height<displayHeight?Math.max(height,...[...positions.values()].map(q=>q.y+q.h+(dynamicHeight?16:0))):height;
       canvasWorkspace.style.height=Math.ceil(bottom)+'px';
@@ -2700,8 +2812,9 @@ class RotapfelDashboardManager extends HTMLElement {
         const old=positions.get(c.id);
         q={...q,w:old.w,h:old.h};
       }
-      const w=clamp(Math.round(q.w),76,width),h=this.minimumFrameHeight(Math.round(q.h));
-      const finalH=dynamicHeight?h:Math.min(h,height);
+      const w=positionOnly?q.w:clamp(Math.round(q.w),76,width);
+      const h=positionOnly?q.h:this.minimumFrameHeight(Math.round(q.h));
+      const finalH=positionOnly||dynamicHeight?h:Math.min(h,height);
       const v={
         x:clamp(Math.round(q.x),0,width-w),
         y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),
@@ -2748,239 +2861,34 @@ class RotapfelDashboardManager extends HTMLElement {
     overlay.querySelector('#fit-selected-frames').onclick=()=>manualFrameFit([...selectedIds]);
     overlay.querySelector('#fit-active-frame').onclick=()=>manualFrameFit(active?[active.id]:[]);
 
-    // Plan alignment atomically. Never change an unselected tile. Selected tiles may overlap each
-    // other intentionally; new overlaps with unselected tiles are blocked.
-    const applyAlignment=mode=>{
-      const distribute=mode.startsWith('distribute')||mode.startsWith('gap');
-      const chosen=cards.filter(({c})=>selectedIds.has(c.id)).map(({c})=>({c,q:{...positions.get(c.id)}}));
-      const refCard=referenceCard(),refRect=refCard&&positions.get(refCard.id);
-      if(selectedIds.size<2||chosen.length<2){if(distribute)alert(this.t("Zum Verteilen mindestens zwei Karten auswählen.","Select at least two cards to distribute them."));return;}
-      if(!distribute&&(!refRect||!chosen.some(({c})=>c.id!==refCard.id)))return;
-      // Explicit alignment is a manual user action and takes precedence over position protection.
-      const left=refRect?.x,top=refRect?.y;
-      const right=refRect?refRect.x+refRect.w:0,bottom=refRect?refRect.y+refRect.h:0;
-      if(['left','right','hcenter','top','bottom','vcenter'].includes(mode)){
-        chosen.filter(({c})=>c.id!==refCard.id).forEach(({q})=>{
-          if(mode==='left')q.x=left;
-          if(mode==='right')q.x=right-q.w;
-          if(mode==='hcenter')q.x=(left+right-q.w)/2;
-          if(mode==='top')q.y=top;
-          if(mode==='bottom')q.y=bottom-q.h;
-          if(mode==='vcenter')q.y=(top+bottom-q.h)/2;
-        });
-      }else if(mode.startsWith('distribute')||mode.startsWith('gap')){
-        const horizontal=mode.endsWith('x'),axis=horizontal?'x':'y';
-        const ordered=[...chosen].sort((a,b)=>a.q[axis]-b.q[axis]);
-        if(horizontal){
-          // Spread over the ENTIRE profile width. Respect a 12 px outer margin.
-          const margin=12,available=width-2*margin;
-          const used=ordered.reduce((sum,v)=>sum+v.q.w,0);
-          if(used+fixedGap()*(ordered.length-1)>available){
-            // Wrap into balanced rows without resizing cards. Keep a 12 px
-            // minimum horizontal/vertical gap and distribute each row evenly.
-            const spacing=fixedGap(),rows=[];let row=[],rowWidth=0;
-            for(const item of ordered){
-              if(item.q.w>available){alert(this.t("Mindestens eine Karte ist breiter als die verfügbare Profilbreite. Bitte diese Karte verkleinern.","At least one card is wider than the available profile width. Reduce that card’s width."));return;}
-              if(row.length&&rowWidth+spacing+item.q.w>available){rows.push(row);row=[];rowWidth=0;}
-              row.push(item);rowWidth+=item.q.w+(row.length>1?spacing:0);
-            }
-            if(row.length)rows.push(row);
-            const rowHeights=rows.map(items=>Math.max(...items.map(v=>v.q.h)));
-            const totalHeight=rowHeights.reduce((sum,h)=>sum+h,0)+spacing*(rows.length-1);
-            const maxHeight=dynamicHeight?Math.max(height,...[...positions.values()].map(v=>v.y+v.h+24),totalHeight+24):height;
-            if(totalHeight>maxHeight-2*margin){alert(this.t("Für den horizontalen Zeilenumbruch ist nicht genügend Höhe vorhanden. Bitte Karten verkleinern oder die Displayhöhe erhöhen.","There is insufficient height to wrap cards into rows. Shrink cards or increase the display height."));return;}
-            let y=margin;
-            rows.forEach((items,i)=>{
-              const sum=items.reduce((n,v)=>n+v.q.w,0);
-              const rowGap=items.length>1?(available-sum)/(items.length-1):0;
-              let x=items.length===1?margin+(available-sum)/2:margin;
-              items.forEach(item=>{item.q.x=Math.round(x);item.q.y=Math.round(y);x+=item.q.w+rowGap;});
-              y+=rowHeights[i]+spacing;
-            });
-          }else{
-            const gap=(available-used)/(ordered.length-1);
-            let cursor=margin;
-            ordered.forEach(item=>{item.q.x=Math.round(cursor);cursor+=item.q.w+gap;});
-          }
-        }else if(ordered.length===2){
-          // A pair has no intermediate card: place the second card directly
-          // below the first, preserving its x position and a 12 px gap.
-          // Search for a collision-free anchor instead of rejecting the first try.
-          const gap=this.manualDistributionGap(overlay.querySelector('#fixed-card-gap').value),[a,b]=ordered;
-          const blockH=a.q.h+gap+b.q.h;
-          const dynamic=dynamicHeight;
-          const lowest=Math.max(0,...cards.map(({c})=>{const r=positions.get(c.id);return r.y+r.h;}));
-          const maxY=dynamic?Math.max(height,Math.ceil(lowest+blockH+24)):height;
-          const others=cards.filter(({c})=>!chosen.some(v=>v.c.id===c.id)).map(({c})=>positions.get(c.id));
-          const intersects=(r,t)=>this.rectanglesIntersect(r,t,this.collisionTolerance());
-          const originalY=a.q.y;
-          const candidates=[];
-          for(let y=0;y+blockH<=maxY;y+=4)candidates.push(y);
-          candidates.sort((x,y)=>Math.abs(x-originalY)-Math.abs(y-originalY));
-          const found=candidates.find(y=>{
-            const ra={...a.q,y},rb={...b.q,y:y+a.q.h+gap};
-            return !others.some(t=>intersects(ra,t)||intersects(rb,t));
-          });
-          if(found===undefined){alert(this.t("Keine freie vertikale Position für die zwei Karten mit dem eingestellten Abstand gefunden.","No available vertical position fits both cards with the configured spacing."));return;}
-          a.q.y=found;b.q.y=found+a.q.h+gap;
-        }else{
-          // For three or more cards, distribute between the two outermost cards.
-          const first=ordered[0],last=ordered[ordered.length-1];
-          const total=ordered.reduce((sum,v)=>sum+v.q.h,0);
-          const span=Math.max(last.q.y+last.q.h-first.q.y,total+fixedGap()*(ordered.length-1));
-          const available=dynamicHeight?Math.max(height,span):height;
-          if(total+fixedGap()*(ordered.length-1)>available){alert(this.t("Nicht genügend vertikaler Platz.","Insufficient vertical space."));return;}
-          const extent=Math.min(available,span),spacing=(extent-total)/(ordered.length-1);
-          let cursor=Math.max(0,Math.min(first.q.y,available-extent));
-          ordered.forEach(item=>{item.q.y=Math.round(cursor);cursor+=item.q.h+spacing;});
-        }
-      }
-      // Clamp alignment along the requested axis, preserving the reference and other axis.
-      if(!distribute)for(const {c,q} of chosen){if(c.id===refCard.id)continue;const horizontal=['left','right','hcenter'].includes(mode);const axis=horizontal?'x':'y',size=horizontal?'w':'h';const limit=horizontal?width:dynamicHeight?Math.max(height,q.y+q.h):height;q[axis]=Math.max(0,Math.min(q[axis],limit-q[size]));}
-      const proposed=new Map(positions);
-      chosen.forEach(({c,q})=>proposed.set(c.id,{...q,x:Math.round(q.x),y:Math.round(q.y)}));
-      const rectangles=cards.map(({c})=>({id:c.id,...proposed.get(c.id)}));
-      const before=cards.map(({c})=>({id:c.id,...positions.get(c.id)}));
-      // Validate only cards affected by this operation. Unrelated existing
-      // out-of-bounds geometry must not prevent an otherwise valid alignment.
-      const outOfBounds=rectangles.some(r=>selectedIds.has(r.id)&&!clearsNavigation(r))||rectangles.some(r=>selectedIds.has(r.id)&&
-        (r.x<0||r.y<0||r.x+r.w>width||(this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed&&r.y+r.h>height)));
-      const overlaps=(a,b)=>this.rectanglesIntersect(a,b,this.collisionTolerance());
-      // Preserve pre-existing overlaps without introducing new ones. Only pairs
-      // involving a moved card are relevant to an explicit alignment operation.
-      const moved=new Set(chosen.filter(({c})=>{
-        const a=positions.get(c.id),b=proposed.get(c.id);
-        return a.x!==b.x||a.y!==b.y;
-      }).map(({c})=>c.id));
-      const oldById=new Map(before.map(r=>[r.id,r]));
-      const collision=rectangles.some((a,i)=>rectangles.slice(i+1).some(b=>
-        // Alignment is allowed to overlap cards within the selection.
-        // Only newly introduced intersections with unselected cards block it.
-        (distribute?(selectedIds.has(a.id)||selectedIds.has(b.id))&&this.rectanglesOverlap(a,b,0):!(selectedIds.has(a.id)&&selectedIds.has(b.id))&&(moved.has(a.id)||moved.has(b.id))&&overlaps(a,b)&&!overlaps(oldById.get(a.id),oldById.get(b.id)))));
-      if((outOfBounds||collision)&&distribute){arrangeFixedGap(mode.endsWith('x')?'x':'y',fixedGap());return;}
-      if(outOfBounds||collision){
-        const issue=outOfBounds?this.t("Mindestens eine ausgewählte Karte würde den Displayrahmen verlassen.","At least one selected card would extend beyond the display."):this.t("Eine ausgewählte Karte würde eine nicht ausgewählte Karte überlagern.","A selected card would overlap an unselected card.");
-        alert(this.t("Ausrichtung nicht übernommen: ","Could not apply alignment: ")+issue+this.t(" Bestehende Überlagerungen bleiben unverändert."," Existing overlaps are preserved."));
-        return;
-      }
-      const didMove=chosen.some(({c})=>{const q=proposed.get(c.id),old=positions.get(c.id);return q.x!==old.x||q.y!==old.y;});
-      if(!didMove&&distribute)return;
-      if(didMove)rememberChange();
-      chosen.forEach(({c})=>{
-        const q=proposed.get(c.id),old=positions.get(c.id);
-        if(q.x!==old.x||q.y!==old.y)update(c,q,distribute);
-      });
-      syncSelection();
-    };
     const fixedGap=()=>this.manualDistributionGap(overlay.querySelector('#fixed-card-gap').value);
-    const arrangeFixedGap=(axis,spacingOverride=null)=>{
-      const chosen=cards.filter(({c})=>selectedIds.has(c.id)).map(({c})=>({c,q:{...positions.get(c.id)}}));
-      if(chosen.length<2){alert(this.t("Bitte mindestens zwei Karten auswählen.","Select at least two cards."));return;}
-      const horizontal=axis==='x',gap=spacingOverride??fixedGap(),ordered=chosen.sort((a,b)=>a.q[axis]-b.q[axis]);
-      const fixed=!!this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed;
-      const overlaps=(a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance());
-      const originals=new Map([...positions].map(([id,q])=>[id,{...q}]));
-      const movedIds=new Set(ordered.map(v=>v.c.id));
-      const size=horizontal?'w':'h',cross=horizontal?'h':'w';
-      const lineLimit=horizontal?width:(fixed?height:Math.max(height,...[...originals.values()].map(q=>q.y+q.h)));
-      const lines=[];let line=[],lineSpan=0;
-      for(const item of ordered){
-        if(item.q[size]>lineLimit){alert(this.t("Mindestens eine Karte ist größer als die verfügbare Displayachse.","At least one card exceeds the available display dimension."));return;}
-        if(line.length&&lineSpan+gap+item.q[size]>lineLimit){lines.push(line);line=[];lineSpan=0;}
-        lineSpan+=item.q[size]+(line.length?gap:0);line.push(item);
-      }
-      if(line.length)lines.push(line);
-      const lineSizes=lines.map(items=>({span:items.reduce((n,v)=>n+v.q[size],0)+gap*(items.length-1),thickness:Math.max(...items.map(v=>v.q[cross]))}));
-      const span=Math.max(...lineSizes.map(v=>v.span));
-      const thickness=lineSizes.reduce((n,v)=>n+v.thickness,0)+gap*(lines.length-1);
-      if((horizontal&&fixed&&thickness>height)||(!horizontal&&thickness>width)){
-        alert(this.t("Auch mit automatischem Zeilen- bzw. Spaltenumbruch reicht die Displayfläche nicht aus.","The display is too small even with automatic row or column wrapping."));return;
-      }
-      const originX=Math.min(...ordered.map(v=>v.q.x)),originY=Math.min(...ordered.map(v=>v.q.y));
-      const candidate=(x,y)=>{
-        const next=new Map([...originals].map(([id,q])=>[id,{...q}]));
-        const alignment=overlay.querySelector('#fixed-gap-alignment').value;
-        let crossCursor=horizontal?y:x;
-        lines.forEach((items,i)=>{
-          let cursor=horizontal?x:y;
-          for(const {c} of items){
-            const q=next.get(c.id);
-            const offset=alignment==='center'?(lineSizes[i].thickness-q[cross])/2:alignment==='end'?lineSizes[i].thickness-q[cross]:0;
-            if(horizontal){q.x=Math.round(cursor);q.y=Math.round(crossCursor+offset);}
-            else{q.x=Math.round(crossCursor+offset);q.y=Math.round(cursor);}
-            cursor+=q[size]+gap;
-          }
-          crossCursor+=lineSizes[i].thickness+gap;
-        });
-        return next;
-      };
-      const inside=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(!fixed||q.y+q.h<=height)&&clearsNavigation(q);
-      const valid=next=>{
-        if(ordered.some(({c})=>!inside(next.get(c.id))))return false;
-        for(const {c} of cards){
-          if(movedIds.has(c.id))continue;
-          if(ordered.some(({c:v})=>overlaps(next.get(v.id),next.get(c.id))))return false;
-        }
-        return true;
-      };
-      const maxX=horizontal?width-span:width-thickness;
-      const maxY=fixed?height-(horizontal?thickness:span):Math.max(height,...[...originals.values()].map(q=>q.y+q.h))+thickness+span+24;
-      const clampOrigin=(v,max)=>Math.max(0,Math.min(Math.floor(max),Math.round(v)));
-      const x0=clampOrigin(originX,maxX),y0=clampOrigin(originY,maxY);
-      let solution=candidate(x0,y0);
-      if(!valid(solution)){
-        // First find the nearest collision-free location for the whole selection.
-        // Search exact blocker edges as well as a modest regular grid.
-        const xs=new Set([0,x0,Math.floor(maxX)]),ys=new Set([0,y0,Math.floor(maxY)]);
-        for(const {c} of cards){
-          if(movedIds.has(c.id))continue;
-          const q=originals.get(c.id);
-          for(const v of [q.x+q.w+gap,q.x-span-gap])if(v>=0&&v<=maxX)xs.add(Math.round(v));
-          for(const v of [q.y+q.h+gap,q.y-(horizontal?thickness:span)-gap])if(v>=0&&v<=maxY)ys.add(Math.round(v));
-        }
-        for(let x=0;x<=maxX;x+=20)xs.add(x);
-        for(let y=0;y<=maxY;y+=20)ys.add(y);
-        const spots=[];
-        for(const x of xs)for(const y of ys)spots.push({x,y,d:Math.abs(x-x0)+Math.abs(y-y0)});
-        spots.sort((a,b)=>a.d-b.d);
-        solution=null;
-        for(const spot of spots){
-          const next=candidate(spot.x,spot.y);
-          if(valid(next)){solution=next;break;}
-        }
-      }
-      if(!solution){
-        // If no free location exists, push only movable blockers, in the
-        // arrangement direction. Never modify locked or grouped cards.
-        const next=candidate(x0,y0),queue=ordered.map(v=>v.c.id);
-        const touched=new Set(queue);
-        let possible=ordered.every(({c})=>inside(next.get(c.id)));
-        while(queue.length&&possible){
-          const id=queue.shift(),a=next.get(id);
-          for(const {c} of cards){
-            if(c.id===id||!overlaps(a,next.get(c.id)))continue;
-            if(movedIds.has(c.id)||!this.canAutomaticallyMoveBlocker(c)||touched.has(c.id)){possible=false;break;}
-            const q=next.get(c.id);
-            q[axis]=Math.round(a[axis]+a[size]+gap);
-            if(!inside(q)){possible=false;break;}
-            touched.add(c.id);queue.push(c.id);
-          }
-        }
-        if(possible)solution=next;
-      }
-      if(solution){const all=[...solution];if(all.some(([id,a],i)=>all.slice(i+1).some(([other,b])=>(movedIds.has(id)||movedIds.has(other)||a.x!==originals.get(id).x||a.y!==originals.get(id).y||b.x!==originals.get(other).x||b.y!==originals.get(other).y)&&this.rectanglesOverlap(a,b,0))))solution=null;}
-      if(!solution){
-        alert(this.t("Keine kollisionsfreie Anordnung möglich. Gruppen und Displaygrenzen werden berücksichtigt.","No arrangement fits without overlaps. Groups and display boundaries are respected."));return;
-      }
-      const changes=cards.filter(({c})=>{const a=originals.get(c.id),b=solution.get(c.id);return a.x!==b.x||a.y!==b.y;});
-      if(!changes.length)return;
-      rememberChange();
-      applyingLayoutBatch=true;try{for(const {c} of changes)update(c,solution.get(c.id),true);}finally{applyingLayoutBatch=false;}
-      refreshCanvasHeight();fitPositionCards();scheduleFit();
-      syncSelection();
+    const selectedPositions=()=>new Map([...positions].filter(([id])=>selectedIds.has(id)));
+    const reportArrangementFailure=()=>alert(this.t(
+      "Keine kollisionsfreie Anordnung mit den aktuellen Kartengrößen und Displaygrenzen möglich. Die Positionen bleiben unverändert.",
+      "No collision-free arrangement fits the current card sizes and display bounds. Card positions are unchanged."
+    ));
+    const applyAlignment=mode=>{
+      if(selectedIds.size<2)return;
+      const proposal=this.planCardAlignment(selectedPositions(),referenceCard()?.id,mode);
+      if(!proposal||!applyAutoLayout(proposal))reportArrangementFailure();
+    };
+    const distributeCards=axis=>{
+      if(selectedIds.size<2)return;
+      const selected=selectedPositions();
+      const gap=fixedGap();
+      const blockers=[...positions].filter(([id])=>!selectedIds.has(id)).map(([,q])=>q);
+      const availableHeight=dynamicHeight
+        ?Math.max(height,...[...positions.values()].map(q=>q.y+q.h))
+          +[...selected.values()].reduce((sum,q)=>sum+q.h+gap,0)
+        :height;
+      const mode=overlay.querySelector('#distribution-mode').value;
+      const proposal=this.planCardDistribution(selected,referenceCard()?.id,axis,gap,
+        overlay.querySelector('#fixed-gap-alignment').value,width,availableHeight,
+        [...blockers,...navigationObstacles()],mode!=='fixed');
+      if(!proposal||!applyAutoLayout(proposal))reportArrangementFailure();
     };
     overlay.querySelector('#distribution-mode').onchange=()=>{overlay.querySelector('#distribution-fixed').hidden=overlay.querySelector('#distribution-mode').value!=='fixed';};
-    overlay.querySelectorAll('[data-distribution-axis]').forEach(b=>b.onclick=()=>{const axis=b.dataset.distributionAxis;if(overlay.querySelector('#distribution-mode').value==='fixed')arrangeFixedGap(axis);else applyAlignment('distribute-'+axis);});
+    overlay.querySelectorAll('[data-distribution-axis]').forEach(b=>b.onclick=()=>distributeCards(b.dataset.distributionAxis));
     overlay.querySelectorAll('[data-align]').forEach(b=>b.onclick=()=>applyAlignment(b.dataset.align));
     // Alpha 13.5.17: deterministic, size-aware shelf packing of every card.
     // The arrangement is atomic: if all rectangles do not fit, nothing is changed.
@@ -3028,7 +2936,8 @@ class RotapfelDashboardManager extends HTMLElement {
       const typeOrder=[...groupTypes,...singleTypes.filter(t=>!groupTypes.includes(t))];
       const orderedSingles=[...singles].sort((a,b)=>typeOrder.indexOf(cardType(a))-typeOrder.indexOf(cardType(b))||a.i-b.i);
       if(blocks.some(b=>b.w>usable||(!dynamicHeight&&b.h>height-2*margin))||orderedSingles.some(v=>v.q.w>usable||(!dynamicHeight&&v.q.h>height-2*margin)))return null;
-      const proposal=new Map(),occupied=stationary.map(v=>({...v.q,members:[]}));const obstacle=navigationObstacle();if(obstacle)occupied.push({...obstacle,members:[]});
+      const proposal=new Map(),obstacles=navigationObstacles();
+      const occupied=[...stationary.map(v=>v.q),...obstacles].map(q=>({...q,members:[]}));
       const place=(block,x,y)=>{
         occupied.push({x,y,w:block.w,h:block.h,members:block.members});
         for(const item of block.local||block.members.map(v=>({v,dx:v.q.x-block.left,dy:v.q.y-block.top}))){
@@ -3051,7 +2960,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(!candidates.length)return null;
         place(block,candidates[0].x,candidates[0].y);
       }
-      if(spaceMode==='wide'&&!obstacle&&!stationary.length&&occupied.length>1){
+      if(spaceMode==='wide'&&!obstacles.length&&!stationary.length&&occupied.length>1){
         // Expand gaps between independent blocks, never within a group.
         // An axis is expanded only if multiple distinct anchor coordinates exist.
         // Derive a safe expansion factor from EVERY block's right/bottom bound.
@@ -3075,10 +2984,17 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const applyAutoLayout=(proposal)=>{
       const final=cards.map(({c})=>({id:c.id,...(proposal.get(c.id)||positions.get(c.id))}));
-      if(final.some(q=>proposal.has(q.id)&&(!clearsNavigation(q)||q.x<0||q.y<0||q.x+q.w>width||(!dynamicHeight&&q.y+q.h>height)))||final.some((q,i)=>final.slice(i+1).some(other=>(proposal.has(q.id)||proposal.has(other.id))&&this.rectanglesOverlap(q,other,0))))return false;
+      if(final.some(q=>proposal.has(q.id)&&(!clearsNavigation(q)||q.x<0||q.y<0||q.x+q.w>width||(!dynamicHeight&&q.y+q.h>height)))||
+         final.some((q,i)=>final.slice(i+1).some(other=>(proposal.has(q.id)||proposal.has(other.id))&&this.rectanglesOverlap(q,other,0))))return false;
+      const changes=cards.filter(({c})=>{
+        const q=proposal.get(c.id),old=positions.get(c.id);
+        return q&&(old.x!==q.x||old.y!==q.y);
+      });
+      if(!changes.length)return true;
+      rememberChange();
       applyingLayoutBatch=true;
-      try{cards.forEach(({c})=>{const q=proposal.get(c.id),old=positions.get(c.id);if(q&&(old.x!==q.x||old.y!==q.y))update(c,q,true);});}finally{applyingLayoutBatch=false;}
-      refreshCanvasHeight();fitPositionCards();syncSelection();scheduleFit();return true;
+      try{for(const {c} of changes)update(c,proposal.get(c.id),true);}finally{applyingLayoutBatch=false;}
+      refreshCanvasHeight();fitPositionCards();choose(active?.id);scheduleFit();return true;
     };
     // Store editor preferences per dashboard in this browser, independently of layout data.
     const prefsKey='rotapfel-auto-layout:'+String(this.editing||'default');
@@ -3094,25 +3010,21 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!cards.length){alert(this.t("Keine Karten im aktuellen Tab vorhanden.","There are no cards in the current tab."));return;}
       const proposal=planAutoLayout(selection);
       if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite mit dem eingestellten Abstand. Es wurde nichts verändert.","At least one card or group exceeds the profile width with the configured spacing. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und dem eingestellten Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with the configured spacing. The layout is unchanged."));return;}
-      const snapshot=new Map(cards.map(({c})=>[c.id,{position:c.position?{...c.position}:null,q:{...positions.get(c.id)}}]));
-      const previousDirty=this.dirty;
-      rememberChange();if(!applyAutoLayout(proposal)){alert(this.t('Anordnung würde Karten überlagern oder Displaygrenzen verletzen. Keine Änderung vorgenommen.','Arrangement would overlap cards or exceed display bounds. No changes applied.'));return;}
+      const snapshot=capturePositions(),previousDirty=this.dirty;
+      const previousUndo=[...undoHistory],previousRedo=[...redoHistory];
+      if(!applyAutoLayout(proposal)){reportArrangementFailure();return;}
+      if(sameSnapshot(snapshot,capturePositions()))return;
       // Let the browser paint the arrangement before asking for confirmation.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!overlay.isConnected)return;
         if(!confirm(`${this.t("Automatische Tab-Anordnung übernehmen?\n\nFlächennutzung:","Apply automatic tab arrangement?\n\nUse of space:")} ${overlay.querySelector('#auto-space-mode').value==='wide'?this.t("Großflächig verteilen","Spread across available space"):this.t("Enge Positionierung","Compact placement")}
 ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\n\nAbbrechen stellt die vorherigen Positionen wieder her.","Groups first · Individual cards by type · Configured spacing.\n\nCancel to restore the previous positions.")}`)){
-          cards.forEach(({c})=>{
-            const old=snapshot.get(c.id);if(!old)return;
-
-            
-            update(c,old.q);
-            if(old.position===null)delete c.position;else c.position={...old.position};
-          });
-          this.dirty=previousDirty;undoHistory.pop();refreshHistory();
-          if(active)choose(active.id);
-        }else{
-          refreshHistory();
+          restorePositions(snapshot);
+          this.dirty=previousDirty;
+          undoHistory.splice(0,undoHistory.length,...previousUndo);
+          redoHistory.splice(0,redoHistory.length,...previousRedo);
         }
+        refreshHistory();
       }));
     };
     overlay.querySelector('#auto-layout-tab').onclick=()=>runAutoLayout();

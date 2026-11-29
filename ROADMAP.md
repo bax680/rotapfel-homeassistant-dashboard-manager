@@ -124,11 +124,12 @@ AP12 hat Priorität 1 und integriert AP01, AP02 und AP10. Die folgenden eigenst�
 - [ ] Live-Abnahme in Home Assistant.
 
 #### AP05 – Automatische Anordnung und Verteilung (Priorität 3)
-- [ ] Horizontale und vertikale Anordnung sowie horizontale und vertikale Verteilung kollisionsfrei.
-- [ ] Nicht ausgewählte Karten und Navigation als stationäre Hindernisse berücksichtigen.
-- [ ] Gemeinsamen einstellbaren Abstand (insbesondere 0, 8 und 20 px) einhalten; Kartengrößen erhalten.
-- [ ] Gemischte Kartengrößen, wiederholte Ausführung, exakte gerundete Endgeometrie und Platzmangel prüfen; bei unmöglicher Anordnung keine Teiländerung.
-- [ ] Geometrie-, Chromium- und Live-Regression auf Basis der neuen AP12-Rahmengeometrie.
+- [x] Horizontale und vertikale Anordnung sowie horizontale und vertikale Verteilung kollisionsfrei.
+- [x] Nicht ausgewählte Karten und Navigation als stationäre Hindernisse berücksichtigen.
+- [x] Gemeinsamen einstellbaren Abstand (insbesondere 0, 8 und 20 px) einhalten und Kartengrößen erhalten. Bei „Gleichmäßig verteilen“ gilt der Wert als Mindestabstand.
+- [x] Gemischte Kartengrößen, wiederholte Ausführung, exakte gerundete Endgeometrie und Platzmangel prüfen; bei unmöglicher Anordnung keine Teiländerung.
+- [x] Geometrie- und Chromium-Regression auf Basis der AP12-Rahmengeometrie.
+- [ ] Praktische Home-Assistant-Abnahme.
 
 #### AP11 – Originale HA-Seitenleistensteuerung auf iPhone (Priorität 4)
 - [ ] Kompaktes Menüsymbol neben der Dashboardnavigation auf iPhone.

@@ -376,7 +376,7 @@ test('automatic arrangement ignores legacy locks',()=>{
   const a={id:'a',position:{editorLocked:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:12,y:12,w:100,h:80}],['b',{x:200,y:12,w:100,h:80}]]);
   const manager=fixture().manager;manager.cardKind=()=> 'test';
-  const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>null,overlay:{querySelector:()=>({value:'keep'})}});
+  const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[],overlay:{querySelector:()=>({value:'keep'})}});
   assert.ok(plan);assert.equal(plan.has('a'),true);assert.ok(plan.has('b'));
   assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),8));
 });
@@ -473,7 +473,7 @@ test('selection toggles individual cards and never retains a deselected active c
  for(const obstacle of [{x:100,y:0,w:100,h:40},{x:100,y:260,w:100,h:40},{x:0,y:0,w:40,h:100},{x:260,y:0,w:40,h:100}]){
  const cards=Array.from({length:4},(_,i)=>({c:{id:String(i),position:{editorLocked:true}}}));
  const positions=new Map(cards.map(({c})=>[c.id,{x:0,y:0,w:80,h:80}]));
- const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards,positions,width:300,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>obstacle,overlay:{querySelector:()=>({value:'keep'})}});
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards,positions,width:300,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[obstacle],overlay:{querySelector:()=>({value:'keep'})}});
  assert.ok(plan);assert.equal(plan.size,4);const values=[...plan.values()];
  for(const [i,q] of values.entries()){assert.equal(q.w,80);assert.equal(q.h,80);assert.ok(q.x>=0&&q.y>=0&&q.x+q.w<=300&&q.y+q.h<=300);assert.ok(manager.rectanglesClear(q,obstacle,8));for(const other of values.slice(i+1))assert.ok(manager.rectanglesClear(q,other,8));}
  }
@@ -495,17 +495,61 @@ test('selected arrangement leaves unselected cards and partial groups stationary
  const manager=fixture().manager;manager.cardKind=()=> 'test';
  const cards=[{c:{id:'a'}},{c:{id:'b'}},{c:{id:'c',groupId:'g'}},{c:{id:'d',groupId:'g'}}];
  const positions=new Map(cards.map(({c},i)=>[c.id,{x:i*90,y:0,w:80,h:80}]));
- const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]));}).call(manager)',{manager,cards,positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>null,overlay:{querySelector:()=>({value:'keep'})}});
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]));}).call(manager)',{manager,cards,positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[],overlay:{querySelector:()=>({value:'keep'})}});
  assert.ok(plan);assert.deepEqual([...plan.keys()],['a']);for(const id of ['b','c','d'])assert.ok(manager.rectanglesClear(plan.get('a'),positions.get(id),8));
 });
 
-test('alignment can be repeated in all six directions using current geometry',()=>{
- const start=source.indexOf('const applyAlignment=mode=>'),end=source.indexOf('const fixedGap=',start);
- const cards=['a','b'].map(id=>({c:{id}})),positions=new Map([['a',{x:100,y:100,w:100,h:80}],['b',{x:250,y:200,w:60,h:40}]]);
- const manager=fixture().manager;manager.normalizedProfiles=()=>({fire_hd:{fixed:true}});
- const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return applyAlignment;}).call(manager)',{manager,cards,positions,selectedIds:new Set(['a','b']),referenceCard:()=>cards[0].c,width:400,height:300,dynamicHeight:false,clearsNavigation:()=>true,rememberChange(){},syncSelection(){},update:(c,q)=>positions.set(c.id,q),alert:m=>{throw Error(m)}});
- for(let i=0;i<10;i++)for(const [mode,axis,value] of [['left','x',100],['right','x',140],['hcenter','x',120],['top','y',100],['bottom','y',140],['vcenter','y',120]]){run(mode);assert.equal(positions.get('b')[axis],value);}
- assert.deepEqual(positions.get('a'),{x:100,y:100,w:100,h:80});
+const arrangementStart=source.indexOf('  planCardAlignment(');
+const arrangementEnd=source.indexOf('  openPositionEditor(',arrangementStart);
+const Arrangement=vm.runInNewContext('(class {'+source.slice(arrangementStart,arrangementEnd)+'})');
+
+test('alignment keeps the reference and rounds the other card once in all six directions',()=>{
+  const planner=new Arrangement();
+  const start=new Map([['a',{x:100,y:100,w:101,h:81}],['b',{x:250,y:200,w:60,h:40}]]);
+  for(const [mode,axis,value] of [['left','x',100],['right','x',141],['hcenter','x',121],['top','y',100],['bottom','y',141],['vcenter','y',121]]){
+    const result=planner.planCardAlignment(start,'a',mode);
+    assert.equal(result.get('b')[axis],value);
+    assert.deepEqual(result.get('a'),start.get('a'));
+    assert.deepEqual(rect([...planner.planCardAlignment(result,'a',mode)]),rect([...result]));
+  }
+});
+
+test('fixed horizontal and vertical gaps stay exact for mixed sizes, with no drift',()=>{
+  const planner=new Arrangement();
+  const start=new Map([['a',{x:30,y:40,w:101,h:81}],['b',{x:190,y:180,w:60,h:40}],['c',{x:290,y:270,w:77,h:53}]]);
+  for(const [axis,size,cross] of [['x','w','y'],['y','h','x']])for(const gap of [0,8,20]){
+    const run=positions=>planner.planCardDistribution(positions,'a',axis,gap,'center',500,500,[]);
+    const result=run(start);
+    const [a,b,c]=[...result.values()];
+    assert.equal(b[axis]-(a[axis]+a[size]),gap);
+    assert.equal(c[axis]-(b[axis]+b[size]),gap);
+    assert.equal(b[cross]-a[cross],21);
+    for(const [id,q] of result)assert.deepEqual([q.w,q.h],[start.get(id).w,start.get(id).h]);
+    for(let i=0;i<8;i++)assert.deepEqual(rect([...run(result)]),rect([...result]));
+  }
+});
+
+test('distribution searches exact obstacle edges and rejects a fully blocked canvas',()=>{
+  const planner=new Arrangement(),geometry=fixture().manager;
+  const start=new Map([['a',{x:4,y:1,w:4,h:3}],['b',{x:11,y:1,w:3,h:2}]]);
+  const blockers=[{x:0,y:0,w:3,h:8},{x:10,y:0,w:7,h:4}];
+  const result=planner.planCardDistribution(start,'a','x',1,'start',17,8,blockers);
+  assert.deepEqual(rect([...result.values()]),[{x:4,y:4,w:4,h:3},{x:9,y:4,w:3,h:2}]);
+  for(const q of result.values())assert.ok(blockers.every(obstacle=>geometry.rectanglesClear(q,obstacle,0)));
+  assert.equal(planner.planCardDistribution(start,'a','x',1,'start',17,8,[{x:0,y:0,w:17,h:8}]),null);
+  assert.deepEqual(start.get('a'),{x:4,y:1,w:4,h:3});
+});
+
+test('wrapped and evenly spread distribution are repeatable',()=>{
+  const planner=new Arrangement();
+  const positions=new Map([['a',{x:130,y:30,w:101,h:81}],['b',{x:30,y:40,w:60,h:40}],['c',{x:290,y:270,w:77,h:53}]]);
+  for(const [width,even] of [[170,false],[501,true]]){
+    const run=input=>planner.planCardDistribution(input,'a','x',8,'start',width,500,[],even);
+    const result=run(positions);
+    assert.ok(result);
+    assert.deepEqual(rect([...run(result)]),rect([...result]));
+    if(even)assert.deepEqual([...result.values()].map(q=>q.x),[12,192,412]);
+  }
 });
 test('functional cards use identical fallback size regardless of type',()=>{
  const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  autoFitExternalFrames(',start);
@@ -520,9 +564,13 @@ test('automatic arrangement rejects overlap before changing any card',()=>{
  const start=source.indexOf('const applyAutoLayout=(proposal)=>'),end=source.indexOf('// Store editor preferences',start);
  const cards=['a','b'].map(id=>({c:{id}})),positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:100,y:0,w:80,h:80}]]);
  const manager=fixture().manager;
- const apply=vm.runInNewContext('(function(){let applyingLayoutBatch=false;'+source.slice(start,end)+'return applyAutoLayout;}).call(manager)',{manager,cards,positions,width:400,height:300,dynamicHeight:false,clearsNavigation:()=>true,update:(c,q)=>positions.set(c.id,q),refreshCanvasHeight(){},fitPositionCards(){},syncSelection(){},scheduleFit(){}});
+ let history=0;
+ const apply=vm.runInNewContext('(function(){let applyingLayoutBatch=false;'+source.slice(start,end)+'return applyAutoLayout;}).call(manager)',{manager,cards,positions,width:400,height:300,dynamicHeight:false,clearsNavigation:q=>q.x!==300,update:(c,q)=>positions.set(c.id,q),refreshCanvasHeight(){},fitPositionCards(){},active:null,choose(){},scheduleFit(){},rememberChange(){history++;}});
  assert.equal(apply(new Map([['a',{x:110,y:0,w:80,h:80}]])),false);assert.equal(positions.get('a').x,0);
+ for(const x of [300,330])assert.equal(apply(new Map([['a',{x,y:0,w:80,h:80}]])),false);
+ assert.equal(history,0);
  assert.equal(apply(new Map([['a',{x:200,y:0,w:80,h:80}]])),true);assert.equal(positions.get('a').x,200);
+ assert.equal(apply(new Map([['a',{x:200,y:0,w:80,h:80}]])),true);assert.equal(history,1);
 });
 test('iPhone supports explicit multi-selection and deselection',()=>{
  const start=source.indexOf('const selectCard=(id,ev)=>'),end=source.indexOf('const choose=id=>',start);

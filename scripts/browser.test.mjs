@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const base='custom_components/rotapfel_dashboard_manager/frontend/';
-const server=createServer(async(req,res)=>{try{if(req.url==='/favicon.ico'){res.writeHead(204).end();return;}if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<html><body></body></html>');return;}const file=req.url.slice(1);if(!/^[a-z0-9-]+[.]js$/.test(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type','text/javascript');res.end(await readFile(base+file));}catch{res.writeHead(404).end();}});
+const server=createServer(async(req,res)=>{try{if(req.url==='/rotapfel_dashboard_manager/red-apple-logo.png'){res.setHeader('Content-Type','image/png');res.end(await readFile(base+'red-apple-logo.png'));return;}if(req.url==='/favicon.ico'){res.writeHead(204).end();return;}if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<html><body></body></html>');return;}const file=req.url.slice(1);if(!/^[a-z0-9-]+[.]js$/.test(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type','text/javascript');res.end(await readFile(base+file));}catch{res.writeHead(404).end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
@@ -234,6 +234,123 @@ try{
  assert.ok(thermostat.scale>0&&thermostat.scale<1);
  assert.deepEqual({...thermostat,scale:0},{scale:0,shrunkWidth:true,controls:true,fit:true,uniform:true});
  console.log('Browser: native thermostat fixture retains HVAC and presets after two-axis frame fit');
+
+ await page.evaluate(()=>{
+   const manager=window.testManager;
+   manager.canvas={mode:'fixed',width:800,height:600,columns:12,gap:8};
+   manager._deviceLayoutProfile='fire_hd';
+   manager.layout=[{id:'spacing',name:'Spacing',rooms:[{id:'space',name:'Space',cards:[
+     {id:'a',type:'placeholder',title:'Reference',position:{x:160,y:150,w:101,h:81}},
+     {id:'b',type:'placeholder',title:'Second',position:{x:400,y:320,w:80,h:60}},
+     {id:'obstacle',type:'placeholder',title:'Obstacle',position:{x:560,y:400,w:180,h:150}}
+   ]}]}];
+   manager.tabId='spacing';
+   window.testCards=manager.layout[0].rooms[0].cards;
+   manager.presentationFor=()=>({navigation:'bar',navigationPosition:'left',kiosk:true,showRoomTabs:false,tabs:[{path:'spacing',label:'Navigation'}]});
+   manager.render();
+ });
+ const visibleGeometry=()=>editor.locator('.position-tile[data-id]').evaluateAll(tiles=>{
+   const workspace=tiles[0].closest('.position-workspace');
+   const canvas=workspace.getBoundingClientRect(),scale=canvas.width/workspace.offsetWidth;
+   return Object.fromEntries(tiles.map(tile=>{
+     const r=tile.getBoundingClientRect();
+     return [tile.dataset.id,[(r.x-canvas.x)/scale,(r.y-canvas.y)/scale,r.width/scale,r.height/scale].map(Math.round)];
+   }));
+ });
+ const clickEditor=selector=>editor.locator(selector).evaluate(button=>button.click());
+ const setSpacing=async gap=>{
+   await editor.locator('#fixed-card-gap').evaluate((field,value)=>field.value=value,gap);
+ };
+ await tile('b').click({modifiers:['Control']});
+ await checkFrames({a:green,b:blue});
+ const starting=await visibleGeometry();
+ await clickEditor('[data-align="hcenter"]');
+ assert.deepEqual((await visibleGeometry()).b,[171,320,80,60]);
+ await clickEditor('#undo-position');
+ assert.deepEqual(await visibleGeometry(),starting);
+ await clickEditor('#redo-position');
+ assert.deepEqual((await visibleGeometry()).b,[171,320,80,60]);
+ await clickEditor('#undo-position');
+ await clickEditor('[data-align="vcenter"]');
+ assert.deepEqual((await visibleGeometry()).b,[400,161,80,60]);
+ await clickEditor('#undo-position');
+ await editor.locator('#distribution-mode').evaluate(select=>{
+   select.value='fixed';select.dispatchEvent(new Event('change'));
+ });
+ for(const gap of [0,8,20]){
+   await setSpacing(gap);
+   await clickEditor('[data-distribution-axis="x"]');
+   let drawn=await visibleGeometry();
+   assert.deepEqual(drawn,{a:starting.a,b:[261+gap,150,80,60],obstacle:starting.obstacle});
+   await clickEditor('[data-distribution-axis="x"]');
+   assert.deepEqual(await visibleGeometry(),drawn);
+   await checkFrames({a:green,b:blue});
+   await clickEditor('#undo-position');
+   assert.deepEqual(await visibleGeometry(),starting);
+   await clickEditor('[data-distribution-axis="y"]');
+   drawn=await visibleGeometry();
+   assert.deepEqual(drawn,{a:starting.a,b:[160,231+gap,80,60],obstacle:starting.obstacle});
+   await clickEditor('[data-distribution-axis="y"]');
+   assert.deepEqual(await visibleGeometry(),drawn);
+   await checkFrames({a:green,b:blue});
+   await clickEditor('#undo-position');
+   assert.deepEqual(await visibleGeometry(),starting);
+ }
+
+ // Force the horizontal candidate against a stationary card near real navigation.
+ await page.evaluate(()=>{
+   window.testCards[2].position={x:250,y:145,w:350,h:100};
+   window.testManager.render();
+ });
+ await editor.locator('#distribution-mode').evaluate(select=>select.value='fixed');
+ await setSpacing(8);
+ await clickEditor('[data-distribution-axis="x"]');
+ const aroundObstacles=await visibleGeometry();
+ assert.deepEqual(aroundObstacles.obstacle,[250,145,350,100]);
+ assert.equal(aroundObstacles.b[0]-aroundObstacles.a[0]-101,8);
+ const overlap=await editor.evaluate(root=>{
+   const a=root.querySelector('[data-id="a"]').getBoundingClientRect();
+   const b=root.querySelector('[data-id="b"]').getBoundingClientRect();
+   const obstacles=[...root.querySelectorAll('.rotapfel-tabs,[data-id="obstacle"]')].map(el=>el.getBoundingClientRect());
+   const intersects=(r,s)=>r.left<s.right-0.5&&r.right>s.left+0.5&&r.top<s.bottom-0.5&&r.bottom>s.top+0.5;
+   return obstacles.some(r=>intersects(a,r)||intersects(b,r));
+ });
+ assert.equal(overlap,false);
+ await checkFrames({a:green,b:blue});
+
+ // Reload through the manager's dashboard entry point with a simulated save_layout API.
+ await page.evaluate(async()=>{
+   const manager=window.testManager;
+   manager.api=async(action,payload)=>{
+     if(action!=='save_layout')throw Error(action);
+     window.savedArrangement=JSON.parse(JSON.stringify(payload));
+     return {dashboards:[{...window.savedArrangement,name:'Test'}]};
+   };
+   await manager.saveLayout();
+   manager.editing=null;
+   manager.render();
+   manager.shadowRoot.querySelector('[data-action="layout"]').click();
+   manager.shadowRoot.querySelector('#position-editor').click();
+   window.testCards=manager.layout[0].rooms[0].cards;
+ });
+ assert.deepEqual(await visibleGeometry(),aroundObstacles);
+ await tile('b').click({modifiers:['Control']});
+ await checkFrames({a:green,b:blue});
+
+ // A full-size stationary blocker leaves no legal placement or undo entry.
+ await page.evaluate(()=>{
+   window.testCards[2].position={x:0,y:0,w:800,h:600};
+   window.testManager.render();
+ });
+ const blocked=await visibleGeometry();
+ assert.ok(await editor.locator('#undo-position').isDisabled());
+ const rejected=page.waitForEvent('dialog');
+ await clickEditor('[data-distribution-axis="x"]');
+ assert.match((await rejected).message(),/positions are unchanged/);
+ assert.deepEqual(await visibleGeometry(),blocked);
+ assert.ok(await editor.locator('#undo-position').isDisabled());
+ await checkFrames({a:green,b:blue});
+ console.log('Browser: AP05 geometry, navigation, undo/redo, atomic rejection and save/reload verified');
 
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{
