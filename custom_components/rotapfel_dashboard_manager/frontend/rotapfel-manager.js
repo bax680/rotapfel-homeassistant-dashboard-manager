@@ -3898,7 +3898,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         if(!overlay.isConnected||token!==generation||typeInput.value.trim()!==type)return;
         editor.hass=hass;editor.setConfig(config);
         if(needsStub&&Object.keys(config).length>1)configInput.value=JSON.stringify(config,null,2);visual=editor;visualType=type;
-        editor.addEventListener('config-changed',event=>{if(syncing||visual!==editor||!event.detail?.config)return;configInput.value=JSON.stringify({...event.detail.config,type},null,2);templateManaged=false;detectType();refreshQuick();entityLabel.textContent=getConfiguredEntity();});
+        editor.addEventListener('config-changed',event=>{if(syncing||visual!==editor||!event.detail?.config)return;configInput.value=JSON.stringify({...event.detail.config,type},null,2);detectType();entityLabel.textContent=getConfiguredEntity();});
         editorHost.replaceChildren(editor);codeLabel.hidden=true;editorStatus.textContent='';editorButton.textContent=this.t('Zu YAML / JSON wechseln','Switch to YAML / JSON');
       }catch(err){if(token===generation&&overlay.isConnected){closeVisual();editorStatus.textContent=String(err.message||err);}}
       finally{if(token===generation)editorButton.disabled=false;}
