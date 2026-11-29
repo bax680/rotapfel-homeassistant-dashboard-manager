@@ -72,3 +72,14 @@ The following policy supersedes historical lock and mobile editing requirements 
 
 ### Device scope / Geräteumfang
 Notebook and desktop are the primary editing devices. Smartphones and tablets are display and operation devices for current acceptance. All device profiles remain editable on desktop. Existing mobile editing controls are retained but not a release gate. Dedicated touch editing for smartphones/tablets is deferred to a separate future milestone. Existing first-party cards remain compatible pending a separate migration/removal decision.
+
+## Alpha 13.9.83 – Rendering & Layout Stabilization (planned)
+Live acceptance 13.9.82: 54 passed, 12 failed. Preserve AP03, AP06–08 and insertion/persistence regressions.
+- [ ] AP01: native thermostat free scaling and full HVAC/preset controls; verify cluster rendering.
+- [ ] AP02: fit both axes after asymmetric resize and bulk fitting.
+- [ ] AP04: persistent selection paint and reference reassignment after deselection.
+- [ ] AP05: collision-free arrangement/distribution, mixed sizes and stationary obstacles, shared gap.
+- [ ] AP09: remove residual protection logic and dialogs; ignore legacy locks.
+- [ ] AP10: proportional full room/tab thumbnails.
+- [ ] AP11: original HA sidebar toggle beside iPhone navigation when enabled, hidden in kiosk mode.
+- [ ] Targeted browser regressions and full CI before version bump.
