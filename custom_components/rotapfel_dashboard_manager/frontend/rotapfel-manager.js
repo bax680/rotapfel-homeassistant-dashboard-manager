@@ -2240,6 +2240,10 @@ class RotapfelDashboardManager extends HTMLElement {
         // letting their own minimum size expand the positioning rectangle.
         const preview=tile.querySelector('.nexus-preview');
         if(preview){
+          preview.style.setProperty('width','100%','important');
+          preview.style.setProperty('height','100%','important');
+          preview.style.setProperty('display','flex','important');
+          preview.style.setProperty('visibility','visible','important');
           preview.style.setProperty('box-sizing','border-box','important');
           preview.style.setProperty('max-width','100%','important');
           preview.style.setProperty('max-height','100%','important');
@@ -2435,7 +2439,7 @@ class RotapfelDashboardManager extends HTMLElement {
     else if(kind==='climate_cluster'){w=850;h=460;}
     else if(kind==='rotapfel_simple_thermcard'){w=450;h=180;}
     else if(card.type==='custom'){w=/calendar/.test(type)?Math.min(480,width):320;h=/calendar|graph|chart|weather|picture|history|entities/.test(type)?240:100;}
-    else if(this.cardKind(card)==='light'||this.cardKind(card)==='switch'){w=Math.max(180,Math.min(420,150+name.length*7));h=86;}
+    else if(this.cardKind(card)==='light'||this.cardKind(card)==='switch'){const showName=card.display?.show_name!==false,showId=card.display?.show_entity_id===true;const labelWidth=Math.max(showName?name.length*7:0,showId?String(card.entity_id||'').length*6:0,48);w=Math.max(180,Math.min(420,132+labelWidth));h=showId?100:86;}
     if(natural?.w>0&&natural?.h>0){w=natural.w;h=natural.h+8;}
     const fitted=Math.min(this.availableCardWidth(width),w);
     return {w:Math.round(fitted),h:this.minimumFrameHeight(Math.ceil(kind&&card.type!=='custom'?h*fitted/w:h))};
@@ -3257,6 +3261,8 @@ class RotapfelDashboardManager extends HTMLElement {
           ordered.forEach(item=>{item.q.y=Math.round(cursor);cursor+=item.q.h+spacing;});
         }
       }
+      // Clamp alignment along the requested axis, preserving the reference and other axis.
+      if(!distribute)for(const {c,q} of chosen){if(c.id===refCard.id)continue;const horizontal=['left','right','hcenter'].includes(mode);const axis=horizontal?'x':'y',size=horizontal?'w':'h';const limit=horizontal?width:dynamicHeight?Math.max(height,q.y+q.h):height;q[axis]=Math.max(0,Math.min(q[axis],limit-q[size]));}
       const proposed=new Map(positions);
       chosen.forEach(({c,q})=>proposed.set(c.id,{...q,x:Math.round(q.x),y:Math.round(q.y)}));
       const rectangles=cards.map(({c})=>({id:c.id,...proposed.get(c.id)}));
