@@ -103,85 +103,28 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   disconnectedCallback(){this._previewResizeObserver?.disconnect();}
   esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-  cardKind(c){
-    if(c.type==='label')return 'label';
-    if(c.type==='custom')return 'custom';
-    if(c.type!=='entity'||!c.entity_id)return 'placeholder';
-    const domain=c.entity_id.split('.')[0];
-    if(domain==='light')return 'light';
-    if(domain==='switch'||domain==='input_boolean')return 'switch';
-    if(domain==='binary_sensor')return 'window';
-    if(domain==='sensor')return 'sensor';
-    if(domain==='climate')return 'climate';
-    if(domain==='cover')return 'cover';
-    return 'entity';
-  }
+  cardKind(c){return c.type==='label'?'label':c.type==='custom'?'custom':'placeholder';}
   cardKindLabel(c){
     const kind=this.cardKind(c);
     return kind==='label'?this.t("Beschriftung","Label"):kind;
   }
   autoCardHeight(c){return false;}
   cardHeightLabel(c){return this.autoCardHeight(c)?this.t("Automatisch","Automatic"):this.design(c).height+'px';}
-  static externalResources={};
-  resourceNames(){return {};}
-  resourceTags(){return {};}
-  resourcePatterns(){return {};}
   validResourceUrl(url){
     if(typeof url!=='string')return false;
     // Local-only resources. Absolute URLs, data:, javascript: and protocol-relative paths are disallowed.
     return /^\/(?:local|hacsfiles|frontend_latest|rotapfel_dashboard_manager)\/[A-Za-z0-9_./?=&%+~-]+$/.test(url)&&!url.includes('..');
   }
-  manualResources(){
-    try{
-      const data=JSON.parse(localStorage.getItem('rotapfel_resources_alpha13')||'{}');
-      return Object.fromEntries(Object.entries(data||{}).filter(([key,value])=>key in this.resourceTags()&&(value===''||this.validResourceUrl(value))));
-    }catch(_){return {};}
-  }
-  async discoverResources(force=false){
-    if(!force&&this._haResources)return this._haResources;
-    if(!force&&this._resourceDiscovery)return this._resourceDiscovery;
-    if(!this._hass?.callWS)return {};
-    this._resourceDiscovery=(async()=>{
-      try{
-        const response=await this._hass.callWS({type:'lovelace/resources'});
-        const list=Array.isArray(response)?response:Array.isArray(response?.resources)?response.resources:[];
-        const found={};const patterns=this.resourcePatterns();
-        for(const item of list){
-          const url=typeof item==='string'?item:item?.url;
-          if(!this.validResourceUrl(url))continue;
-          for(const [key,pattern] of Object.entries(patterns))if(pattern.test(url))found[key]=url;
-        }
-        this._haResources=found;this._resourceDiscoveryError='';
-        return found;
-      }catch(err){
-        this._resourceDiscoveryError=String(err);
-        return {};
-      }finally{this._resourceDiscovery=null;}
-    })();
-    return this._resourceDiscovery;
-  }
-  readResources(){
-    // Explicit browser overrides take priority. Empty manual fields use HA discovery.
-    const manual=this.manualResources(),auto=this._haResources||{};
-    return Object.fromEntries(Object.keys(this.resourceTags()).map(key=>[key,manual[key]||auto[key]||RotapfelDashboardManager.externalResources[key]||'']));
-  }
-  resourceStatus(){
-    const auto=this._haResources||{},manual=this.manualResources(),values=this.readResources();
-    return Object.entries(this.resourceTags()).map(([key,tag])=>({key,tag,
-      registered:!!customElements.get(tag),url:values[key],
-      source:manual[key]?this.t("Manuell","Manual"):auto[key]?'Home Assistant':this.t("Nicht gefunden","Not found")}));
-  }
-  fixedCustomTypes(){return [];}
   async loadCustomCardPolicy(){
     const result=await this.api('custom_card_policy');
     this._customCardAllowed=Array.isArray(result.allowed)?result.allowed:[];
     return this._customCardAllowed;
   }
-  allowedCustomTypes(types){const allowed=new Set([...this.fixedCustomTypes(),...(this._customCardAllowed||[])]);return types.filter(t=>allowed.has(t));}
+  allowedCustomTypes(types){const allowed=new Set([...(this._customCardAllowed||[])]);return types.filter(t=>allowed.has(t));}
   async resourceManager(){
     const overlay=document.createElement('div');
     overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
-    const esc=x=>this.esc(x),labels=this.resourceNames();
+    const esc=x=>this.esc(x);
     overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(720px,96vw);max-height:90vh;overflow:auto"><h2>${this.t("Custom-Card-Ressourcen","Custom card resources")}</h2><p class="muted">${this.t("Lese Home-Assistant-Ressourcen …","Reading Home Assistant resources …")}</p></div>`;
     this.shadowRoot.appendChild(overlay);
     let selected=new Set(),catalog=[],query="";
@@ -192,30 +135,21 @@ class RotapfelDashboardManager extends HTMLElement {
       panel.innerHTML='<h3>'+this.t('Freigabe für den Layoutmanager','Layout manager allowlist')+'</h3><p>'+this.t('Wähle die verfügbaren Custom Cards aus.','Select the available custom cards.')+'</p><input id="allow-search" type="search" placeholder="'+this.t('Karten suchen','Search cards')+'"><div class="actions"><button id="allow-all" class="secondary">'+this.t('Alle auswählen','Select all')+'</button><button id="allow-none" class="secondary">'+this.t('Alle abwählen','Deselect all')+'</button></div><div id="allow-list" style="max-height:35vh;overflow:auto"></div><p id="allow-count"></p>';
       overlay.querySelector('.actions').before(panel);
       const search=panel.querySelector('#allow-search');search.value=query;
-      const manual=document.createElement('input');manual.placeholder='custom:example-card';const addButton=document.createElement('button');addButton.className='secondary';addButton.textContent=this.t('Kartentyp ergänzen','Add card type');panel.append(manual,addButton);addButton.onclick=()=>{const t='custom:'+manual.value.trim().toLowerCase().replace(/^custom:/,'');if(!/^custom:[a-z][a-z0-9-]*-[a-z0-9-]+$/.test(t)||this.fixedCustomTypes().includes(t))return;catalog=[...new Set([...catalog,t])].sort();selected.add(t);query='';search.value='';manual.value='';drawList();};
-      const fixed=new Set(this.fixedCustomTypes());
-      const drawList=()=>{const list=panel.querySelector('#allow-list');list.replaceChildren();for(const t of catalog.filter(t=>!fixed.has(t)&&t.toLowerCase().includes(query.toLowerCase()))){const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:6px';const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.checked=fixed.has(t)||selected.has(t);input.disabled=fixed.has(t);input.onchange=()=>{if(input.checked)selected.add(t);else selected.delete(t);count();};label.append(input,document.createTextNode(t+' · '+(fixed.has(t)?this.t('Fest integriert','Built in'):customElements.get(t.slice(7))?this.t('Im Browser geladen','Loaded in browser'):this.t('Noch nicht im Browser geladen','Not yet loaded in browser'))));list.append(label);}count();};
+      const manual=document.createElement('input');manual.placeholder='custom:example-card';const addButton=document.createElement('button');addButton.className='secondary';addButton.textContent=this.t('Kartentyp ergänzen','Add card type');panel.append(manual,addButton);addButton.onclick=()=>{const t='custom:'+manual.value.trim().toLowerCase().replace(/^custom:/,'');if(!/^custom:[a-z][a-z0-9-]*-[a-z0-9-]+$/.test(t))return;catalog=[...new Set([...catalog,t])].sort();selected.add(t);query='';search.value='';manual.value='';drawList();};
+      const drawList=()=>{const list=panel.querySelector('#allow-list');list.replaceChildren();for(const t of catalog.filter(t=>t.toLowerCase().includes(query.toLowerCase()))){const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:6px';const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.checked=selected.has(t);input.onchange=()=>{if(input.checked)selected.add(t);else selected.delete(t);count();};label.append(input,document.createTextNode(t+' · '+(customElements.get(t.slice(7))?this.t('Im Browser geladen','Loaded in browser'):this.t('Noch nicht im Browser geladen','Not yet loaded in browser'))));list.append(label);}count();};
       const count=()=>{panel.querySelector('#allow-count').textContent=this.t('Zusätzlich freigegeben: ','Additionally allowed: ')+selected.size;};
       search.oninput=()=>{query=search.value;drawList();};
-      panel.querySelector('#allow-all').onclick=()=>{selected=new Set(catalog.filter(t=>!fixed.has(t)));drawList();};
+      panel.querySelector('#allow-all').onclick=()=>{selected=new Set(catalog);drawList();};
       panel.querySelector('#allow-none').onclick=()=>{selected.clear();drawList();};drawList();
       overlay.querySelector('#resource-close').onclick=()=>overlay.remove();
-      overlay.querySelector('#resource-refresh').onclick=async()=>{await this.discoverResources(true);catalog=[...new Set([...await this.refreshCustomCardCatalog(true),...selected])].sort();draw();};
+      overlay.querySelector('#resource-refresh').onclick=async()=>{catalog=[...new Set([...await this.refreshCustomCardCatalog(true),...selected])].sort();draw();};
       overlay.querySelector('#resource-save').onclick=async()=>{
-        const next={};
-        for(const field of overlay.querySelectorAll('[data-resource]')){
-          const value=field.value.trim();
-          if(value&&!this.validResourceUrl(value)){
-            overlay.querySelector('#resource-error').textContent=this.t("Ungültiger lokaler Ressourcenpfad: ","Invalid local resource path: ")+value;return;
-          }
-          if(value)next[field.dataset.resource]=value;
-        }
         try{const result=await this.api('save_custom_card_policy',{allowed:[...selected]});this._customCardAllowed=result.allowed;overlay.remove();this.render();}
         catch(err){overlay.querySelector('#resource-error').textContent=this.t("Speichern nicht möglich: ","Could not save: ")+String(err);}
       };
     };
     overlay.addEventListener('click',ev=>{if(ev.target===overlay)overlay.remove();});
-    try{await this.discoverResources(true);const policy=await this.loadCustomCardPolicy();selected=new Set(policy.filter(t=>!this.fixedCustomTypes().includes(t)));catalog=[...new Set([...await this.refreshCustomCardCatalog(true),...selected])].sort();draw();}catch(err){overlay.firstElementChild.textContent=this.t('Kartenfreigabe konnte nicht geladen werden: ','Could not load card allowlist: ')+String(err);overlay.onclick=()=>overlay.remove();}
+    try{const policy=await this.loadCustomCardPolicy();selected=new Set(policy);catalog=[...new Set([...await this.refreshCustomCardCatalog(true),...selected])].sort();draw();}catch(err){overlay.firstElementChild.textContent=this.t('Kartenfreigabe konnte nicht geladen werden: ','Could not load card allowlist: ')+String(err);overlay.onclick=()=>overlay.remove();}
   }
   async loadCustomResourceModule(url){
     if(!this.validResourceUrl(url))throw Error(this.t("Ungültige Ressource: ","Invalid resource: ")+url);
@@ -3731,7 +3665,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       ['custom',this.t("Eigene Custom Card","Custom card"),this.t("Sonstige","Other"),this.t("Eigener Custom-Card-Typ.","Specify your own custom card type.")],
       ...this.nativeCardTypes().map(type=>['ha:'+type,this.nativeCardName(type,hass),'Home Assistant',type])
     ];
-    for(const type of this._customCardAllowed||[]){if(!this.fixedCustomTypes().includes(type))catalog.push(['approved:'+type,type.slice(7),this.t('Freigegebene Custom Cards','Approved custom cards'),type]);}
+    for(const type of this._customCardAllowed||[]){catalog.push(['approved:'+type,type.slice(7),this.t('Freigegebene Custom Cards','Approved custom cards'),type]);}
     const favKey='rotapfel-card-favorites-v1';
     let favorites=[];try{const saved=JSON.parse(localStorage.getItem(favKey)||'[]');if(Array.isArray(saved))favorites=saved.filter(v=>catalog.some(x=>x[0]===v));}catch(_e){}
     const esc=v=>this.esc(v);
@@ -3790,7 +3724,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const esc=v=>this.esc(v);
     const stored=c.custom_config&&typeof c.custom_config==='object'?c.custom_config:null;
     const initialType=stored?.type||'';
-    const catalog=this.allowedCustomTypes([...new Set([...this.fixedCustomTypes(),...(this._customCardAllowed||[]),...(this._customCardCatalog||[])])]);
+    const catalog=this.allowedCustomTypes([...new Set([...(this._customCardAllowed||[]),...(this._customCardCatalog||[])])]);
     const knownTypes=[...new Set([...catalog,initialType].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
     const typeOptions=knownTypes.map(type=>`<option value="${esc(type)}">${esc(type.replace(/^custom:/,'').replace(/-/g,' '))}</option>`).join('');
     const initialText=stored?JSON.stringify(stored,null,2):'{}';
