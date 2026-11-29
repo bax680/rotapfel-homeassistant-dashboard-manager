@@ -1,4 +1,27 @@
 // Rotapfel Lovelace renderer — does not modify existing dashboards.
+
+// Shared untransformed surface measurement and proportional fit (AP12).
+export function measureRotapfelCard(host){
+  if(!host)return null;
+  const roots=host.shadowRoot?[host.shadowRoot]:[];
+  let surface=null;
+  for(let i=0;i<roots.length;i++){
+    const root=roots[i];
+    const candidate=root.querySelector('ha-card,.hd,.card,.container,.main,.wrapper');
+    if(candidate&&candidate.offsetWidth>0&&candidate.offsetHeight>0&&!surface)surface=candidate;
+    for(const el of root.querySelectorAll('*'))if(el.shadowRoot)roots.push(el.shadowRoot);
+  }
+  const el=surface||host;
+  const width=Math.max(el.offsetWidth||0,el.scrollWidth||0);
+  const height=Math.max(el.offsetHeight||0,el.scrollHeight||0);
+  return width>=8&&height>=8?{width,height,surface:el}:null;
+}
+export function calculateRotapfelFit(width,height,targetWidth,targetHeight){
+  if(![width,height,targetWidth,targetHeight].every(v=>Number.isFinite(v)&&v>0))return null;
+  const scale=Math.min(targetWidth/width,targetHeight/height);
+  return {scale,width:Math.ceil(width*scale),height:Math.ceil(height*scale)};
+}
+
 const rotapfelHex=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:fallback;
 const rotapfelNumber=(v,lo,hi,def)=>{const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):def;};
 const rotapfelEscape=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
