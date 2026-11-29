@@ -2479,7 +2479,7 @@ class RotapfelDashboardManager extends HTMLElement {
         const surface=this.findExternalSurface(host)||host;
         // The unscaled ha-card is the source of truth. The outer wrapper
         // can be stretched to the saved frame and must not be measured.
-        genericHeight=Math.max(surface.offsetHeight||0,surface.scrollHeight||0);
+        genericHeight=Math.max(surface.offsetHeight||0,surface.scrollHeight||0,host.offsetHeight||0,host.scrollHeight||0);
       }
       const nativeHeight=native?this.nativeFrameHeight(tile):null;
       const size=generic?{nativeWidth:old.w,nativeHeight:nativeHeight??genericHeight}:this.externalCardSize(card,tile);
@@ -2492,14 +2492,14 @@ class RotapfelDashboardManager extends HTMLElement {
       // Fit the frame to the *current visible size*, never to unscaled native
       // dimensions. Keep the scale stable after the frame has been resized.
       const desiredW=therm?Math.max(76,Math.min(width,Math.ceil(size.nativeWidth*scale)+8)):old.w;
-      const desiredH=native?nativeHeight:generic?Math.max(36,Math.ceil(genericHeight)+8):therm?Math.max(60,Math.ceil(size.nativeHeight*scale)+12):this.fittedFrameHeight(card,tile,old.w);
+      const desiredH=native?nativeHeight:generic?this.minimumFrameHeight(Math.ceil(genericHeight*scale)+Math.max(0,tile.offsetHeight-tile.clientHeight)):therm?Math.max(60,Math.ceil(size.nativeHeight*scale)+12):this.fittedFrameHeight(card,tile,old.w);
       const fittedH=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false?desiredH:Math.min(height,desiredH);
       if(!Number.isFinite(fittedH)||!Number.isFinite(desiredW))continue;
       if(Math.abs(desiredW-old.w)>2||Math.abs(fittedH-old.h)>2){
         const proposed={...old,w:desiredW,h:fittedH};
         const others=[...positions].filter(([id])=>id!==card.id).map(([,q])=>q);
         const dynamic=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false;
-        const free=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(dynamic||q.y+q.h<=height)&&!others.some(t=>this.rectanglesIntersect(q,t,this.collisionTolerance()));
+        const free=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(dynamic||q.y+q.h<=height)&&!others.some(t=>this.rectanglesOverlap(q,t,0));
         if(!free(proposed)){
           const xs=[0,old.x,...others.map(q=>q.x+q.w)];
           const ys=[0,old.y,...others.map(q=>q.y+q.h)];
@@ -2771,10 +2771,10 @@ class RotapfelDashboardManager extends HTMLElement {
     overlay.append(navStyle);
     const navigationObstacle=()=>{
       if(!navigation||!navigation.isConnected)return null;
-      const n=navigation.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect(),scale=workspaceScale||1;
+      const n=navigation.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect(),scale=c.width/Math.max(1,canvasWorkspace.offsetWidth)||workspaceScale||1;
       if(!n.width||!n.height)return null;const x=Math.floor((n.left-c.left)/scale),y=Math.floor((n.top-c.top)/scale);return {x,y,w:Math.ceil((n.right-c.left)/scale)-x,h:Math.ceil((n.bottom-c.top)/scale)-y};
     };
-    const clearsNavigation=q=>{const n=navigationObstacle();return !n||!this.rectanglesOverlap(q,n,0);};
+    const clearsNavigation=q=>{const n=navigationObstacle();if(n&&this.rectanglesOverlap(q,n,0))return false;if(!roomTabs?.isConnected)return true;const r=roomTabs.getBoundingClientRect(),c=canvasWorkspace.getBoundingClientRect(),scale=c.width/Math.max(1,canvasWorkspace.offsetWidth)||workspaceScale||1;return !this.rectanglesOverlap(q,{x:(r.left-c.left)/scale,y:(r.top-c.top)/scale,w:r.width/scale,h:r.height/scale},0);};
     const refreshCanvasHeight=()=>{
       const bottom=dynamicHeight||height<displayHeight?Math.max(height,...[...positions.values()].map(q=>q.y+q.h+(dynamicHeight?16:0))):height;
       canvasWorkspace.style.height=Math.ceil(bottom)+'px';
