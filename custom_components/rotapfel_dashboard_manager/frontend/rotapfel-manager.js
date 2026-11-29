@@ -1,4 +1,4 @@
-import {normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
 const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13983';
 const ROTAPFEL_FRONTEND_ALPHA = '13.9.83';
@@ -2285,8 +2285,11 @@ class RotapfelDashboardManager extends HTMLElement {
       const width=Math.max(1,tile.clientWidth-2),height=Math.max(1,tile.clientHeight-2);
       // Preserve the card's aspect ratio. Independent X/Y scaling distorted
       // text, icons and gauges, especially in narrow phone layouts.
-      slot.dataset.fitWidth=String(intrinsicWidth);slot.dataset.fitHeight=String(naturalHeight);
-      const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:Math.max(0.03,Math.min(equinox?1:Infinity,width/intrinsicWidth,height/Math.max(1,naturalHeight)));
+      const measured=measureRotapfelCard(host);
+      if(measured){naturalHeight=measured.height;}
+      const measuredWidth=measured?.width||intrinsicWidth;
+      slot.dataset.fitWidth=String(measuredWidth);slot.dataset.fitHeight=String(naturalHeight);
+      const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:(calculateRotapfelFit(measuredWidth,naturalHeight,width,height)?.scale||1);
       // Auto-fitting a ThermCard locks its visual scale independently of the
       // frame geometry. A manual resize clears this lock below.
       const savedScale=kind==='rotapfel_simple_thermcard'?Number(card.position?.thermScale):NaN;
