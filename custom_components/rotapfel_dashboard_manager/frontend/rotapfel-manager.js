@@ -524,20 +524,19 @@ class RotapfelDashboardManager extends HTMLElement {
       const preview=item.querySelector('.external-card-preview');
       if(!preview)continue;
       const available=Math.max(100,preview.clientWidth-8);
-      const surface=this.findExternalSurface(host);
-      const nativeWidth=kind==='climate_cluster'?850:equinox?430:400;
-      const width=Math.max(100,nativeWidth);
-      // Measure before transform; offset dimensions do not include scaling.
-      const height=Math.max(kind==='climate_cluster'?400:kind==='equinox'?260:180,
-        host.offsetHeight||0,host.scrollHeight||0,
-        surface?.offsetHeight||0);
-      const scale=Math.min(1,available/width,244/height);
-      const fittedHeight=Math.max(35,Math.ceil(height*scale));
+      const width=kind==='climate_cluster'?850:kind==='equinox'||card.custom_config?.type==='custom:equinox-card'?430:400;
+      slot.style.setProperty('width',width+'px','important');
+      slot.style.setProperty('height','auto','important');
+      const measured=measureRotapfelCard(host);
+      if(!measured)continue;
+      const height=measured.height;
+      const scale=Math.min(1,calculateRotapfelFit(measured.width,height,available,244)?.scale||1);
+      const fittedHeight=Math.ceil(height*scale);
       slot.style.setProperty('position','relative','important');
       slot.style.setProperty('width',width+'px','important');
       slot.style.setProperty('min-width',width+'px','important');
       slot.style.setProperty('max-width','none','important');
-      slot.style.setProperty('height',height+'px','important');
+      slot.style.setProperty('height','auto','important');
       slot.style.setProperty('max-height','none','important');
       slot.style.setProperty('overflow','visible','important');
       slot.style.transformOrigin='top left';
@@ -2223,7 +2222,7 @@ class RotapfelDashboardManager extends HTMLElement {
     if(!container)return;
     for(const tile of container.querySelectorAll('.position-tile')){
       // The positioning frame is the fixed geometry; fitting its contents
-      // must never alter saved width/height or bypass position/size locks.
+      // must never alter saved width/height during rendering.
       const slot=tile.querySelector('.external-card-slot');
       if(!slot){
         // Native previews are responsive and must fill the same frame without
@@ -2288,6 +2287,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const measured=measureRotapfelCard(host);
       if(measured){naturalHeight=measured.height;}
       const measuredWidth=measured?.width||intrinsicWidth;
+      if(!measured){delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;continue;}
       slot.dataset.fitWidth=String(measuredWidth);slot.dataset.fitHeight=String(naturalHeight);
       const fittedScale=kind==='generic_custom'&&naturalHeight<8?1:(calculateRotapfelFit(measuredWidth,naturalHeight,width,height)?.scale||1);
       // Auto-fitting a ThermCard locks its visual scale independently of the
@@ -2494,8 +2494,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const size=generic?{nativeWidth:old.w,nativeHeight:measured?measuredH:(nativeHeight??genericHeight)}:this.externalCardSize(card,tile);
       if(!size||generic&&(!Number.isFinite(size.nativeHeight)||size.nativeHeight<8))continue;
       const therm=this.externalVariant(card)==='rotapfel_simple_thermcard';
-      // ThermCard: the button fits both axes to the measured visible card.
-      // Other card types retain their established height-only behavior.
+      // Fit both axes using the shared measured surface when available.
       const liveScale=Number(slot?.dataset.fitScale);
       const scale=Number.isFinite(liveScale)&&liveScale>0?liveScale:1;
       // Fit the frame to the *current visible size*, never to unscaled native
