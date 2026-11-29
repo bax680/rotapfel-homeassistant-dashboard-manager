@@ -31,3 +31,10 @@ jobs:
         run: python -m pip install PyYAML==6.0.3
       - name: Geometry regression tests
         run: node --test scripts/geometry.test.mjs
+
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Browser regression tests
+        run: node scripts/browser.test.mjs
