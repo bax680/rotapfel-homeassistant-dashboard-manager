@@ -3515,14 +3515,14 @@ class RotapfelDashboardManager extends HTMLElement {
     const runAutoLayout=(selection=null)=>{
       if(!cards.length){alert(this.t("Keine Karten im aktuellen Tab vorhanden.","There are no cards in the current tab."));return;}
       const proposal=planAutoLayout(selection);
-      if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite (inklusive 12 px Rand). Es wurde nichts verändert.","At least one card or group exceeds the profile width with the configured spacing. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und dem eingestellten Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with the configured spacing. The layout is unchanged."));return;}
+      if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite mit dem eingestellten Abstand. Es wurde nichts verändert.","At least one card or group exceeds the profile width with the configured spacing. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und dem eingestellten Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with the configured spacing. The layout is unchanged."));return;}
       const snapshot=new Map(cards.map(({c})=>[c.id,{position:c.position?{...c.position}:null,q:{...positions.get(c.id)}}]));
       const previousDirty=this.dirty;
       rememberChange();if(!applyAutoLayout(proposal)){alert(this.t('Anordnung würde Karten überlagern oder Displaygrenzen verletzen. Keine Änderung vorgenommen.','Arrangement would overlap cards or exceed display bounds. No changes applied.'));return;}
       // Let the browser paint the arrangement before asking for confirmation.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(!confirm(`${this.t("Automatische Tab-Anordnung übernehmen?\n\nFlächennutzung:","Apply automatic tab arrangement?\n\nUse of space:")} ${overlay.querySelector('#auto-space-mode').value==='wide'?this.t("Großflächig verteilen","Spread across available space"):this.t("Enge Positionierung","Compact placement")}
-${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\n\nAbbrechen stellt die vorherigen Positionen wieder her.","Groups first · Individual cards by type · At least 12 px spacing.\n\nCancel to restore the previous positions.")}`)){
+${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\n\nAbbrechen stellt die vorherigen Positionen wieder her.","Groups first · Individual cards by type · Configured spacing.\n\nCancel to restore the previous positions.")}`)){
           cards.forEach(({c})=>{
             const old=snapshot.get(c.id);if(!old)return;
             const wasLocked=isEditorLocked(c);
@@ -3541,7 +3541,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     overlay.querySelector('#auto-layout-tab').onclick=()=>runAutoLayout();
     overlay.querySelector('#auto-layout-selection').onclick=()=>{if(selectedIds.size)runAutoLayout(new Set(selectedIds));};
     const mobileSelectButton=overlay.querySelector('#position-mobile-select');
-    if(this._deviceLayoutProfile==='iphone'){for(const el of overlay.querySelectorAll('#position-mobile-select,#position-mobile-select-all,#select-all-cards,[data-select-all-inline],#auto-layout-selection,[data-align],[data-distribution-axis],[data-bulk-size],#bulk-scale-apply,#group-cards'))el.style.setProperty('display','none','important');}
+    // Keep layout and selection controls available on every device profile.
     mobileSelectButton?.addEventListener('click',()=>{
       mobileMultiSelect=!mobileMultiSelect;
       mobileSelectButton.setAttribute('aria-pressed',String(mobileMultiSelect));
@@ -3549,7 +3549,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     });
     overlay.querySelector('#position-mobile-select-all')?.addEventListener('click',()=>overlay.querySelector('#select-all-cards')?.click());
     overlay.querySelectorAll('[data-select-all-inline]').forEach(button=>button.addEventListener('click',()=>overlay.querySelector('#select-all-cards')?.click()));
-    overlay.querySelector('#select-all-cards').onclick=()=>{if(this._deviceLayoutProfile==='iphone')return;cards.forEach(({c})=>{if(!selectedIds.has(c.id)){selectedIds.add(c.id);selectionOrder.push(c.id);}});selectionAnchor=active?.id??selectionOrder[0]??null;choose(selectionAnchor);};
+    overlay.querySelector('#select-all-cards').onclick=()=>{cards.forEach(({c})=>{if(!selectedIds.has(c.id)){selectedIds.add(c.id);selectionOrder.push(c.id);}});selectionAnchor=active?.id??selectionOrder[0]??null;choose(selectionAnchor);};
     overlay.querySelector('#clear-multi').onclick=()=>{selectedIds.clear();selectionOrder=[];selectionAnchor=null;choose(undefined);};
     select.onchange=()=>selectCard(select.value);
     const idealSize=async (all,resultId='ideal-size-result')=>{
