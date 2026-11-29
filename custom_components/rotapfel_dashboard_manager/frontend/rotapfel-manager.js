@@ -373,36 +373,6 @@ class RotapfelDashboardManager extends HTMLElement {
     if(failures.length)throw Error(this.t("Kartenressource konnte nicht vollständig geladen werden: ","Card resource could not be fully loaded: ")+tag+' — '+failures.join('; '));
     throw Error(this.t("Ressource geladen, aber ","Resource loaded, but ")+tag+this.t(" wurde nicht registriert. Geprüfte Ressourcen: "," was not registered. Resources checked: ")+urls.join(', '));
   }
-  mountThermPreview(box,card){
-    if(!box||!card)return;
-    const frame=document.createElement('div');
-    frame.style.cssText='pointer-events:none;user-select:none;width:142.857%;transform:scale(.7);transform-origin:top left;overflow:visible;';
-    frame.appendChild(card);
-    box.replaceChildren(frame);
-    box.style.overflow='hidden';
-    const measure=()=>{
-      if(!frame.isConnected)return;
-      const roots=[card.shadowRoot].filter(Boolean);
-      let height=Math.max(card.offsetHeight||0,card.scrollHeight||0);
-      for(let i=0;i<roots.length&&i<16;i++){
-        const root=roots[i];
-        for(const el of root.querySelectorAll('.hd,.hd-c,.ha-surface')){
-          height=Math.max(height,el.offsetHeight||0,el.scrollHeight||0);
-        }
-        for(const el of root.querySelectorAll('*'))if(el.shadowRoot)roots.push(el.shadowRoot);
-      }
-      if(height>0)box.style.height=Math.ceil(height*.7+12)+'px';
-    };
-    requestAnimationFrame(()=>requestAnimationFrame(measure));
-    // Custom card contents can render asynchronously after hass is assigned.
-    if(typeof ResizeObserver!=='undefined'){
-      const observer=new ResizeObserver(measure);
-      observer.observe(card);
-      // Observe only the active card; disconnect the previous preview observer.
-      if(box._thermPreviewObserver)box._thermPreviewObserver.disconnect();
-      box._thermPreviewObserver=observer;
-    }
-  }
   async mountExternalCard(slot,c){
     if(slot.dataset.loading==='1'||slot.dataset.mounted==='1')return;
     slot.dataset.loading='1';
@@ -4374,28 +4344,11 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       }finally{button.disabled=false;}
     };
   }
-  customDesignProfile(c){return null;}
   editDesign(c,change){
     const original=JSON.parse(JSON.stringify(c.design||{}));
     const originalDisplay=JSON.parse(JSON.stringify(c.display||{}));
-    const x=this.design(c),profile=this.customDesignProfile(c),external=!!(profile||c.type==='custom'||this.externalVariant(c));
+    const x=this.design(c),external=!!(c.type==='custom'||this.externalVariant(c));
     const externalMode=c.design?.external_mode||'original';
-    const cardConfig=profile?this.externalConfig(c):null;
-    const thermColors=c.variant==='rotapfel_simple_thermcard'?`<fieldset style="border:1px solid #8885;border-radius:10px;padding:12px;margin:12px 0"><legend>${this.t("Individuelle Kartenfarben","Custom card colors")}</legend>`+[['therm_background',this.t("Kartenhintergrund","Card background"),'#faf9f5'],['therm_text',this.t("Schriftfarbe","Text color"),'#1c1a17']].map(([key,label,fallback])=>'<label style="display:flex;align-items:center;gap:10px;margin:10px 0">'+label+' <input type="color" data-design-color="'+key+'" value="'+(/^#[0-9a-fA-F]{6}$/.test(c.external_options?.[key]||'')?c.external_options[key]:fallback)+'" style="width:56px;height:34px"><input type="checkbox" data-design-color-on="'+key+'" '+(c.external_options?.[key]?'checked':'')+`> ${this.t("Eigene Farbe","Custom color")}</label>`).join('')+'</fieldset>':'';
-    const thermAccent=c.variant==='rotapfel_simple_thermcard'?`<label>${this.t("Akzentfarbe","Accent color")}<select id="d-therm-accent"><option value="">${this.t("Standard der Karte","Card default")}</option>`+['yellow','sage','coral','sky','lilac'].map(v=>'<option value="'+v+'" '+(c.external_options?.accent===v?'selected':'')+'>'+({yellow:this.t("Gelb","Yellow"),sage:this.t("Salbeigrün","Sage"),coral:this.t("Koralle","Coral"),sky:this.t("Himmelblau","Sky blue"),lilac:this.t("Flieder","Lilac")})[v]+'</option>').join('')+'</select></label>':'';
-    const profileFields=profile?.fields||[];
-    const profileFieldMarkup=profileFields.map(f=>{
-      const value=c.external_options?.[f.key]??cardConfig?.[f.key]??f.fallback;
-      const id='d-profile-'+f.key;
-      if(f.kind==='color'){
-        const raw=String(value),hex=/^#[0-9a-f]{6}$/i.test(raw);
-        const presets=[...new Set([raw,...(f.presets||[])])];
-        return `<div class="profile-color-field"><label>${this.esc(f.label)}<select id="${id}-preset"><option value="__hex__" ${hex?'selected':''}>${this.t("Eigene Farbe (HEX)","Custom color (HEX)")}</option>${presets.filter(v=>!/^#[0-9a-f]{6}$/i.test(v)).map(v=>`<option value="${this.esc(v)}" ${!hex&&raw===v?'selected':''}>${this.esc(v)}</option>`).join('')}</select></label><div style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="color" id="${id}-picker" value="${hex?this.esc(raw):'#008000'}" style="width:62px;min-width:62px;height:40px;padding:2px;${hex?'':'display:none;'}"><input type="text" id="${id}" value="${this.esc(raw)}" aria-label="${this.t("HEX-Farbwert oder Farbname","HEX color value or color name")}" style="flex:1;min-width:0"></div><small class="muted">${this.t("Voreingestellte Farbnamen sind Beispiele, keine abschließende Liste. Für frei wählbare Farben HEX verwenden.","The presets are examples. Enter a HEX value for any other color.")}</small></div>`;
-      }
-      if(f.kind==='enum')return `<label>${this.esc(f.label)}<select id="${id}">${[...new Set([String(value),...f.values])].map(v=>`<option value="${this.esc(v)}" ${String(value)===v?'selected':''}>${this.esc(v)}</option>`).join('')}</select></label>`;
-      if(f.kind==='number')return `<label>${this.esc(f.label)}<input id="${id}" type="number" min="${f.min}" max="${f.max}" step="${f.step}" value="${this.esc(value)}"></label>`;
-      return `<label>${this.esc(f.label)}<input id="${id}" type="text" maxlength="64" value="${this.esc(value)}"></label>`;
-    }).join('');
     const overlay=document.createElement('div');
     overlay.style.cssText='position:fixed;inset:0;background:#000a;z-index:9999;display:grid;place-items:center;padding:16px';
     const num=(v,lo,hi,def)=>Math.min(hi,Math.max(lo,Number.isFinite(Number(v))?Number(v):def));
@@ -4404,8 +4357,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:16px;width:min(800px,96vw);max-height:92vh;overflow:auto;box-sizing:border-box">
       <h2 style="margin:0 0 8px">${this.t("Design bearbeiten","Edit design")} · ${this.esc(c.title)}</h2>
       <p class="muted">${external?this.t("Externe Custom Card: Rahmen- und Vorschau-Effekte; die interne Darstellung wird weiterhin von der Custom Card gesteuert.","Custom card: Adjust the frame and preview. The card controls its internal appearance."):this.t("Rotapfel-Karte: Farben, Text und Kartenrahmen können angepasst werden.","Rotapfel card: Adjust colors, text and frame.")}</p>
-      ${external?`<div style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:12px 0"><strong>${profile?this.esc(profile.label)+' · karteneigene Designparameter':this.t("Externe Custom Card · Design","Custom card design")}</strong>
-        ${profile?`<div id="d-profile-fields">${profileFieldMarkup}</div><p class="muted">${this.t("Diese Felder ändern ausschließlich bekannte Parameter der Custom Card. Farbwerte werden nicht ungeprüft in andere Formate umgerechnet.","These fields update supported custom-card settings. Color values keep their original format.")}</p>`:`<p class="muted">${this.t("Für diesen Kartentyp ist kein verifiziertes Designprofil hinterlegt. Interne Farbparameter werden nicht geraten. Du kannst optional den äußeren Container gestalten.","This card type has no verified design profile. You can customize its outer container.")}</p>`}
+      ${external?`<div style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:12px 0"><strong>${this.t("Externe Karte · Design","External card design")}</strong>
+        <p class="muted">${this.t("Interne Einstellungen werden im Originaleditor bearbeitet. Hier kann der äußere Container gestaltet werden.","Internal settings are edited in the original editor. The outer container can be customized here.")}</p>
         <label>${this.t("Äußerer Kartencontainer","Outer card container")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Originalkarte ohne zusätzliche Rotapfel-Farben","Original card colors")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Rotapfel-Rahmen separat gestalten","Customize the Rotapfel frame")}</option></select></label>
       </div>`:''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px">
@@ -4432,9 +4385,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       </details>
       </div>
       <div style="min-width:0">
-        ${thermColors}${thermAccent}<strong>${this.t("Live-Vorschau","Live preview")}</strong>
+        <strong>${this.t("Live-Vorschau","Live preview")}</strong>
         <div id="d-preview" style="margin-top:12px;padding:18px;border:1px dashed var(--divider-color,#888);border-radius:12px;min-height:140px;overflow:hidden"></div>
-        <p class="muted">${this.t("Die Vorschau verändert noch keine gespeicherten Einstellungen. Bei der Rotapfel Simple ThermCard wird die echte Karte ohne Bedienfunktion angezeigt. Andere externe Karten nutzen weiterhin eine stilisierte Vorschau.","The preview does not change saved settings. Rotapfel Simple ThermCard shows a non-interactive preview of the actual card. Other external cards show a simplified preview.")}</p>
+        <p class="muted">${this.t("Die Vorschau verändert keine gespeicherten Einstellungen.","The preview does not change saved settings.")}</p>
         <button class="secondary" id="d-reset" type="button">${this.t("Auf Standard zurücksetzen","Reset to defaults")}</button>
         <div style="${external?'display:none;':''}margin-top:16px;border-top:1px solid #8885;padding-top:12px"><strong>${this.t("Designvorlagen","Design templates")}</strong>
           <label>${this.t("Vorlage","Template")}<select id="d-template"><option value="">${this.t("Vorlage auswählen …","Select template …")}</option></select></label>
@@ -4445,32 +4398,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       <div class="actions" style="margin-top:18px"><button id="d-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="d-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
     this.shadowRoot.appendChild(overlay);
     const el=id=>overlay.querySelector('#d-'+id);
-    for(const f of profileFields.filter(f=>f.kind==='color')){
-      const input=el('profile-'+f.key),select=el('profile-'+f.key+'-preset'),picker=el('profile-'+f.key+'-picker');
-      if(!input||!select||!picker)continue;
-      const swatch=document.createElement('span');
-      swatch.setAttribute('aria-label',this.t("Farbanzeige","Color display"));
-      swatch.title=this.t("CSS-Farbnamen sind eine Annäherung; HEX zeigt den exakten Wert.","CSS color names are approximate. HEX shows the exact value.");
-      swatch.style.cssText='width:30px;height:30px;flex:none;border:1px solid #888;border-radius:5px;display:inline-block';
-      picker.insertAdjacentElement('afterend',swatch);
-      const syncColor=()=>{
-        const raw=input.value.trim(),hex=/^#[0-9a-f]{6}$/i.test(raw);
-        picker.style.display=hex?'':'none';
-        if(hex){picker.value=raw;select.value='__hex__';swatch.style.backgroundColor=raw;}
-        else{
-          if([...select.options].some(o=>o.value===raw))select.value=raw;
-          swatch.style.backgroundColor=CSS.supports('color',raw)?raw:'transparent';
-        }
-      };
-      select.onchange=()=>{
-        if(select.value==='__hex__')input.value=/^#[0-9a-f]{6}$/i.test(input.value.trim())?input.value:picker.value;
-        else input.value=select.value;
-        syncColor();
-      };
-      picker.oninput=()=>{input.value=picker.value;syncColor();};
-      input.oninput=syncColor;
-      syncColor();
-    }
 
     const keys=['bg','fg','accent','border_color','opacity','border_width','radius','shadow','font_size','text_align','width','height'];
     const read=()=>({
@@ -4489,63 +4416,17 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       const style=`background:rgba(${rgb.join(',')},${d.opacity/100});color:${d.fg};border:${d.border_width}px solid ${d.border_color};border-radius:${d.radius}px;box-shadow:${shadow};font-size:${d.font_size}px;text-align:${d.text_align};padding:16px;min-height:90px;box-sizing:border-box;`;
       const name=el('show-name').checked?`<strong>${this.esc(c.title)}</strong>`:'';
       const id=el('show-id').checked?`<small style="display:block">${this.esc(c.entity_id||this.t("Keine Entität","No entity"))}</small>`:'';
-      box.innerHTML=external&&el('external-mode').value!=='wrapper'?`<div style="padding:16px;border:1px dashed #888;border-radius:8px">${this.esc(profile?.label||'Custom Card')} ${this.t("– Originaldarstellung wird von der Karte selbst erzeugt.","– The card controls its own appearance.")}<div class="muted">${this.t("Farbvorschau oben ist eine Browser-Näherung. Die echte Karte wird nach Übernehmen neu geladen.","The browser preview approximates the colors. The actual card reloads after you apply the changes.")}</div></div>`:`<div style="${style}">${name}${id}<div style="margin-top:12px;color:${d.fg}">${external?this.t("Äußerer Kartencontainer – Vorschau","Outer card container preview"):this.esc(this.stateLabel(c))}</div><span style="display:inline-block;margin-top:10px;background:${d.accent};color:white;padding:5px 12px;border-radius:8px">${this.t("Akzent","Accent")}</span></div>`;
-      if(c.variant==='rotapfel_simple_thermcard'){
-        // Preview is read-only: never attach the live Home Assistant service client.
-        const config=this.externalConfig(c);
-        if(c.variant==='rotapfel_simple_thermcard'){const accent=overlay.querySelector('#d-therm-accent')?.value;if(accent)config.accent=accent;else delete config.accent;}
-        for(const field of profileFields){
-          const input=el('profile-'+field.key);
-          if(input&&input.value)config[field.key]=input.value;
-        }
-        const renderLive=()=>{
-          if(!overlay.isConnected||!box.isConnected)return;
-          const tag=config.type.replace(/^custom:/,'');
-          if(!customElements.get(tag))return;
-          try{
-            const card=document.createElement(tag);
-            card.setConfig(config);
-            const readonlyHass=this._hass?new Proxy(this._hass,{get:(target,key)=>{
-              if(key==='callService'||key==='callApi'||key==='callWS')return ()=>Promise.reject(new Error(this.t("Designvorschau: Steuerung deaktiviert","Design preview: Controls disabled")));
-              const value=Reflect.get(target,key,target);
-              return typeof value==='function'?value.bind(target):value;
-            }}):null;
-            if(readonlyHass)card.hass=readonlyHass;
-            const liveColorOpts={...c.external_options};
-            for(const input of overlay.querySelectorAll('[data-design-color]')){
-              const key=input.dataset.designColor;
-              if(overlay.querySelector('[data-design-color-on="'+key+'"]')?.checked)liveColorOpts[key]=input.value;
-              else delete liveColorOpts[key];
-            }
-            
-            this.mountThermPreview(box,card);
-          }catch(err){box.textContent=this.t("Live-Vorschau nicht verfügbar: ","Live preview unavailable: ")+String(err);}
-        };
-        renderLive();
-        if(!customElements.get(config.type.replace(/^custom:/,'')))
-          this.ensureExternalResource(c).then(renderLive).catch(()=>{});
-      }
+      box.innerHTML=external&&el('external-mode').value!=='wrapper'?`<div style="padding:16px;border:1px dashed #888;border-radius:8px">${this.esc('Custom Card')} ${this.t("– Originaldarstellung wird von der Karte selbst erzeugt.","– The card controls its own appearance.")}<div class="muted">${this.t("Farbvorschau oben ist eine Browser-Näherung. Die echte Karte wird nach Übernehmen neu geladen.","The browser preview approximates the colors. The actual card reloads after you apply the changes.")}</div></div>`:`<div style="${style}">${name}${id}<div style="margin-top:12px;color:${d.fg}">${external?this.t("Äußerer Kartencontainer – Vorschau","Outer card container preview"):this.esc(this.stateLabel(c))}</div><span style="display:inline-block;margin-top:10px;background:${d.accent};color:white;padding:5px 12px;border-radius:8px">${this.t("Akzent","Accent")}</span></div>`;
       for(const key of ['bg','fg','accent','border_color'])overlay.querySelector('#v-'+key).textContent=el(key).value;
       overlay.querySelector('#v-opacity').textContent=d.opacity+' %';
       if(el('auto-height'))el('height').disabled=el('auto-height').checked;
     };
     if(external)el('external-mode').addEventListener('change',()=>{el('wrapper-options').style.display=el('external-mode').value==='wrapper'?'block':'none';});
     overlay.querySelectorAll('input,select').forEach(input=>{input.addEventListener('input',preview);input.addEventListener('change',preview);});
-    overlay.querySelector('#d-therm-accent')?.addEventListener('change',preview);
-    overlay.querySelectorAll('[data-design-color],[data-design-color-on]').forEach(input=>{input.addEventListener('input',preview);input.addEventListener('change',preview);});
     el('cancel').onclick=()=>overlay.remove();
     el('reset').onclick=()=>{
       const defaults={bg:this.theme==='dark'?'#293241':'#e5e7eb',fg:this.theme==='dark'?'#f4f5f7':'#202124',accent:'#009ac4',border_color:'#64748b',opacity:100,border_width:0,radius:12,shadow:'none',font_size:14,text_align:'left'};
       for(const [key,val] of Object.entries(defaults))if(el(key))el(key).value=val;
-      // Custom cards own their internal colors. Restore their declared
-      // original defaults in the same form fields that the Save action reads.
-      for(const field of profileFields){
-        const input=el('profile-'+field.key);
-        if(!input)continue;
-        input.value=String(field.fallback??'');
-        input.dispatchEvent(new Event('input',{bubbles:true}));
-        input.dispatchEvent(new Event('change',{bubbles:true}));
-      }
       if(external&&el('external-mode')){
         el('external-mode').value='original';
         el('external-mode').dispatchEvent(new Event('change',{bubbles:true}));
@@ -4600,35 +4481,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     };
     el('save').onclick=()=>{
       c.design=read();
-      if(profile){
-        const updates={};
-        for(const field of profileFields){
-          const input=el('profile-'+field.key);
-          if(!input)continue;
-          const raw=input.value.trim();
-          if(field.kind==='number'){
-            const n=Number(raw);
-            if(!raw||!Number.isFinite(n)||n<field.min||n>field.max){alert(this.t("Ungültiger Wert für ","Invalid value for ")+field.label);return;}
-            updates[field.key]=n;
-          }else if(field.kind==='color'){
-            if(!(/^#[0-9a-f]{6}$/i.test(raw)||/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(raw))){alert(this.t("Bitte einen gültigen HEX-Wert (#RRGGBB) oder Farbnamen eingeben.","Enter a valid HEX value (#RRGGBB) or color name."));return;}
-            updates[field.key]=raw;
-          }else if(field.kind==='enum'){
-            if(!field.values.includes(raw)&&raw!==String(c.external_options?.[field.key]??cardConfig?.[field.key]??'')){alert(this.t("Nicht unterstützter Wert für ","Unsupported value for ")+field.label);return;}
-            updates[field.key]=raw;
-          }else{
-            if(!/^[a-zA-Z0-9_-]{1,64}$/.test(raw)){alert(this.t("Bitte einen gültigen Farbnamen für ","Enter a valid color name for ")+field.label+' eingeben.');return;}
-            updates[field.key]=raw;
-          }
-        }
-        c.external_options={...(c.external_options||{}),...updates};
-        if(c.variant==='rotapfel_simple_thermcard'){const accent=overlay.querySelector('#d-therm-accent')?.value;if(accent)c.external_options.accent=accent;else delete c.external_options.accent;}
-        for(const input of overlay.querySelectorAll('[data-design-color]')){
-          const key=input.dataset.designColor;
-          if(overlay.querySelector('[data-design-color-on="'+key+'"]')?.checked)c.external_options[key]=input.value;
-          else delete c.external_options[key];
-        }
-      }
       if(!external)c.display={...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
       overlay.remove();change();
     };
