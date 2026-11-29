@@ -363,7 +363,7 @@ test('automatic arrangement reserves locked cards unless override is enabled',()
   const positions=new Map([['a',{x:12,y:12,w:100,h:80}],['b',{x:200,y:12,w:100,h:80}]]);
   const manager=fixture().manager;manager.cardKind=()=> 'test';
   for(const ignore of [false,true]){
-    const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,navigationObstacle:()=>null,ignorePositionLocks:()=>ignore,overlay:{querySelector:()=>({value:'keep'})}});
+    const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>null,ignorePositionLocks:()=>ignore,overlay:{querySelector:()=>({value:'keep'})}});
     assert.ok(plan);assert.equal(plan.has('a'),ignore);assert.ok(plan.has('b'));
     assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),8));
   }
@@ -423,7 +423,7 @@ test('ideal size includes protected cards during editing and preserves stored fl
   await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b','a','b','a','b']);assert.equal(a.position.manualSize,true);
 });
 test('block drag pushes neighbors atomically and preserves relative offsets',()=>{
-  const startIndex=source.indexOf('        if(!start.resizeAxis){\n          const movingIds='),endIndex=source.indexOf('        update(start.c,q,true,false);',startIndex);
+  const startIndex=source.indexOf('        {\n          const resizing=!!start.resizeAxis;'),endIndex=source.indexOf('        });const finishResize',startIndex);
   assert.ok(startIndex>=0&&endIndex>startIndex);
   const manager=fixture().manager;manager.normalizedProfiles=()=>({fire_hd:{fixed:true}});
   const a={id:'a'},b={id:'b'},c={id:'c',position:{manualPosition:true}};
@@ -453,7 +453,7 @@ test('selection toggles individual cards and never retains a deselected active c
  for(const obstacle of [{x:100,y:0,w:100,h:40},{x:100,y:260,w:100,h:40},{x:0,y:0,w:40,h:100},{x:260,y:0,w:40,h:100}]){
  const cards=Array.from({length:4},(_,i)=>({c:{id:String(i),position:{editorLocked:true}}}));
  const positions=new Map(cards.map(({c})=>[c.id,{x:0,y:0,w:80,h:80}]));
- const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards,positions,width:300,height:300,dynamicHeight:false,gap:8,navigationObstacle:()=>obstacle,ignorePositionLocks:()=>true,overlay:{querySelector:()=>({value:'keep'})}});
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards,positions,width:300,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>obstacle,ignorePositionLocks:()=>true,overlay:{querySelector:()=>({value:'keep'})}});
  assert.ok(plan);assert.equal(plan.size,4);const values=[...plan.values()];
  for(const [i,q] of values.entries()){assert.equal(q.w,80);assert.equal(q.h,80);assert.ok(q.x>=0&&q.y>=0&&q.x+q.w<=300&&q.y+q.h<=300);assert.ok(manager.rectanglesClear(q,obstacle,8));for(const other of values.slice(i+1))assert.ok(manager.rectanglesClear(q,other,8));}
  }
@@ -475,7 +475,7 @@ test('selected arrangement leaves unselected cards and partial groups stationary
  const manager=fixture().manager;manager.cardKind=()=> 'test';
  const cards=[{c:{id:'a'}},{c:{id:'b'}},{c:{id:'c',groupId:'g'}},{c:{id:'d',groupId:'g'}}];
  const positions=new Map(cards.map(({c},i)=>[c.id,{x:i*90,y:0,w:80,h:80}]));
- const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]));}).call(manager)',{manager,cards,positions,width:500,height:300,dynamicHeight:false,gap:8,navigationObstacle:()=>null,ignorePositionLocks:()=>true,overlay:{querySelector:()=>({value:'keep'})}});
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]));}).call(manager)',{manager,cards,positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacle:()=>null,ignorePositionLocks:()=>true,overlay:{querySelector:()=>({value:'keep'})}});
  assert.ok(plan);assert.deepEqual([...plan.keys()],['a']);for(const id of ['b','c','d'])assert.ok(manager.rectanglesClear(plan.get('a'),positions.get(id),8));
 });
 
@@ -509,4 +509,14 @@ test('iPhone supports explicit multi-selection and deselection',()=>{
  const cards=['a','b'].map(id=>({c:{id}})),selectedIds=new Set();
  const run=vm.runInNewContext('(function(){let selectionOrder=[],selectionAnchor=null,mobileMultiSelect=true;'+source.slice(start,end)+'return selectCard;}).call(manager)',{manager:{_deviceLayoutProfile:'iphone'},cards,selectedIds,choose(){}});
  run('a');run('b',{ctrlKey:true});assert.deepEqual([...selectedIds],['a','b']);run('a',{ctrlKey:true});assert.deepEqual([...selectedIds],['b']);run('a');assert.deepEqual([...selectedIds],['a']);
+});
+
+test('manual resize pushes neighboring card without resizing it',()=>{
+ const begin=source.indexOf('        {\n          const resizing=!!start.resizeAxis;'),end=source.indexOf('        });const finishResize',begin);
+ assert.ok(begin>=0&&end>begin);
+ const manager=fixture().manager;manager.normalizedProfiles=()=>({fire_hd:{fixed:true}});
+ const a={id:'a'},b={id:'b'},positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:100,y:0,w:80,h:80}]]),base=new Map(positions);
+ const start={c:a,q:base.get('a'),resizeAxis:'x',groupStart:new Map([['a',base.get('a')]]),pushBase:base};
+ vm.runInNewContext('(function(){'+source.slice(begin,end)+'}).call(manager)',{manager,start,q:{x:0,y:0,w:150,h:80},positions,cards:[{c:a},{c:b}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
+ assert.equal(positions.get('a').w,150);assert.equal(positions.get('b').w,80);assert.equal(positions.get('b').h,80);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('b'),0),false);
 });
