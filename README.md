@@ -2,7 +2,7 @@
 
 Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
 
-**Source Archive:** Alpha 13.9.81 · **Integrationsversion:** `0.2.0a13981` · **Domain:** `rotapfel_dashboard_manager`
+**Source Archive:** Alpha 13.9.82 · **Integrationsversion:** `0.2.0a13982` · **Domain:** `rotapfel_dashboard_manager`
 
 ## Installation und erster Start
 
@@ -292,3 +292,9 @@ EN: Publication user checkboxes are aligned with names. Custom cards can expose 
 **DE:** Im Positionierungsmanager sind alle Karten frei bearbeitbar. Beim Schließen werden Position und Größe für Neueinfügungen geschützt. Mit Cmd/Ctrl lassen sich Karten einzeln zur Auswahl hinzufügen oder entfernen. Die automatische Anordnung berücksichtigt die tatsächliche Navigationsfläche; freie Bereiche daneben bleiben nutzbar. Beim Transfer wird die Zielposition geprüft; bei Platzmangel bleibt die Quellkarte erhalten. YAML-Schema 1 bleibt unverändert. Geräteprofilübergreifende Transferpositionen und die tatsächliche Browserdarstellung sind im Praxistest zu prüfen.
 
 **EN:** All cards can be edited freely in the positioning manager. Closing it protects positions and sizes against subsequent insertion. Cmd/Ctrl toggles individual selection. Automatic arrangement accounts for the navigation footprint and uses surrounding free space. Transfer validates the destination before removing the source card. YAML schema 1 is unchanged. Cross-profile transfer positions and actual browser rendering require live verification.
+
+## Alpha 13.9.82 – Positionierung und Darstellung / Positioning and rendering
+
+**DE:** Gemeinsamer Pixelabstand für Anordnung und Verteilung, kollisionsbewusste Größenänderung, sichtbare Referenz- und Auswahlrahmen, überarbeitete Equinox-Skalierung und Rahmenmessung, kompakte Raumnavigation und Begrenzung der Kartenbreite im iPhone-Profil. Desktop bleibt das primäre Editiergerät. Automatisierte Prüfung: 51 Geometrietests und 7 Browser-Szenarien bestanden; Originalkarten und reale Geräte benötigen Live-Abnahme.
+
+**EN:** Shared pixel spacing for arrangement and distribution, collision-aware resizing, visible reference and selection frames, revised Equinox scaling and frame measurement, compact room navigation and card width constraints for the iPhone profile. Desktop remains the primary editing device. Automated validation: 51 geometry tests and 7 browser scenarios passed; original cards and physical devices require live acceptance.
