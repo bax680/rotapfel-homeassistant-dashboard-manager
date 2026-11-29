@@ -132,32 +132,14 @@ class RotapfelDashboardManager extends HTMLElement {
     if(kind==='light'||kind==='switch')return v==='on'?this.t('Ein','On'):v==='off'?this.t('Aus','Off'):v;
     return `${v}${st.attributes?.unit_of_measurement?' '+st.attributes.unit_of_measurement:''}`;
   }
-  externalVariant(c){return ['equinox','climate_cluster','rotapfel_simple_thermcard'].includes(c.variant)?c.variant:null;}
+  externalVariant(c){return null;}
   autoCardHeight(c){return this.externalVariant(c)?c.design?.auto_height!==false:false;}
   cardHeightLabel(c){return this.autoCardHeight(c)?this.t("Automatisch","Automatic"):this.design(c).height+'px';}
-  externalConfig(c){
-    const base={entity:c.entity_id,name:c.title};
-    if(c.variant==='equinox')return {type:'custom:equinox-card',...base,theme:'liquid_glow',display_mode:'compact',primary_display:'sensors',setpoint_selector:'slider',disable_name:false,show_fan_mode:false,show_swing_mode:false,hide_lock_button:true,additional_dashboards:'auto',state_icons_layout:'vertical',show_power_value:true,show_current_temperature:true,show_humidity:true,show_setpoint:true,show_hvac_mode:true,show_preset_mode:false,show_auto_start_stop:true,show_power_info:true,show_hvac_action:true,show_events:true,show_menu:true,border_glow_on_action:true,card_background_opacity:8,card_background_color:'light-blue',mode_customizations:{hvac:{sleep:{hidden:true}}},...c.external_options};
-    if(c.variant==='climate_cluster')return {type:'custom:climate-cluster-card',...base,appearance:'glass-dark',glass_opacity:0.5,show_steppers:true,show_humidity:false,show_presets:true,modes:['heat','off'],fan_clover:false,show_fan:false,show_sound:false,show_led:false,show_swing:false,fan_style:'original',temperature_unit:'C',min_temp:7,max_temp:26,...c.external_options};
-    if(c.variant==='rotapfel_simple_thermcard'){
-      const {card_name,card_footprint,card_show_control,card_history,therm_background,therm_text,...options}=c.external_options||{};
-      const card={...base,name:card_name||base.name};
-      if(['compact','standard','featured'].includes(card_footprint))card.footprint=card_footprint;
-      if(typeof card_show_control==='boolean')card.show_control=card_show_control;
-      if(typeof card_history==='boolean')card.history=card_history;
-      const rows=options.rows||[{cards:[card]}];
-      return {...options,type:'custom:rotapfel-simple-thermcard',theme:options.theme||'light',rows};
-    }
-    return null;
-  }
-  static externalResources={equinox:'',climate_cluster:'',rotapfel_simple_thermcard:''};
-  resourceNames(){return {equinox:'Equinox',climate_cluster:'Climate Cluster',rotapfel_simple_thermcard:'Rotapfel Simple ThermCard'};}
-  resourceTags(){return {equinox:'equinox-card',climate_cluster:'climate-cluster-card',rotapfel_simple_thermcard:'rotapfel-simple-thermcard'};}
-  resourcePatterns(){return {
-    equinox:/(?:^|\/)(?:equinox|equinox-card)(?:\/|[.-])/i,
-    climate_cluster:/(?:^|\/)(?:climate-cluster-card|climate-cluster)(?:\/|[.-])/i,
-    rotapfel_simple_thermcard:/(?:^|\/)(?:rotapfel-simple-thermcard)(?:\/|[.-])/i
-  };}
+  externalConfig(c){return null;}
+  static externalResources={};
+  resourceNames(){return {};}
+  resourceTags(){return {};}
+  resourcePatterns(){return {};}
   validResourceUrl(url){
     if(typeof url!=='string')return false;
     // Local-only resources. Absolute URLs, data:, javascript: and protocol-relative paths are disallowed.
@@ -203,7 +185,7 @@ class RotapfelDashboardManager extends HTMLElement {
       registered:!!customElements.get(tag),url:values[key],
       source:manual[key]?this.t("Manuell","Manual"):auto[key]?'Home Assistant':this.t("Nicht gefunden","Not found")}));
   }
-  fixedCustomTypes(){return ['custom:rotapfel-simple-thermcard'];}
+  fixedCustomTypes(){return [];}
   async loadCustomCardPolicy(){
     const result=await this.api('custom_card_policy');
     this._customCardAllowed=Array.isArray(result.allowed)?result.allowed:[];
@@ -350,7 +332,7 @@ class RotapfelDashboardManager extends HTMLElement {
       console.info('Rotapfel: Marketplace-Abgleich nicht verfügbar',err);
     }
     // Explicitly known integrated cards remain selectable.
-    ['equinox-card','climate-cluster-card','rotapfel-simple-thermcard'].forEach(add);
+
     this._customCardCatalog=[...types].sort((a,b)=>a.localeCompare(b,'de'));
     return this._customCardCatalog;
   }
@@ -2287,42 +2269,8 @@ class RotapfelDashboardManager extends HTMLElement {
     return fallback;
   }
   externalCardSize(card,tile){
-    const kind=this.externalVariant(card);
-    if(!kind)return null;
-    const slot=tile?.querySelector('.external-card-slot');
-    const host=slot?.firstElementChild;
-    const surface=this.findExternalSurface(host);
-    const nativeWidth=kind==='climate_cluster'?850:kind==='equinox'?430:400;
-    const fallbackHeight=kind==='climate_cluster'?540:kind==='equinox'?220:220;
-    // Measure the actual painted .hd card, not the staging host or .hd-c
-    // container. The latter may fill the oversized positioning frame.
-    if(kind==='rotapfel_simple_thermcard'&&host){
-      const roots=[host.shadowRoot].filter(Boolean);
-      for(let i=0;i<roots.length&&i<20;i++){
-        const root=roots[i];
-        const painted=root.querySelector('.hd');
-        if(painted&&painted.offsetWidth>50&&painted.offsetHeight>30){
-          // The painted card may have overflow content below its CSS box.
-          // Measure both the border box and its actual content, before
-          // applying the already stored positioning scale.
-          const rect=painted.getBoundingClientRect();
-          const hostRect=host.getBoundingClientRect();
-          const layoutScale=host.offsetWidth>0?hostRect.width/host.offsetWidth:1;
-          const measuredW=layoutScale>0?rect.width/layoutScale:painted.offsetWidth;
-          const measuredH=layoutScale>0?rect.height/layoutScale:painted.offsetHeight;
-          const visualWidth=Math.max(painted.offsetWidth,painted.scrollWidth,measuredW);
-          const visualHeight=Math.max(painted.offsetHeight,painted.scrollHeight,measuredH);
-          return {nativeWidth:Math.ceil(visualWidth),nativeHeight:Math.ceil(visualHeight)};
-        }
-        for(const node of root.querySelectorAll('*'))if(node.shadowRoot)roots.push(node.shadowRoot);
-      }
-      return {nativeWidth:Math.max(80,host.offsetWidth||nativeWidth),
-        nativeHeight:Math.max(60,host.offsetHeight||fallbackHeight)};
-    }
-    // offsetWidth/Height are untransformed CSS pixels, avoiding the double
-    // scaling error from getBoundingClientRect() inside the zoomed preview.
-    return {nativeWidth:kind==='equinox'?nativeWidth:(surface?.offsetWidth>50?surface.offsetWidth:nativeWidth),
-      nativeHeight:surface?.offsetHeight>40&&surface.offsetHeight<1000?surface.offsetHeight:fallbackHeight};
+    const measured=measureRotapfelCard(tile?.querySelector('.external-card-slot')?.firstElementChild);
+    return measured?{nativeWidth:measured.width,nativeHeight:measured.height}:null;
   }
   // Standard dimensions: explicit card options first, then the card's own
   // declared defaults, then an isolated unscaled render. Never infer a
@@ -2370,9 +2318,6 @@ class RotapfelDashboardManager extends HTMLElement {
     const kind=this.externalVariant(card),name=String(card.title||card.name||''),type=card.custom_config?.type||'';
     let w= Math.max(180,Math.min(360,112+name.length*7)),h=86;
     if(card.type==='label'){w=card.variant==='label-vertical'?76:Math.max(100,Math.min(600,40+name.length*11));h=card.variant==='label-vertical'?Math.max(100,40+name.length*11):60;}
-    else if(kind==='equinox'){w=430;h=280;}
-    else if(kind==='climate_cluster'){w=850;h=460;}
-    else if(kind==='rotapfel_simple_thermcard'){w=450;h=180;}
     else if(card.type==='custom'){w=/calendar/.test(type)?Math.min(480,width):320;h=/calendar|graph|chart|weather|picture|history|entities/.test(type)?240:100;}
     else if(this.cardKind(card)==='light'||this.cardKind(card)==='switch'){const showName=card.display?.show_name!==false,showId=card.display?.show_entity_id===true;const labelWidth=Math.max(showName?name.length*7:0,showId?String(card.entity_id||'').length*6:0,48);w=Math.max(180,Math.min(420,132+labelWidth));h=showId?100:86;}
     if(natural?.w>0&&natural?.h>0){w=natural.w;h=natural.h+8;}
@@ -2520,7 +2465,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
     const pitch=(width-(cols-1)*gap)/cols+gap;
     const snap=v=>Math.round(v/Math.max(1,Number(overlay?.querySelector('#snap-size')?.value)||10))*(Math.max(1,Number(overlay?.querySelector('#snap-size')?.value)||10));
-    const initial=(c,i)=>{const w=clamp(Number(c.position?.w ?? Math.round(this.design(c).width*width/4)),76,width),h=Math.max(60,Number(c.position?.h ?? (this.externalVariant(c)==='equinox'?Math.round(w*280/430):this.design(c).height)));return {x:clamp(Number(c.position?.x ?? ((i%3)*Math.min(400,Math.floor(width/3)))),0,width-w),y:Math.max(0,Number(c.position?.y ?? (Math.floor(i/3)*160))),w,h};};
+    const initial=(c,i)=>{const w=clamp(Number(c.position?.w ?? Math.round(this.design(c).width*width/4)),76,width),h=Math.max(60,Number(c.position?.h ?? this.design(c).height));return {x:clamp(Number(c.position?.x ?? ((i%3)*Math.min(400,Math.floor(width/3)))),0,width-w),y:Math.max(0,Number(c.position?.y ?? (Math.floor(i/3)*160))),w,h};};
     const positions=new Map(cards.map(({c},i)=>[c.id,initial(c,i)]));
     const overlay=document.createElement('div');overlay.className='rotapfel-position-overlay';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--primary-background-color,#fff);color:var(--primary-text-color,#222);display:flex;flex-direction:column;box-sizing:border-box';
     overlay.innerHTML=`<div class="position-tools" style="padding:10px 16px;margin:0;border-bottom:1px solid #9995"><strong>${this.t("Positionierungsfläche","Positioning canvas")} · ${this.esc(tab.name)}</strong><label style="margin:0;display:flex;align-items:center;gap:6px">${this.t("Raum","Room")} <select id="position-room" style="width:auto;max-width:220px">${rooms.map(r=>`<option value="${this.esc(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${this.esc(r.name)}</option>`).join('')}</select></label><span id="position-height-label">${width} × ${height} CSS-px</span><button id="position-test-toggle" type="button" class="secondary" aria-pressed="false">${this.t("▶ Testen","▶ Test")}</button><button id="position-mobile-options" type="button" class="secondary" aria-expanded="false" aria-controls="position-options-panel">${this.t("⚙ Kartenoptionen","⚙ Card options")}</button><button id="position-nav-toggle" type="button" class="secondary" aria-expanded="false">${this.t("☰ Navigation","☰ Navigation")}</button><button id="position-touch-mode" type="button" class="secondary" aria-pressed="false">${this.t("↕ Scrollen","↕ Scroll")}</button><button id="position-mobile-select" type="button" class="secondary" aria-pressed="false">${this.t("☑ Karten auswählen","☑ Select cards")}</button><button id="position-mobile-select-all" type="button" class="secondary">${this.t("Alle auswählen","Select all")}</button><span id="position-test-hint" class="muted" hidden>${this.t("Live-Test: Bedienung steuert echte Home-Assistant-Geräte.","Live test: Actions control real Home Assistant devices.")}</span><label style="margin:0"><input id="snap" type="checkbox" style="width:auto;display:inline"> ${this.t("Raster","Grid")}</label><label style="margin:0"><input id="magnet" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Magnet","Snap")}</label><label style="margin:0;display:flex;align-items:center;gap:4px">${this.t("Raster","Grid")} <select id="snap-size" style="width:auto"><option value="5">5 px</option><option value="10" selected>10 px</option><option value="20">20 px</option></select></label><label style="margin:0"><input id="snap-guides" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Hilfslinien","Guides")}</label><span class="muted" title="${this.t("Während des Ziehens Alt/Option gedrückt halten, um das Einrasten vorübergehend auszuschalten","Hold Alt/Option while dragging to temporarily disable snapping")}">Alt/Option = frei</span><button id="auto-fit-frames" class="secondary" title="${this.t("Kartenrahmen auf tatsächliche Kartengröße anpassen","Fit frames to actual card sizes")}">${this.t("Rahmen automatisch anpassen","Fit frame automatically")}</button><span class="muted" id="multi-count">${this.t("0 Karten ausgewählt","0 cards selected")}</span><button id="close" class="secondary" style="margin-left:auto">${this.t("Zurück zum Layout-Editor","Back to layout editor")}</button></div><div class="position-editor-body"><div class="position-canvas-pane"><div class="position-workspace" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${cards.map(({c,room})=>this.renderCanvasTile(c,room,positions.get(c.id),true)).join('')}</div></div><aside class="position-options-pane" id="position-options-panel"><h3 style="margin:0">${this.t("Kartenoptionen","Card options")}</h3><div class="position-editor-actions"><button id="undo-position" class="secondary" disabled>${this.t("↶ Rückgängig","↶ Undo")}</button><button id="redo-position" class="secondary" disabled>${this.t("↷ Wiederholen","↷ Redo")}</button></div><div class="position-selection-sticky"><strong>${this.t("Kartenauswahl","Card selection")}</strong><label>${this.t("Karte","Card")}<select id="selected">${cards.map(({c,room})=>`<option value="${this.esc(c.id)}">${this.esc(room.name)} – ${this.esc(c.title)}</option>`).join('')}</select></label><div class="position-global-buttons"><button class="secondary" id="select-all-cards">${this.t("Alle Karten auswählen","Select all cards")}</button><button class="secondary" id="clear-multi">${this.t("Auswahl aufheben","Clear selection")}</button><p class="muted" id="align-hint">${this.t("Karten mit Cmd/Strg oder im Touch-Auswahlmodus auswählen.","Select cards with Cmd/Ctrl or in touch selection mode.")}</p></div><p class="muted" id="selection-summary" aria-live="polite"></p></div><details class="position-section" name="rotapfel-position-options" open><summary>${this.t("01 · Position, Größe & Rahmen","01 · Position, size & frame")}</summary>${[['x',this.t("X-Position","X position")],['y',this.t("Y-Position","Y position")],['w',this.t("Breite","Width")],['h',this.t("Höhe","Height")]].map(([k,label])=>`<label>${label} (px)<input type="number" id="pos-${k}" min="0" step="1"></label>`).join('')}<button id="apply-pos">${this.t("Position und Größe übernehmen","Apply position and size")}</button><button id="reset-native-size" class="secondary" type="button">${this.t("Auf Standardgröße zurücksetzen","Reset to default size")}</button><label title="${this.t("Beim Ändern der Breite die Höhe proportional an die gemessene Custom Card anpassen","Adjust height proportionally when resizing a custom card")}"><input id="auto-height-on-width" type="checkbox" checked style="width:auto"> ${this.t("Höhe bei Breitenänderung automatisch anpassen (Custom Cards)","Adjust height automatically when changing width (custom cards)")}</label><p class="muted">${this.t("Karte ziehen; am rechten Rand Breite, am unteren Rand Höhe oder an der Ecke beide Maße ändern. Änderungen anschließend im Layout-Editor speichern.","Drag the card to move it. Resize from the right edge, bottom edge or corner. Save afterward in the layout editor.")}</p><p class="muted">${this.t("Mindestens zwei Karten mit Cmd/Strg auswählen. Referenz ist die erste ausgewählte Karte.","Select at least two cards with Cmd/Ctrl. The first selected card is the reference.")}</p><div class="align-grid"><button class="secondary" data-bulk-size="width">${this.t("Gleiche Breite","Match width")}</button><button class="secondary" data-bulk-size="height">${this.t("Gleiche Höhe","Match height")}</button><button class="secondary" data-bulk-size="both">${this.t("Gleiche Größe","Match size")}</button></div><label>${this.t("Gemeinsam proportional skalieren (%)","Scale together proportionally (%)")}<input id="bulk-scale-percent" type="number" min="10" max="300" step="5" value="110"></label><button class="secondary" id="bulk-scale-apply">${this.t("Auswahl skalieren","Scale selection")}</button><p class="muted" id="bulk-size-hint">${this.t("Mindestens zwei Karten auswählen.","Select at least two cards.")}</p><div class="align-tools"><strong>${this.t("Ideale Kartengröße","Ideal card size")}</strong><p class="muted">${this.t("Profilbreite nutzen und die Höhe auf den benötigten Karteninhalt begrenzen. Keine automatische Neupositionierung.","Use the profile width and fit the height to the card content. Positions are preserved.")}</p><div class="align-grid"><button class="secondary" id="ideal-size-selected">${this.t("Ideale Größe – Auswahl","Ideal size – selection")}</button><button class="secondary" id="ideal-size-all">${this.t("Ideale Größe – alle Karten","Ideal size – all cards")}</button></div><p class="muted" id="ideal-size-result">${this.t("Gilt nur für den aktuellen Raum und das aktive Geräteprofil.","Applies only to the current room and active device profile.")}</p></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("02 · Anordnen, Ausrichten & Verteilen","02 · Arrange, align & distribute")}</summary><label><input id="auto-push-cards" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Nachbarkarten beim Verschieben automatisch weiterschieben","Automatically push neighboring cards while moving")}</label><p class="muted">${this.t("Aktiv: Nachbarkarten weichen aus. Inaktiv: Sie bleiben an ihrer Position.","Enabled: neighboring cards move aside. Disabled: they stay in place.")}</p><label>${this.t("Gemeinsamer Kartenabstand (px)","Shared card spacing (px)")} <input id="fixed-card-gap" type="number" min="0" max="200" step="1" value="8" style="width:76px"></label><div class="position-auto-layout-subsection" style="border-top:1px solid #9995;margin-top:14px;padding-top:10px"><strong>${this.t("Automatische Anordnung","Automatic arrangement")}</strong><div class="auto-layout-tools" style="border-top:1px solid #9995;padding-top:12px;display:grid;gap:7px"><label style="display:flex;align-items:center;gap:8px">${this.t("Anordnung innerhalb der Gruppen","Arrangement within groups")} <select id="auto-group-direction" style="width:auto"><option value="keep">${this.t("Bisherige Anordnung beibehalten","Keep existing arrangement")}</option><option value="horizontal">${this.t("Horizontal (nebeneinander)","Horizontal (side by side)")}</option><option value="vertical">${this.t("Vertikal (untereinander)","Vertical (stacked)")}</option></select></label><label style="display:flex;align-items:center;gap:8px">${this.t("Flächennutzung","Use of space")} <select id="auto-space-mode" style="width:auto"><option value="compact">${this.t("Enge Positionierung","Compact placement")}</option><option value="wide">${this.t("Großflächig verteilen","Spread across available space")}</option></select></label><span class="muted">${this.t("Abstand gemäß Dashboard-Einstellung","Spacing follows dashboard settings")}</span><button class="secondary" id="auto-layout-selection">${this.t("Auswahl automatisch anordnen","Arrange selection automatically")}</button><button class="secondary" id="auto-layout-tab">${this.t("Alle Karten automatisch anordnen","Arrange all cards automatically")}</button><span class="muted">${this.t("Wähle, ob Karten innerhalb einer Gruppe ihre bisherigen Abstände behalten oder horizontal/vertikal neu angeordnet werden. Gruppen haben Vorrang, Einzelkarten füllen freie Bereiche. Kartengrößen bleiben erhalten.","Keep existing spacing within groups, or rearrange them horizontally or vertically. Groups go first, then individual cards fill the gaps. Card sizes are preserved.")}</span></div></div><div class="align-tools"><strong>${this.t("Verteilen / Abstände","Distribute / space")}</strong><label>${this.t("Verteilungsmodus","Distribution mode")}<select id="distribution-mode"><option value="distribute">${this.t("Gleichmäßig verteilen","Distribute evenly")}</option><option value="fixed">${this.t("Fester Abstand","Fixed spacing")}</option></select></label><div id="distribution-fixed" hidden><label>${this.t("Ausrichtung","Alignment")} <select id="fixed-gap-alignment" style="width:auto"><option value="start">${this.t("Oben / Links","Top / Left")}</option><option value="center">${this.t("Mittig","Center")}</option><option value="end">${this.t("Unten / Rechts","Bottom / Right")}</option></select></label></div><div class="align-grid"><button class="secondary" data-distribution-axis="x">${this.t("Horizontal verteilen","Distribute horizontally")}</button><button class="secondary" data-distribution-axis="y">${this.t("Vertikal verteilen","Distribute vertically")}</button></div></div><p class="muted">${this.t("Strg/Cmd + Klick: mehrere Karten auswählen. Umschalt + Klick: Bereich auswählen.","Ctrl/Cmd + click selects multiple cards. Shift + click selects a range.")}</p><div class="align-tools"><div class="align-grid"><button class="secondary" data-align="left">${this.t("Links","Left")}</button><button class="secondary" data-align="hcenter">${this.t("Horizontal mittig","Center horizontally")}</button><button class="secondary" data-align="right">${this.t("Rechts","Right")}</button><button class="secondary" data-align="top">${this.t("Oben","Top")}</button><button class="secondary" data-align="vcenter">${this.t("Vertikal mittig","Center vertically")}</button><button class="secondary" data-align="bottom">${this.t("Unten","Bottom")}</button></div></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("03 · Kartengruppen","03 · Card groups")}</summary><p class="muted">${this.t("Mehrere Karten mit Strg/Cmd auswählen, gruppieren und anschließend durch Ziehen einer Gruppenkarte gemeinsam verschieben. Größen bleiben individuell.","Select multiple cards with Ctrl/Cmd, group them, then drag any member to move them together. Each card keeps its size.")}</p><div class="align-grid"><button class="secondary" id="group-cards">${this.t("Auswahl gruppieren","Group selection")}</button><button class="secondary" id="ungroup-cards">${this.t("Gruppe auflösen","Ungroup")}</button><button class="secondary" id="ungroup-all-cards">${this.t("Alle Gruppen auflösen","Ungroup all")}</button></div><p class="muted" id="group-status">${this.t("Keine Gruppe ausgewählt","No group selected")}</p></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("04 · Ebenenverwaltung","04 · Layer order")}</summary><p class="muted">${this.t("Höhere Ebenen liegen vor niedrigeren. Änderungen gelten für die ausgewählte Karte und können rückgängig gemacht werden.","Higher layers appear in front. Changes apply to the selected card and can be undone.")}</p><div class="align-grid"><button class="secondary" id="layer-back">${this.t("Ganz nach hinten","Send to back")}</button><button class="secondary" id="layer-down">${this.t("Eine Ebene zurück","Send backward")}</button><button class="secondary" id="layer-up">${this.t("Eine Ebene vor","Bring forward")}</button><button class="secondary" id="layer-front">${this.t("Ganz nach vorne","Bring to front")}</button></div></details></aside></div>`;
@@ -4113,7 +4058,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       ['switch',this.t("Rotapfel – Schalter","Rotapfel – Switch"),this.t("Licht & Schalter","Lights & switches"),this.t("Für Schalter und input_boolean.","For switches and input booleans.")],
       ['sensor',this.t("Rotapfel – Sensor","Rotapfel – Sensor"),this.t("Sensoren & Kontakte","Sensors & contacts"),this.t("Zeigt Sensorwerte an.","Displays sensor readings.")],
       ['window',this.t("Rotapfel – Fenster / Tür","Rotapfel – Window / door"),this.t("Sensoren & Kontakte","Sensors & contacts"),this.t("Für binäre Fenster- und Türkontakte.","For binary window and door contacts.")],
-      ['rotapfel_simple_thermcard','Rotapfel Simple ThermCard',this.t("Heizung","Heating"),this.t("Benötigt die ThermCard-Ressource.","Requires the ThermCard resource.")],
       ['rotapfel_climate',this.t("Rotapfel Standard – Thermostatsteuerung","Rotapfel standard thermostat controls"),this.t("Heizung","Heating"),this.t("Interne Thermostatkarte.","Built-in thermostat card.")],
       ['label-horizontal',this.t("Beschriftung horizontal","Horizontal label"),this.t("Sonstige","Other"),this.t("Leserichtung von links nach rechts.","Reads from left to right.")],
       ['label-vertical',this.t("Beschriftung vertikal","Vertical label"),this.t("Sonstige","Other"),this.t("Leserichtung von unten nach oben.","Reads from bottom to top.")],
@@ -4122,9 +4066,6 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       ...this.nativeCardTypes().map(type=>['ha:'+type,this.nativeCardName(type,hass),'Home Assistant',type])
     ];
     for(const type of this._customCardAllowed||[]){if(!this.fixedCustomTypes().includes(type))catalog.push(['approved:'+type,type.slice(7),this.t('Freigegebene Custom Cards','Approved custom cards'),type]);}
-    for(const [variant,type,name] of [['equinox','custom:equinox-card','Equinox'],['climate_cluster','custom:climate-cluster-card','Climate Cluster']]){
-      if(this._customCardAllowed?.includes(type))catalog.push(['template:'+variant,name+' – Rotapfel',this.t('Kartenvorlagen','Card templates'),this.t('Optimierte Rotapfel-Konfiguration','Optimized Rotapfel configuration')]);
-    }
     const favKey='rotapfel-card-favorites-v1';
     let favorites=[];try{const saved=JSON.parse(localStorage.getItem(favKey)||'[]');if(Array.isArray(saved))favorites=saved.filter(v=>catalog.some(x=>x[0]===v));}catch(_e){}
     const esc=v=>this.esc(v);
@@ -4196,9 +4137,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         if(domains[choice]&&!domains[choice].includes(eid.split('.')[0])){alert(this.t("Bitte eine passende Entität auswählen: ","Select a compatible entity: ")+domains[choice].join(', '));return;}
         const c={id:this.uid(),type:'entity',entity_id:eid,title:this._hass.states[eid]?.attributes?.friendly_name||eid};
         if(['equinox','climate_cluster','rotapfel_simple_thermcard','rotapfel_climate'].includes(choice))c.variant=choice;else if(choice!=='nexus')c.variant='nexus-'+choice;
-        if(choice==='equinox'&&eid==='climate.wohn_esszimmer_vtherm_wz_ez')c.external_options={power_entity:'sensor.wohn_esszimmer_vtherm_wz_ez_energie',humidity_entity:'sensor.tempsensor_wz_ez_humidity',temperature_entity:'sensor.tempsensor_wz_ez_temperature'};
         if(!await this.placeNewCard(room,c))return;room.cards.push(c);this._selectedCards={...(this._selectedCards||{}),[room.id]:c.id};change();
-        if(choice==='rotapfel_simple_thermcard')this.configureThermostat(c,change);
       },{domains:domains[choice]||null});
     };
   }
