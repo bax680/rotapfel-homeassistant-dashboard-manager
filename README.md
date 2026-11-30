@@ -2,7 +2,7 @@
 
 Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
 
-**Source Archive:** Alpha 13.9.88 · **Integrationsversion:** `0.2.0a13988` · **Domain:** `rotapfel_dashboard_manager`
+**Source Archive:** Alpha 13.9.89 · **Integrationsversion:** `0.2.0a13989` · **Domain:** `rotapfel_dashboard_manager`
 
 [Deutsche Benutzeranleitung](docs/USER_GUIDE_DE.md) · [English user guide](docs/USER_GUIDE_EN.md)
 ## Installation und erster Start
@@ -70,12 +70,7 @@ Beim Duplizieren einer Karte zeigt Rotapfel ebenfalls eine Einfügevorschau. **L
 
 Native Home-Assistant-Karten und registrierte Custom Cards werden über ihre regulären Kartenkonfigurationen eingebunden. Während der Alpha-Phase werden ausschließlich aktuelle Rotapfel-Projektexporte unterstützt.
 
-Equinox, Climate Cluster Card und Mushroom sind optionale Erweiterungen. Installiere und registriere die jeweilige Lovelace-Ressource, wenn du den Kartentyp verwendest.
-
-| Karte | Installation |
-| --- | --- |
-| Equinox | [Im Marketplace öffnen](https://my.home-assistant.io/redirect/marketplace_repository/?owner=KipK&repository=equinox&category=plugin) · [Original-Repository](https://github.com/KipK/equinox) |
-| Climate Cluster Card | [Im Marketplace öffnen](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rickyfont94&repository=climate-cluster-card&category=plugin) · [Original-Repository](https://github.com/rickyfont94/climate-cluster-card) |
+Installiere externe Karten über Home Assistant oder HACS und registriere ihre Originalressourcen im Lovelace-Ressourcenbereich.
 
 Unter **Custom-Card-Ressourcen** im Hauptmanager kannst du die verfügbaren Zuordnungen prüfen und Kartentypen für den Layoutmanager freigeben. Alle Custom Cards werden regulär über die Freigabeliste ausgewählt. Suche nach einem Typ, markiere die gewünschten Checkboxen oder verwende **Alle auswählen** / **Alle abwählen**. **Erneut suchen** aktualisiert den Katalog und erhält die Auswahl. Mit **Speichern** wird die Freigabeliste zentral in Home Assistant gespeichert; sie gilt browser- und geräteübergreifend. Neu erkannte Typen müssen ausdrücklich freigegeben werden. Die Freigabe betrifft die direkte Custom-Card-Auswahl und Konfiguration, nicht die Installation von Ressourcen, vorhandene Vorlagen oder importierte Dashboards. Die Erkennung kann abhängig von Ressourcen und Browserregistrierung unvollständig sein. Nicht erkannte Kartentypen können manuell ergänzt werden. Marketplace-Namen werden als mögliche Kartentypen ausgewertet; ihre Nutzbarkeit hängt von der Registrierung ab. Neue Karten verwenden die gemeinsame Größenbestimmung; die Größenfunktion kann auch manuell skalierte Karten neu berechnen. Standardfarben orientieren sich am aktiven Theme. Die Navigationsleiste verwendet eine kompakte Darstellung. Verfügbare Originaleditoren bearbeiten die Kartenoptionen. Individuelle Optionen können auch als YAML oder JSON gepflegt werden.
 
@@ -99,18 +94,16 @@ Im Layoutmanager stehen **Dashboard-Darstellung** und **Tab-Darstellung** zur Ve
 
 1. Prüfe unter **Einstellungen → Dashboards → Ressourcen**, ob `/rotapfel_dashboard_manager/rotapfel-canvas-card.js` als JavaScript-Modul eingetragen ist. Ergänze die Ressource, falls sie fehlt.
 2. Speichere den Layoutentwurf und wähle in der Rotapfel-Übersicht **Veröffentlichen**.
-3. Wähle **Alle angemeldeten Benutzer**, **Ausgewählte Benutzer** oder **Nur Administratoren**. Bei **Ausgewählte Benutzer** markierst du ein oder mehrere aktive Konten. Das Dashboard erscheint unter seinem Namen direkt in der Seitenleiste. Auch andere Konten können den Namen in der Seitenleiste sehen. Nur ausgewählte Konten können das Layout abrufen.
-4. Nach späteren Layoutänderungen speicherst du den Entwurf und wählst **Veröffentlichung aktualisieren**. Bei einer Benutzerfreigabe kannst du dabei auch die Konten ändern.
+3. Wähle **Alle angemeldeten Benutzer** oder **Nur Administratoren (Seitenleistensichtbarkeit)**. Home Assistant zeigt das native Dashboard gemäß dieser Einstellung in seiner Seitenleiste.
+4. Speichere spätere Änderungen und wähle **Veröffentlichung aktualisieren**. Mit **Veröffentlichungsmodus ändern** kannst du die native Sichtbarkeit ändern. Die Öffnung für alle angemeldeten Benutzer erfordert eine Bestätigung.
 
-### Lesbare Dashboard-Links
+Die frühere Übersicht für individuelle Freigaben entfällt. Beim Update werden diese Veröffentlichungen deaktiviert. Entwürfe und Konfigurationen bleiben erhalten. Veröffentliche ein betroffenes Dashboard bei Bedarf erneut. Alte Freigabelinks liefern kein Layout mehr. Bereits geladene Inhalte können im Browser noch sichtbar sein.
 
-Bei Freigaben an ausgewählte Benutzer erhältst du Links wie `/rotapfel-shared/wallpanel/erdgeschoss`. Ein ausgewählter Raum ergänzt den Pfad, etwa `/rotapfel-shared/wallpanel/erdgeschoss/bad`. Der Präfix gehört zum Rotapfel-Bereich in Home Assistant. Vorhandene Freigabe-Links mit der internen Dashboard-ID bleiben erreichbar. Wähle für vorhandene Veröffentlichungen einmal **Veröffentlichung aktualisieren**, damit auch die Tab-Adressen lesbare Namen erhalten. Bei gleichen Namen ergänzt Rotapfel eine laufende Nummer.
+Native Veröffentlichungen behalten ihren Dashboard-Pfad. Tabs haben lesbare Pfadabschnitte. Der gewählte Raum kann als `?raum=bad` angegeben werden. Aktualisiere betroffene Lesezeichen nach einer Änderung des Tab-Pfads.
 
-Reguläre Lovelace-Veröffentlichungen behalten ihren bestehenden Dashboard-Pfad. Der Tab erhält einen lesbaren Pfadabschnitt und der gewählte Raum die optionale Angabe `?raum=bad`. Nach einem Wechsel des Tab-Pfads sollten entsprechende Lovelace-Lesezeichen aktualisiert werden.
+Der Rotapfel-Editor ist Administratoren vorbehalten. **Nur Administratoren (Seitenleistensichtbarkeit)** steuert die native Seitenleistensichtbarkeit. Verwende diese Einstellung nicht zum Schutz vertraulicher Konfiguration. Im isolierten Lauf mit HA Core 2026.11.3 konnten angemeldete Standardbenutzer die native Dashboard-Konfiguration weiterhin abrufen. Entitätsberechtigungen gelten separat.
 
-Home Assistant prüft die Benutzerfreigabe beim Abrufen des veröffentlichten Rotapfel-Layouts auf dem Server. Entitätsberechtigungen gelten weiterhin separat. Zum Wechsel zwischen einer Benutzerfreigabe und einem regulären Lovelace-Dashboard entfernst du die Veröffentlichung und veröffentlichst das gespeicherte Layout erneut.
-
-Der Rotapfel-Editor selbst ist Administratoren vorbehalten. Der Zugriff auf das veröffentlichte Dashboard richtet sich nach der gewählten Einstellung. Ältere Veröffentlichungen ohne Rotapfel-Kennung müssen für die weitere Verwaltung neu veröffentlicht werden. Über **Veröffentlichung entfernen** kannst du die alte Verknüpfung lösen. Prüfe anschließend den vorhandenen Home-Assistant-Eintrag, bevor du am selben Pfad neu veröffentlichst.
+Home Assistant bietet im Benutzerprofil persönliche Einstellungen für Seitenleiste und Standard-Dashboard. Persönliches Ausblenden ändert keine Zugriffsrechte. Diese Alpha wurde mit HA Core 2026.11.3 technisch geprüft. Die Entwicklung orientiert sich an aktuellen HA-Versionen ab 2026.
 
 ## Sicherungen, Updates und Rückmeldungen
 
