@@ -1,11 +1,11 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Alpha 13.9.89. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 1.0.0. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
-1. Verwende eine unterstützte Home-Assistant-Installation mit HACS, Zugang als Administrator und einen aktuellen Browser. Desktop oder Notebook eignen sich zur vollständigen Bearbeitung. Fire HD und iPhone dienen primär zur Darstellung und Bedienung.
-2. Erstelle vor einem Update eine vollständige Home-Assistant-Sicherung. Füge bei Bedarf das öffentliche Rotapfel-Repository in HACS hinzu und installiere die Integration. Für Alpha-Versionen „Vorabversionen einschließen“ aktivieren. Nach Installation oder Update Home Assistant neu starten und die Browseransicht neu laden.
+1. **Voraussetzung: Home Assistant Core 2026.11.3 oder neuer.** Verwende HACS, Zugang als Administrator und einen aktuellen Browser. Desktop oder Notebook eignen sich zur vollständigen Bearbeitung. Fire HD und iPhone dienen primär zur Darstellung und Bedienung.
+2. Erstelle vor einem Update eine vollständige Home-Assistant-Sicherung. Füge bei Bedarf das öffentliche Rotapfel-Repository in HACS hinzu und installiere die Integration. Nach Installation oder Update Home Assistant neu starten und die Browseransicht neu laden.
 3. Füge Rotapfel unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** hinzu. Öffne den Verwaltungsbereich. Wähle die Sprache automatisch aus den HA-Einstellungen oder explizit DE/EN. Administratoren verwalten und veröffentlichen. Veröffentlichungen erscheinen als native HA-Dashboards.
 
 ## Dashboards, Profile und Karten
@@ -36,7 +36,7 @@ Beim Update werden frühere individuelle Veröffentlichungen deaktiviert. Entwü
 
 Der Manager bearbeitet native Dashboards, die er eindeutig anhand von Pfad, Home-Assistant-ID und Rotapfel-Kennung zuordnen kann. Fremde Dashboards werden nicht übernommen. Bearbeite dasselbe veröffentlichte Dashboard nicht gleichzeitig im Manager und in der nativen Home-Assistant-Verwaltung. Home Assistant führt die Prüfung und die anschließende native Änderung getrennt aus.
 
-Im Home-Assistant-Benutzerprofil kannst du die Seitenleiste persönlich anpassen und, sofern angeboten, ein Standard-Dashboard wählen. Das verändert keine Berechtigungen. Technische Testbasis dieser Alpha ist HA Core 2026.11.3. Die Entwicklung orientiert sich an aktuellen HA-Versionen ab 2026.
+Im Home-Assistant-Benutzerprofil kannst du die Seitenleiste persönlich anpassen und, sofern angeboten, ein Standard-Dashboard wählen. Das verändert keine Berechtigungen. HA Core 2026.11.3 ist die technische und praktische Testbasis. Neuere Versionen werden im Rahmen der Versionspflege berücksichtigt.
 
 ## Sicherung und Rückkehr zum gesicherten Stand
 

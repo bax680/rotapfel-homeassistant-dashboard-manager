@@ -1,11 +1,11 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers Alpha 13.9.89. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers version 1.0.0. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
-1. Use a supported Home Assistant installation with HACS, administrator access, and a current browser. Use a desktop or notebook for full editing. Fire HD and iPhone are primarily for viewing and operation.
-2. Create a complete Home Assistant backup before updating. Add the public Rotapfel repository to HACS if necessary and install the integration. For an alpha, enable “Include pre-releases.” Restart Home Assistant and reload the browser frontend after installation or upgrade.
+1. **Requirement: Home Assistant Core 2026.11.3 or later.** Use HACS, administrator access, and a current browser. Use a desktop or notebook for full editing. Fire HD and iPhone are primarily for viewing and operation.
+2. Create a complete Home Assistant backup before updating. Add the public Rotapfel repository to HACS if necessary and install the integration. Restart Home Assistant and reload the browser frontend after installation or upgrade.
 3. Add Rotapfel under **Settings → Devices & services → Add integration**. Open the manager. Choose the automatic HA language or explicitly select German or English. Administrators manage and publish layouts. Publications appear as native HA dashboards.
 
 ## Dashboards, profiles and cards
@@ -36,7 +36,7 @@ Updating disables former individually shared publications and preserves drafts, 
 
 The Manager edits native dashboards it can match by path, Home Assistant ID and Rotapfel ownership marker. It does not adopt unrelated dashboards. Avoid editing the same published dashboard simultaneously in the Manager and in native Home Assistant administration. Home Assistant checks ownership separately from the subsequent native change.
 
-Use your Home Assistant profile to personalize the sidebar and choose a default dashboard where available. These preferences do not change permissions. This alpha was technically tested on HA Core 2026.11.3. Development targets current Home Assistant versions from 2026 onward.
+Use your Home Assistant profile to personalize the sidebar and choose a default dashboard where available. These preferences do not change permissions. HA Core 2026.11.3 is the baseline for technical and practical testing. Newer versions will be considered as the integration is maintained.
 
 ## Backup and recovery
 
