@@ -2,8 +2,9 @@
 
 Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
 
-**Source Archive:** Alpha 13.9.87 · **Integrationsversion:** `0.2.0a13987` · **Domain:** `rotapfel_dashboard_manager`
+**Source Archive:** Alpha 13.9.88 · **Integrationsversion:** `0.2.0a13988` · **Domain:** `rotapfel_dashboard_manager`
 
+[Deutsche Benutzeranleitung](docs/USER_GUIDE_DE.md) · [English user guide](docs/USER_GUIDE_EN.md)
 ## Installation und erster Start
 
 Vorausgesetzt werden ein Home-Assistant-Administratorkonto und HACS mit dem öffentlichen Rotapfel-Repository. Die Entwicklung wurde mit Home Assistant Core 2026.11.0 erprobt. Diese Angabe beschreibt den getesteten Stand.
