@@ -231,14 +231,15 @@ test('failed preview loading reports the original error and clears loading state
 test('catalog discovers generic configured types and resource bundle names',async()=>{
   const start=source.indexOf('  async discoverCustomCardTypes(');
   const end=source.indexOf('  refreshCustomCardCatalog(',start);
-  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})',{
-    window:{customCards:[{name:'Another Card'}]},customElements:{}
+  const selectable=source.slice(source.indexOf('  isSelectableCustomType('),source.indexOf('  async loadCustomCardPolicy('));
+  const Manager=vm.runInNewContext('(class {'+selectable+source.slice(start,end)+'})',{
+    window:{customCards:[{name:'Another Card'},{type:'rotapfel-simple-thermcard'},{type:'rotapfel-entity-card'},{type:'climate-cluster-card'},{type:'equinox-card'}]},customElements:{}
   });
   const manager=new Manager();
   manager.items=[{tabs:[{rooms:[{cards:[{custom_config:{type:'custom:stored-widget'}}]}]}]}];
   manager.validResourceUrl=()=>true;
   manager._hass={callWS:async({type})=>type==='lovelace/resources'?[{url:'/local/example-card.min.mjs?v=2'}]:[]};
-  assert.deepEqual([...await manager.discoverCustomCardTypes()],['custom:another-card','custom:example-card','custom:stored-widget']);
+  assert.deepEqual([...await manager.discoverCustomCardTypes()],['custom:another-card','custom:climate-cluster-card','custom:equinox-card','custom:example-card','custom:stored-widget']);
 });
 
 const transferStart=source.indexOf('  transferCard(');
@@ -450,10 +451,10 @@ test('ideal size includes every selected card regardless of legacy attributes',a
   const start=source.indexOf('const idealSize=async'),end=source.indexOf("overlay.querySelector('#ideal-size-selected').onclick",start);
   const a={id:'a',position:{manualSize:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}],['b',{x:150,y:0,w:100,h:80}]]);
-  const changed=[],fitted=[],result={};
-  const manager={t:(_de,en)=>en,idealCardDimensions:()=>({w:120,h:90}),autoFitExternalFrames:(...args)=>fitted.push(args[4])};
-  const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:c=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
-  await run(true);assert.deepEqual(changed,['a','b']);assert.deepEqual(fitted,['a','b','a','b','a','b']);assert.equal(a.position.manualSize,true);
+  const changed=[],result={};
+  const manager={t:(_de,en)=>en,availableCardWidth:w=>w-24,rectanglesOverlap:fixture().manager.rectanglesOverlap,idealCardDimensions:()=>({w:120,h:90})};
+  const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,height:500,dynamicHeight:false,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:c=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
+  await run(true);assert.deepEqual(changed,['a','b']);assert.equal(a.position.manualSize,true);
 });
 test('block drag pushes neighbors atomically and preserves relative offsets',()=>{
   const startIndex=source.indexOf('        {\n          const resizing=!!start.resizeAxis;'),endIndex=source.indexOf('        });const finishResize',startIndex);
@@ -574,6 +575,15 @@ test('wrapped and evenly spread distribution are repeatable',()=>{
     if(even)assert.deepEqual([...result.values()].map(q=>q.x),[12,192,412]);
   }
 });
+test('ideal size at 402px reduces both axes proportionally',()=>{
+  const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  autoFitExternalFrames(',start);
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
+  const sizing=Object.assign(new Manager(),{availableCardWidth:w=>w-24,minimumFrameHeight:h=>Math.max(60,h)});
+  const card={type:'custom',title:'Native or external card'};
+  assert.deepEqual(rect(sizing.idealCardDimensions(card,402,{w:500,h:250})),{w:378,h:191});
+  assert.deepEqual(rect(sizing.idealCardDimensions(card,1024,{w:500,h:250})),{w:504,h:254});
+});
+
 test('functional cards use identical fallback size regardless of type',()=>{
  const start=source.indexOf('  idealCardDimensions('),end=source.indexOf('  autoFitExternalFrames(',start);
  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');const m=new Manager();
@@ -648,4 +658,31 @@ test('position selection survives reopening, prunes removed IDs and never leaks 
   assert.equal(selection.activeId,undefined);
   assert.equal(selection.anchor,undefined);
   assert.deepEqual([...manager.positionSelectionFor(tab,{cards:[{id:'other'}]}).ids],['other']);
+});
+
+test('late insertion fit preserves manual edits and blocked neighbors',()=>{
+  const start=source.indexOf('  queueInsertedCardFit('),end=source.indexOf('  watchCanvasPreview(',start);
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
+  const geometry=fixture().manager;
+  const card={id:'new',type:'custom',position:{x:8,y:8,w:320,h:100}};
+  const obstacle={id:'other',position:{x:8,y:125,w:320,h:100}};
+  const room={cards:[card,obstacle]},tab={id:'tab',rooms:[room]};
+  const manager=Object.assign(new Manager(),{
+    layout:[tab],tabId:'tab',_deviceLayoutProfile:'iphone',
+    effectiveCanvas:()=>({width:402,height:874,gap:8}),
+    insertionGap:()=>8,availableCardWidth:()=>378,
+    idealCardDimensions:()=>({w:378,h:191}),
+    cardPositions:()=>room.cards.map(c=>({c,...c.position})),
+    rectanglesClear:geometry.rectanglesClear,measurePlacementNavigation:()=>[],
+  });
+  const slot={dataset:{externalCard:'new'}};
+  const apply=()=>{assert.fail('Must preserve the current position');};
+  manager.queueInsertedCardFit(tab,room,card);
+  manager.fitInsertedCard(slot,{width:500,height:250},apply);
+  assert.deepEqual(card.position,{x:8,y:8,w:320,h:100});
+  room.cards.pop();
+  manager.queueInsertedCardFit(tab,room,card);
+  card.position={...card.position,h:110};
+  manager.fitInsertedCard(slot,{width:500,height:250},apply);
+  assert.equal(card.position.h,110);
 });

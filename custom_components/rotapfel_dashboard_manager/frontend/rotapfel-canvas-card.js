@@ -12,10 +12,14 @@ export function measureRotapfelCard(host){
     for(const el of root.querySelectorAll('*'))if(el.shadowRoot)roots.push(el.shadowRoot);
   }
   const el=surface||host;
-  const width=Math.max(el.offsetWidth||0,el.scrollWidth||0);
-  const height=Math.max(el.offsetHeight||0,el.scrollHeight||0);
+  const width=Math.max(el.offsetWidth||0,el.scrollWidth||0,host.offsetWidth||0,host.scrollWidth||0);
+  const height=Math.max(el.offsetHeight||0,el.scrollHeight||0,host.offsetHeight||0,host.scrollHeight||0);
   return width>=8&&height>=8?{width,height,surface:el}:null;
 }
+export function rotapfelCardStageWidth(frameWidth){
+  return Math.max(320,frameWidth||0);
+}
+
 export function calculateRotapfelFit(width,height,targetWidth,targetHeight){
   if(![width,height,targetWidth,targetHeight].every(v=>Number.isFinite(v)&&v>0))return null;
   const scale=Math.min(targetWidth/width,targetHeight/height);
@@ -497,14 +501,14 @@ class RotapfelCanvasCard extends HTMLElement {
           const card=helpers.createCardElement(item.card);
           if(this._hass)card.hass=this._hass;
           const host=document.createElement('div');host.className='external-fit';
-          host.style.width=Math.max(76,Number(item.w)||tile.clientWidth)+'px';
           host.append(card);tile.append(host);
           let pending=false;
           const updateFit=()=>{
             pending=false;if(!host.isConnected)return;
+            host.style.width=rotapfelCardStageWidth(tile.clientWidth)+'px';
             const measured=measureRotapfelCard(card);
             const fit=measured&&calculateRotapfelFit(measured.width,measured.height,tile.clientWidth,tile.clientHeight);
-            if(fit)host.style.transform=`scale(${fit.scale})`;
+            host.style.transform=fit?`scale(${fit.scale})`:'';
           };
           const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(updateFit);}};
           const observer=new ResizeObserver(schedule);

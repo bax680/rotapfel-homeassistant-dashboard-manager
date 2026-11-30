@@ -381,11 +381,44 @@ try{
  assert.equal(await tile('stationary').evaluate(el=>el.style.cssText.includes('left: 400px;')),true);
  console.log('Browser: AP12 frame fit resumes when a card mounts after the fit request');
 
+ await page.evaluate(async()=>{
+   const manager=window.testManager;
+   manager._positionEditor?.close();
+   manager._deviceLayoutProfile='iphone';
+   manager.standardExternalSize=async()=>null;
+   const room={id:'insert-room',name:'Insert room',cards:[]};
+   const tab={id:'insert-tab',name:'Insert tab',rooms:[room]};
+   manager.layout=[tab];
+   manager.tabId=tab.id;
+   const card={id:'inserted',type:'custom',variant:'ha-native',title:'Native thermostat fixture',custom_config:{type:'thermostat'}};
+   if(!await manager.placeNewCard(room,card))throw Error('Could not insert fixture');
+   room.cards.push(card);
+   window.insertFixture={card,initial:{...card.position}};
+   manager.render();
+ });
+ const insertedSlot=page.locator('.canvas-preview .external-card-slot[data-external-card="inserted"]');
+ await insertedSlot.evaluate(slot=>{
+   const host=document.createElement('div');
+   host.style.cssText='display:block;width:100%;min-width:500px;height:250px';
+   host.attachShadow({mode:'open'}).innerHTML='<div class="card" style="width:100%;height:250px">Native thermostat fixture</div>';
+   slot.replaceChildren(host);
+ });
+ await page.waitForFunction(()=>window.insertFixture.card.position.w===378,null,{timeout:4000});
+ const placed=await page.evaluate(()=>window.insertFixture);
+ assert.deepEqual(placed.card.position,{x:placed.initial.x,y:placed.initial.y,w:378,h:191});
+ const fitted=await insertedSlot.evaluate(slot=>{
+   const frame=slot.closest('.position-tile').getBoundingClientRect(),card=slot.firstElementChild.getBoundingClientRect();
+   const matrix=new DOMMatrix(getComputedStyle(slot).transform);
+   return card.right<=frame.right+1&&card.bottom<=frame.bottom+1&&matrix.a===matrix.d&&matrix.a>0;
+ });
+ assert.equal(fitted,true);
+ console.log('Browser: F02 newly inserted 402px-profile card fits automatically after late mounting');
+
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{
    await import('/rotapfel-canvas-card.js');
    window.loadCardHelpers=async()=>({createCardElement(){
-     const el=document.createElement('div');el.style.cssText='display:block;width:100%;height:220px';
+     const el=document.createElement('div');el.style.cssText='display:block;width:100%;min-width:500px;height:220px';
      const root=el.attachShadow({mode:'open'});root.innerHTML='<div class="card" style="height:220px"><svg width="200" height="150"><circle cx="75" cy="75" r="60" fill="orange"/></svg><div>generic SVG fixture</div></div>';return el;
    }});
    window.testManager.remove();
@@ -407,11 +440,11 @@ try{
    live.hass={dockedSidebar:'auto',selectedLanguage:'en'};
    window.nativeShell=main;
    live._manualProfile='iphone';
-   live.setConfig({canvas_width:800,canvas_height:600,device_profiles:{iphone:{width:390,height:844,fixed:false},desktop:{width:800,height:600,fixed:true}},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],presentation:{navigation:'none',showRoomTabs:true},elements:[{x:0,y:100,w:300,h:240,card:{type:'custom:example-svg-card'},device_layouts:{iphone:{x:10,y:100,w:380,h:240}}}]});
+   live.setConfig({canvas_width:800,canvas_height:600,device_profiles:{iphone:{width:402,height:844,fixed:false},desktop:{width:800,height:600,fixed:true}},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],presentation:{navigation:'none',showRoomTabs:true},elements:[{x:0,y:100,w:300,h:240,card:{type:'custom:example-svg-card'},device_layouts:{iphone:{x:10,y:100,w:380,h:240}}}]});
    window.liveCanvas=live;
  });
  await page.waitForFunction(()=>window.liveCanvas?.shadowRoot.querySelector('.external-fit')?.style.transform);
- const live=await page.evaluate(()=>{const root=window.liveCanvas.shadowRoot,tile=root.querySelector('.tile'),fit=root.querySelector('.external-fit'),nav=root.querySelector('.rotapfel-room-tabs'),t=tile.getBoundingClientRect(),f=fit.getBoundingClientRect(),n=nav.getBoundingClientRect();return {roomOverlay:nav.parentElement.classList.contains('rotapfel-navigation-layout'),roomPosition:getComputedStyle(nav).position,cardFits:f.width<=t.width+1&&f.height<=t.height+1,withinViewport:t.right<=innerWidth+1,navClear:n.bottom<=t.top||n.right<=t.left||n.left>=t.right||n.top>=t.bottom};});
+ const live=await page.evaluate(()=>{const root=window.liveCanvas.shadowRoot,tile=root.querySelector('.tile'),fit=root.querySelector('.external-fit'),nav=root.querySelector('.rotapfel-room-tabs'),t=tile.getBoundingClientRect(),f=fit.firstElementChild.getBoundingClientRect(),n=nav.getBoundingClientRect();return {roomOverlay:nav.parentElement.classList.contains('rotapfel-navigation-layout'),roomPosition:getComputedStyle(nav).position,cardFits:f.width<=t.width+1&&f.height<=t.height+1,withinViewport:t.right<=innerWidth+1,navClear:n.bottom<=t.top||n.right<=t.left||n.left>=t.right||n.top>=t.bottom};});
  assert.deepEqual(live,{roomOverlay:true,roomPosition:'static',cardFits:true,withinViewport:true,navClear:true});
  console.log('Browser: published iPhone generic SVG fixture fits and compact room navigation is clear');
 
