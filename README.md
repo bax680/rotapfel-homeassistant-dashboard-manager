@@ -2,7 +2,7 @@
 
 Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
 
-**Source Archive:** Alpha 13.9.89 · **Integrationsversion:** `0.2.0a13989` · **Domain:** `rotapfel_dashboard_manager`
+**Integrationsversion:** `1.0.0` · **Domain:** `rotapfel_dashboard_manager`
 
 [Deutsche Benutzeranleitung](docs/USER_GUIDE_DE.md) · [English user guide](docs/USER_GUIDE_EN.md)
 ## Installation und erster Start
@@ -22,7 +22,7 @@ Der Link öffnet das Repository im Marketplace deiner Instanz. Bestätige das Hi
 3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und suche nach **Rotapfel Dashboard Control Manager**.
 4. Öffne danach **Rotapfel Control** in der Seitenleiste. Wenn der Tab bereits geöffnet war, lade die Browserseite neu.
 
-Installationen und Updates erfolgen über das öffentliche Rotapfel-Repository in HACS. Wähle dort für einen Alpha-Test das ausdrücklich freigegebene Alpha-Release.
+**Voraussetzung: Home Assistant Core 2026.11.3 oder neuer.** Installiere und aktualisiere Rotapfel über das öffentliche Repository in HACS. Home Assistant Core 2026.11.3 ist die technische und praktische Testbasis. Neuere Versionen werden im Rahmen der Versionspflege berücksichtigt.
 
 ## Sprache des Rotapfel Managers
 
@@ -68,7 +68,7 @@ Beim Duplizieren einer Karte zeigt Rotapfel ebenfalls eine Einfügevorschau. **L
 
 ## Custom Cards und Lovelace-Ressourcen
 
-Native Home-Assistant-Karten und registrierte Custom Cards werden über ihre regulären Kartenkonfigurationen eingebunden. Während der Alpha-Phase werden ausschließlich aktuelle Rotapfel-Projektexporte unterstützt.
+Native Home-Assistant-Karten und registrierte Custom Cards werden über ihre regulären Kartenkonfigurationen eingebunden. Für die Wiederherstellung werden kompatible Rotapfel-Projektexporte unterstützt.
 
 Installiere externe Karten über Home Assistant oder HACS und registriere ihre Originalressourcen im Lovelace-Ressourcenbereich.
 
@@ -103,7 +103,7 @@ Native Veröffentlichungen behalten ihren Dashboard-Pfad. Tabs haben lesbare Pfa
 
 Der Rotapfel-Editor ist Administratoren vorbehalten. **Nur Administratoren (Seitenleistensichtbarkeit)** steuert die native Seitenleistensichtbarkeit. Verwende diese Einstellung nicht zum Schutz vertraulicher Konfiguration. Im isolierten Lauf mit HA Core 2026.11.3 konnten angemeldete Standardbenutzer die native Dashboard-Konfiguration weiterhin abrufen. Entitätsberechtigungen gelten separat.
 
-Home Assistant bietet im Benutzerprofil persönliche Einstellungen für Seitenleiste und Standard-Dashboard. Persönliches Ausblenden ändert keine Zugriffsrechte. Diese Alpha wurde mit HA Core 2026.11.3 technisch geprüft. Die Entwicklung orientiert sich an aktuellen HA-Versionen ab 2026.
+Home Assistant bietet im Benutzerprofil persönliche Einstellungen für Seitenleiste und Standard-Dashboard. Persönliches Ausblenden ändert keine Zugriffsrechte. Die Entwicklung orientiert sich an aktuell unterstützten Home-Assistant-Schnittstellen.
 
 ## Sicherungen, Updates und Rückmeldungen
 
