@@ -618,5 +618,292 @@ try{
  assert.deepEqual(arrangementDecisions,{desktop:'confirm',fire_hd:'confirm'},'Both profiles must arrange without prior distribution');
  console.log('Browser: F04 direct automatic arrangement succeeds in bounded Desktop and Fire HD profiles');
 
+ await page.evaluate(()=>{
+   const m=window.testManager;
+   m._positionEditor?.close();
+   m._deviceLayoutProfile='iphone';
+   const card={id:'offscreen',title:'Below fold',type:'placeholder',position:{x:10,y:950,w:130,h:80}};
+   const tab={id:'miniature-tab',name:'Miniatures',rooms:[
+     {id:'miniature-tab-direct',name:'Direct',cards:[]},
+     {id:'miniature-room',name:'Inactive room',cards:[card]}
+   ]};
+   m.layout=[tab,{id:'another-tab',name:'Other tab',rooms:[]}];m.tabId=tab.id;
+   window.miniatureCard=card;
+   localStorage.removeItem(m.layoutMiniaturesKey());
+   m.render();
+ });
+ const miniatures=page.locator('rotapfel-dashboard-manager #layout-miniatures');
+ const showMiniatures=page.locator('rotapfel-dashboard-manager #show-layout-miniatures');
+ assert.equal(await miniatures.locator('[data-miniature-tab]').count(),0);
+ await showMiniatures.check();
+ assert.equal(await miniatures.locator('[data-miniature-tab]').count(),2);
+ assert.equal(await miniatures.locator('[data-miniature-room]').count(),2);
+ const inactive=miniatures.locator('[data-miniature-room="miniature-room"]');
+ assert.equal(await inactive.locator('[title="Below fold"]').isVisible(),true);
+ assert.equal(await inactive.locator('.layout-miniature-canvas').evaluate(el=>el.style.aspectRatio),'402 / 1046');
+ assert.equal(await miniatures.locator('[data-external-card]').count(),0);
+ assert.deepEqual(await page.evaluate(()=>window.miniatureCard.position),{x:10,y:950,w:130,h:80});
+ await page.evaluate(()=>window.testManager.render());
+ assert.equal(await showMiniatures.isChecked(),true);
+ await showMiniatures.uncheck();
+ assert.equal(await miniatures.locator('[data-miniature-tab]').count(),0);
+ console.log('Browser: optional miniature preference survives redraw and preserves below-fold layout without mounting cards');
+
+ for(const [language,thumbnail,spacing,backup] of [
+   ['de','Tab- und Raum-Miniaturen anzeigen','Abstand für Anordnung und Verteilung','Projekt sichern'],
+   ['en','Show tab and room thumbnails','Arrangement and distribution spacing','Back up project'],
+ ]){
+   const observed=await page.evaluate(({language})=>{
+     const m=window.testManager;
+     m._positionEditor?.close();
+     m._hass={...m._hass,selectedLanguage:language};
+     m.render();
+     const root=m.shadowRoot;
+     const thumbnail=root.querySelector('#show-layout-miniatures').parentElement.textContent.trim();
+     const editing=m.editing;
+     m.editing=null;
+     m.render();
+     const backup=root.querySelector('#backup-project').textContent.trim();
+     m.editing=editing;
+     m.render();
+     m.openPositionEditor(m.layout[0]);
+     const field=root.querySelector('#fixed-card-gap');
+     const spacing=field.parentElement.textContent.trim();
+     field.value=20;
+     field.dispatchEvent(new Event('change'));
+     return {thumbnail,backup,spacing,arrangementGap:m.canvas.arrangementGap,insertionGap:m.canvas.gap};
+   },{language});
+   assert.equal(observed.thumbnail,thumbnail);
+   assert.equal(observed.backup,backup);
+   assert.match(observed.spacing,new RegExp(spacing));
+   assert.equal(observed.arrangementGap,20);
+   assert.equal(observed.insertionGap,8);
+   assert.deepEqual(await page.evaluate(()=>window.miniatureCard.position),{x:10,y:950,w:130,h:80});
+ }
+ console.log('Browser: DE/EN backup, miniature and spacing controls switch language without changing saved card geometry');
+
+ const uploadLanguages=[
+   ['de','Hinweis zu Hintergrundbildern','ohne Anmeldung oder Dashboard-Freigabe'],
+   ['en','Background image notice','without signing in or having dashboard access'],
+ ];
+ const uploadDialog=page.locator('rotapfel-dashboard-manager dialog').filter({
+   has:page.locator('#bg-upload'),
+ });
+ const activeDialog=page.locator('rotapfel-dashboard-manager dialog[open]');
+ const uploadPageErrors=[];
+ const recordUploadError=error=>uploadPageErrors.push(error.message);
+ page.on('pageerror',recordUploadError);
+ try{
+   for(let cycle=0;cycle<50;cycle++){
+     const [language,heading,warning]=uploadLanguages[cycle%uploadLanguages.length];
+     await uploadDialog.waitFor({state:'detached'});
+     await page.evaluate(language=>{
+       const m=window.testManager;
+       m._positionEditor?.close();
+       m._hass={...m._hass,selectedLanguage:language};
+       m.presentationDialog(null);
+     },language);
+     assert.equal(await activeDialog.count(),1);
+     const notice=activeDialog.locator('#bg-upload-notice');
+     const input=activeDialog.locator('#bg-upload');
+     assert.equal(await notice.isVisible(),true);
+     assert.match(await notice.textContent(),new RegExp(heading));
+     assert.match(await notice.textContent(),new RegExp(warning));
+     assert.equal(await input.getAttribute('aria-describedby'),'bg-upload-notice');
+     assert.equal(await input.isEnabled(),true);
+     await activeDialog.evaluate(dialog=>dialog.close());
+     await uploadDialog.waitFor({state:'detached'});
+     assert.equal(await activeDialog.count(),0);
+     assert.deepEqual(uploadPageErrors,[]);
+   }
+ }finally{
+   page.off('pageerror',recordUploadError);
+ }
+ console.log('Browser: 50 alternating German and English upload dialogs verified and removed');
+
+ for(const [language,corrupt,restore] of [
+   ['de','Versionen konnten nicht geladen werden: Ungültiger Versionsverlauf','Wiederherstellung fehlgeschlagen: Ziel geändert'],
+   ['en','Could not load versions: Invalid version history','Restore failed: Target changed'],
+ ]){
+   const messages=await page.evaluate(async({language})=>{
+     const m=window.testManager;
+     m._positionEditor?.close();
+     m._hass={...m._hass,selectedLanguage:language};
+     const dashboard={id:'fixture',name:'Fixture',updated_at:'v1'};
+     const previousApi=m._hass.callApi,previousManagerApi=m.api,previousAlert=window.alert,previousConfirm=window.confirm;
+     const messages=[];
+     const backup={format:'rotapfel-dashboard-backup',schema_version:1,dashboard:{name:'Copy'},background_assets:{'fixture.png':'AA=='}};
+     window.alert=message=>messages.push(message);
+     window.confirm=()=>true;
+     try{
+       m.api=Object.getPrototypeOf(m).api;
+       m._hass.callApi=async(method,path,data)=>{
+         assertLanguage(path,language);
+         if(path.includes('dashboard_history'))throw {body:language==='de'?'Ungültiger Versionsverlauf':'Invalid version history'};
+         if(JSON.stringify(data.backup.background_assets)!==JSON.stringify(backup.background_assets)){
+           throw Error('The import lost the portable assets');
+         }
+         throw {body:{message:language==='de'?'Ziel geändert':'Target changed'}};
+       };
+       await m.manageDashboardHistory(dashboard);
+       await m.importDashboardBackup(new File([JSON.stringify(backup)],'backup.json'),dashboard);
+       return messages;
+     }finally{
+       m._hass.callApi=previousApi;m.api=previousManagerApi;window.alert=previousAlert;window.confirm=previousConfirm;
+     }
+     function assertLanguage(path,expected){
+       if(!path.includes('language='+expected))throw Error('Language is missing from request');
+     }
+   },{language});
+   assert.deepEqual(messages,[corrupt,restore]);
+ }
+ console.log('Browser: DE/EN corrupt history and restore conflict display backend text; single import forwards assets');
+
+ for(const [language,expected] of [
+   ['de',{
+     confirm:'Veröffentlichtes Dashboard „Küche 42“ aktualisieren?',
+     conflict:'Veröffentlichung fehlgeschlagen:\nEine andere Manager-Sitzung bearbeitet diese Veröffentlichung.',
+     nativeError:'Veröffentlichung fehlgeschlagen:\nHA fixture failure',
+     foreign:'Veröffentlichung fehlgeschlagen:\nDie Veröffentlichung gehört nicht eindeutig zu diesem Rotapfel-Dashboard.',
+     resource:'Ungültige Ressource: invalid-fixture',
+     rooms:'Raumauswahl',tabs:'Dashboard-Tabs',menu:'Home Assistant Seitenleiste umschalten',
+   }],
+   ['en',{
+     confirm:'Update published dashboard “Küche 42”?',
+     conflict:'Publication failed:\nAnother Manager session is changing this publication.',
+     nativeError:'Publication failed:\nHA fixture failure',
+     foreign:'Publication failed:\nCould not verify that the publication belongs to this Rotapfel dashboard.',
+     resource:'Invalid resource: invalid-fixture',
+     rooms:'Select room',tabs:'Dashboard tabs',menu:'Toggle Home Assistant sidebar',
+   }],
+ ]){
+   const observed=await page.evaluate(async language=>{
+     const host=window.testManager;
+     const manager=new host.constructor();
+     const {renderRotapfelRoomTabs,renderRotapfelNavigation}=await import('/rotapfel-canvas-card.js');
+     const german=language==='de';
+     const rooms=renderRotapfelRoomTabs([{id:'a'},{id:'b'}],'a',{}, {german});
+     const nav=renderRotapfelNavigation({navigation:'bar'}, {german});
+     const result={rooms:rooms.getAttribute('aria-label'),tabs:nav.getAttribute('aria-label'),
+       menu:nav.querySelector('button').getAttribute('aria-label')};
+     const dashboard={id:'fixture',name:'Küche 42'};
+     const path=manager.publicationPath(dashboard);
+     dashboard.publication={url_path:path,dashboard_id:'native',owner_key:'owned-fixture'};
+     let scenario='conflict';
+     manager._hass={
+       selectedLanguage:language,
+       callApi:async(method,endpoint)=>{
+         if(!endpoint.includes('language='+language))throw Error('No requested language');
+         if(endpoint.includes('begin_publication')&&scenario==='conflict'){
+           throw {body:{message:german?'Eine andere Manager-Sitzung bearbeitet diese Veröffentlichung.':'Another Manager session is changing this publication.'}};
+         }
+         return {lease:'fixture'};
+       },
+       callWS:async({type})=>{
+         if(type==='lovelace/dashboards/list')return [{id:scenario==='foreign'?'other':'native',url_path:path}];
+         if(type==='lovelace/config')return {rotapfel_publication_id:'owned-fixture'};
+         if(type==='lovelace/config/save')throw Error('HA fixture failure');
+         throw Error('Unexpected native action: '+type);
+       },
+     };
+     manager.exportDashboard=()=>({yaml:{views:[{}]},warnings:[]});
+     const {alert:oldAlert,confirm:oldConfirm}=window;
+     try{
+       window.alert=message=>{result[scenario]=message;};
+       window.confirm=message=>{result.confirm=message;return true;};
+       for(scenario of ['conflict','foreign','nativeError'])await manager.publicationAction(dashboard,'update');
+       try{await manager.loadCustomResourceModule('invalid-fixture');}
+       catch(error){result.resource=error.message;}
+       return result;
+     }finally{window.alert=oldAlert;window.confirm=oldConfirm;}
+   },language);
+   assert.deepEqual(observed,expected);
+ }
+ console.log('Browser: DE/EN publication confirmation, API conflict, identity and native errors, resource detail and ARIA labels');
+
+ // Hold the second animation-frame callback at the paint boundary. Chromium
+ // still composites the first frame, and the real solver runs on release.
+ const setupArrangementStatus = async (fits, language) => page.evaluate(({fits, language}) => {
+   const m=window.testManager;
+   m._positionEditor?.close();
+   m._hass={...m._hass,selectedLanguage:language};
+   m._deviceLayoutProfile='desktop';
+   m.deviceProfiles.desktop={name:'Desktop',width:950,height:fits?720:275,fixed:true};
+   m.presentationFor=()=>({navigation:'none',showRoomTabs:false});
+   m.canvas.arrangementGap=8;
+   const cards=Array.from({length:32},(_,index)=>({
+     id:'paint-'+index,title:'Card '+index,type:'placeholder',
+     groupId:index<2?'pair':undefined,
+     position:{x:(index%8)*110+10,y:Math.floor(index/8)*120+32,w:80,h:100}
+   }));
+   const tab={id:'paint',name:'Status paint',rooms:[{id:'paint-room',name:'Room',cards}]};
+   m.layout=[tab];m.tabId=tab.id;
+   m.openPositionEditor(tab);
+   const originalSolver=m.packCardArrangement;
+   window.arrangementRuns=0;
+   window.alertCount=0;
+   window.alert=()=>{window.alertCount++;};
+   window.confirm=()=>true;
+   m.packCardArrangement=(...args)=>{
+     window.arrangementRuns++;
+     const start=performance.now();
+     while(performance.now()-start<90){} // Controlled test-only slow work.
+     try{return originalSolver.apply(m,args);}
+     finally{m.packCardArrangement=originalSolver;}
+   };
+   const firstFrame=window.requestAnimationFrame;
+   const button=m.shadowRoot.querySelector('#auto-layout-tab');
+   window.requestAnimationFrame=first=>firstFrame(time=>{
+     const saved=window.requestAnimationFrame;
+     window.requestAnimationFrame=second=>{
+       window.finishArrangement=()=>firstFrame(second);
+       return 0;
+     };
+     try{first(time);}finally{window.requestAnimationFrame=saved;}
+   });
+   try{button.click();button.click();}
+   finally{window.requestAnimationFrame=firstFrame;}
+ },{fits,language});
+
+ for(const [fits,language,label] of [
+   [true,'en','Calculating arrangement …'],
+   [false,'de','Anordnung wird berechnet …'],
+ ]){
+   await setupArrangementStatus(fits,language);
+   await page.waitForFunction(()=>typeof window.finishArrangement==='function');
+   const labelElement=editor.locator("#position-arrangement-status");
+   assert.equal(await labelElement.textContent(),label);
+   assert.equal(await labelElement.isVisible(),true);
+   assert.equal(await editor.locator('#auto-layout-tab').isDisabled(),true);
+   assert.equal(await page.evaluate(()=>window.arrangementRuns),0);
+   const before=await visibleGeometry();
+   await labelElement.scrollIntoViewIfNeeded();
+   const box=await labelElement.boundingBox();
+   assert.ok(box.width>10&&box.height>5);
+   const painted=await page.screenshot({clip:box});
+   await labelElement.evaluate(el=>{el.style.visibility='hidden';});
+   const background=await page.screenshot({clip:box});
+   assert.notDeepEqual(painted,background,'Status text must produce painted pixels before solver start');
+   await page.evaluate(()=>{
+     const m=window.testManager;
+     m.shadowRoot.querySelector('#position-arrangement-status').style.visibility='';
+     window.finishArrangement();
+     delete window.finishArrangement;
+   });
+   await page.waitForFunction(()=>window.arrangementRuns===1);
+   assert.equal(await labelElement.textContent(),"");
+   assert.equal(await editor.locator('#auto-layout-tab').isDisabled(),false);
+   assert.equal(await page.evaluate(()=>window.alertCount),fits?0:1);
+   const after=await visibleGeometry();
+   if(!fits){assert.deepEqual(after,before);}
+   else {
+     assert.notDeepEqual(after,before);
+     for(const id of Object.keys(before))assert.deepEqual(after[id].slice(2),before[id].slice(2));
+     const offset=layout=>layout['paint-1'][0]-layout['paint-0'][0];
+     assert.equal(offset(after),offset(before));
+   }
+ }
+ console.log('Browser: captured visible DE/EN arrangement status pixels before the slow solver; success and failure clear the status');
+
 
 }finally{await browser?.close();server.close();}

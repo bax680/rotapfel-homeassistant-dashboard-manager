@@ -5,25 +5,37 @@ import binascii
 import hashlib
 import copy
 import json
+import os
+import stat
 import yaml
 import re
 import uuid
 import unicodedata
 from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from aiohttp import web
+from PIL import Image
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "0.2.0a13987"
+VERSION = "0.2.0a13988"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 MANAGER_MODULE_URL = f"{FRONTEND_PATH}/rotapfel-manager.js"
 
 SHARED_PANEL = "rotapfel-shared"
 BACKGROUND_LIMIT = 640 * 1024
+BACKUP_IMAGE_LIMIT = 4 * 1024 * 1024
+BACKUP_LIMIT = 8 * 1024 * 1024
+AUTOMATIC_HISTORY_REASONS = {
+    "before_backup_restore": ("Vor Backup-Wiederherstellung", "Before backup restore"),
+    "before_version_restore": ("Vor Wiederherstellung", "Before version restore"),
+    "before_metadata_change": ("Vor Umbenennen/Bearbeiten", "Before renaming/editing"),
+    "before_layout_save": ("Vor Layout speichern", "Before saving layout"),
+}
 
 
 def background_type(image):
@@ -38,16 +50,116 @@ def background_type(image):
 PROFILES = {"fire_hd", "smartphone", "tablet", "desktop"}
 
 def save_background(path, image):
-    if path.exists():
-        return
     with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
         pending = Path(temporary.name)
         try:
             temporary.write(image)
             temporary.close()
-            pending.replace(path)
+            try:
+                os.link(pending, path)
+            except FileExistsError:
+                return False
+            return True
         finally:
             pending.unlink(missing_ok=True)
+
+
+def checked_background_type(image):
+    extension = background_type(image)
+    if not extension or len(image) > BACKGROUND_LIMIT:
+        raise ValueError("Invalid background type or size")
+    with Image.open(BytesIO(image), formats=("PNG", "JPEG", "WEBP")) as picture:
+        if picture.width * picture.height > 8_000_000 or getattr(picture, "is_animated", False):
+            raise ValueError("Unsupported background dimensions or frames")
+        picture.verify()
+    with Image.open(BytesIO(image), formats=("PNG", "JPEG", "WEBP")) as picture:
+        picture.load()
+    return extension
+
+
+def read_background(directory, filename):
+    directory_fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fd = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError("Background must be a regular file")
+            image = stream.read(BACKGROUND_LIMIT + 1)
+    finally:
+        os.close(directory_fd)
+    if background_filename(image) != filename:
+        raise ValueError("Background contents do not match filename")
+    return image
+
+
+def background_filename(image):
+    extension = checked_background_type(image)
+    return f"{hashlib.sha256(image).hexdigest()}.{extension}"
+
+
+def stage_backgrounds(directory, assets):
+    created = []
+    try:
+        for filename, image in assets.items():
+            try:
+                read_background(directory, filename)
+            except FileNotFoundError:
+                if save_background(directory / filename, image):
+                    created.append(filename)
+                else:
+                    read_background(directory, filename)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        remove_staged_backgrounds(directory, created)
+        raise
+    return created
+
+
+def remove_staged_backgrounds(directory, filenames):
+    for filename in filenames:
+        (directory / filename).unlink(missing_ok=True)
+
+
+def backup_background_names(dependencies):
+    prefix = f"/{DOMAIN}/backgrounds/"
+    names = {url.removeprefix(prefix) for url in dependencies["background_files"]}
+    if any(not re.fullmatch(r"[a-f0-9]{64}\.(?:png|jpg|webp)", name) for name in names):
+        raise ValueError("Invalid managed background reference")
+    if len(names) > 64:
+        raise ValueError("Too many managed backgrounds")
+    return names
+
+
+def export_backgrounds(directory, names):
+    assets = {}
+    size = 0
+    for name in sorted(names):
+        image = read_background(directory, name)
+        size += len(image)
+        if size > BACKUP_IMAGE_LIMIT:
+            raise ValueError("Managed backgrounds exceed backup budget")
+        assets[name] = base64.b64encode(image).decode("ascii")
+    return assets
+
+
+def decode_backgrounds(directory, names, encoded):
+    if not isinstance(encoded, dict) or not encoded.keys() <= names:
+        raise ValueError("Unexpected managed background in backup")
+    assets = {}
+    size = 0
+    for name in sorted(names):
+        if name not in encoded:
+            # Older schema-1 backups are restorable when referenced assets already exist.
+            read_background(directory, name)
+            continue
+        entry = encoded[name]
+        if not isinstance(entry, str) or len(entry) > 4 * ((BACKGROUND_LIMIT + 2) // 3):
+            raise ValueError("Invalid managed background data")
+        image = base64.b64decode(entry, validate=True)
+        size += len(image)
+        if size > BACKUP_IMAGE_LIMIT or background_filename(image) != name:
+            raise ValueError("Invalid managed background size or digest")
+        assets[name] = image
+    return assets
 
 
 def shared_dashboard_path(dashboard_id):
@@ -75,28 +187,26 @@ def shared_dashboard_aliases(dashboards):
 
 
 async def sync_shared_panel(hass, state, dashboard):
-    """Expose only the sidebar title and route. Layout access stays in the view."""
+    """Keep legacy routes without publishing per-dashboard names in the panel registry."""
     path = shared_dashboard_path(dashboard["id"])
     publication = dashboard.get("publication") or {}
-    title = publication["layout"]["title"] if publication.get("access") == "selected" else None
+    enabled = publication.get("access") == "selected"
     registered = state["shared_panels"]
-    if registered.get(path) == title:
+    if bool(registered.get(path)) == enabled:
         return
     if path in registered:
         frontend.async_remove_panel(hass, path)
         registered.pop(path)
-    if title is not None:
+    if enabled:
         await panel_custom.async_register_panel(
             hass,
             webcomponent_name="rotapfel-shared-dashboards",
             frontend_url_path=path,
             module_url=MANAGER_MODULE_URL,
-            sidebar_title=title,
-            sidebar_icon="mdi:view-dashboard",
             require_admin=False,
             config={"dashboard_id": dashboard["id"]},
         )
-        registered[path] = title
+        registered[path] = True
 
 
 async def async_setup(hass, config):
@@ -154,8 +264,10 @@ async def async_setup_entry(hass, entry):
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name="rotapfel-shared-dashboards",
-        # Keep old URLs reachable without an extra sidebar entry.
+        # The index lists only the dashboards assigned to the signed-in user.
         frontend_url_path=SHARED_PANEL,
+        sidebar_title="Rotapfel",
+        sidebar_icon="mdi:view-dashboard",
         module_url=MANAGER_MODULE_URL,
         require_admin=False,
     )
@@ -185,15 +297,45 @@ class RotapfelView(HomeAssistantView):
         return self.hass.data[DOMAIN][self.entry_id]
 
     @staticmethod
-    def _check_admin(request):
-        if not request["hass_user"].is_admin:
+    def _active_user(request):
+        user = request.get("hass_user")
+        if user is None:
+            raise web.HTTPUnauthorized()
+        if not user.is_active or user.system_generated:
+            raise web.HTTPForbidden()
+        return user
+
+    @classmethod
+    def _check_admin(cls, request):
+        if not cls._active_user(request).is_admin:
             raise web.HTTPForbidden()
 
     @staticmethod
-    def _snapshot(target, reason):
+    def _history_entries(target, message):
+        history, manual = target.get("history", []), target.get("manual_history", [])
+        if (not isinstance(history, list) or not isinstance(manual, list)
+                or any(not isinstance(v, dict)
+                       or not all(isinstance(v.get(key), str) for key in ("id", "timestamp", "reason"))
+                       or not isinstance(v.get("snapshot"), dict) for v in history + manual)):
+            raise web.HTTPBadRequest(text=message("Ungültiger Versionsverlauf", "Invalid version history"))
+        return history + manual
+
+    @staticmethod
+    def _display_history_reason(entry, message):
+        reason = entry["reason"]
+        if entry.get("manual"):
+            return reason
+        for key, labels in AUTOMATIC_HISTORY_REASONS.items():
+            if reason in (key, labels[0]):
+                return message(*labels)
+        return reason
+
+    @staticmethod
+    def _snapshot(target, reason, message):
         # Keep at most 15 independent, server-side snapshots per dashboard.
         keys = ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
         snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
+        RotapfelView._history_entries(target, message)
         history = target.setdefault("history", [])
         if history and history[-1].get("snapshot") == snapshot:
             return
@@ -201,11 +343,17 @@ class RotapfelView(HomeAssistantView):
                         "reason": reason, "snapshot": snapshot})
         del history[:-15]
 
+    def _background_directory(self):
+        return Path(self.hass.config.path(".storage", "rotapfel-backgrounds"))
+
     async def get(self, request, action):
+        english = request.query.get("language") == "en"
+
+        def message(de, en):
+            return en if english else de
+
         if action == "shared_dashboards":
-            user = request["hass_user"]
-            if not user.is_active or user.system_generated:
-                raise web.HTTPForbidden()
+            user = self._active_user(request)
             state = self.hass.data.get(DOMAIN, {}).get(self.entry_id)
             if state is None:
                 raise web.HTTPNotFound()
@@ -232,6 +380,38 @@ class RotapfelView(HomeAssistantView):
             return response
 
         self._check_admin(request)
+        if action in {"project_backup", "dashboard_backup"}:
+            data = self._state()["data"]
+            meta = {"schema_version": 1, "manager_version": VERSION,
+                    "exported_at": datetime.now(timezone.utc).isoformat()}
+            if action == "dashboard_backup":
+                target = next((d for d in data["dashboards"] if d["id"] == request.query.get("id")), None)
+                if target is None:
+                    raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
+                result = {**meta, "format": "rotapfel-dashboard-backup", "dashboard": self._backup_export(target, message)}
+            else:
+                result = {**meta, "format": "rotapfel-project-backup",
+                          "dashboards": [self._backup_export(d, message) for d in data["dashboards"]],
+                          **{key: copy.deepcopy(data.get(key, [])) for key in (
+                              "custom_card_allowed", "card_library", "layout_templates", "design_templates",
+                          )}}
+            self._reject_backup_secrets(result, message)
+            result["dependencies"] = self._backup_dependencies(result)
+            try:
+                names = backup_background_names(result["dependencies"])
+                if names:
+                    async with self._state()["lock"]:
+                        result["background_assets"] = await self.hass.async_add_executor_job(
+                            export_backgrounds, self._background_directory(), names)
+            except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                raise web.HTTPBadRequest(text=message(
+                    "Manager-Hintergrund ist ungültig, fehlt oder überschreitet das Sicherungslimit.",
+                    "A managed background is invalid, missing or exceeds the backup limit.")) from exc
+            if len(json.dumps(result, allow_nan=False).encode()) > BACKUP_LIMIT:
+                raise web.HTTPBadRequest(text=message("Sicherung überschreitet 8 MB; einzelne Dashboards sichern", "Backup exceeds 8 MB; export individual dashboards"))
+            response = self.json(result)
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
         if action == "publication_users":
             users = await self.hass.auth.async_get_users()
             return self.json({"users": [
@@ -241,20 +421,20 @@ class RotapfelView(HomeAssistantView):
         if action == "dashboard_history":
             target = next((d for d in self._state()["data"]["dashboards"] if d["id"] == request.query.get("id")), None)
             if target is None:
-                raise web.HTTPNotFound(text="Dashboard not found")
-            return self.json({"history": [{"id": v["id"], "timestamp": v["timestamp"], "reason": v["reason"], "manual": bool(v.get("manual", False))} for v in target.get("history", []) + target.get("manual_history", [])]})
+                raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
+            return self.json({"history": [{"id": v["id"], "timestamp": v["timestamp"], "reason": self._display_history_reason(v, message), "manual": bool(v.get("manual", False))} for v in self._history_entries(target, message)]})
         if action == "dashboard_version_snapshot":
             target = next((d for d in self._state()["data"]["dashboards"] if d["id"] == request.query.get("id")), None)
             if target is None:
-                raise web.HTTPNotFound(text="Dashboard not found")
+                raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
             version_id = request.query.get("version_id")
             if version_id == "current":
                 keys = ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
                 snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
                 return self.json({"snapshot": snapshot})
-            version = next((v for v in target.get("history", []) + target.get("manual_history", []) if v.get("id") == version_id), None)
+            version = next((v for v in self._history_entries(target, message) if v.get("id") == version_id), None)
             if version is None:
-                raise web.HTTPNotFound(text="Version not found")
+                raise web.HTTPNotFound(text=message("Version nicht gefunden", "Version not found"))
             return self.json({"snapshot": copy.deepcopy(version["snapshot"])})
         if action == "custom_card_policy":
             return self.json({"allowed": self._state()["data"].get("custom_card_allowed", [])})
@@ -271,10 +451,223 @@ class RotapfelView(HomeAssistantView):
     @staticmethod
     def _valid_canvas(value):
         return (isinstance(value, dict)
-                and value.get("mode") in {"responsive", "fixed"}
+                and value.get("mode") in ("responsive", "fixed")
+                and ("arrangementGap" not in value or
+                     type(value["arrangementGap"]) is int and 0 <= value["arrangementGap"] <= 200)
                 and all(type(value.get(key)) is int and lo <= value[key] <= hi
                         for key, lo, hi in (("width", 320, 7680), ("height", 240, 4320),
                                             ("columns", 1, 24), ("gap", 0, 64))))
+
+    def _validated_layout(self, body, message):
+        tabs = body.get("tabs")
+        if not isinstance(tabs, list) or len(tabs) > 30:
+            raise web.HTTPBadRequest(text=message("Ungültige Tabs", "Invalid tabs"))
+        seen = set()
+        for tab in tabs:
+            if not isinstance(tab, dict) or not isinstance(tab.get("id"), str) or tab["id"] in seen or not isinstance(tab.get("name"), str) or not 1 <= len(tab["name"].strip()) <= 80:
+                raise web.HTTPBadRequest(text=message("Ungültiger Tab", "Invalid tab"))
+            if "canvas" in tab and not self._valid_canvas(tab["canvas"]):
+                raise web.HTTPBadRequest(text=message("Ungültige Tab-Fläche", "Invalid tab canvas"))
+            seen.add(tab["id"])
+            rooms = tab.get("rooms")
+            if not isinstance(rooms, list) or len(rooms) > 50:
+                raise web.HTTPBadRequest(text=message("Ungültige Räume", "Invalid rooms"))
+            for room in rooms:
+                if not isinstance(room, dict) or not isinstance(room.get("id"), str) or not isinstance(room.get("name"), str) or not 1 <= len(room["name"].strip()) <= 80:
+                    raise web.HTTPBadRequest(text=message("Ungültiger Raum", "Invalid room"))
+                cards = room.get("cards")
+                if not isinstance(cards, list) or len(cards) > 100:
+                    raise web.HTTPBadRequest(text=message("Ungültige Karten", "Invalid cards"))
+                for index, card in enumerate(cards, start=1):
+                    location = f"{tab['name']} / {room['name']} / {message('Karte', 'Card')} {index}"
+                    if not isinstance(card, dict):
+                        raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültiges Kartenformat", "Invalid card format"))
+                    if card.get("type") not in ("placeholder", "custom", "label"):
+                        raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültiger Kartentyp", "Invalid card type"))
+                    if not isinstance(card.get("id"), str):
+                        raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültige Karten-ID", "Invalid card ID"))
+                    if not isinstance(card.get("title"), str):
+                        raise web.HTTPBadRequest(text=f"{location}: " + message("Kartentitel muss Text sein", "Card title must be text"))
+                    design = card.get("design")
+                    if design is not None:
+                        if not isinstance(design, dict) or not isinstance(design.get("width"), int) or not 1 <= design["width"] <= 4 or not isinstance(design.get("height"), int) or not 76 <= design["height"] <= 320 or any(not isinstance(design.get(k), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", design[k]) for k in ("bg", "fg", "accent")):
+                            raise web.HTTPBadRequest(text=message("Ungültiges Kartendesign", "Invalid card design"))
+                    if card["type"] == "custom":
+                        config = card.get("custom_config")
+                        pattern = r"[a-z][a-z0-9-]*" if card.get("variant") == "ha-native" else r"custom:[a-z0-9_-]+"
+                        if not isinstance(config, dict) or not isinstance(config.get("type"), str) or not re.fullmatch(pattern, config["type"], re.IGNORECASE):
+                            raise web.HTTPBadRequest(text=message("Ungültige Kartenkonfiguration", "Invalid card configuration"))
+        theme = body.get("theme", "light")
+        if not isinstance(theme, str) or theme not in {"light", "dark"}:
+            raise web.HTTPBadRequest(text=message("Ungültiges Farbschema", "Invalid theme"))
+        canvas = body.get("canvas", {"mode": "responsive", "width": 1920, "height": 1080, "columns": 12, "gap": 8})
+        if not self._valid_canvas(canvas):
+            raise web.HTTPBadRequest(text=message("Ungültige Dashboard-Fläche", "Invalid dashboard canvas"))
+        profiles = body.get("deviceProfiles", {})
+        if not isinstance(profiles, dict) or len(profiles) > 30:
+            raise web.HTTPBadRequest(text=message("Ungültige Geräteprofile", "Invalid device profiles"))
+        for key, p in profiles.items():
+            if not isinstance(key, str) or not key.startswith("custom_") or not isinstance(p, dict):
+                raise web.HTTPBadRequest(text=message("Ungültiges Geräteprofil", "Invalid device profile"))
+            if not isinstance(p.get("name"), str) or not 1 <= len(p["name"]) <= 60:
+                raise web.HTTPBadRequest(text=message("Ungültiger Gerätename", "Invalid device profile name"))
+            if type(p.get("width")) is not int or not 320 <= p["width"] <= 10000 or type(p.get("height")) is not int or not 240 <= p["height"] <= 10000:
+                raise web.HTTPBadRequest(text=message("Ungültige Profilabmessungen", "Invalid device profile dimensions"))
+            if type(p.get("fixed")) is not bool:
+                raise web.HTTPBadRequest(text=message("Ungültiger Höhenmodus des Profils", "Invalid device profile height mode"))
+        return {"canvas": canvas, "theme": theme, "deviceProfiles": profiles, "tabs": tabs}
+
+    def _backup_dashboard(self, dashboard, message):
+        if not isinstance(dashboard, dict):
+            raise web.HTTPBadRequest(text=message("Ungültiges Dashboard-Backup", "Invalid dashboard backup"))
+        name, profile = dashboard.get("name"), dashboard.get("profile")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not isinstance(profile, str) or profile not in PROFILES:
+            raise web.HTTPBadRequest(text=message("Ungültiger Name oder Profiltyp", "Invalid name or profile type"))
+        if not {"tabs", "canvas", "deviceProfiles"}.issubset(dashboard):
+            raise web.HTTPBadRequest(text=message("Unvollständiges Dashboard-Backup", "Incomplete dashboard backup"))
+        layout = self._validated_layout(dashboard, message)
+        if dashboard.get("cards"):
+            raise web.HTTPBadRequest(text=message("Inkompatibles Kartenformat; Original sichern.", "Incompatible card format; keep the original."))
+        identifiers = set()
+        for tab in layout["tabs"]:
+            for room in tab["rooms"]:
+                if room["id"] in identifiers:
+                    raise web.HTTPBadRequest(text=message("Doppelte Raum-ID", "Duplicate room ID"))
+                identifiers.add(room["id"])
+                for card in room["cards"]:
+                    if card["id"] in identifiers:
+                        raise web.HTTPBadRequest(text=message("Doppelte Karten-ID", "Duplicate card ID"))
+                    identifiers.add(card["id"])
+                    if "groupId" in card and not isinstance(card["groupId"], str):
+                        raise web.HTTPBadRequest(text=message("Ungültige Kartengruppe", "Invalid card group"))
+                    profiles = card.get("deviceLayouts", {})
+                    if not isinstance(profiles, dict) or len(profiles) > 33:
+                        raise web.HTTPBadRequest(text=message("Ungültige Kartenprofile", "Invalid card profiles"))
+                    for position in (card.get("position", {}), *profiles.values()):
+                        if (not isinstance(position, dict)
+                                or any(type(position[key]) not in (int, float) or not 0 <= position[key] < float("inf")
+                                       or (key in ("w", "h") and position[key] == 0)
+                                       for key in ("x", "y", "w", "h") if key in position)):
+                            raise web.HTTPBadRequest(text=message("Ungültige Kartengeometrie", "Invalid card geometry"))
+        return {"name": name.strip(), "profile": profile, **layout}
+
+    @staticmethod
+    def _reject_backup_secrets(value, message):
+        # A backup must retain original card fields. Refuse a likely credential
+        # instead of silently stripping data from a configuration.
+        stack = [value]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, dict):
+                for key, child in item.items():
+                    if str(key).lower().replace("-", "_") in {
+                        "access_token", "refresh_token", "authorization", "password",
+                        "client_secret", "api_key", "token",
+                    }:
+                        raise web.HTTPBadRequest(text=message("Sicherung enthält ein Zugangsdatenfeld", "Backup contains a credential field"))
+                    stack.append(child)
+            elif isinstance(item, list):
+                stack.extend(item)
+            elif isinstance(item, str) and (
+                re.search(r"https?://[^/\s]+:[^/@\s]+@", item, re.IGNORECASE)
+                or re.search(r"https?://[^\s]*[?&](?:access[_-]?token|api[_-]?key|password|signature|sig|auth|token)=", item, re.IGNORECASE)
+            ):
+                raise web.HTTPBadRequest(text=message("Sicherung enthält URL-Zugangsdaten", "Backup contains URL credentials"))
+
+    @staticmethod
+    def _backup_dependencies(value):
+        custom_types, backgrounds = set(), set()
+        stack = [value]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, dict):
+                card_type = item.get("type")
+                if isinstance(card_type, str) and re.fullmatch(r"custom:[a-z0-9_-]+", card_type, re.IGNORECASE):
+                    custom_types.add(card_type)
+                stack.extend(item.values())
+            elif isinstance(item, list):
+                stack.extend(item)
+            elif isinstance(item, str) and item.startswith(f"/{DOMAIN}/backgrounds/"):
+                backgrounds.add(item)
+        return {"custom_card_types": sorted(custom_types), "background_files": sorted(backgrounds)}
+
+    @staticmethod
+    def _backup_export(dashboard, message):
+        if dashboard.get("cards"):
+            raise web.HTTPBadRequest(text=message("Inkompatibles Kartenformat; Original sichern", "Incompatible card format; keep the original"))
+        return {k: copy.deepcopy(dashboard.get(k, default)) for k, default in (
+            ("name", ""), ("profile", "desktop"), ("theme", "light"),
+            ("canvas", {"mode": "responsive", "width": 1920, "height": 1080, "columns": 12, "gap": 8}),
+            ("deviceProfiles", {}), ("tabs", []),
+        )}
+
+    @staticmethod
+    def _validate_backup_collection(key, entries, message):
+        if key == "custom_card_allowed":
+            allowed = entries
+            if not isinstance(allowed, list) or len(allowed) > 2000 or any(not isinstance(t, str) or len(t) > 128 or not t.startswith("custom:") or not t[7:] or not all(c.isascii() and (c.isalnum() or c in "-_") for c in t[7:]) for t in allowed):
+                raise web.HTTPBadRequest(text=message("Ungültige Kartenfreigabe", "Invalid card allowlist"))
+            return
+        if key == "card_library":
+            cards = entries
+            if not isinstance(cards, list) or len(cards) > 100:
+                raise web.HTTPBadRequest(text=message("Ungültige Kartenbibliothek (maximal 100 Vorlagen)", "Invalid card library (maximum 100 templates)"))
+            seen = set()
+            for item in cards:
+                if not isinstance(item, dict) or set(item) != {"id", "name", "card"}:
+                    raise web.HTTPBadRequest(text=message("Ungültiger Bibliothekseintrag", "Invalid library entry"))
+                ident, name, card = item["id"], item["name"], item["card"]
+                if not isinstance(ident, str) or not 1 <= len(ident) <= 100 or ident in seen:
+                    raise web.HTTPBadRequest(text=message("Ungültige oder doppelte Vorlagen-ID", "Invalid or duplicate template ID"))
+                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+                    raise web.HTTPBadRequest(text=message("Ungültiger Vorlagenname", "Invalid template name"))
+                if not isinstance(card, dict) or len(json.dumps(card, allow_nan=False)) > 100_000:
+                    raise web.HTTPBadRequest(text=message("Ungültige Kartenvorlage", "Invalid card template"))
+                seen.add(ident)
+            return
+        if key == "layout_templates":
+            templates = entries
+            if not isinstance(templates, list) or len(templates) > 100:
+                raise web.HTTPBadRequest(text=message("Ungültige Layoutvorlagen", "Invalid layout templates"))
+            names = set()
+            for template in templates:
+                if not isinstance(template, dict):
+                    raise web.HTTPBadRequest(text=message("Ungültige Vorlage", "Invalid template"))
+                name = template.get("name")
+                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or name.casefold() in names:
+                    raise web.HTTPBadRequest(text=message("Ungültiger oder doppelter Vorlagenname", "Invalid or duplicate template name"))
+                names.add(name.casefold())
+                if not isinstance(template.get("id"), str) or not 1 <= len(template["id"]) <= 100:
+                    raise web.HTTPBadRequest(text=message("Ungültige Vorlagen-ID", "Invalid template id"))
+                tabs = template.get("tabs")
+                if not isinstance(tabs, list) or len(tabs) > 30:
+                    raise web.HTTPBadRequest(text=message("Ungültige Vorlagen-Tabs", "Invalid template tabs"))
+                if not isinstance(template.get("deviceProfiles", {}), dict):
+                    raise web.HTTPBadRequest(text=message("Ungültige Geräteprofile", "Invalid device profiles"))
+                if not isinstance(template.get("canvas"), dict):
+                    raise web.HTTPBadRequest(text=message("Ungültige Arbeitsfläche", "Invalid canvas"))
+            return
+        if key == "design_templates":
+            templates = entries
+            if not isinstance(templates, list) or len(templates) > 60:
+                raise web.HTTPBadRequest(text=message("Ungültige Designvorlagen", "Invalid design templates"))
+            seen_names = set()
+            for template in templates:
+                if not isinstance(template, dict) or set(template) != {"name", "design", "display"}:
+                    raise web.HTTPBadRequest(text=message("Ungültige Designvorlage", "Invalid design template"))
+                name = template["name"]
+                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60 or name.casefold() in seen_names:
+                    raise web.HTTPBadRequest(text=message("Ungültiger oder doppelter Vorlagenname", "Invalid or duplicate template name"))
+                seen_names.add(name.casefold())
+                design, display = template["design"], template["display"]
+                if not isinstance(design, dict) or not isinstance(display, dict) or len(str(template)) > 12000:
+                    raise web.HTTPBadRequest(text=message("Ungültige Vorlagenwerte", "Invalid template values"))
+                if not all(isinstance(design.get(k), str) and re.fullmatch(r"#[0-9a-fA-F]{6}", design[k]) for k in ("bg", "fg", "accent")):
+                    raise web.HTTPBadRequest(text=message("Ungültige Vorlagenfarben", "Invalid template colors"))
+                if any(not isinstance(display.get(k, True), bool) for k in ("show_name", "show_entity_id")):
+                    raise web.HTTPBadRequest(text=message("Ungültige Anzeigeoptionen", "Invalid display flags"))
+            return
+        raise ValueError(key)
 
     async def post(self, request, action):
         self._check_admin(request)
@@ -283,14 +676,14 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "shared_publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy"}:
+        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "shared_publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication"}:
             raise web.HTTPNotFound()
         try:
             body = await request.json()
         except (ValueError, web.HTTPBadRequest):
-            raise web.HTTPBadRequest(text="Invalid JSON")
+            raise web.HTTPBadRequest(text=message("Ungültiges JSON", "Invalid JSON"))
         if not isinstance(body, dict):
-            raise web.HTTPBadRequest(text="Expected a JSON object")
+            raise web.HTTPBadRequest(text=message("Ein JSON-Objekt wird erwartet", "Expected a JSON object"))
         if action == "upload_background":
             encoded = body.get("image")
             if not isinstance(encoded, str) or len(encoded) > 4 * ((BACKGROUND_LIMIT + 2) // 3):
@@ -299,12 +692,15 @@ class RotapfelView(HomeAssistantView):
                 image = base64.b64decode(encoded, validate=True)
             except (ValueError, binascii.Error) as exc:
                 raise web.HTTPBadRequest(text=message("Ungültiges Bild.", "Invalid image.")) from exc
-            extension = background_type(image)
-            if not extension or len(image) > BACKGROUND_LIMIT:
-                raise web.HTTPBadRequest(text=message("Bitte PNG, JPEG oder WebP bis 640 KiB wählen.", "Choose a PNG, JPEG or WebP up to 640 KiB."))
-            filename = f"{hashlib.sha256(image).hexdigest()}.{extension}"
-            path = Path(self.hass.config.path(".storage", "rotapfel-backgrounds", filename))
-            await self.hass.async_add_executor_job(save_background, path, image)
+            try:
+                filename = await self.hass.async_add_executor_job(background_filename, image)
+                async with self._state()["lock"]:
+                    await self.hass.async_add_executor_job(
+                        stage_backgrounds, self._background_directory(), {filename: image})
+            except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                raise web.HTTPBadRequest(text=message(
+                    "Das Hintergrundbild ist ungültig oder konnte nicht gespeichert werden.",
+                    "The background image is invalid or could not be saved.")) from exc
             return self.json({"url": f"/{DOMAIN}/backgrounds/{filename}"})
 
         if action in {"parse_card_yaml", "parse_dashboard_yaml"}:
@@ -324,6 +720,46 @@ class RotapfelView(HomeAssistantView):
             return self.json({"config": parsed})
         state = self._state()
         async with state["lock"]:
+            ident = body.get("id")
+            leases = state.setdefault("publication_leases", {})
+            now = asyncio.get_running_loop().time()
+            for key in list(leases):
+                if leases[key][2] <= now:
+                    del leases[key]
+            active = leases.get(ident) if isinstance(ident, str) else None
+            if action in {"begin_publication", "check_publication", "end_publication"}:
+                target = next((d for d in state["data"]["dashboards"] if d["id"] == ident), None)
+                if target is None and action != "end_publication":
+                    raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
+                user_id = self._active_user(request).id
+                if action == "begin_publication":
+                    if active:
+                        raise web.HTTPConflict(text=message(
+                            "Eine andere Manager-Sitzung bearbeitet diese Veröffentlichung.",
+                            "Another Manager session is changing this publication."))
+                    if (body.get("expected_revision") != target.get("publication_revision")
+                            or body.get("expected_updated_at") != target.get("updated_at")):
+                        raise web.HTTPConflict(text=message(
+                            "Dashboard oder Veröffentlichung wurde geändert. Bitte neu laden.",
+                            "The dashboard or publication changed. Reload first."))
+                    token = uuid.uuid4().hex
+                    leases[ident] = (user_id, token, now + 300)
+                    return self.json({"lease": token})
+                if not active or active[:2] != (user_id, body.get("lease")):
+                    raise web.HTTPConflict(text=message(
+                        "Veröffentlichungsfreigabe ist abgelaufen oder ungültig. Bitte neu laden.",
+                        "The publication lease expired or is invalid. Reload first."))
+                if action == "end_publication":
+                    del leases[ident]
+                else:
+                    leases[ident] = (*active[:2], now + 300)
+                return self.json({"ok": True})
+            if action in {"publication", "shared_publication", "delete", "update", "save_layout",
+                          "restore_backup", "restore_version"} and (active or body.get("lease")):
+                if not active or active[:2] != (self._active_user(request).id, body.get("lease")):
+                    raise web.HTTPConflict(text=message(
+                        "Diese Veröffentlichung wird bearbeitet oder die Freigabe ist abgelaufen.",
+                        "The publication is busy or the lease expired."))
             data = copy.deepcopy(state["data"])
 
             async def save():
@@ -332,74 +768,26 @@ class RotapfelView(HomeAssistantView):
 
             if action == "save_custom_card_policy":
                 allowed = body.get("allowed")
-                if not isinstance(allowed, list) or len(allowed) > 2000 or any(not isinstance(t, str) or len(t) > 128 or not t.startswith("custom:") or not t[7:] or not all(c.isascii() and (c.isalnum() or c in "-_") for c in t[7:]) for t in allowed):
-                    raise web.HTTPBadRequest(text=message("Ungültige Kartenfreigabe", "Invalid card allowlist"))
+                self._validate_backup_collection("custom_card_allowed", allowed, message)
                 data["custom_card_allowed"] = sorted(set(allowed))
                 await save()
                 return self.json({"allowed": data["custom_card_allowed"]})
 
             if action == "save_card_library":
                 cards = body.get("cards")
-                if not isinstance(cards, list) or len(cards) > 100:
-                    raise web.HTTPBadRequest(text=message("Ungültige Kartenbibliothek (maximal 100 Vorlagen)", "Invalid card library (maximum 100 templates)"))
-                seen = set()
-                for item in cards:
-                    if not isinstance(item, dict) or set(item) != {"id", "name", "card"}:
-                        raise web.HTTPBadRequest(text=message("Ungültiger Bibliothekseintrag", "Invalid library entry"))
-                    ident, name, card = item["id"], item["name"], item["card"]
-                    if not isinstance(ident, str) or not 1 <= len(ident) <= 100 or ident in seen:
-                        raise web.HTTPBadRequest(text=message("Ungültige oder doppelte Vorlagen-ID", "Invalid or duplicate template ID"))
-                    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
-                        raise web.HTTPBadRequest(text=message("Ungültiger Vorlagenname", "Invalid template name"))
-                    if not isinstance(card, dict) or len(json.dumps(card, allow_nan=False)) > 100_000:
-                        raise web.HTTPBadRequest(text=message("Ungültige Kartenvorlage", "Invalid card template"))
-                    seen.add(ident)
+                self._validate_backup_collection("card_library", cards, message)
                 data["card_library"] = copy.deepcopy(cards)
                 await save()
                 return self.json({"cards": cards})
             if action == "save_layout_templates":
                 templates = body.get("templates")
-                if not isinstance(templates, list) or len(templates) > 100:
-                    raise web.HTTPBadRequest(text="Invalid layout templates")
-                names = set()
-                for template in templates:
-                    if not isinstance(template, dict):
-                        raise web.HTTPBadRequest(text="Invalid template")
-                    name = template.get("name")
-                    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or name.casefold() in names:
-                        raise web.HTTPBadRequest(text="Invalid or duplicate template name")
-                    names.add(name.casefold())
-                    if not isinstance(template.get("id"), str) or not 1 <= len(template["id"]) <= 100:
-                        raise web.HTTPBadRequest(text="Invalid template id")
-                    tabs = template.get("tabs")
-                    if not isinstance(tabs, list) or len(tabs) > 30:
-                        raise web.HTTPBadRequest(text="Invalid template tabs")
-                    if not isinstance(template.get("deviceProfiles", {}), dict):
-                        raise web.HTTPBadRequest(text="Invalid device profiles")
-                    if not isinstance(template.get("canvas"), dict):
-                        raise web.HTTPBadRequest(text="Invalid canvas")
+                self._validate_backup_collection("layout_templates", templates, message)
                 data["layout_templates"] = templates
                 await save()
                 return self.json({"templates": templates})
             if action == "save_design_templates":
                 templates = body.get("templates")
-                if not isinstance(templates, list) or len(templates) > 60:
-                    raise web.HTTPBadRequest(text="Invalid design templates")
-                seen_names = set()
-                for template in templates:
-                    if not isinstance(template, dict) or set(template) != {"name", "design", "display"}:
-                        raise web.HTTPBadRequest(text="Invalid design template")
-                    name = template["name"]
-                    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60 or name.casefold() in seen_names:
-                        raise web.HTTPBadRequest(text="Invalid or duplicate template name")
-                    seen_names.add(name.casefold())
-                    design, display = template["design"], template["display"]
-                    if not isinstance(design, dict) or not isinstance(display, dict) or len(str(template)) > 12000:
-                        raise web.HTTPBadRequest(text="Invalid template values")
-                    if not all(isinstance(design.get(k), str) and re.fullmatch(r"#[0-9a-fA-F]{6}", design[k]) for k in ("bg", "fg", "accent")):
-                        raise web.HTTPBadRequest(text="Invalid template colors")
-                    if any(not isinstance(display.get(k, True), bool) for k in ("show_name", "show_entity_id")):
-                        raise web.HTTPBadRequest(text="Invalid display flags")
+                self._validate_backup_collection("design_templates", templates, message)
                 data["design_templates"] = templates
                 await save()
                 return self.json({"templates": templates})
@@ -410,18 +798,18 @@ class RotapfelView(HomeAssistantView):
                     raise web.HTTPNotFound()
                 previous = target.get("publication") or {}
                 if previous and previous.get("access") != "selected":
-                    raise web.HTTPConflict(text="Remove the existing Lovelace publication first")
+                    raise web.HTTPConflict(text=message("Entferne zuerst die bestehende Lovelace-Veröffentlichung", "Remove the existing Lovelace publication first"))
                 if body.get("remove") is True:
                     target.pop("publication", None)
                 else:
                     user_ids = body.get("user_ids")
                     if (not isinstance(user_ids, list) or not user_ids
                             or any(not isinstance(ident, str) for ident in user_ids)):
-                        raise web.HTTPBadRequest(text="Select at least one user")
+                        raise web.HTTPBadRequest(text=message("Wähle mindestens einen Benutzer aus", "Select at least one user"))
                     users = await self.hass.auth.async_get_users()
                     active = {user.id for user in users if user.is_active and not user.system_generated}
                     if not set(user_ids) <= active:
-                        raise web.HTTPBadRequest(text="Invalid or inactive user")
+                        raise web.HTTPBadRequest(text=message("Ungültiger oder inaktiver Benutzer", "Invalid or inactive user"))
                     layout = body.get("layout")
                     views = layout.get("views") if isinstance(layout, dict) else None
                     if (not isinstance(views, list) or not 1 <= len(views) <= 30
@@ -430,13 +818,14 @@ class RotapfelView(HomeAssistantView):
                                    or not isinstance(view["cards"][0], dict)
                                    or view["cards"][0].get("type") != "custom:rotapfel-canvas-card"
                                    for view in views)):
-                        raise web.HTTPBadRequest(text="Invalid shared dashboard")
+                        raise web.HTTPBadRequest(text=message("Ungültiges freigegebenes Dashboard", "Invalid shared dashboard"))
                     target["publication"] = {
                         "access": "selected",
                         "url_path": shared_dashboard_path(target["id"]),
                         "user_ids": list(dict.fromkeys(user_ids)),
                         "layout": {"title": target["name"], "views": views},
                     }
+                target["publication_revision"] = uuid.uuid4().hex
                 await save()
                 await sync_shared_panel(self.hass, state, target)
                 return self.json({"dashboards": dashboards})
@@ -444,9 +833,9 @@ class RotapfelView(HomeAssistantView):
             if action == "publication":
                 target = next((d for d in dashboards if d["id"] == body.get("id")), None)
                 if target is None:
-                    raise web.HTTPNotFound(text="Dashboard not found")
+                    raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
                 if (target.get("publication") or {}).get("access") == "selected":
-                    raise web.HTTPConflict(text="Use the shared publication endpoint")
+                    raise web.HTTPConflict(text=message("Verwende die Freigabe für ausgewählte Benutzer", "Use the shared publication endpoint"))
                 publication = body.get("publication")
                 if publication is not None:
                     if (
@@ -457,29 +846,116 @@ class RotapfelView(HomeAssistantView):
                         or not isinstance(publication["owner_key"], str)
                         or not re.fullmatch(r"[0-9a-f]{32}", publication["owner_key"])
                     ):
-                        raise web.HTTPBadRequest(text="Invalid publication")
+                        raise web.HTTPBadRequest(text=message("Ungültige Veröffentlichungsdaten", "Invalid publication"))
                     path = publication["url_path"]
                     expected = "rotapfel-" + re.sub(r"[^a-z0-9]", "", target["id"].lower())[:20]
                     if path != expected:
-                        raise web.HTTPBadRequest(text="Invalid publication path")
+                        raise web.HTTPBadRequest(text=message("Ungültiger Veröffentlichungspfad", "Invalid publication path"))
                     for other in dashboards:
-                        if other is not target and other.get("publication", {}).get("url_path") == path:
-                            raise web.HTTPConflict(text="Publication path already owned")
+                        if other is not target and (other.get("publication") or {}).get("url_path") == path:
+                            raise web.HTTPConflict(text=message("Dieser Veröffentlichungspfad ist bereits zugeordnet", "Publication path already owned"))
+                        if other is not target and (other.get("publication") or {}).get("dashboard_id") == publication["dashboard_id"]:
+                            raise web.HTTPConflict(text=message("Dieses Lovelace-Dashboard ist bereits zugeordnet", "This Lovelace dashboard is already assigned"))
                     target["publication"] = publication
                 else:
                     target.pop("publication", None)
+                target["publication_revision"] = uuid.uuid4().hex
                 await save()
                 return self.json({"dashboards": dashboards})
 
             target = next((d for d in dashboards if d["id"] == body.get("id")), None)
+            if action == "restore_backup":
+                payload = body.get("backup")
+                if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
+                    raise web.HTTPBadRequest(text=message("Dieses Sicherungsformat wird nicht unterstützt.", "This backup format is not supported."))
+                try:
+                    if len(json.dumps(payload, allow_nan=False).encode()) > BACKUP_LIMIT:
+                        raise ValueError("Backup exceeds the size limit")
+                except (ValueError, TypeError, RecursionError) as exc:
+                    raise web.HTTPBadRequest(text=message("Ungültige Sicherungsdaten", "Invalid backup data")) from exc
+                self._reject_backup_secrets(payload, message)
+                now = datetime.now(timezone.utc).isoformat()
+                if payload.get("format") == "rotapfel-dashboard-backup":
+                    restored = self._backup_dashboard(payload.get("dashboard"), message)
+                    if "id" in body:
+                        if target is None:
+                            raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
+                        if (body.get("confirm_overwrite") is not True
+                                or not isinstance(body.get("expected_updated_at"), str)
+                                or body["expected_updated_at"] != target.get("updated_at")):
+                            raise web.HTTPConflict(text=message("Ziel geändert oder nicht bestätigt. Bitte neu laden.", "Target changed or was not confirmed. Reload first."))
+                        if target.get("cards"):
+                            raise web.HTTPConflict(text=message("Das Ziel hat ein inkompatibles Altformat.", "The target uses an incompatible legacy format."))
+                        self._snapshot(target, "before_backup_restore", message)
+                        target.update(restored, updated_at=now)
+                    else:
+                        dashboards.append({**restored, "id": str(uuid.uuid4()), "created_at": now, "updated_at": now, "cards": []})
+                elif payload.get("format") == "rotapfel-project-backup" and "id" not in body:
+                    incoming = payload.get("dashboards")
+                    if not isinstance(incoming, list) or len(incoming) > 100:
+                        raise web.HTTPBadRequest(text=message("Ungültige Projektsicherung", "Invalid project backup"))
+                    restored = [self._backup_dashboard(d, message) for d in incoming]
+                    # Never replace shared settings behind unrelated dashboards.
+                    for key in ("custom_card_allowed", "card_library", "layout_templates", "design_templates"):
+                        entries = payload.get(key)
+                        if not isinstance(entries, list):
+                            raise web.HTTPBadRequest(text=message("Unvollständige Projektsicherung", "Incomplete project backup"))
+                        if data.get(key) and data[key] != entries:
+                            raise web.HTTPConflict(text=message("Gemeinsame Einstellungen weichen ab. Verwende eine leere Testinstanz.", "Shared settings differ. Use an empty test instance.") + f" ({key})")
+                        if not data.get(key):
+                            self._validate_backup_collection(key, entries, message)
+                            data[key] = entries
+                    dashboards.extend({**item, "id": str(uuid.uuid4()), "created_at": now,
+                                       "updated_at": now, "cards": []} for item in restored)
+                else:
+                    raise web.HTTPBadRequest(text=message("Ungültiger Sicherungsumfang", "Invalid backup scope"))
+                configuration = restored if payload["format"] == "rotapfel-dashboard-backup" else {
+                    "dashboards": restored,
+                    **{key: data[key] for key in ("design_templates", "layout_templates", "card_library")},
+                }
+
+                async def commit_backup():
+                    created = []
+                    try:
+                        names = backup_background_names(self._backup_dependencies(configuration))
+                        encoded = payload.get("background_assets", {})
+                        if names or encoded != {}:
+                            directory = self._background_directory()
+                            assets = await self.hass.async_add_executor_job(decode_backgrounds, directory, names, encoded)
+                            created = await self.hass.async_add_executor_job(stage_backgrounds, directory, assets)
+                    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                        raise web.HTTPBadRequest(text=message(
+                            "Manager-Hintergründe fehlen, sind ungültig oder konnten nicht gespeichert werden.",
+                            "Managed backgrounds are missing, invalid or could not be saved.")) from exc
+                    try:
+                        await save()
+                    except Exception:
+                        if created:
+                            await self.hass.async_add_executor_job(remove_staged_backgrounds, directory, created)
+                        raise
+
+                # Hold the store lock until the file/config transaction finishes
+                # even if the HTTP client disconnects during a filesystem write.
+                transaction = asyncio.create_task(commit_backup())
+                try:
+                    await asyncio.shield(transaction)
+                except asyncio.CancelledError:
+                    await transaction
+                    raise
+                except OSError as exc:
+                    raise web.HTTPInternalServerError(text=message(
+                        "Die Sicherung konnte nicht gespeichert werden.",
+                        "The backup could not be saved.")) from exc
+                return self.json({"dashboards": dashboards})
             if action == "create_manual_version":
                 if target is None:
-                    raise web.HTTPNotFound(text="Dashboard not found")
+                    raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
                 label = body.get("label")
                 if not isinstance(label, str) or not 1 <= len(label.strip()) <= 80:
                     raise web.HTTPBadRequest(text=message("Sicherungspunkt-Name muss 1 bis 80 Zeichen enthalten", "Restore point name must contain 1 to 80 characters"))
                 keys = ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
                 snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
+                self._history_entries(target, message)
                 target.setdefault("manual_history", []).append({
                     "id": str(uuid.uuid4()), "timestamp": datetime.now(timezone.utc).isoformat(),
                     "reason": label.strip(), "manual": True, "snapshot": snapshot})
@@ -487,7 +963,8 @@ class RotapfelView(HomeAssistantView):
                 return self.json({"ok": True})
             if action == "delete_manual_version":
                 if target is None:
-                    raise web.HTTPNotFound(text="Dashboard not found")
+                    raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
+                self._history_entries(target, message)
                 manual = target.get("manual_history", [])
                 match = next((v for v in manual if v.get("id") == body.get("version_id")), None)
                 if match is None:
@@ -497,12 +974,22 @@ class RotapfelView(HomeAssistantView):
                 return self.json({"ok": True})
             if action == "restore_version":
                 if target is None:
-                    raise web.HTTPNotFound(text="Dashboard not found")
-                version = next((v for v in (target.get("history", []) + target.get("manual_history", [])) if v["id"] == body.get("version_id")), None)
+                    raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
+                if (body.get("confirm_overwrite") is not True
+                        or not isinstance(body.get("expected_updated_at"), str)
+                        or body["expected_updated_at"] != target.get("updated_at")):
+                    raise web.HTTPConflict(text=message("Ziel geändert oder nicht bestätigt. Bitte neu laden.", "Target changed or was not confirmed. Reload first."))
+                version = next((v for v in self._history_entries(target, message) if isinstance(v, dict) and v.get("id") == body.get("version_id")), None)
                 if version is None:
-                    raise web.HTTPNotFound(text="Version not found")
-                self._snapshot(target, "Vor Wiederherstellung")
-                restored = copy.deepcopy(version["snapshot"])
+                    raise web.HTTPNotFound(text=message("Version nicht gefunden", "Version not found"))
+                snapshot = version.get("snapshot")
+                if not isinstance(snapshot, dict):
+                    raise web.HTTPBadRequest(text=message("Ungültiger Sicherungspunkt", "Invalid restore point"))
+                restored = self._backup_export(snapshot, message)
+                restored = self._backup_dashboard(restored, message)
+                if "cards" in snapshot:
+                    restored["cards"] = copy.deepcopy(snapshot["cards"])
+                self._snapshot(target, "before_version_restore", message)
                 # Keep dashboard identity and publication ownership unchanged.
                 for key in ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards"):
                     if key in restored:
@@ -513,12 +1000,12 @@ class RotapfelView(HomeAssistantView):
                 await save()
                 return self.json({"dashboards": dashboards})
             if action != "create" and target is None:
-                raise web.HTTPNotFound(text="Dashboard not found")
+                raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
             if action in {"create", "update"}:
                 name = body.get("name")
                 profile = body.get("profile")
-                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or profile not in PROFILES:
-                    raise web.HTTPBadRequest(text="Name (1-80 characters) and valid profile required")
+                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not isinstance(profile, str) or profile not in PROFILES:
+                    raise web.HTTPBadRequest(text=message("Name (1–80 Zeichen) und gültiges Profil erforderlich", "Name (1-80 characters) and valid profile required"))
                 now = datetime.now(timezone.utc).isoformat()
                 if action == "create":
                     target = {"id": str(uuid.uuid4()), "name": name.strip(), "profile": profile,
@@ -526,77 +1013,20 @@ class RotapfelView(HomeAssistantView):
                     dashboards.append(target)
                 else:
                     if target.get("name") != name.strip() or target.get("profile") != profile:
-                        self._snapshot(target, "Vor Umbenennen/Bearbeiten")
+                        self._snapshot(target, "before_metadata_change", message)
                     target.update(name=name.strip(), profile=profile, updated_at=now)
             elif action == "save_layout":
-                tabs = body.get("tabs")
-                if not isinstance(tabs, list) or len(tabs) > 30:
-                    raise web.HTTPBadRequest(text="Invalid tabs")
-                seen = set()
-                for tab in tabs:
-                    if not isinstance(tab, dict) or not isinstance(tab.get("id"), str) or tab["id"] in seen or not isinstance(tab.get("name"), str) or not 1 <= len(tab["name"].strip()) <= 80:
-                        raise web.HTTPBadRequest(text="Invalid tab")
-                    if "canvas" in tab and not self._valid_canvas(tab["canvas"]):
-                        raise web.HTTPBadRequest(text="Invalid tab canvas")
-                    seen.add(tab["id"])
-                    rooms = tab.get("rooms")
-                    if not isinstance(rooms, list) or len(rooms) > 50:
-                        raise web.HTTPBadRequest(text="Invalid rooms")
-                    for room in rooms:
-                        if not isinstance(room, dict) or not isinstance(room.get("id"), str) or not isinstance(room.get("name"), str) or not 1 <= len(room["name"].strip()) <= 80:
-                            raise web.HTTPBadRequest(text="Invalid room")
-                        cards = room.get("cards")
-                        if not isinstance(cards, list) or len(cards) > 100:
-                            raise web.HTTPBadRequest(text="Invalid cards")
-                        for index, card in enumerate(cards, start=1):
-                            location = f"{tab['name']} / {room['name']} / {message('Karte', 'Card')} {index}"
-                            if not isinstance(card, dict):
-                                raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültiges Kartenformat", "Invalid card format"))
-                            if card.get("type") not in ("placeholder", "custom", "label"):
-                                raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültiger Kartentyp", "Invalid card type"))
-                            if not isinstance(card.get("id"), str):
-                                raise web.HTTPBadRequest(text=f"{location}: " + message("Ungültige Karten-ID", "Invalid card ID"))
-                            if not isinstance(card.get("title"), str):
-                                raise web.HTTPBadRequest(text=f"{location}: " + message("Kartentitel muss Text sein", "Card title must be text"))
-                            design = card.get("design")
-                            if design is not None:
-                                if not isinstance(design, dict) or not isinstance(design.get("width"), int) or not 1 <= design["width"] <= 4 or not isinstance(design.get("height"), int) or not 76 <= design["height"] <= 320 or any(not isinstance(design.get(k), str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", design[k]) for k in ("bg", "fg", "accent")):
-                                    raise web.HTTPBadRequest(text="Invalid card design")
-                            if card["type"] == "custom":
-                                config = card.get("custom_config")
-                                pattern = r"[a-z][a-z0-9-]*" if card.get("variant") == "ha-native" else r"custom:[a-z0-9_-]+"
-                                if not isinstance(config, dict) or not isinstance(config.get("type"), str) or not re.fullmatch(pattern, config["type"], re.IGNORECASE):
-                                    raise web.HTTPBadRequest(text="Invalid card configuration")
-                theme = body.get("theme", "light")
-                if theme not in {"light", "dark"}:
-                    raise web.HTTPBadRequest(text="Invalid theme")
-                canvas = body.get("canvas", {"mode": "responsive", "width": 1920, "height": 1080, "columns": 12, "gap": 8})
-                if not self._valid_canvas(canvas):
-                    raise web.HTTPBadRequest(text="Invalid dashboard canvas")
-                self._snapshot(target, "Vor Layout speichern")
-                target["canvas"] = canvas
-                target["theme"] = theme
-                profiles = body.get("deviceProfiles", {})
-                if not isinstance(profiles, dict) or len(profiles) > 30:
-                    raise web.HTTPBadRequest(text="Invalid device profiles")
-                for key, p in profiles.items():
-                    if not isinstance(key, str) or not key.startswith("custom_") or not isinstance(p, dict):
-                        raise web.HTTPBadRequest(text="Invalid device profile")
-                    if not isinstance(p.get("name"), str) or not 1 <= len(p["name"]) <= 60:
-                        raise web.HTTPBadRequest(text="Invalid device profile name")
-                    if type(p.get("width")) is not int or not 320 <= p["width"] <= 10000 or type(p.get("height")) is not int or not 240 <= p["height"] <= 10000:
-                        raise web.HTTPBadRequest(text="Invalid device profile dimensions")
-                    if type(p.get("fixed")) is not bool:
-                        raise web.HTTPBadRequest(text="Invalid device profile height mode")
-                target["deviceProfiles"] = profiles
-                target["tabs"] = tabs
+                layout = self._validated_layout(body, message)
+                self._snapshot(target, "before_layout_save", message)
+                target.update(layout)
                 target["updated_at"] = datetime.now(timezone.utc).isoformat()
             elif action == "duplicate":
                 target = copy.deepcopy(target)
                 target.pop("publication", None)  # Copies must never inherit the source publication.
+                target.pop("publication_revision", None)
                 target.pop("history", None)  # A duplicate starts with its own history.
                 target["id"] = str(uuid.uuid4())
-                target["name"] = (target["name"] + " (Kopie)")[:80]
+                target["name"] = (target["name"] + message(" (Kopie)", " (Copy)"))[:80]
                 target["created_at"] = target["updated_at"] = datetime.now(timezone.utc).isoformat()
                 dashboards.append(target)
             else:

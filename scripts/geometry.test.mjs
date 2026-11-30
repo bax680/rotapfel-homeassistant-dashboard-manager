@@ -12,7 +12,7 @@ assert.ok(start >= 0 && end > start, 'Geometry methods must be available');
 const packingStart=source.indexOf('  packCardArrangement(');
 const packingEnd=source.indexOf('  planCardDistribution(',packingStart);
 const Geometry = vm.runInNewContext('(class Geometry {\n' + source.slice(start,end) + source.slice(packingStart,packingEnd) + '\n})');
-function fixture(cards=[], gap=0, width=400, height=300) {
+function fixture(cards=[], gap=undefined, width=400, height=300) {
   const room={id:'room',cards};
   const tab={id:'tab',rooms:[room]};
   const cv={width,height,gap,columns:12};
@@ -21,8 +21,11 @@ function fixture(cards=[], gap=0, width=400, height=300) {
   return {manager,room,tab,cv,plan:(target=null,size=null)=>manager.planCardPlacement(room,{},size,target)};
 }
 const rect=p=>JSON.parse(JSON.stringify(p));
-test('automatic insertion keeps minimum 8px even when canvas gap is zero',()=>{
-  assert.deepEqual(rect(fixture().plan().position),{x:8,y:8,w:100,h:80});
+// NP05.1 supersedes the historical minimum of 8 px for explicit gaps.
+test('automatic insertion defaults to 8px and respects explicit zero and 20px',()=>{
+  for(const [input,gap] of [[undefined,8],[0,0],[20,20]]){
+    assert.deepEqual(rect(fixture([],input).plan().position),{x:gap,y:gap,w:100,h:80});
+  }
 });
 test('larger configured insertion gap is respected',()=>{
   assert.deepEqual(rect(fixture([],16).plan().position),{x:16,y:16,w:100,h:80});
@@ -97,8 +100,9 @@ test('edge intersection preserves layer and alignment policies',()=>{
 
 test('automatic and manual spacing policies remain independent',()=>{
   const g=fixture().manager;
-  for(const value of [0,undefined,-4,4,'invalid'])assert.equal(g.insertionGap(value),8);
+  for(const value of [undefined,-4,'invalid'])assert.equal(g.insertionGap(value),8);
   assert.equal(g.insertionGap(12),12);
+  assert.equal(g.insertionGap(4),4);
   assert.equal(g.manualDistributionGap(0),0);
   assert.equal(g.manualDistributionGap(-4),0);
   assert.equal(g.manualDistributionGap('12.4'),12);
@@ -108,7 +112,7 @@ test('automatic and manual spacing policies remain independent',()=>{
 test('collision tolerance and spacing remain independent',()=>{
   const g=fixture().manager;
   assert.equal(g.collisionTolerance(),1);
-  assert.equal(g.insertionGap(0),8);
+  assert.equal(g.insertionGap(0),0);
   assert.equal(g.manualDistributionGap(0),0);
 });
 
@@ -150,7 +154,7 @@ test('insertion rejects insufficient space without moving any existing card',()=
 test('insertion uses available space without relocating existing cards',()=>{
   const card={position:{x:8,y:0,w:280,h:300}};
   const before=rect(card);
-  const f=fixture([card],0,420,300);
+  const f=fixture([card],8,420,300);
   const plan=f.plan();
   assert.ok(plan);
   assert.equal(plan.moves.length,0);
@@ -217,14 +221,19 @@ test('custom resource discovery reports failed candidates',async()=>{
 test('failed preview loading reports the original error and clears loading state',async()=>{
   const start=source.indexOf('  async mountExternalCard(');
   const end=source.indexOf('  mountExternalCards(',start);
-  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})',{document:{createElement:()=>({})}});
   const manager=new Manager();
   manager.t=(_de,en)=>en;
-  manager.ensureGenericCustomResource=async()=>{throw Error('resource unavailable');};
-  const slot={dataset:{externalCard:'a'},isConnected:true};
+  const retries=[];
+  manager.ensureGenericCustomResource=async(tag,retry)=>{retries.push(retry);throw Error('resource unavailable');};
+  const slot={dataset:{externalCard:'a'},isConnected:true,append(button){this.button=button;}};
   await manager.mountExternalCard(slot,{id:'a',type:'custom',custom_config:{type:'custom:example-card'}});
   assert.match(slot.textContent,/resource unavailable/);
   assert.equal(slot.dataset.loading,undefined);
+  assert.equal(slot.button.textContent,'Retry load');
+  slot.button.onclick({stopPropagation(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(retries,[false,true]);
   await manager.mountExternalCard(slot,{id:'a',type:'custom',custom_config:{type:42}});
   assert.match(slot.textContent,/Custom card configuration is missing/);
   assert.equal(slot.dataset.loading,undefined);
@@ -762,4 +771,113 @@ test('automatic arrangement is atomic when bounded space is insufficient and kee
   verifyArrangement(placements,units,[],402,Infinity,8);
   assert.ok(placements.some(({y,block})=>y+block.h>300));
   assert.deepEqual(units,before);
+});
+
+test('delayed insertion ignores historical position and editor locks',()=>{
+  const start=source.indexOf('  queueInsertedCardFit('),end=source.indexOf('  watchCanvasPreview(',start);
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
+  const original={x:8,y:8,w:320,h:100,positionLocked:true,editorLocked:true};
+  const card={id:'new',type:'custom',position:original,custom_config:{editorLocked:true}};
+  const room={cards:[card]},tab={id:'tab',rooms:[room]};
+  const position={x:8,y:240,w:378,h:191};
+  const manager=Object.assign(new Manager(),{
+    layout:[tab],tabId:'tab',_deviceLayoutProfile:'iphone',
+    planNewCard:(room,card,natural,target,relocate)=>{
+      assert.equal(target,original);
+      assert.equal(relocate,true);
+      return {position};
+    },
+    planOtherInsertionProfiles:()=>({})
+  });
+  manager.queueInsertedCardFit(tab,room,card,true);
+  assert.equal(manager.fitInsertedCard({dataset:{externalCard:'new'}},{width:500,height:250},(item,q)=>{
+    assert.equal(item,card);
+    assert.equal(q,position);
+    item.position=q;
+    return true;
+  }),true);
+  assert.deepEqual(card.custom_config,{editorLocked:true});
+});
+
+test('layout miniatures reuse saved geometry, include inactive rooms and never render live cards',()=>{
+  const start=source.indexOf('  layoutMiniaturesKey('),end=source.indexOf('  renderCanvasPreview(',start);
+  const values=new Map();
+  const localStorage={getItem:key=>values.get(key)};
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})',{localStorage});
+  const f=fixture([],8,402,874);
+  const below={id:'late',title:'<Late card>',position:{x:0,y:920,w:200,h:100}};
+  const tab={id:'t',name:'Tab',rooms:[{id:'t-direct',cards:[]},{id:'real',name:'Room',cards:[below]}]};
+  const manager=Object.assign(new Manager(),{
+    editing:'test',layout:[tab,{id:'empty',name:'Empty tab',rooms:[]}],effectiveCanvas:()=>f.cv,
+    design:f.manager.design,cardPositions:f.manager.cardPositions,expandableInsertionCanvas:()=>true,
+    esc:value=>String(value).replaceAll('<','&lt;').replaceAll('>','&gt;'),t:(de,en)=>en
+  });
+  assert.equal(manager.renderLayoutMiniatures(),'');
+  values.set(manager.layoutMiniaturesKey(),'true');
+  const output=manager.renderLayoutMiniatures();
+  assert.match(output,/data-miniature-tab="empty"/);
+  assert.match(output,/data-miniature-room="t-direct"/);
+  assert.match(output,/aspect-ratio:402\/1036/);
+  assert.match(output,/&lt;Late card&gt;/);
+  assert.match(output,new RegExp('top:'+100*920/1036+'%'));
+  assert.deepEqual(below.position,{x:0,y:920,w:200,h:100});
+});
+
+test('original editor updates preserve omitted nested fields and apply explicit values',()=>{
+  const start=source.indexOf('  preserveEditorFields('),end=source.indexOf('  async configureNativeCard(',start);
+  const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
+  const manager=new Manager();
+  const before={type:'custom:fixture',settings:{unknown:false,threshold:1},opaque:['x',null],title:'old'};
+  const update={settings:{threshold:0},title:null,values:[]};
+  assert.deepEqual(rect(manager.preserveEditorFields(before,update)),{
+    type:'custom:fixture',settings:{unknown:false,threshold:0},opaque:['x',null],title:null,values:[]
+  });
+  assert.deepEqual(before.settings,{unknown:false,threshold:1});
+  assert.deepEqual(rect(manager.preserveEditorFields({list:[1,2]},{list:[3]})),{list:[3]});
+});
+
+test('native publication deletion stops on missing identity or mismatched marker', async()=>{
+  const start=source.indexOf('  async findPublication(');
+  const end=source.indexOf('  async deleteManagedDashboard(',start);
+  assert.ok(start>=0&&end>start);
+  const Manager=vm.runInNewContext('(class {\n'+source.slice(start,end)+'\n})');
+  const manager=new Manager();
+  manager.t=(de,en)=>en;
+  const publication={url_path:'rotapfel-fixture',dashboard_id:'expected',owner_key:'known'};
+  for(const [target,config,expected] of [
+    [null,null,false],
+    [{url_path:publication.url_path,id:'different'},null,/verify/],
+    [{url_path:publication.url_path,id:'expected'},{rotapfel_publication_id:'different'},/identifier/],
+  ]){
+    const calls=[];
+    manager._hass={callWS:async request=>{
+      calls.push(request.type);
+      return request.type==='lovelace/dashboards/list'?(target?[target]:[]):config;
+    }};
+    if(expected)await assert.rejects(manager.deletePublishedDashboard(publication),expected);
+    else assert.equal(await manager.deletePublishedDashboard(publication),false);
+    assert.ok(!calls.includes('lovelace/dashboards/delete'));
+  }
+});
+
+test('new publication requires an empty configuration and the just-created native identity',async()=>{
+  const start=source.indexOf('  async findPublication(');
+  const end=source.indexOf('  async deleteManagedDashboard(',start);
+  const Manager=vm.runInNewContext('(class {\n'+source.slice(start,end)+'\n})');
+  const manager=new Manager();
+  manager.t=(de,en)=>en;
+  const publication={url_path:'rotapfel-fixture',dashboard_id:'created'};
+  for(const [config,listed,failure] of [
+    [{views:[]},'created',/not empty/],
+    [null,'different',/identity/],
+    [null,'created',null],
+  ]){
+    manager._hass={callWS:async request=>{
+      if(request.type==='lovelace/dashboards/list')return [{url_path:publication.url_path,id:listed}];
+      if(config)return config;
+      throw {code:'config_not_found'};
+    }};
+    if(failure)await assert.rejects(manager.verifyNewPublication(publication),failure);
+    else await manager.verifyNewPublication(publication);
+  }
 });
