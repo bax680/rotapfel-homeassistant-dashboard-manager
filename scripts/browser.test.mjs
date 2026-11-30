@@ -386,14 +386,16 @@ try{
    manager._positionEditor?.close();
    manager._deviceLayoutProfile='iphone';
    manager.standardExternalSize=async()=>null;
-   const room={id:'insert-room',name:'Insert room',cards:[]};
+   const blocker={id:'insert-blocker',type:'placeholder',position:{x:8,y:125,w:380,h:60,positionLocked:true}};
+   const below={id:'insert-below',type:'placeholder',position:{x:8,y:750,w:380,h:115}};
+   const room={id:'insert-room',name:'Insert room',cards:[blocker,below]};
    const tab={id:'insert-tab',name:'Insert tab',rooms:[room]};
    manager.layout=[tab];
    manager.tabId=tab.id;
    const card={id:'inserted',type:'custom',variant:'ha-native',title:'Native thermostat fixture',custom_config:{type:'thermostat'}};
    if(!await manager.placeNewCard(room,card))throw Error('Could not insert fixture');
    room.cards.push(card);
-   window.insertFixture={card,initial:{...card.position}};
+   window.insertFixture={card,blocker,initial:{...card.position}};
    manager.render();
  });
  const insertedSlot=page.locator('.canvas-preview .external-card-slot[data-external-card="inserted"]');
@@ -405,7 +407,9 @@ try{
  });
  await page.waitForFunction(()=>window.insertFixture.card.position.w===378,null,{timeout:4000});
  const placed=await page.evaluate(()=>window.insertFixture);
- assert.deepEqual(placed.card.position,{x:placed.initial.x,y:placed.initial.y,w:378,h:191});
+ assert.deepEqual(placed.initial,{x:8,y:8,w:320,h:100});
+ assert.deepEqual(placed.card.position,{x:8,y:193,w:378,h:191});
+ assert.deepEqual(placed.blocker.position,{x:8,y:125,w:380,h:60,positionLocked:true});
  const fitted=await insertedSlot.evaluate(slot=>{
    const frame=slot.closest('.position-tile').getBoundingClientRect(),card=slot.firstElementChild.getBoundingClientRect();
    const matrix=new DOMMatrix(getComputedStyle(slot).transform);
@@ -413,6 +417,51 @@ try{
  });
  assert.equal(fitted,true);
  console.log('Browser: F02 newly inserted 402px-profile card fits automatically after late mounting');
+ const profileLayouts=await page.evaluate(()=>window.insertFixture.card.deviceLayouts);
+ assert.deepEqual(profileLayouts.desktop,{x:8,y:193,w:504,h:254});
+ assert.deepEqual(profileLayouts.fire_hd,profileLayouts.desktop);
+ await page.evaluate(async()=>{
+   const manager=window.testManager;
+   const tab=manager.layout[0];
+   const direct={id:tab.id+'-direct',name:'Direct tab cards',cards:[{id:'template-obstacle',type:'placeholder',
+     position:{x:8,y:125,w:380,h:60},deviceLayouts:{desktop:{x:8,y:125,w:380,h:60},fire_hd:{x:8,y:285,w:380,h:60}}}]};
+   tab.rooms.push(direct);
+   manager.standardExternalSize=async()=>({w:500,h:250});
+   const template=manager.libraryCardData({id:'original',type:'custom',title:'Custom template',position:{x:4,y:4,w:95,h:65},
+     custom_config:{type:'custom:template-fixture',settings:{label:'preserved'}}});
+   template.id='template-inserted';
+   window.templateFixture={direct,template};
+   await manager.previewCardInsertion(direct,template,()=>{});
+ });
+ await page.locator('dialog[open] #insertion-apply').click();
+ const templateResult=await page.evaluate(()=>window.templateFixture.template);
+ assert.deepEqual(templateResult.position,{x:8,y:193,w:378,h:191});
+ assert.deepEqual(templateResult.deviceLayouts.desktop,{x:8,y:193,w:504,h:254});
+ assert.deepEqual(templateResult.deviceLayouts.fire_hd,{x:8,y:8,w:504,h:254});
+ assert.deepEqual(templateResult.custom_config,{type:'custom:template-fixture',settings:{label:'preserved'}});
+ const exportedLayouts=await page.evaluate(()=>{
+   const m=window.testManager;
+   const {yaml}=m.exportDashboard({tabs:m.layout,canvas:m.canvas,deviceProfiles:m.deviceProfiles});
+   return yaml.views[0].cards[0].elements.find(element=>element.card.type==='custom:template-fixture').device_layouts;
+ });
+ for(const [profile,position] of Object.entries({...templateResult.deviceLayouts,iphone:templateResult.position})){
+   assert.deepEqual(exportedLayouts[profile],{...position,z:0});
+ }
+ await page.evaluate(async()=>{
+   const manager=window.testManager;
+   const room=window.templateFixture.direct;
+   manager.standardExternalSize=async()=>null;
+   window.manualInsertion={id:'manual-insertion',type:'custom',title:'Manual insertion',custom_config:{type:'custom:template-fixture'}};
+   await manager.previewCardInsertion(room,window.manualInsertion,()=>{});
+ });
+ await page.locator('dialog[open] #insertion-map').press('ArrowDown');
+ await page.locator('dialog[open] #insertion-apply').click();
+ assert.deepEqual(await page.evaluate(()=>{
+   const manager=window.testManager,card=window.manualInsertion;
+   return {pending:manager._insertedCardFits.has(card),h:card.position.h};
+ }),{pending:false,h:100});
+ console.log('Browser: measured template placement, profile-specific obstacles and manual placement verified');
+
 
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{

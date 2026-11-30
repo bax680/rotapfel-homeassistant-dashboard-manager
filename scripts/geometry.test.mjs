@@ -157,7 +157,7 @@ test('insertion uses available space without relocating existing cards',()=>{
 });
 
 
-const profileStart=source.indexOf('  switchDeviceLayoutProfile(');
+const profileStart=source.indexOf('  inheritedCardPosition(');
 const profileEnd=source.indexOf('  canvasDialog(',profileStart);
 assert.ok(profileStart>=0&&profileEnd>profileStart);
 const ProfileManager=vm.runInNewContext('(class ProfileManager {\n'+source.slice(profileStart,profileEnd)+'\n})');
@@ -663,17 +663,21 @@ test('position selection survives reopening, prunes removed IDs and never leaks 
 test('late insertion fit preserves manual edits and blocked neighbors',()=>{
   const start=source.indexOf('  queueInsertedCardFit('),end=source.indexOf('  watchCanvasPreview(',start);
   const Manager=vm.runInNewContext('(class {'+source.slice(start,end)+'})');
-  const geometry=fixture().manager;
   const card={id:'new',type:'custom',position:{x:8,y:8,w:320,h:100}};
   const obstacle={id:'other',position:{x:8,y:125,w:320,h:100}};
   const room={cards:[card,obstacle]},tab={id:'tab',rooms:[room]};
+  let attempts=0;
   const manager=Object.assign(new Manager(),{
     layout:[tab],tabId:'tab',_deviceLayoutProfile:'iphone',
     effectiveCanvas:()=>({width:402,height:874,gap:8}),
     insertionGap:()=>8,availableCardWidth:()=>378,
     idealCardDimensions:()=>({w:378,h:191}),
     cardPositions:()=>room.cards.map(c=>({c,...c.position})),
-    rectanglesClear:geometry.rectanglesClear,measurePlacementNavigation:()=>[],
+    planNewCard:(room,card,natural,target,relocate)=>{
+      attempts++;
+      assert.equal(relocate,false);
+      return null;
+    },
   });
   const slot={dataset:{externalCard:'new'}};
   const apply=()=>{assert.fail('Must preserve the current position');};
@@ -685,4 +689,29 @@ test('late insertion fit preserves manual edits and blocked neighbors',()=>{
   card.position={...card.position,h:110};
   manager.fitInsertedCard(slot,{width:500,height:250},apply);
   assert.equal(card.position.h,110);
+  assert.equal(attempts,1);
+});
+
+test('ideal insertion skips small openings and treats locked cards as stationary',()=>{
+  for(const configuredGap of [0,8,20]){
+    const blocker={id:'blocker',position:{x:0,y:140,w:400,h:60,positionLocked:true}};
+    const {manager,room,tab}=fixture([blocker],configuredGap,400,470);
+    const before=rect(blocker.position);
+    const card={id:'new'};
+    const plan=manager.planCardPlacement(room,card,{w:350,h:160},null,tab,{expandable:false});
+    assert.deepEqual(rect(plan.position),{x:configuredGap,y:200+configuredGap,w:350,h:160});
+    assert.deepEqual(blocker.position,before);
+  }
+});
+
+test('bounded insertion rejects ideal height while an expandable profile finds room below',()=>{
+  for(const [width,height] of [[1600,900],[1000,600],[402,874]]){
+    const blocker={id:'blocker',position:{x:8,y:8,w:width-16,h:height-16}};
+    const {manager,room,tab}=fixture([blocker],8,width,height);
+    const size={w:width-24,h:height};
+    assert.equal(manager.planCardPlacement(room,{},size,null,tab,{expandable:false}),null);
+    const plan=manager.planCardPlacement(room,{},size,null,tab,{expandable:true});
+    assert.deepEqual(rect(plan.position),{x:8,y:height,w:width-24,h:height});
+    assert.ok(plan.height>=height*2+8);
+  }
 });
