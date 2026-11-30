@@ -10,7 +10,6 @@ import stat
 import yaml
 import re
 import uuid
-import unicodedata
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
@@ -22,11 +21,10 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "0.2.0a13988"
+VERSION = "0.2.0a13989"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 MANAGER_MODULE_URL = f"{FRONTEND_PATH}/rotapfel-manager.js"
 
-SHARED_PANEL = "rotapfel-shared"
 BACKGROUND_LIMIT = 640 * 1024
 BACKUP_IMAGE_LIMIT = 4 * 1024 * 1024
 BACKUP_LIMIT = 8 * 1024 * 1024
@@ -162,51 +160,22 @@ def decode_backgrounds(directory, names, encoded):
     return assets
 
 
-def shared_dashboard_path(dashboard_id):
-    return f"{SHARED_PANEL}-{dashboard_id}"
-
-
-def shared_dashboard_aliases(dashboards):
-    aliases = {}
-    used = set()
-    for dashboard in dashboards:
-        publication = dashboard.get("publication") or {}
-        if publication.get("access") != "selected":
+def migrate_individual_publications(data):
+    """Disable old manager-only publications without touching native dashboards."""
+    changed = False
+    for dashboard in data["dashboards"]:
+        publication = dashboard.get("publication")
+        if not isinstance(publication, dict):
             continue
-        title = publication["layout"]["title"].lower()
-        normalized = unicodedata.normalize("NFKD", title)
-        slug = re.sub(r"[^a-z0-9]+", "-", "".join(c for c in normalized if not unicodedata.combining(c))).strip("-") or "dashboard"
-        alias = slug
-        suffix = 2
-        while alias in used or any(item["id"] == alias for item in dashboards):
-            alias = f"{slug}-{suffix}"
-            suffix += 1
-        used.add(alias)
-        aliases[dashboard["id"]] = alias
-    return aliases
-
-
-async def sync_shared_panel(hass, state, dashboard):
-    """Keep legacy routes without publishing per-dashboard names in the panel registry."""
-    path = shared_dashboard_path(dashboard["id"])
-    publication = dashboard.get("publication") or {}
-    enabled = publication.get("access") == "selected"
-    registered = state["shared_panels"]
-    if bool(registered.get(path)) == enabled:
-        return
-    if path in registered:
-        frontend.async_remove_panel(hass, path)
-        registered.pop(path)
-    if enabled:
-        await panel_custom.async_register_panel(
-            hass,
-            webcomponent_name="rotapfel-shared-dashboards",
-            frontend_url_path=path,
-            module_url=MANAGER_MODULE_URL,
-            require_admin=False,
-            config={"dashboard_id": dashboard["id"]},
-        )
-        registered[path] = True
+        path = publication.get("url_path")
+        if ("access" not in publication and "user_ids" not in publication
+                and not (isinstance(path, str) and path.startswith("rotapfel-shared-"))):
+            continue
+        dashboard.pop("publication")
+        dashboard["publication_revision"] = uuid.uuid4().hex
+        dashboard["needs_native_publication"] = True
+        changed = True
+    return changed
 
 
 async def async_setup(hass, config):
@@ -215,14 +184,17 @@ async def async_setup(hass, config):
 async def async_setup_entry(hass, entry):
     store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
     data = await store.async_load() or {"dashboards": []}
+    changed = migrate_individual_publications(data)
     # Alpha clean start: discard all pre-AP12 template collections once.
     if data.get("template_generation") != "ap12-current":
         for key in ("card_library", "layout_templates", "design_templates"):
             data.pop(key, None)
         data["template_generation"] = "ap12-current"
+        changed = True
+    if changed:
         await store.async_save(data)
     lock = asyncio.Lock()
-    state = {"store": store, "data": data, "lock": lock, "shared_panels": {}}
+    state = {"store": store, "data": data, "lock": lock}
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = state
     hass.http.register_view(RotapfelView(hass, entry.entry_id))
     backgrounds = Path(hass.config.path(".storage", "rotapfel-backgrounds"))
@@ -261,27 +233,11 @@ async def async_setup_entry(hass, entry):
         require_admin=True,
         config={},
     )
-    await panel_custom.async_register_panel(
-        hass,
-        webcomponent_name="rotapfel-shared-dashboards",
-        # The index lists only the dashboards assigned to the signed-in user.
-        frontend_url_path=SHARED_PANEL,
-        sidebar_title="Rotapfel",
-        sidebar_icon="mdi:view-dashboard",
-        module_url=MANAGER_MODULE_URL,
-        require_admin=False,
-    )
-    for dashboard in data["dashboards"]:
-        await sync_shared_panel(hass, state, dashboard)
     return True
 
 async def async_unload_entry(hass, entry):
     frontend.async_remove_panel(hass, PANEL_PATH)
-    frontend.async_remove_panel(hass, SHARED_PANEL)
-    state = hass.data[DOMAIN].pop(entry.entry_id, None)
-    if state:
-        for path in state["shared_panels"]:
-            frontend.async_remove_panel(hass, path)
+    hass.data[DOMAIN].pop(entry.entry_id, None)
     return True
 
 class RotapfelView(HomeAssistantView):
@@ -352,33 +308,6 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action == "shared_dashboards":
-            user = self._active_user(request)
-            state = self.hass.data.get(DOMAIN, {}).get(self.entry_id)
-            if state is None:
-                raise web.HTTPNotFound()
-            allowed = []
-            dashboards = state["data"]["dashboards"]
-            aliases = shared_dashboard_aliases(dashboards)
-            for dashboard in dashboards:
-                publication = dashboard.get("publication") or {}
-                if publication.get("access") == "selected" and user.id in publication["user_ids"]:
-                    allowed.append((dashboard["id"], publication["layout"]))
-            requested = request.query.get("id")
-            if requested is not None:
-                match = next(((ident, layout) for ident, layout in allowed if ident == requested or aliases[ident] == requested), None)
-                if match is None:
-                    raise web.HTTPNotFound()
-                ident, layout = match
-                response = self.json({"layout": layout, "url_path": f"{SHARED_PANEL}/{aliases[ident]}", "country": getattr(self.hass.config, "country", None)})
-                response.headers["Cache-Control"] = "private, no-store"
-                return response
-            response = self.json({"dashboards": [
-                {"id": ident, "name": layout["title"], "url_path": f"{SHARED_PANEL}/{aliases[ident]}"} for ident, layout in allowed
-            ], "country": getattr(self.hass.config, "country", None)})
-            response.headers["Cache-Control"] = "private, no-store"
-            return response
-
         self._check_admin(request)
         if action in {"project_backup", "dashboard_backup"}:
             data = self._state()["data"]
@@ -412,12 +341,6 @@ class RotapfelView(HomeAssistantView):
             response = self.json(result)
             response.headers["Cache-Control"] = "private, no-store"
             return response
-        if action == "publication_users":
-            users = await self.hass.auth.async_get_users()
-            return self.json({"users": [
-                {"id": user.id, "name": user.name or user.id, "admin": user.is_admin}
-                for user in users if user.is_active and not user.system_generated
-            ]})
         if action == "dashboard_history":
             target = next((d for d in self._state()["data"]["dashboards"] if d["id"] == request.query.get("id")), None)
             if target is None:
@@ -676,7 +599,7 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "shared_publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication"}:
+        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication"}:
             raise web.HTTPNotFound()
         try:
             body = await request.json()
@@ -709,14 +632,36 @@ class RotapfelView(HomeAssistantView):
                 raise web.HTTPBadRequest(text=message("YAML-Konfiguration fehlt oder ist zu lang", "YAML configuration is missing or too long"))
             try:
                 parsed = yaml.safe_load(source)
-                if not isinstance(parsed, dict):
-                    raise ValueError(message("Die Konfiguration muss ein YAML-Objekt sein", "Configuration must be a YAML object"))
-                # Reject YAML-specific scalar values that cannot round-trip to JSON.
+            except yaml.YAMLError as exc:
+                mark = getattr(exc, "problem_mark", None)
+                detail = (message(f" (Zeile {mark.line + 1}, Spalte {mark.column + 1})",
+                                  f" (line {mark.line + 1}, column {mark.column + 1})") if mark else "")
+                raise web.HTTPBadRequest(text=message("Ungültiges YAML", "Invalid YAML") + detail) from exc
+            if not isinstance(parsed, dict):
+                raise web.HTTPBadRequest(text=message(
+                    "Die Konfiguration muss ein YAML-Objekt sein", "Configuration must be a YAML object"))
+            try:
+                # Reject cycles, non-JSON scalar types and non-finite numbers.
                 json.dumps(parsed, allow_nan=False)
-                if not all(isinstance(key, str) for key in parsed):
-                    raise ValueError(message("Alle YAML-Schlüssel müssen Text sein", "All YAML keys must be text"))
-            except (yaml.YAMLError, ValueError, TypeError, OverflowError) as exc:
-                raise web.HTTPBadRequest(text=message("Ungültige YAML-Konfiguration: ", "Invalid YAML configuration: ") + str(exc)) from exc
+            except (ValueError, TypeError, OverflowError, RecursionError) as exc:
+                raise web.HTTPBadRequest(text=message(
+                    "YAML enthält Werte, die sich nicht als JSON speichern lassen.",
+                    "YAML contains values that cannot be stored as JSON.")) from exc
+            pending = [parsed]
+            seen = set()
+            while pending:
+                value = pending.pop()
+                if isinstance(value, (dict, list)):
+                    if id(value) in seen:
+                        continue
+                    seen.add(id(value))
+                if isinstance(value, dict):
+                    if any(not isinstance(key, str) for key in value):
+                        raise web.HTTPBadRequest(text=message(
+                            "Alle YAML-Schlüssel müssen Text sein", "All YAML keys must be strings"))
+                    pending.extend(value.values())
+                elif isinstance(value, list):
+                    pending.extend(value)
             return self.json({"config": parsed})
         state = self._state()
         async with state["lock"]:
@@ -754,7 +699,7 @@ class RotapfelView(HomeAssistantView):
                 else:
                     leases[ident] = (*active[:2], now + 300)
                 return self.json({"ok": True})
-            if action in {"publication", "shared_publication", "delete", "update", "save_layout",
+            if action in {"publication", "delete", "update", "save_layout",
                           "restore_backup", "restore_version"} and (active or body.get("lease")):
                 if not active or active[:2] != (self._active_user(request).id, body.get("lease")):
                     raise web.HTTPConflict(text=message(
@@ -792,50 +737,10 @@ class RotapfelView(HomeAssistantView):
                 await save()
                 return self.json({"templates": templates})
             dashboards = data["dashboards"]
-            if action == "shared_publication":
-                target = next((d for d in dashboards if d["id"] == body.get("id")), None)
-                if target is None:
-                    raise web.HTTPNotFound()
-                previous = target.get("publication") or {}
-                if previous and previous.get("access") != "selected":
-                    raise web.HTTPConflict(text=message("Entferne zuerst die bestehende Lovelace-Veröffentlichung", "Remove the existing Lovelace publication first"))
-                if body.get("remove") is True:
-                    target.pop("publication", None)
-                else:
-                    user_ids = body.get("user_ids")
-                    if (not isinstance(user_ids, list) or not user_ids
-                            or any(not isinstance(ident, str) for ident in user_ids)):
-                        raise web.HTTPBadRequest(text=message("Wähle mindestens einen Benutzer aus", "Select at least one user"))
-                    users = await self.hass.auth.async_get_users()
-                    active = {user.id for user in users if user.is_active and not user.system_generated}
-                    if not set(user_ids) <= active:
-                        raise web.HTTPBadRequest(text=message("Ungültiger oder inaktiver Benutzer", "Invalid or inactive user"))
-                    layout = body.get("layout")
-                    views = layout.get("views") if isinstance(layout, dict) else None
-                    if (not isinstance(views, list) or not 1 <= len(views) <= 30
-                            or any(not isinstance(view, dict) or not isinstance(view.get("title"), str)
-                                   or not isinstance(view.get("cards"), list) or len(view["cards"]) != 1
-                                   or not isinstance(view["cards"][0], dict)
-                                   or view["cards"][0].get("type") != "custom:rotapfel-canvas-card"
-                                   for view in views)):
-                        raise web.HTTPBadRequest(text=message("Ungültiges freigegebenes Dashboard", "Invalid shared dashboard"))
-                    target["publication"] = {
-                        "access": "selected",
-                        "url_path": shared_dashboard_path(target["id"]),
-                        "user_ids": list(dict.fromkeys(user_ids)),
-                        "layout": {"title": target["name"], "views": views},
-                    }
-                target["publication_revision"] = uuid.uuid4().hex
-                await save()
-                await sync_shared_panel(self.hass, state, target)
-                return self.json({"dashboards": dashboards})
-
             if action == "publication":
                 target = next((d for d in dashboards if d["id"] == body.get("id")), None)
                 if target is None:
                     raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
-                if (target.get("publication") or {}).get("access") == "selected":
-                    raise web.HTTPConflict(text=message("Verwende die Freigabe für ausgewählte Benutzer", "Use the shared publication endpoint"))
                 publication = body.get("publication")
                 if publication is not None:
                     if (
@@ -857,6 +762,7 @@ class RotapfelView(HomeAssistantView):
                         if other is not target and (other.get("publication") or {}).get("dashboard_id") == publication["dashboard_id"]:
                             raise web.HTTPConflict(text=message("Dieses Lovelace-Dashboard ist bereits zugeordnet", "This Lovelace dashboard is already assigned"))
                     target["publication"] = publication
+                    target.pop("needs_native_publication", None)
                 else:
                     target.pop("publication", None)
                 target["publication_revision"] = uuid.uuid4().hex
@@ -1024,6 +930,7 @@ class RotapfelView(HomeAssistantView):
                 target = copy.deepcopy(target)
                 target.pop("publication", None)  # Copies must never inherit the source publication.
                 target.pop("publication_revision", None)
+                target.pop("needs_native_publication", None)
                 target.pop("history", None)  # A duplicate starts with its own history.
                 target["id"] = str(uuid.uuid4())
                 target["name"] = (target["name"] + message(" (Kopie)", " (Copy)"))[:80]
@@ -1032,6 +939,4 @@ class RotapfelView(HomeAssistantView):
             else:
                 dashboards.remove(target)
             await save()
-            if action == "delete":
-                await sync_shared_panel(self.hass, state, {"id": target["id"]})
             return self.json({"dashboards": dashboards})

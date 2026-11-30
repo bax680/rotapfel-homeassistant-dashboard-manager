@@ -608,12 +608,17 @@ test('automatic arrangement rejects overlap before changing any card',()=>{
  const start=source.indexOf('const applyAutoLayout=(proposal)=>'),end=source.indexOf('// Store editor preferences',start);
  const cards=['a','b'].map(id=>({c:{id}})),positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:100,y:0,w:80,h:80}]]);
  const manager=fixture().manager;
+ const pendingFrameFits=new Map(cards.map(({c})=>[c.id,{}]));
+ manager._insertedCardFits=new WeakMap(cards.map(({c})=>[c,{}]));
  let history=0;
- const apply=vm.runInNewContext('(function(){let applyingLayoutBatch=false;'+source.slice(start,end)+'return applyAutoLayout;}).call(manager)',{manager,cards,positions,width:400,height:300,dynamicHeight:false,clearsNavigation:q=>q.x!==300,update:(c,q)=>positions.set(c.id,q),refreshCanvasHeight(){},fitPositionCards(){},active:null,choose(){},scheduleFit(){},rememberChange(){history++;}});
+ const apply=vm.runInNewContext('(function(){let applyingLayoutBatch=false;'+source.slice(start,end)+'return applyAutoLayout;}).call(manager)',{manager,cards,positions,pendingFrameFits,width:400,height:300,dynamicHeight:false,clearsNavigation:q=>q.x!==300,update:(c,q)=>positions.set(c.id,q),refreshCanvasHeight(){},fitPositionCards(){},active:null,choose(){},scheduleFit(){},rememberChange(){history++;}});
  assert.equal(apply(new Map([['a',{x:110,y:0,w:80,h:80}]])),false);assert.equal(positions.get('a').x,0);
  for(const x of [300,330])assert.equal(apply(new Map([['a',{x,y:0,w:80,h:80}]])),false);
  assert.equal(history,0);
+ assert.equal(pendingFrameFits.size,2);
  assert.equal(apply(new Map([['a',{x:200,y:0,w:80,h:80}]])),true);assert.equal(positions.get('a').x,200);
+ assert.equal(pendingFrameFits.size,0);
+ assert.ok(cards.every(({c})=>!manager._insertedCardFits.has(c)));
  assert.equal(apply(new Map([['a',{x:200,y:0,w:80,h:80}]])),true);assert.equal(history,1);
 });
 test('iPhone supports explicit multi-selection and deselection',()=>{
@@ -879,5 +884,46 @@ test('new publication requires an empty configuration and the just-created nativ
     }};
     if(failure)await assert.rejects(manager.verifyNewPublication(publication),failure);
     else await manager.verifyNewPublication(publication);
+  }
+});
+
+test('native publishing mode changes require verified ownership and deliberate widening', async()=>{
+  const start=source.indexOf('  async runPublicationAction(');
+  const end=source.indexOf('  async closeLayoutEditor(',start);
+  assert.ok(start>=0&&end>start);
+  let approve;
+  const Manager=vm.runInNewContext('(class {\n'+source.slice(start,end)+'\n})',{confirm:()=>approve});
+  const path='rotapfel-fixture';
+  const publication={url_path:path,dashboard_id:'native',owner_key:'known'};
+  const draft={name:'Fixture',publication};
+  for(const [initial,mode,confirmWiden,stale,expectMutation] of [
+    [false,'admin',false,false,true],
+    [true,'users',false,false,false],
+    [true,'users',true,false,true],
+    [true,'users',true,true,false],
+  ]){
+    const manager=new Manager();
+    manager.t=(de,en)=>en;
+    approve=confirmWiden;
+    const calls=[];
+    let lookups=0;
+    manager.choosePublicationAccess=async()=>mode;
+    manager.findPublication=async()=>({id:'native',url_path:path,require_admin:stale&&lookups++>0?!initial:initial});
+    manager.verifyPublication=async()=>({rotapfel_publication_id:'known',views:[]});
+    manager.withPublicationLease=async(_draft,operation)=>operation(
+      async(action,data)=>{calls.push([action,data]);return {dashboards:[draft]};},
+      async()=>{calls.push(['checkpoint']);},
+    );
+    manager._hass={callWS:async request=>calls.push([request.type,request])};
+    const action=manager.runPublicationAction(draft,'access',path,publication);
+    if(stale)await assert.rejects(action,/changed/);
+    else assert.equal(await action,expectMutation);
+    const native=calls.find(([type])=>type==='lovelace/dashboards/update');
+    assert.equal(Boolean(native),expectMutation);
+    if(expectMutation){
+      assert.deepEqual(rect(native[1]),{type:'lovelace/dashboards/update',dashboard_id:'native',
+        require_admin:mode==='admin',show_in_sidebar:true});
+      assert.deepEqual(calls.map(([type])=>type),['checkpoint','lovelace/dashboards/update','publication']);
+    }
   }
 });

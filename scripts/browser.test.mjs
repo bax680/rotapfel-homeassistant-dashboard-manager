@@ -821,6 +821,121 @@ try{
  }
  console.log('Browser: DE/EN publication confirmation, API conflict, identity and native errors, resource detail and ARIA labels');
 
+ for(const [language,expected] of [
+   ['de',['Alle angemeldeten Benutzer','Nur Administratoren (Seitenleistensichtbarkeit)','Die individuelle Benutzerfreigabe entfällt.']],
+   ['en',['All signed-in users','Administrators only (sidebar visibility)','Individual user sharing is no longer supported.']],
+ ]){
+   const result=await page.evaluate(async language=>{
+     const manager=new window.testManager.constructor();
+     manager.refreshCustomCardCatalog=async()=>[];
+     manager.render=()=>{};
+     manager.attachShadow({mode:'open'});
+     manager._hass={selectedLanguage:language};
+     document.body.append(manager);
+     try{
+       const pending=manager.choosePublicationAccess({name:'Migrated fixture',needs_native_publication:true});
+       const dialog=manager.shadowRoot.querySelector('dialog:has(select[name=access])');
+       const select=dialog.querySelector('select');
+       const prompt=dialog.textContent;
+       const options=[...select.options].filter(option=>option.value).map(option=>[option.value,option.textContent]);
+       const selected=select.value;
+       dialog.querySelector('[value=publish]').click();
+       const prevented=dialog.open;
+       const note=dialog.querySelector('#'+select.getAttribute('aria-describedby'));
+       const hiddenBefore=note.hidden;
+       select.value='admin';
+       select.dispatchEvent(new Event('change'));
+       const adminNote={hidden:note.hidden,text:note.textContent};
+       dialog.querySelector('[value=publish]').click();
+       return {options,selected,prevented,prompt,mode:await pending,hiddenBefore,adminNote,
+         legacy:Boolean(customElements.get('rotapfel-shared-dashboards'))};
+     }finally{manager.remove();}
+   },language);
+   assert.deepEqual(result.options,[['users',expected[0]],['admin',expected[1]]]);
+   assert.equal(result.selected,'');
+   assert.equal(result.prevented,true);
+   assert.ok(result.prompt.includes(expected[2]));
+   assert.equal(result.mode,'admin');
+   assert.equal(result.hiddenBefore,true);
+   assert.equal(result.adminNote.hidden,false);
+   assert.match(result.adminNote.text,language==='de'?/Konfiguration weiterhin abrufen/:/still retrieve its configuration/);
+   assert.equal(result.legacy,false);
+ }
+ console.log('Browser: native modes require explicit selection in DE/EN and the retired panel has no component');
+
+ for(const [language,expected] of [
+   ['de','Ungültiges YAML (Zeile 2, Spalte 7)'],
+   ['en','Invalid YAML (line 2, column 7)'],
+ ]){
+   const result=await page.evaluate(async({language,expected})=>{
+     const Manager=window.testManager.constructor;
+     const manager=new Manager();
+     manager.connectedCallback=()=>{};
+     manager.attachShadow({mode:'open'});
+     document.body.append(manager);
+     manager._hass={selectedLanguage:language};
+     const initial={type:'weather-forecast',entity:'weather.fixture',unknown:{enabled:false,items:[0,null,{}]}};
+     const card={title:'Weather',custom_config:structuredClone(initial)};
+     let saved=0;
+     manager.api=async()=>{throw {body:{error:{message:expected},debug:{token:'demo'}}};};
+     const previousHelpers=window.loadCardHelpers;
+     window.loadCardHelpers=async()=>({createCardElement(){}});
+     try{
+       await manager.configureNativeCard(card,()=>saved++);
+       const dialog=manager.shadowRoot.querySelector('dialog:has([data-config])');
+       const field=dialog.querySelector('[data-config]');
+       field.value='broken: [}';
+       await dialog.querySelector('[data-save]').onclick();
+       const status=dialog.querySelector('[data-status]').textContent;
+       const unchanged=JSON.stringify(initial)===JSON.stringify(card.custom_config);
+       field.value=JSON.stringify({type:'weather-forecast',unknown:{items:[0,null,{},[]]}});
+       await dialog.querySelector('[data-save]').onclick();
+       return {status,unchanged,saved,final:card.custom_config,
+         redacted:manager.cardEditorErrorText({error:{message:'Unlabelled external card data'}}),
+         multiline:manager.cardEditorErrorText({message:expected+'\nAdditional data'})};
+     }finally{window.loadCardHelpers=previousHelpers;manager.remove();}
+   },{language,expected});
+   assert.deepEqual(result,{status:expected,unchanged:true,saved:1,
+     final:{type:'weather-forecast',unknown:{items:[0,null,{},[]]}},
+     redacted:language==='de'?'Kartenkonfiguration konnte nicht verarbeitet werden.':'The card configuration could not be processed.',
+     multiline:language==='de'?'Kartenkonfiguration konnte nicht verarbeitet werden.':'The card configuration could not be processed.'});
+ }
+ console.log('Browser: F07 structured parser errors preserve the card and valid text replacement preserves nested JSON types');
+
+ const nativeNatural=await page.evaluate(async()=>{
+   const Manager=window.testManager.constructor;
+   const manager=new Manager();
+   manager.attachShadow({mode:'open'});
+   manager.connectedCallback=()=>{};
+   document.body.append(manager);
+   const previous=window.loadCardHelpers;
+   const observedWidths=[];
+   const observedSizes=[];
+   const expectedHeights=[225,185,305];
+   try{
+     for(const [index,type] of ['weather-forecast','light','entities'].entries()){
+       window.loadCardHelpers=async()=>({createCardElement(){
+         const host=document.createElement('article');
+         host.setConfig=()=>{};
+         const shadow=host.attachShadow({mode:'open'});
+         requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+           observedWidths.push(parseInt(host.style.width,10));
+           shadow.innerHTML='<ha-card style="display:block;width:100%;box-sizing:border-box;padding:0;border:0;height:'+expectedHeights[index]+'px"></ha-card>';
+           const surface=shadow.firstElementChild;
+           observedSizes.push({w:Math.max(host.offsetWidth,host.scrollWidth,surface.offsetWidth,surface.scrollWidth),
+             h:Math.max(host.offsetHeight,host.scrollHeight,surface.offsetHeight,surface.scrollHeight),source:'rendered'});
+         })));
+         return host;
+       }});
+       const size=await manager.standardExternalSize({type:'custom',variant:'ha-native',custom_config:{type}},398);
+       if(!size||JSON.stringify(size)!==JSON.stringify(observedSizes[index])||size.h<expectedHeights[index])throw Error(type+': '+JSON.stringify({size,observedSizes}));
+     }
+     return observedWidths;
+   }finally{window.loadCardHelpers=previous;manager.remove();}
+ });
+ assert.deepEqual(nativeNatural,[396,396,396]);
+ console.log('Browser: F08 delayed native-card fixtures use the target profile width before measuring content');
+
  // Hold the second animation-frame callback at the paint boundary. Chromium
  // still composites the first frame, and the real solver runs on release.
  const setupArrangementStatus = async (fits, language) => page.evaluate(({fits, language}) => {

@@ -1,7 +1,7 @@
 import {rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13988';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.88';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13989';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.89';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -16,6 +16,8 @@ function rotapfelLanguage(hass, country) {
   if (region) return ['DE', 'AT', 'CH'].includes(region) ? 'de' : 'en';
   return /^de(?:[-_]|$)/i.test(navigator.language) ? 'de' : 'en';
 }
+
+class RotapfelCardValidationError extends Error {}
 
 class RotapfelDashboardManager extends HTMLElement {
   t(de, en) { return rotapfelLanguage(this._hass, this._country) === 'de' ? de : en; }
@@ -463,6 +465,14 @@ class RotapfelDashboardManager extends HTMLElement {
     const detail=[error?.body?.message,error?.body,error?.message,error?.error?.message,error]
       .find(value=>typeof value==='string'&&value.trim());
     return detail || this.t("Unbekannter Fehler.","Unknown error.");
+  }
+  cardEditorErrorText(error){
+    if(error instanceof RotapfelCardValidationError)return error.message;
+    // Only known parse diagnostics have a stable format without card content.
+    const diagnostic=/^(?:Ungültiges YAML(?: \(Zeile [1-9]\d{0,8}, Spalte [1-9]\d{0,8}\))?|Invalid YAML(?: \(line [1-9]\d{0,8}, column [1-9]\d{0,8}\))?|YAML-Konfiguration fehlt oder ist zu lang|YAML configuration is missing or too long|Die Konfiguration muss ein YAML-Objekt sein|Configuration must be a YAML object|YAML enthält Werte, die sich nicht als JSON speichern lassen\.|YAML contains values that cannot be stored as JSON\.|Alle YAML-Schlüssel müssen Text sein|All YAML keys must be strings)$/u;
+    const detail=[error?.body?.message,error?.body?.error?.message,error?.body,error?.error?.message,error?.message,error]
+      .find(value=>typeof value==='string'&&!/[\r\n]/.test(value)&&diagnostic.test(value));
+    return detail||this.t("Kartenkonfiguration konnte nicht verarbeitet werden.","The card configuration could not be processed.");
   }
   async load(){try{const result=await this.api('dashboards');this.items=result.dashboards;this._installedVersion=result.version;this._country=result.country;this.error='';}catch(e){this.error=this.managerErrorText(e);}this.render();this.refreshCustomCardCatalog();}
   async act(action,data){try{this.items=(await this.api(action,data)).dashboards;this.error='';return true;}catch(e){this.error=this.managerErrorText(e);this.render();return false;}}
@@ -944,7 +954,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return 'rotapfel-'+d.id.replace(/[^a-z0-9]/gi,'').slice(0,20).toLowerCase();
   }
   isCurrentPublication(d){
-    return d.publication?.access==='selected'||d.publication?.url_path===this.publicationPath(d);
+    return d.publication?.url_path===this.publicationPath(d);
   }
   async findPublication(path){
     const dashboards=await this._hass.callWS({type:'lovelace/dashboards/list'});
@@ -1007,7 +1017,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(publication&&!this.isCurrentPublication(d)){
           throw Error(this.t("Der Veröffentlichungspfad stimmt nicht mit dem Rotapfel-Dashboard überein.","The publication path does not match the Rotapfel dashboard."));
         }
-        if(publication&&publication.access!=='selected'){
+        if(publication){
           removed=await this.deletePublishedDashboard(publication,checkpoint);
           if(!removed)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
         }
@@ -1020,50 +1030,34 @@ class RotapfelDashboardManager extends HTMLElement {
       alert(this.t("Dashboard konnte nicht vollständig gelöscht werden:\n","Could not completely delete the dashboard:\n")+this.managerErrorText(err));
     }
   }
-  async choosePublicationAccess(name, previous){
-    const {users}=await this.api('publication_users');
-    const onlySelected=previous?.access==='selected';
+  choosePublicationAccess(d, current){
     const dialog=document.createElement('dialog');
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
-    dialog.innerHTML=`<form method="dialog"><h2>${t('Dashboard veröffentlichen','Publish dashboard')}</h2>
-      <p>${e(name)}</p>
-      <label>${t('Zugriff','Access')}<select name="access">
-        ${onlySelected?'':`<option value="users">${t('Alle angemeldeten Benutzer','All signed-in users')}</option>
-        <option value="admin">${t('Nur Administratoren','Administrators only')}</option>`}
-        <option value="selected">${t('Ausgewählte Benutzer','Selected users')}</option>
+    dialog.innerHTML=`<form method="dialog"><h2>${current?t('Veröffentlichungsmodus ändern','Change publishing mode'):t('Dashboard veröffentlichen','Publish dashboard')}</h2>
+      <p>${e(d.name)}</p>
+      ${d.needs_native_publication?`<p>${t('Die individuelle Benutzerfreigabe entfällt. Dein Dashboard und seine Konfiguration bleiben erhalten. Wähle einen neuen Veröffentlichungsmodus.','Individual user sharing is no longer supported. Your dashboard and its configuration have been preserved. Select a new publishing mode.')}</p>`:''}
+      <label>${t('Zugriff','Access')}<select name="access" aria-describedby="publication-admin-note" required>
+        <option value="" disabled ${current?'':'selected'}>${t('Veröffentlichungsmodus auswählen','Select a publishing mode')}</option>
+        <option value="users" ${current?.require_admin===false?'selected':''}>${t('Alle angemeldeten Benutzer','All signed-in users')}</option>
+        <option value="admin" ${current?.require_admin===true?'selected':''}>${t('Nur Administratoren (Seitenleistensichtbarkeit)','Administrators only (sidebar visibility)')}</option>
       </select></label>
-      <fieldset data-users hidden><legend>${t('Benutzer auswählen','Select users')}</legend>
-        <p>${t('Freigegebene Dashboards erscheinen im Rotapfel-Bereich der Seitenleiste.','Shared dashboards appear in the Rotapfel sidebar panel.')}</p>
-        ${users.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(user=>`<label style="display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:8px 0">
-          <input style="width:auto;flex:0 0 auto;margin:0" type="checkbox" name="user" value="${e(user.id)}" ${previous?.user_ids?.includes(user.id)?'checked':''}>
-          ${e(user.name)}${user.admin?' (Admin)':''}
-        </label>`).join('')}
-      </fieldset>
-      <div class="actions"><button value="publish">${t('Veröffentlichen','Publish')}</button><button class="secondary" value="cancel">${t('Abbrechen','Cancel')}</button></div>
+      <p id="publication-admin-note" role="status" hidden>${t("Home Assistant blendet das Dashboard für Standardbenutzer in der Seitenleiste aus. Angemeldete Benutzer können die Konfiguration weiterhin abrufen. Das Dashboard eignet sich daher nicht für vertrauliche Inhalte. Berechtigungen für Entitäten, Dienste und administrative Aktionen gelten weiterhin.","Home Assistant hides the dashboard from standard users in the sidebar. Signed-in users can still retrieve its configuration. Keep confidential content out of this dashboard. Permissions for entities, services and administrative actions still apply.")}</p>
+      <div class="actions"><button value="publish">${current?t('Übernehmen','Apply'):t('Veröffentlichen','Publish')}</button><button formnovalidate class="secondary" value="cancel">${t('Abbrechen','Cancel')}</button></div>
     </form>`;
     this.shadowRoot.append(dialog);
     const mode=dialog.querySelector('select');
-    const selected=()=>[...dialog.querySelectorAll('input[name=user]:checked')].map(input=>input.value);
-    const refresh=()=>{
-      const show=mode.value==='selected';
-      dialog.querySelector('[data-users]').hidden=!show;
-      dialog.querySelector('[value=publish]').disabled=show&&!selected().length;
-    };
-    dialog.addEventListener('change',refresh);
-    refresh();
+    const note=dialog.querySelector('#publication-admin-note');
+    const updateNote=()=>{note.hidden=mode.value!=='admin';};
+    mode.addEventListener('change',updateNote);
+    updateNote();
     return new Promise(resolve=>{
       dialog.addEventListener('close',()=>{
-        const result=dialog.returnValue==='publish'?{mode:mode.value,userIds:selected()}:null;
+        const result=dialog.returnValue==='publish'&&['users','admin'].includes(mode.value)?mode.value:null;
         dialog.remove();
         resolve(result);
       },{once:true});
       dialog.showModal();
     });
-  }
-  async saveSharedPublication(mutate,access,yaml,warnings){
-    this.items=(await mutate('shared_publication',{user_ids:access.userIds,layout:yaml})).dashboards;
-    if(warnings.length)alert(warnings.join('\n'));
-    this.render();
   }
   async publicationAction(d,action){
     const path=this.publicationPath(d),stored=d.publication;
@@ -1078,19 +1072,6 @@ class RotapfelDashboardManager extends HTMLElement {
   async runPublicationAction(d,action,path,stored){
     let reload=false;
     await this.withPublicationLease(d,async(mutate,checkpoint)=>{
-      if(stored?.access==='selected'){
-        if(action==='remove'){
-          if(!confirm(this.t('Veröffentlichung entfernen?','Remove publication?')))return;
-          this.items=(await mutate('shared_publication',{remove:true})).dashboards;
-          this.render();
-        }else{
-          const {yaml,warnings}=this.exportDashboard(d);
-          if(!yaml.views.length)throw Error(this.t('Dashboard hat noch keine Tabs.','This dashboard has no tabs yet.'));
-          const access=await this.choosePublicationAccess(d.name,stored);
-          if(access)await this.saveSharedPublication(mutate,access,yaml,warnings);
-        }
-        return;
-      }
       const target=await this.findPublication(path);
       if(stored&&(stored.url_path!==path||!stored.owner_key)){
         if(action==='remove'&&confirm(this.t("Nur die alte Rotapfel-Verknüpfung lösen? Das Home-Assistant-Dashboard bleibt bestehen.","Remove the old Rotapfel link? The Home Assistant dashboard is preserved."))){
@@ -1100,7 +1081,22 @@ class RotapfelDashboardManager extends HTMLElement {
         }
         throw Error(this.t("Alte Veröffentlichung ohne geprüfte Kennung. Über „Veröffentlichung entfernen“ kannst du die alte Verknüpfung lösen.","This older publication has no verified identifier. Choose “Remove publication” to unlink it."));
       }
-      if(action==='remove'){
+      if(action==='access'){
+        if(!stored||!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
+        const config=await this.verifyPublication(stored,target);
+        const mode=await this.choosePublicationAccess(d,target);
+        if(mode===null||(mode==='admin')===target.require_admin)return;
+        if(mode==='users'&&!confirm(this.t('Dieses Dashboard für alle angemeldeten Benutzer freigeben?','Make this dashboard available to all signed-in users?')))return;
+        await checkpoint();
+        const current=await this.findPublication(path);
+        const currentConfig=await this.verifyPublication(stored,current);
+        if(current.require_admin!==target.require_admin||JSON.stringify(currentConfig)!==JSON.stringify(config)){
+          throw Error(this.t('Die native Veröffentlichung wurde geändert. Bitte neu laden.','The native publication changed. Reload first.'));
+        }
+        await this._hass.callWS({type:'lovelace/dashboards/update',dashboard_id:current.id,
+          require_admin:mode==='admin',show_in_sidebar:true});
+        this.items=(await mutate('publication',{publication:stored})).dashboards;
+      }else if(action==='remove'){
         if(!stored||!confirm(this.t(`Veröffentlichung von „${d.name}“ entfernen?`,`Remove the publication for “${d.name}”?`)))return;
         if(!await this.deletePublishedDashboard(stored,checkpoint))throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
         this.items=(await mutate('publication',{publication:null})).dashboards;
@@ -1122,12 +1118,8 @@ class RotapfelDashboardManager extends HTMLElement {
           }
         }else{
           if(target)throw Error(this.t("Der Dashboard-Pfad ist bereits vergeben.","The dashboard path is already in use."));
-          const access=await this.choosePublicationAccess(d.name);
+          const access=await this.choosePublicationAccess(d);
           if(access===null)return;
-          if(access.mode==='selected'){
-            await this.saveSharedPublication(mutate,access,yaml,warnings);
-            return;
-          }
           const resources=await this._hass.callWS({type:'lovelace/resources'});
           if(!Array.isArray(resources)||!resources.some(x=>String(x.url||'').split('?')[0]==='/rotapfel_dashboard_manager/rotapfel-canvas-card.js')){
             throw Error(this.t("Die erforderliche Rotapfel-Canvas-Ressource ist nicht registriert.","The required Rotapfel Canvas resource is not registered."));
@@ -1136,7 +1128,7 @@ class RotapfelDashboardManager extends HTMLElement {
           await checkpoint();
           if(await this.findPublication(path))throw Error(this.t("Der Dashboard-Pfad ist inzwischen vergeben.","The dashboard path is now in use."));
           const created=await this._hass.callWS({type:'lovelace/dashboards/create',url_path:path,mode:'storage',
-            title:d.name,icon:'mdi:view-dashboard',show_in_sidebar:true,require_admin:access.mode==='admin'});
+            title:d.name,icon:'mdi:view-dashboard',show_in_sidebar:true,require_admin:access==='admin'});
           const ownerKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
           const publication={url_path:path,dashboard_id:created.id,owner_key:ownerKey};
           try{
@@ -1211,12 +1203,11 @@ class RotapfelDashboardManager extends HTMLElement {
     }
   }
   async syncPublishedPresentation(d){
-    await this.withPublicationLease(d,async(mutate,checkpoint)=>{
+    await this.withPublicationLease(d,async(_mutate,checkpoint)=>{
       const publication=d.publication;
-      const shared=publication.access==='selected';
-      const target=shared?null:await this.findPublication(publication.url_path);
-      if(!shared&&!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
-      const config=shared?publication.layout:await this.verifyPublication(publication,target);
+      const target=await this.findPublication(publication.url_path);
+      if(!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
+      const config=await this.verifyPublication(publication,target);
       const routes=this.tabRoutes(d.tabs||[]);
       const tabs=new Map();
       for(const tab of d.tabs||[]){
@@ -1232,17 +1223,12 @@ class RotapfelDashboardManager extends HTMLElement {
         const presentation=this.presentationFor(d,tab,publishedRoutes);
         return {...view,cards:[{...card,presentation},...view.cards.slice(1)]};
       });
-      if(shared){
-        const response=await mutate('shared_publication',{user_ids:publication.user_ids,layout:{...config,views}});
-        this.items=response.dashboards;
-      }else{
-        await checkpoint();
-        const current=await this.verifyPublication(publication,await this.findPublication(publication.url_path));
-        if(JSON.stringify(current)!==JSON.stringify(config))throw Error(this.t(
-          'Die native Veröffentlichung wurde geändert. Bitte neu laden.',
-          'The native publication changed. Reload first.'));
-        await this._hass.callWS({type:'lovelace/config/save',url_path:publication.url_path,config:{...current,views}});
-      }
+      await checkpoint();
+      const current=await this.verifyPublication(publication,await this.findPublication(publication.url_path));
+      if(JSON.stringify(current)!==JSON.stringify(config))throw Error(this.t(
+        'Die native Veröffentlichung wurde geändert. Bitte neu laden.',
+        'The native publication changed. Reload first.'));
+      await this._hass.callWS({type:'lovelace/config/save',url_path:publication.url_path,config:{...current,views}});
     });
   }
   async saveLayout(){
@@ -1468,7 +1454,7 @@ class RotapfelDashboardManager extends HTMLElement {
     <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>
     <div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
-    <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}"><strong>${e(x.name)}</strong><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">Layout</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<button data-action="edit" class="secondary">${this.t("Bearbeiten","Edit")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`}
+    <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}"><strong>${e(x.name)}</strong><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">Layout</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button><button data-action="access" class="secondary">${this.t('Veröffentlichungsmodus ändern','Change publishing mode')}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<button data-action="edit" class="secondary">${this.t("Bearbeiten","Edit")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`}
     ${this.error?`<p class="error">${e(this.error)}</p>`:''}</main>
     <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>Name<input name="name" maxlength="80" required></label><label>${this.t("Endgerät","Device")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="smartphone">Smartphone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
     const root=this.shadowRoot,dlg=root.querySelector('dialog');const open=x=>{this.editId=x?.id||null;root.querySelector('#dialog-title').textContent=x?this.t("Dashboard bearbeiten","Edit dashboard"):this.t("Dashboard erstellen","Create dashboard");root.querySelector('[name=name]').value=x?.name||'';root.querySelector('[name=profile]').value=x?.profile||'fire_hd';dlg.showModal();};
@@ -1527,7 +1513,7 @@ class RotapfelDashboardManager extends HTMLElement {
       await this.importDashboardBackup(file,target);
     });
     root.querySelector('#create')?.addEventListener('click',()=>open());root.querySelector('#save').onclick=async()=>{const name=root.querySelector('[name=name]').value.trim(),profile=root.querySelector('[name=profile]').value;if(!name)return;dlg.close();await this.act(this.editId?'update':'create',{id:this.editId,name,profile});this.render();};
-    root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){await this.downloadDashboardBackup(x);}else if(a==='restore-backup'){this._restoreBackupTarget=x;backupFile.click();}else if(['publish','update','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile='fire_hd';this.layout=JSON.parse(JSON.stringify(x.tabs||[]));this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){if(await this.act('duplicate',{id})){this.render();window.location.reload();}}});
+    root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){await this.downloadDashboardBackup(x);}else if(a==='restore-backup'){this._restoreBackupTarget=x;backupFile.click();}else if(['publish','update','access','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile='fire_hd';this.layout=JSON.parse(JSON.stringify(x.tabs||[]));this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){if(await this.act('duplicate',{id})){this.render();window.location.reload();}}});
     if(d){
       this.bindEditor();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();
       const tab=this.layout.find(item=>item.id===this.tabId);
@@ -1796,7 +1782,10 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   async measureInsertionCard(card){
     if(card.type==='custom'){
-      try{return await this.standardExternalSize(card);}catch{return null;}
+      const tab=this.layout?.find(item=>item.id===this.tabId);
+      const canvas=tab?this.effectiveCanvas(tab):null;
+      const width=Number(canvas?.width)||1920;
+      try{return await this.standardExternalSize(card,Math.min(this.availableCardWidth(width),width-2*this.insertionGap(canvas?.gap)));}catch{return null;}
     }
     return null;
   }
@@ -2153,7 +2142,7 @@ class RotapfelDashboardManager extends HTMLElement {
   // Standard dimensions: explicit card options first, then the card's own
   // declared defaults, then an isolated unscaled render. Never infer a
   // 'native' size from the already scaled positioning frame.
-  async standardExternalSize(card){
+  async standardExternalSize(card,frameWidth){
     const cfg=card.custom_config||{};
     const numeric=(obj,keys)=>{for(const k of keys){
       const n=Number(obj?.[k]);if(Number.isFinite(n)&&n>0)return n;
@@ -2174,8 +2163,9 @@ class RotapfelDashboardManager extends HTMLElement {
     const probe=document.createElement('div');
     probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;width:max-content;max-width:none;contain:layout style;z-index:-1';
     const native=card.variant==='ha-native'&&card.type==='custom';
-    const host=native?(await window.loadCardHelpers()).createCardElement(structuredClone(cfg)):document.createElement(tag);
-    const probeWidth=rotapfelCardStageWidth(w);
+    const helpers=native?await window.loadCardHelpers():null;
+    const host=native?helpers.createCardElement(structuredClone(cfg)):document.createElement(tag);
+    const probeWidth=rotapfelCardStageWidth(w??(native&&frameWidth?frameWidth-2:undefined));
     host.style.cssText=`display:block;width:${probeWidth}px;max-width:none`;
     probe.append(host);this.shadowRoot.append(probe);
     try{
@@ -2183,7 +2173,13 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!native)host.setConfig(cfg);host.hass=this._hass;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if(host.updateComplete)await Promise.race([host.updateComplete,new Promise(resolve=>setTimeout(resolve,800))]);
-      const measured=measureRotapfelCard(host);
+      // A native host may exist before it creates its inner card. Sample
+      // for a bounded number of frames before using a host-only measurement.
+      let measured=measureRotapfelCard(host);
+      for(let attempt=0;native&&attempt<15&&(!measured||measured.surface===host);attempt++){
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        measured=measureRotapfelCard(host);
+      }
       if(!w&&measured?.width>50)w=measured.width;
       if(!h&&measured?.height>40)h=measured.height;
       return w&&h?{w,h,source:'rendered'}:null;
@@ -3339,6 +3335,10 @@ class RotapfelDashboardManager extends HTMLElement {
         const q=proposal.get(c.id),old=positions.get(c.id);
         return q&&(old.x!==q.x||old.y!==q.y);
       });
+      for(const {c} of cards){
+        this._insertedCardFits?.delete(c);
+        pendingFrameFits.delete(c.id);
+      }
       if(!changes.length)return true;
       rememberChange();
       applyingLayoutBatch=true;
@@ -3437,7 +3437,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         for(const {c} of targets){
           const old=positions.get(c.id);if(!old)continue;
           let natural=null;
-          if(c.type==='custom'){try{natural=await this.standardExternalSize(c);}catch{}if(!natural)skipped++;}
+          if(c.type==='custom'){try{natural=await this.standardExternalSize(c,Math.min(this.availableCardWidth(width),width-old.x));}catch{}if(!natural)skipped++;}
           const {w,h}=this.idealCardDimensions(c,width,natural,Math.min(this.availableCardWidth(width),width-old.x));
           const q={...old,w,h};
           if(q.x+w>width||(!dynamicHeight&&q.y+h>height)||
@@ -3981,8 +3981,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       let config;
       try{config=JSON.parse(field.value);}
       catch{config=(await this.api('parse_card_yaml',{yaml:field.value})).config;}
-      if(!config||typeof config!=='object'||Array.isArray(config))throw Error(this.t("Die Konfiguration muss ein Objekt sein.","The configuration must be an object."));
-      if(config.type&&config.type!==type)throw Error(this.t(`Der Kartentyp muss ${type} bleiben.`,`The card type must remain ${type}.`));
+      if(!config||typeof config!=='object'||Array.isArray(config))throw new RotapfelCardValidationError(this.t("Die Konfiguration muss ein Objekt sein.","The configuration must be an object."));
+      if(config.type&&config.type!==type)throw new RotapfelCardValidationError(this.t("Der Kartentyp darf sich nicht ändern.","The card type must not change."));
       return {...config,type};
     };
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -3996,7 +3996,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         card.custom_config=config;
         dialog.close();
         change();
-      }catch(error){status.textContent=error.message||String(error);}
+      }catch(error){status.textContent=this.cardEditorErrorText(error);}
       finally{save.disabled=false;}
     };
     dialog.showModal();
@@ -4167,8 +4167,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       const type=typeInput.value.trim(),error=overlay.querySelector('#custom-error');
       if(!type){error.textContent=this.t("Bitte zuerst einen Kartentyp auswählen.","Select a card type first.");return;}
       let obj;
-      try{const raw=configInput.value.trim();try{obj=raw?JSON.parse(raw):{type};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error(this.t('Ungültige Konfiguration','Invalid configuration'));}
-      catch(err){error.textContent=String(err.message||err);return;}
+      try{const raw=configInput.value.trim();try{obj=raw?JSON.parse(raw):{type};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RotapfelCardValidationError(this.t('Ungültige Konfiguration','Invalid configuration'));}
+      catch(err){error.textContent=this.cardEditorErrorText(err);return;}
       const multi=Array.isArray(obj.entities);
       const previous=multi?(obj.entities||[]).map(x=>typeof x==='string'?x:x?.entity).filter(Boolean):obj.entity;
       this.pickEntity(previous,selection=>{
@@ -4184,9 +4184,9 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const multiButton=document.createElement('button');multiButton.type='button';multiButton.className='secondary';multiButton.textContent=this.t('Mehrere Entitäten auswählen','Select multiple entities');
     overlay.querySelector('#custom-pick-entity').after(multiButton);
     multiButton.onclick=async()=>{
-      try{const raw=configInput.value.trim();let obj;try{obj=raw?JSON.parse(raw):{type:typeInput.value.trim()};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error(this.t('Ungültige Konfiguration','Invalid configuration'));
+      try{const raw=configInput.value.trim();let obj;try{obj=raw?JSON.parse(raw):{type:typeInput.value.trim()};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RotapfelCardValidationError(this.t('Ungültige Konfiguration','Invalid configuration'));
         const old=Array.isArray(obj.entities)?obj.entities:[];this.pickEntity(old.map(x=>typeof x==='string'?x:x?.entity).filter(Boolean),ids=>{obj.entities=ids.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(old.some(x=>typeof x==='object')?{entity:id}:id));delete obj.entity;configInput.value=JSON.stringify(obj,null,2);entityLabel.textContent=ids.join(', ');detectType();},{multiple:true});
-      }catch(err){overlay.querySelector('#custom-error').textContent=String(err.message||err);}
+      }catch(err){overlay.querySelector('#custom-error').textContent=this.cardEditorErrorText(err);}
     };
 
     detectType();
@@ -4200,8 +4200,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const readVisualConfig=async(type)=>{
       const raw=configInput.value.trim();let obj;
       try{obj=raw?JSON.parse(raw):{};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}
-      if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error(this.t('Ungültige Konfiguration','Invalid configuration'));
-      if(obj.type&&obj.type!==type)throw Error(this.t('Kartentyp stimmt nicht überein','Card type mismatch'));
+      if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RotapfelCardValidationError(this.t('Ungültige Konfiguration','Invalid configuration'));
+      if(obj.type&&obj.type!==type)throw new RotapfelCardValidationError(this.t('Kartentyp stimmt nicht überein','Card type mismatch'));
       return {...obj,type};
     };
     const closeVisual=()=>{generation++;visual=null;visualType='';editorHost.replaceChildren();codeLabel.hidden=false;editorButton.disabled=false;editorButton.textContent=this.t('Grafischen Editor öffnen','Open visual editor');};
@@ -4215,10 +4215,10 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         if(!customElements.get(tag)&&window.loadCardHelpers){try{const helpers=await window.loadCardHelpers();helpers.createCardElement(await readVisualConfig(type));}catch{}}
         if(!customElements.get(tag))await Promise.race([customElements.whenDefined(tag),new Promise(resolve=>setTimeout(resolve,1800))]);
         const cls=customElements.get(tag);
-        if(!cls?.getConfigElement)throw Error(this.t('Kein grafischer Originaleditor verfügbar. YAML/JSON bleibt verfügbar.','No original visual editor available. YAML/JSON remains available.'));
+        if(!cls?.getConfigElement)throw new RotapfelCardValidationError(this.t('Kein grafischer Originaleditor verfügbar. YAML/JSON bleibt verfügbar.','No original visual editor available. YAML/JSON remains available.'));
         const editor=await cls.getConfigElement();
         if(!overlay.isConnected||token!==generation||typeInput.value.trim()!==type)return;
-        if(!editor?.setConfig)throw Error(this.t('Grafischer Editor nicht verfügbar','Visual editor unavailable'));
+        if(!editor?.setConfig)throw new RotapfelCardValidationError(this.t('Grafischer Editor nicht verfügbar','Visual editor unavailable'));
         let config=await readVisualConfig(type);
         const needsStub=Object.keys(config).length===1;
         if(Object.keys(config).length===1&&cls.getStubConfig){try{const stub=await cls.getStubConfig(hass,Object.keys(hass?.states||{}),[]);if(stub&&typeof stub==='object')config={...stub,type};}catch{}}
@@ -4231,11 +4231,11 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           configInput.value=JSON.stringify(config,null,2);detectType();entityLabel.textContent=getConfiguredEntity();
         });
         editorHost.replaceChildren(editor);codeLabel.hidden=true;editorStatus.textContent=this.t("Nicht ausgegebene Felder bleiben erhalten und können in YAML/JSON entfernt werden.","Omitted fields are preserved and can be removed in YAML/JSON.");editorButton.textContent=this.t('Zu YAML / JSON wechseln','Switch to YAML / JSON');
-      }catch(err){if(token===generation&&overlay.isConnected){closeVisual();editorStatus.textContent=String(err.message||err);}}
+      }catch(err){if(token===generation&&overlay.isConnected){closeVisual();editorStatus.textContent=this.cardEditorErrorText(err);}}
       finally{if(token===generation)editorButton.disabled=false;}
     };
     editorButton.onclick=()=>{if(visual){closeVisual();editorStatus.textContent='';}else openVisual();};
-    const syncVisual=async()=>{if(!visual)return;const editor=visual;try{const config=await readVisualConfig(visualType);if(visual!==editor)return;syncing=true;editor.setConfig(config);}catch(err){closeVisual();editorStatus.textContent=String(err.message||err);}finally{syncing=false;}};
+    const syncVisual=async()=>{if(!visual)return;const editor=visual;try{const config=await readVisualConfig(visualType);if(visual!==editor)return;syncing=true;editor.setConfig(config);}catch(err){closeVisual();editorStatus.textContent=this.cardEditorErrorText(err);}finally{syncing=false;}};
     configInput.addEventListener('change',syncVisual);
     overlay.addEventListener('click',event=>{if(event.target.closest?.('#custom-pick-entity')||event.target===multiButton){if(visual)closeVisual();}});
     select.addEventListener('change',()=>{if(visual&&typeInput.value.trim()!==visualType)closeVisual();});
@@ -4267,16 +4267,16 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
             options=result.config;
           }
         }
-        if(!options||typeof options!=='object'||Array.isArray(options))throw Error(this.t("Die Konfiguration muss ein YAML-/JSON-Objekt sein.","The configuration must be a YAML or JSON object."));
+        if(!options||typeof options!=='object'||Array.isArray(options))throw new RotapfelCardValidationError(this.t("Die Konfiguration muss ein YAML-/JSON-Objekt sein.","The configuration must be a YAML or JSON object."));
         const card_type=typeof options.type==='string'&&options.type.trim()?options.type.trim():selectedType;
-        if(!/^custom:[a-z0-9_-]+$/i.test(card_type))throw Error(this.t("Kein gültiger Kartentyp gefunden. Bitte type: custom:... im YAML angeben oder einen Kartentyp auswählen.","No valid card type found. Specify type: custom:... in YAML or select a card type."));
+        if(!/^custom:[a-z0-9_-]+$/i.test(card_type))throw new RotapfelCardValidationError(this.t("Kein gültiger Kartentyp gefunden. Bitte type: custom:... im YAML angeben oder einen Kartentyp auswählen.","No valid card type found. Specify type: custom:... in YAML or select a card type."));
         await this.loadCustomCardPolicy();
-        if(!this.allowedCustomTypes([card_type]).length)throw Error(this.t('Kartentyp ist nicht freigegeben. Bitte im Hauptmanager freigeben.','Card type is not allowed. Enable it in the main manager.'));
+        if(!this.allowedCustomTypes([card_type]).length)throw new RotapfelCardValidationError(this.t('Kartentyp ist nicht freigegeben. Bitte im Hauptmanager freigeben.','Card type is not allowed. Enable it in the main manager.'));
         c.title=title.slice(0,80);
         c.custom_config={...options,type:card_type};
         overlay.remove();change();
       }catch(e){
-        error.textContent=this.t("Konfiguration konnte nicht übernommen werden: ","Could not apply the configuration: ")+((typeof e?.body?.message==='string'?e.body.message:typeof e?.message==='string'?e.message:JSON.stringify(e?.body||e)));
+        error.textContent=this.t("Konfiguration konnte nicht übernommen werden: ","Could not apply the configuration: ")+this.cardEditorErrorText(e);
       }finally{button.disabled=false;}
     };
   }
@@ -4439,82 +4439,3 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
 
 }
 customElements.define('rotapfel-dashboard-manager',RotapfelDashboardManager);
-
-class RotapfelSharedDashboards extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({mode:'open'});
-  }
-
-  connectedCallback() { this.load(); }
-  disconnectedCallback() { this.request = null; }
-  set route(value) { this._route = value; this.load(); }
-  set panel(value) { this._panel = value; this.load(); }
-  set hass(value) {
-    this._hass = value;
-    if (this._card) this._card.hass = value;
-    this.load();
-  }
-
-  async load() {
-    if (!this.isConnected || !this._hass?.user?.id) return;
-    const parts=location.pathname.split('/').filter(Boolean);
-    const id=parts[1]||this._panel?.config?.dashboard_id;
-    const selected=parts[2];
-    const room=parts[3];
-    const key = JSON.stringify([this._hass.user.id, id, selected, room]);
-    if (this.request?.key === key) return;
-    const request = {key};
-    this.request = request;
-    this._card = null;
-    this.shadowRoot.innerHTML = '<style>:host{display:block;padding:16px} nav{display:flex;gap:12px;flex-wrap:wrap} a{color:var(--primary-color)} rotapfel-canvas-card{margin-top:16px}</style><main></main>';
-    const main = this.shadowRoot.querySelector('main');
-    const t = (de,en) => rotapfelLanguage(this._hass, this.country)==='de'?de:en;
-    main.textContent = t('Lädt …','Loading …');
-    try {
-      const result = await this._hass.callApi('GET', 'rotapfel_dashboard_manager/shared_dashboards' + (id?'?id='+encodeURIComponent(id):''));
-      if (result.layout) {
-        // Home Assistant normally loads these when entering a Lovelace panel.
-        const resources = await this._hass.callWS({type:'lovelace/resources'}).catch(()=>[]);
-        await Promise.allSettled((resources||[])
-          .filter(resource=>resource.type==='module'&&typeof resource.url==='string')
-          .map(resource=>import(new URL(resource.url,location.origin).href)));
-      }
-      if (this.request !== request) return;
-      this.country = result.country;
-      main.replaceChildren();
-      if (!result.layout) {
-        const nav = document.createElement('nav');
-        main.append(nav);
-        for (const dashboard of result.dashboards) {
-          const link = document.createElement('a');
-          link.href = '/' + dashboard.url_path;
-          link.textContent = dashboard.name;
-          nav.append(link);
-        }
-        if (!nav.childElementCount) nav.textContent = t('Für dein Konto sind keine Dashboards freigegeben.','No dashboards are shared with your account.');
-        return;
-      }
-      const views=result.layout.views;
-      const view=views.find(item=>item.path===selected)||views[0];
-      const url=new URL(location.href);
-      url.pathname='/'+result.url_path+'/'+view.path+(room?'/'+encodeURIComponent(room):'');
-      url.searchParams.delete('rotapfel_tab');
-      if(url.href!==location.href)history.replaceState(history.state,'',url);
-      this.request.key=JSON.stringify([this._hass.user.id,result.url_path.split('/').at(-1),view.path,room]);
-      const card = document.createElement('rotapfel-canvas-card');
-      card.hass = this._hass;
-      const config=view.cards[0];
-      card.setConfig({...config,presentation:{
-        tabs:views.map(item=>({path:item.path,label:item.title})),path:view.path,
-        ...config.presentation,shared:true,sharedPath:result.url_path,roomPath:room
-      }});
-      this._card = card;
-      main.append(card);
-    } catch {
-      if (this.request !== request) return;
-      main.textContent = t('Dashboard nicht verfügbar.','Dashboard unavailable.');
-    }
-  }
-}
-customElements.define('rotapfel-shared-dashboards',RotapfelSharedDashboards);
