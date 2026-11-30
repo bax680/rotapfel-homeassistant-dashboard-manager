@@ -1,7 +1,7 @@
 import {rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13986';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.86';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13987';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.87';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -2252,6 +2252,51 @@ class RotapfelDashboardManager extends HTMLElement {
     }]));
   }
 
+  packCardArrangement(units,obstacles,width,height,spacing,dynamicHeight){
+    const fitsBounds=({x,y,w,h})=>x>=0&&y>=0&&x+w<=width&&(dynamicHeight||y+h<=height);
+    if(units.some(({w,h})=>!fitsBounds({x:0,y:0,w,h})))return null;
+    const positions=(block,occupied)=>{
+      const xs=new Set([0,Math.floor(width-block.w)]),ys=new Set([0]);
+      if(!dynamicHeight)ys.add(Math.floor(height-block.h));
+      for(const r of occupied){
+        xs.add(Math.ceil(r.x+r.w+spacing));
+        xs.add(Math.floor(r.x-block.w-spacing));
+        ys.add(Math.ceil(r.y+r.h+spacing));
+        ys.add(Math.floor(r.y-block.h-spacing));
+      }
+      return {
+        xs:[...xs].filter(x=>x>=0&&x+block.w<=width).sort((a,b)=>a-b),
+        ys:[...ys].filter(y=>y>=0&&(dynamicHeight||y+block.h<=height)).sort((a,b)=>a-b)
+      };
+    };
+    const search=(order,budget,retry)=>{
+      const occupied=[...obstacles],placed=[];
+      const visit=index=>{
+        if(index===order.length)return true;
+        const block=order[index],{xs,ys}=positions(block,occupied);
+        for(const y of ys)for(const x of xs){
+          if(--budget<0)return false;
+          const q={x,y,w:block.w,h:block.h};
+          if(!occupied.every(r=>this.rectanglesClear(q,r,spacing)))continue;
+          occupied.push(q);
+          placed.push({block,x,y});
+          if(visit(index+1))return true;
+          occupied.pop();
+          placed.pop();
+          if(!retry||budget<=0)return false;
+        }
+        return false;
+      };
+      return visit(0)?placed:null;
+    };
+    const byArea=[...units].sort((a,b)=>b.w*b.h-a.w*a.h||b.h-a.h);
+    // Preserve the regular top-left arrangement. Reconsider early placements
+    // only when that pass fragments the remaining space.
+    return search(byArea,Infinity,false)
+      ??search(byArea,20000,true)
+      ??search([...byArea].sort((a,b)=>b.w-a.w),20000,true)
+      ??search([...byArea].sort((a,b)=>b.h-a.h),20000,true);
+  }
   planCardDistribution(positions,referenceId,axis,gap,alignment,width,height,obstacles,even=false){
     const horizontal=axis==='x',crossAxis=horizontal?'y':'x';
     const size=horizontal?'w':'h',crossSize=horizontal?'h':'w';
@@ -3139,29 +3184,15 @@ class RotapfelDashboardManager extends HTMLElement {
       const orderedSingles=[...singles].sort((a,b)=>typeOrder.indexOf(cardType(a))-typeOrder.indexOf(cardType(b))||a.i-b.i);
       if(blocks.some(b=>b.w>usable||(!dynamicHeight&&b.h>height-2*margin))||orderedSingles.some(v=>v.q.w>usable||(!dynamicHeight&&v.q.h>height-2*margin)))return null;
       const proposal=new Map(),obstacles=navigationObstacles();
-      const occupied=[...stationary.map(v=>v.q),...obstacles].map(q=>({...q,members:[]}));
-      const place=(block,x,y)=>{
-        occupied.push({x,y,w:block.w,h:block.h,members:block.members});
-        for(const item of block.local||block.members.map(v=>({v,dx:v.q.x-block.left,dy:v.q.y-block.top}))){
-          const {v,dx,dy}=item;
+      const units=[...blocks,...orderedSingles.map(v=>({members:[v],w:v.q.w,h:v.q.h,left:v.q.x,top:v.q.y}))];
+      const packed=this.packCardArrangement(units,[...stationary.map(v=>v.q),...obstacles],width,height,spacing,dynamicHeight);
+      if(!packed)return null;
+      const occupied=packed.map(({block,x,y})=>{
+        for(const {v,dx,dy} of block.local||block.members.map(v=>({v,dx:v.q.x-block.left,dy:v.q.y-block.top}))){
           proposal.set(v.c.id,{...v.q,x:Math.round(x+dx),y:Math.round(y+dy)});
         }
-      };
-      // Pack rigid groups and individual cards into the same free-space search.
-      const fits=(x,y,w,h)=>x>=margin&&y>=margin&&x+w<=width-margin&&(dynamicHeight||y+h<=height-margin)&&occupied.every(r=>this.rectanglesClear({x,y,w,h},r,spacing));
-      const units=[...blocks,...orderedSingles.map(v=>({members:[v],w:v.q.w,h:v.q.h,left:v.q.x,top:v.q.y}))];
-      // Largest blocks first reduces fragmentation; deterministic ties retain order.
-      units.sort((a,b)=>b.w*b.h-a.w*a.h||b.h-a.h);
-      for(const block of units){
-        const xs=new Set([margin,width-margin-block.w]),ys=new Set([margin]);
-        if(!dynamicHeight)ys.add(height-margin-block.h);
-        for(const r of occupied){xs.add(r.x+r.w+spacing);xs.add(r.x-block.w-spacing);ys.add(r.y+r.h+spacing);ys.add(r.y-block.h-spacing);}
-        const candidates=[];
-        for(const y of ys)for(const x of xs)if(fits(x,y,block.w,block.h))candidates.push({x,y});
-        candidates.sort((a,b)=>a.y-b.y||a.x-b.x);
-        if(!candidates.length)return null;
-        place(block,candidates[0].x,candidates[0].y);
-      }
+        return {...block,x,y};
+      });
       if(spaceMode==='wide'&&!obstacles.length&&!stationary.length&&occupied.length>1){
         // Expand gaps between independent blocks, never within a group.
         // An axis is expanded only if multiple distinct anchor coordinates exist.
@@ -3211,7 +3242,10 @@ class RotapfelDashboardManager extends HTMLElement {
     const runAutoLayout=(selection=null)=>{
       if(!cards.length){alert(this.t("Keine Karten im aktuellen Tab vorhanden.","There are no cards in the current tab."));return;}
       const proposal=planAutoLayout(selection);
-      if(!proposal){alert(dynamicHeight?this.t("Mindestens eine Karte oder Gruppe ist breiter als die verfügbare Profilbreite mit dem eingestellten Abstand. Es wurde nichts verändert.","At least one card or group exceeds the profile width with the configured spacing. The layout is unchanged."):this.t("Die Karten passen mit unveränderten Größen und dem eingestellten Abstand nicht vollständig in die feste Displayfläche. Es wurde nichts verändert.","The cards do not fit the fixed display at their current sizes with the configured spacing. The layout is unchanged."));return;}
+      if(!proposal){
+        alert(this.t("Für die aktuellen Kartengrößen, Abstände und Profilgrenzen wurde keine kollisionsfreie Anordnung gefunden. Die Kartenpositionen bleiben unverändert.","The search found no collision-free arrangement for the current card sizes, spacing and profile bounds. Card positions are unchanged."));
+        return;
+      }
       const snapshot=capturePositions(),previousDirty=this.dirty;
       const previousUndo=[...undoHistory],previousRedo=[...redoHistory];
       if(!applyAutoLayout(proposal)){reportArrangementFailure();return;}

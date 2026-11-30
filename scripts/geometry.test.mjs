@@ -9,7 +9,9 @@ const source = readFileSync(new URL('../custom_components/rotapfel_dashboard_man
 const start = source.indexOf('  cardPositions(');
 const end = source.indexOf('  applyCardPlacement(', start);
 assert.ok(start >= 0 && end > start, 'Geometry methods must be available');
-const Geometry = vm.runInNewContext('(class Geometry {\n' + source.slice(start,end) + '\n})');
+const packingStart=source.indexOf('  packCardArrangement(');
+const packingEnd=source.indexOf('  planCardDistribution(',packingStart);
+const Geometry = vm.runInNewContext('(class Geometry {\n' + source.slice(start,end) + source.slice(packingStart,packingEnd) + '\n})');
 function fixture(cards=[], gap=0, width=400, height=300) {
   const room={id:'room',cards};
   const tab={id:'tab',rooms:[room]};
@@ -714,4 +716,50 @@ test('bounded insertion rejects ideal height while an expandable profile finds r
     assert.deepEqual(rect(plan.position),{x:8,y:height,w:width-24,h:height});
     assert.ok(plan.height>=height*2+8);
   }
+});
+
+function arrange(units,obstacles,width,height,spacing,expandable=false){
+  const manager=new Geometry();
+  return manager.packCardArrangement(units,obstacles,width,height,spacing,expandable);
+}
+function verifyArrangement(placements,units,obstacles,width,height,gap){
+  assert.ok(placements);
+  const pending=new Set(units);
+  const occupied=[...obstacles];
+  const geometry=new Geometry();
+  for(const {block,x,y} of placements){
+    assert.ok(pending.delete(block),'Every input block is placed once, at its original size');
+    assert.ok(Number.isInteger(x)&&Number.isInteger(y));
+    assert.ok(x>=0&&y>=0&&x+block.w<=width&&y+block.h<=height);
+    assert.ok(occupied.every(r=>geometry.rectanglesClear({x,y,w:block.w,h:block.h},r,gap)));
+    occupied.push({x,y,w:block.w,h:block.h});
+  }
+  assert.equal(pending.size,0);
+}
+test('automatic arrangement revisits early placements when they fragment a bounded canvas',()=>{
+  const units=[[170,210],[140,190],[330,70],[160,60]].map(([w,h])=>({w,h}));
+  const result=arrange(units,[],480,300,8);
+  verifyArrangement(result,units,[],480,300,8);
+  assert.deepEqual(result,arrange(units,[],480,300,8));
+});
+test('automatic arrangement honors 0/8/20px, fractional navigation edges and stationary cards',()=>{
+  const units=[{w:160,h:70},{w:160,h:70},{w:90,h:160}];
+  const rects=[{x:0,y:0,w:41.25,h:300},{x:439.25,y:0,w:31,h:300},
+    {x:0,y:0,w:480,h:29.25},{x:0,y:270.25,w:480,h:29}];
+  const stationary={x:170,y:100,w:80,h:80};
+  for(const gap of [0,8,20])for(const nav of rects){
+    const obstacles=[nav,stationary];
+    const before=rect(obstacles);
+    verifyArrangement(arrange(units,obstacles,480,300,gap),units,obstacles,480,300,gap);
+    assert.deepEqual(obstacles,before);
+  }
+});
+test('automatic arrangement is atomic when bounded space is insufficient and keeps dynamic height',()=>{
+  const units=[{w:380,h:200},{w:380,h:200}];
+  const before=rect(units);
+  assert.equal(arrange(units,[],402,300,8),null);
+  const placements=arrange(units,[],402,300,8,true);
+  verifyArrangement(placements,units,[],402,Infinity,8);
+  assert.ok(placements.some(({y,block})=>y+block.h>300));
+  assert.deepEqual(units,before);
 });
