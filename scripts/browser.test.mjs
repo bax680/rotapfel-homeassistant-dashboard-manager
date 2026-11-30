@@ -573,5 +573,50 @@ try{
  }
  console.log('Browser: AP11 native drawer events, preferences, all navigation positions and wide layouts verified');
 
+ const arrangementDecisions={};
+ for(const [profile,roomId] of [['desktop','f04-direct'],['fire_hd','f04-room']]){
+   await page.evaluate(({profile,roomId})=>{
+     const m=window.testManager;
+     m._positionEditor?.close();
+     if(!m.isConnected)document.body.append(m);
+     m.editing="browser-test";
+     m.deviceProfiles[profile]={name:profile,width:480,height:300,fixed:true};
+     m._deviceLayoutProfile=profile;
+     m.presentationFor=()=>({navigation:'none',showRoomTabs:false});
+     const cards=[[310,0,170,210],[0,110,140,190],[150,218,330,70],[142,0,160,60]]
+       .map(([x,y,w,h],i)=>({id:'f04-'+i,type:'placeholder',title:'Card '+i,position:{x,y,w,h}}));
+     const tab={id:'f04',name:'F04',rooms:[{id:roomId,name:roomId,cards}]};
+     m.layout=[tab];m.tabId=tab.id;
+     m.openPositionEditor(tab);
+   },{profile,roomId});
+   await setSpacing(8);
+   const before=await visibleGeometry();
+   const decision=await editor.locator('#auto-layout-tab').evaluate(async button=>{
+     const oldAlert=window.alert,oldConfirm=window.confirm;
+     let result='no change';
+     window.alert=()=>{result='alert';};
+     window.confirm=()=>{result='confirm';return true;};
+     try{
+       button.click();
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+       return result;
+     }finally{window.alert=oldAlert;window.confirm=oldConfirm;}
+   });
+   arrangementDecisions[profile]=decision;
+   const after=await visibleGeometry();
+   if(decision==='alert'){assert.deepEqual(after,before);continue;}
+   assert.notDeepEqual(after,before);
+   const entries=Object.values(after);
+   for(const [id,[x,y,w,h]] of Object.entries(after)){
+     assert.deepEqual([w,h],before[id].slice(2));
+     assert.ok(x>=0&&y>=0&&x+w<=480&&y+h<=300);
+   }
+   for(const [i,[x,y,w,h]] of entries.entries())for(const [a,b,c,d] of entries.slice(i+1)){
+     assert.ok(x+w+8<=a||a+c+8<=x||y+h+8<=b||b+d+8<=y);
+   }
+ }
+ assert.deepEqual(arrangementDecisions,{desktop:'confirm',fire_hd:'confirm'},'Both profiles must arrange without prior distribution');
+ console.log('Browser: F04 direct automatic arrangement succeeds in bounded Desktop and Fire HD profiles');
+
 
 }finally{await browser?.close();server.close();}
