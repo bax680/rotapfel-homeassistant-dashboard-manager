@@ -1,7 +1,7 @@
 import {rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13985';
-const ROTAPFEL_FRONTEND_ALPHA = '13.9.85';
+const ROTAPFEL_FRONTEND_VERSION = '0.2.0a13986';
+const ROTAPFEL_FRONTEND_ALPHA = '13.9.86';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -1536,35 +1536,46 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     update();dlg.showModal();
   }
-  effectiveCanvas(t){
+  effectiveCanvas(t,profile=this._deviceLayoutProfile){
     const base=t.canvas||this.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8};
-    if(this.editing){const p=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd'];if(p)return {...base,mode:'fixed',width:p.width,height:p.height};}
+    if(this.editing){const p=this.normalizedProfiles(this.deviceProfiles)[profile||'fire_hd'];if(p)return {...base,mode:'fixed',width:p.width,height:p.height};}
     return base;
   }
   eachLayoutCard(callback){for(const tab of this.layout||[])for(const room of tab.rooms||[])for(const card of room.cards||[])callback(card);}
+  inheritedCardPosition(card,next){
+    if(card.deviceLayouts?.[next])return card.deviceLayouts[next];
+    const base=card.deviceLayouts?.fire_hd||card.position||{};
+    const q=JSON.parse(JSON.stringify(base));
+    const profiles=this.normalizedProfiles(this.deviceProfiles),baseProfile=profiles.fire_hd;
+    if(next==='iphone'){
+      q.x=Math.max(0,Math.min(326,Math.round((Number(q.x)||0)*402/baseProfile.width)));
+      q.y=Math.max(0,Math.min(814,Math.round((Number(q.y)||0)*874/baseProfile.height)));
+      q.w=Math.max(76,Math.min(402,Math.round((Number(q.w)||300)*402/baseProfile.width)));
+      q.h=Math.max(60,Math.min(874,Math.round((Number(q.h)||200)*874/baseProfile.height)));
+      q.x=Math.min(q.x,402-q.w);q.y=Math.min(q.y,874-q.h);
+    }
+    if(next!=='iphone'&&next!=='fire_hd'&&next!=='desktop'){
+      const p=this.normalizedProfiles(this.deviceProfiles)[next],baseP=this.normalizedProfiles(this.deviceProfiles).fire_hd;
+      if(p){const factor=p.width/baseP.width;q.x=Math.max(0,Math.round((Number(q.x)||0)*factor));q.y=Math.max(0,Math.round((Number(q.y)||0)*factor));q.w=Math.max(1,Math.min(p.width,Math.round((Number(q.w)||240)*factor)));q.h=Math.max(1,Math.round((Number(q.h)||110)*factor));q.x=Math.min(q.x,p.width-q.w);}
+    }
+    return q;
+  }
   switchDeviceLayoutProfile(next){
     const previous=this._deviceLayoutProfile||'fire_hd';if(next===previous||!Object.prototype.hasOwnProperty.call(this.normalizedProfiles(this.deviceProfiles),next))return;
     this.eachLayoutCard(card=>{
+      const request=this._insertedCardFits?.get(card);
+      const pending=request&&request.position===card.position&&request.layouts[next]&&request.layouts[next]===card.deviceLayouts?.[next];
       card.deviceLayouts=card.deviceLayouts||{};
       if(card.position)card.deviceLayouts[previous]=JSON.parse(JSON.stringify(card.position));
       if(!card.deviceLayouts[next]){
-        const base=card.deviceLayouts.fire_hd||card.position||{};
-        const q=JSON.parse(JSON.stringify(base));
-        const profiles=this.normalizedProfiles(this.deviceProfiles),baseProfile=profiles.fire_hd;
-        if(next==='iphone'){
-          q.x=Math.max(0,Math.min(326,Math.round((Number(q.x)||0)*402/baseProfile.width)));
-          q.y=Math.max(0,Math.min(814,Math.round((Number(q.y)||0)*874/baseProfile.height)));
-          q.w=Math.max(76,Math.min(402,Math.round((Number(q.w)||300)*402/baseProfile.width)));
-          q.h=Math.max(60,Math.min(874,Math.round((Number(q.h)||200)*874/baseProfile.height)));
-          q.x=Math.min(q.x,402-q.w);q.y=Math.min(q.y,874-q.h);
-        }
-        if(next!=='iphone'&&next!=='fire_hd'&&next!=='desktop'){
-          const p=this.normalizedProfiles(this.deviceProfiles)[next],baseP=this.normalizedProfiles(this.deviceProfiles).fire_hd;
-          if(p){const factor=p.width/baseP.width;q.x=Math.max(0,Math.round((Number(q.x)||0)*factor));q.y=Math.max(0,Math.round((Number(q.y)||0)*factor));q.w=Math.max(1,Math.min(p.width,Math.round((Number(q.w)||240)*factor)));q.h=Math.max(1,Math.round((Number(q.h)||110)*factor));q.x=Math.min(q.x,p.width-q.w);}
-        }
-        card.deviceLayouts[next]=q;
+        card.deviceLayouts[next]=this.inheritedCardPosition(card,next);
       }
       card.position=JSON.parse(JSON.stringify(card.deviceLayouts[next]));
+      if(pending){
+        request.layouts[previous]=card.deviceLayouts[previous];
+        request.position=card.position;
+        request.profile=next;
+      }else if(request)this._insertedCardFits.delete(card);
     });
     this._deviceLayoutProfile=next;this.dirty=true;this.render();
   }
@@ -1583,7 +1594,10 @@ class RotapfelDashboardManager extends HTMLElement {
       overlay.remove();this.dirty=true;this.render();
     };
   }
-  cardPositions(tab,cv,room=null){
+  expandableInsertionCanvas(profile=this._deviceLayoutProfile){
+    return this.normalizedProfiles(this.deviceProfiles)[profile||'fire_hd']?.fixed===false;
+  }
+  cardPositions(tab,cv,room=null,expandable=false){
     const width=Math.max(320,Number(cv.width)||1920),height=Math.max(240,Number(cv.height)||1080);
     const rooms=tab.rooms||[];
     const activeRoom=room||rooms.find(r=>r.id===this._activeRoomByTab?.[tab.id])||rooms[0];
@@ -1591,9 +1605,9 @@ class RotapfelDashboardManager extends HTMLElement {
     const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
     return cards.map(({c,room},i)=>{
       const w=clamp(Number(c.position?.w ?? Math.round(this.design(c).width*width/4)),76,width);
-      const h=clamp(Number(c.position?.h ?? this.design(c).height),60,height);
+      const h=clamp(Number(c.position?.h ?? this.design(c).height),60,expandable?Infinity:height);
       const x=clamp(Number(c.position?.x ?? ((i%3)*Math.min(400,Math.floor(width/3)))),0,width-w);
-      const y=clamp(Number(c.position?.y ?? Math.floor(i/3)*160),0,height-h);
+      const y=clamp(Number(c.position?.y ?? Math.floor(i/3)*160),0,expandable?Infinity:height-h);
       return {c,room,x,y,w,h};
     });
   }
@@ -1618,10 +1632,10 @@ class RotapfelDashboardManager extends HTMLElement {
   rectanglesOverlap(a,b,tolerance=1){
     return Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>tolerance&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>tolerance;
   }
-  measurePlacementNavigation(tab,width,height,room){
+  measurePlacementNavigation(tab,width,height,room,profile=this._deviceLayoutProfile){
     if(typeof document==='undefined'||!this.shadowRoot)return [];
     const cfg=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
-    const german=this.t('de','en')==='de',compact=this._deviceLayoutProfile==='iphone';
+    const german=this.t('de','en')==='de',compact=profile==='iphone';
     const nav=renderRotapfelNavigation(cfg,{
       german,preview:true,wide:!compact&&width>=870,showSidebar:canShowRotapfelSidebar(this._hass,cfg,location.search)
     });
@@ -1637,27 +1651,29 @@ class RotapfelDashboardManager extends HTMLElement {
     layout.append(surface);host.append(style,layout);this.shadowRoot.append(host);
     try{return measureRotapfelNavigationObstacles(surface,[nav,rooms]);}finally{host.remove();}
   }
-  planCardPlacement(room,c,size=null,target=null,targetTab=null){
+  planCardPlacement(room,c,size=null,target=null,targetTab=null,insertion=null){
     const tab=targetTab||this.layout?.find(t=>(t.rooms||[]).some(r=>r.id===room.id));
     if(!tab)return null;
-    const cv=this.effectiveCanvas(tab);
+    const cv=this.effectiveCanvas(tab,insertion?.profile);
     const width=Math.max(320,Number(cv.width)||1920);
     const height=Math.max(240,Number(cv.height)||1080);
-    const gap=this.insertionGap(cv.gap);
-    const ideal=this.idealCardDimensions(c,width);
-    const w=Math.min(width-gap*2,size?.w??ideal.w);
-    const h=Math.min(height-gap*2,size?.h??ideal.h);
-    const occupied=this.cardPositions(tab,cv,room);
-    const navigation=this.measurePlacementNavigation?.(tab,width,height,room)??[];
-    const obstacles=[...occupied,...navigation];
-    const free=(x,y)=>x>=gap&&y>=gap&&x+w<=width-gap&&y+h<=height-gap&&
-      obstacles.every(p=>this.rectanglesClear({x,y,w,h},p,gap));
-    const makePlan=(x,y,moves=[])=>({width,height,occupied,position:{x,y,w,h},moves});
-    if(target)return free(target.x,target.y)?makePlan(target.x,target.y):null;
-    // First try the established left-aligned position below the last card.
+    const gap=insertion?this.manualDistributionGap(cv.gap??8):this.insertionGap(cv.gap);
+    const desired=size??this.idealCardDimensions(c,width,null,Math.min(this.availableCardWidth?.(width)??width,width-gap*2));
+    const w=insertion?desired.w:Math.min(width-gap*2,desired.w);
+    const h=insertion?desired.h:Math.min(height-gap*2,desired.h);
+    if(w>width-gap*2||(!insertion?.expandable&&h>height-gap*2))return null;
+    const occupied=this.cardPositions(tab,cv,room,insertion?.expandable).filter(p=>!insertion||p.c!==c);
     const bottom=occupied.reduce((m,p)=>Math.max(m,p.y+p.h),0);
-    const preferredY=occupied.length?bottom+gap:gap;
-    if(free(gap,preferredY)){return makePlan(gap,preferredY);}
+    const surfaceHeight=insertion?.expandable?Math.max(height,bottom+16):height;
+    const navigation=this.measurePlacementNavigation?.(tab,width,surfaceHeight,room,insertion?.profile)??[];
+    const obstacles=[...occupied,...navigation];
+    const free=(x,y)=>x>=gap&&y>=gap&&x+w<=width-gap&&y+h<=surfaceHeight-gap&&
+      obstacles.every(p=>this.rectanglesClear({x,y,w,h},p,gap));
+    const makePlan=(x,y,moves=[])=>({width,height:Math.max(surfaceHeight,y+h+gap),occupied,position:{x,y,w,h},moves});
+    if(target&&free(target.x,target.y))return makePlan(target.x,target.y);
+    if(target&&!insertion?.relocate)return null;
+    const preferredY=occupied.length?Math.ceil(bottom+gap):gap;
+    if(!insertion&&free(gap,preferredY))return makePlan(gap,preferredY);
     // Scan candidate columns left-to-right; within each column, top-to-bottom.
     // Edges of existing cards are included to use irregular free spaces.
     const xs=new Set([gap]);
@@ -1673,32 +1689,80 @@ class RotapfelDashboardManager extends HTMLElement {
         if(free(x,y)){return makePlan(x,y);}
       }
     }
+    if(insertion?.expandable){
+      const y=Math.max(preferredY,...navigation.map(p=>Math.ceil(p.y+p.h+gap)));
+      const expandedHeight=Math.max(surfaceHeight,y+h+Math.max(16,gap));
+      const expandedNavigation=this.measurePlacementNavigation?.(tab,width,expandedHeight,room,insertion?.profile)??[];
+      const candidate={x:gap,y,w,h};
+      if(expandedNavigation.every(p=>this.rectanglesClear(candidate,p,gap))){
+        return {...makePlan(gap,y),height:expandedHeight};
+      }
+    }
     return null;
   }
   applyCardPlacement(card,plan){
     for(const {c,x,y,w,h} of plan.moves)c.position={...c.position,x,y,w,h};
     card.position=plan.position;
   }
-  async placeNewCard(room,card){
-    const tab=this.layout?.find(t=>t.rooms?.includes(room));const width=Number(this.effectiveCanvas(tab).width)||1920;let natural=null;if(card.type==='custom'){try{natural=await this.standardExternalSize(card);}catch{}}
-    const plan=this.planCardPlacement(room,card,this.idealCardDimensions(card,width,natural));
-    if(!plan){
-      window.alert(this.t("Kein freier Platz für diese Karte. Bitte eine Karte verschieben, verkleinern oder die Dashboardmaße erhöhen.","There is no space for this card. Move or shrink a card, or increase the dashboard dimensions."));
-      return false;
+  async measureInsertionCard(card){
+    if(card.type==='custom'){
+      try{return await this.standardExternalSize(card);}catch{return null;}
     }
+    return null;
+  }
+  planNewCard(room,card,natural,target=null,relocate=false,size=null,profile=this._deviceLayoutProfile){
+    const tab=this.layout?.find(item=>item.rooms?.some(r=>r.id===room.id));
+    if(!tab)return null;
+    const cv=this.effectiveCanvas(tab,profile);
+    const width=Math.max(320,Number(cv.width)||1920);
+    const gap=this.manualDistributionGap(cv.gap??8);
+    const dimensions=size??this.idealCardDimensions(card,width,natural,Math.min(this.availableCardWidth(width),width-gap*2));
+    return this.planCardPlacement(room,card,dimensions,target,tab,{expandable:this.expandableInsertionCanvas(profile),relocate,profile});
+  }
+  planOtherInsertionProfiles(room,card,natural,cards=room.cards,provisional=null){
+    const layouts={};
+    const active=this._deviceLayoutProfile||'fire_hd';
+    for(const profile of Object.keys(this.normalizedProfiles(this.deviceProfiles))){
+      if(profile===active)continue;
+      if(provisional&&(!provisional[profile]||card.deviceLayouts?.[profile]!==provisional[profile]))continue;
+      const draft={...room,cards:cards.filter(existing=>existing!==card).map(existing=>({
+        ...existing,position:this.inheritedCardPosition(existing,profile)
+      }))};
+      const plan=this.planNewCard(draft,card,natural,provisional?.[profile]??null,!!provisional,null,profile);
+      if(!plan)return null;
+      layouts[profile]=plan.position;
+    }
+    return layouts;
+  }
+  reportInsertionSpace(){
+    window.alert(this.t("Kein freier Platz für die benötigte Kartengröße. Bitte die Layouts der Geräteprofile prüfen oder die Dashboardmaße erhöhen.","There is no room for the required card size. Check the device profile layouts or increase the dashboard dimensions."));
+  }
+  async placeNewCard(room,card){
+    const tab=this.layout?.find(item=>item.rooms?.includes(room));
+    const profile=this._deviceLayoutProfile;
+    const natural=await this.measureInsertionCard(card);
+    if(!tab||!this.layout?.includes(tab)||!tab.rooms.includes(room)||profile!==this._deviceLayoutProfile)return false;
+    const plan=this.planNewCard(room,card,natural);
+    const layouts=plan&&this.planOtherInsertionProfiles(room,card,natural);
+    if(!layouts){this.reportInsertionSpace();return false;}
+    card.deviceLayouts=layouts;
     this.applyCardPlacement(card,plan);
-    this.queueInsertedCardFit(tab,room,card);
+    this.queueInsertedCardFit(tab,room,card,!natural);
     return true;
   }
-  previewCardInsertion(room,card,change,size=null,onCancel=null){
-    const initial=this.planCardPlacement(room,card,size);
-    if(!initial){
-      window.alert(this.t("Kein freier Platz für diese Karte. Bitte eine Karte verschieben, verkleinern oder die Dashboardmaße erhöhen.","There is no space for this card. Move or shrink a card, or increase the dashboard dimensions."));
+  async previewCardInsertion(room,card,change,size=null,onCancel=null){
+    const profile=this._deviceLayoutProfile;
+    const natural=size?null:await this.measureInsertionCard(card);
+    if(profile!==this._deviceLayoutProfile||!this.layout?.some(tab=>tab.rooms?.includes(room))){onCancel?.();return;}
+    const initial=this.planNewCard(room,card,natural,null,false,size);
+    const layouts=initial&&this.planOtherInsertionProfiles(room,card,natural);
+    if(!layouts){
+      this.reportInsertionSpace();
       onCancel?.();
       return;
     }
     const {width,height}=initial;
-    let plan=initial,drag=null,accepted=false;
+    let plan=initial,drag=null,accepted=false,manual=false;
     const dialog=document.createElement('dialog');
     dialog.style.cssText='width:min(900px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--divider-color,#999);border-radius:12px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)';
     dialog.innerHTML=`<h2>${this.t("Einfügevorschau","Insertion preview")}</h2><p>${this.esc(card.title)} · ${this.esc(room.name)}</p>
@@ -1733,7 +1797,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!drag.moved&&Math.hypot(p.x-drag.start.x,p.y-drag.start.y)<3)return;
       drag.moved=true;
       const target={x:Math.round(p.x-drag.dx),y:Math.round(p.y-drag.dy)};
-      drag.next=this.planCardPlacement(room,card,initial.position,target);
+      drag.next=this.planNewCard(room,card,natural,target,false,initial.position);
       if(drag.next)plan=drag.next;
       draw({...initial.position,...target},!!drag.next);
     };
@@ -1744,14 +1808,15 @@ class RotapfelDashboardManager extends HTMLElement {
       ev.preventDefault();
       const step=ev.shiftKey?1:8;
       const target={x:plan.position.x+offset[0]*step,y:plan.position.y+offset[1]*step};
-      const next=this.planCardPlacement(room,card,initial.position,target);
-      if(next){plan=next;draw();}
+      const next=this.planNewCard(room,card,natural,target,false,initial.position);
+      if(next){plan=next;manual=true;draw();}
       else status.textContent=this.t("An dieser Stelle ist kein Platz.","There is no room at this position.");
     };
     map.onpointermove=move;
     map.onpointerup=ev=>{
       if(drag?.id!==ev.pointerId)return;
       move(ev);
+      if(drag.next)manual=true;
       plan=drag.next||drag.plan;
       drag=null;
       draw();
@@ -1762,12 +1827,13 @@ class RotapfelDashboardManager extends HTMLElement {
       drag=null;
       draw();
     };
-    dialog.querySelector('#insertion-reset').onclick=()=>{plan=initial;draw();};
+    dialog.querySelector('#insertion-reset').onclick=()=>{plan=initial;manual=false;draw();};
     dialog.querySelector('#insertion-cancel').onclick=()=>dialog.close();
     dialog.addEventListener('close',()=>{dialog.remove();if(!accepted)onCancel?.();},{once:true});
     apply.onclick=()=>{
       card.position=plan.position;
-      this.commitCardInsertion(room,[card],plan.moves);
+      card.deviceLayouts=layouts;
+      this.commitCardInsertion(room,[card],plan.moves,new Set(!natural&&!size&&!manual?[card]:[]));
       accepted=true;
       dialog.close();
       change();
@@ -1775,30 +1841,36 @@ class RotapfelDashboardManager extends HTMLElement {
     draw();
     dialog.showModal();
   }
-  planBatchInsertion(room,cards){
+  planBatchInsertion(room,cards,naturalSizes=[]){
     if(!cards.length||room.cards.length+cards.length>100)return null;
     const originalByDraft=new Map(room.cards.map(card=>[{...card},card]));
     const draft={...room,cards:[...originalByDraft.keys()]};
-    let plan;
-    for(const card of cards){
-      plan=this.planCardPlacement(draft,card);
-      if(!plan)return null;
+    let plan,height=0;
+    for(const [index,card] of cards.entries()){
+      plan=this.planNewCard(draft,card,naturalSizes[index]);
+      const layouts=plan&&this.planOtherInsertionProfiles(room,card,naturalSizes[index],draft.cards);
+      if(!layouts)return null;
+      card.deviceLayouts=layouts;
       this.applyCardPlacement(card,plan);
       draft.cards.push(card);
+      height=Math.max(height,plan.height);
     }
     const moves=[...originalByDraft].filter(([copy,original])=>copy.position!==original.position)
       .map(([copy,c])=>({c,...copy.position}));
-    return {width:plan.width,height:plan.height,moves,draft};
+    return {width:plan.width,height,moves,draft};
   }
-  previewBatchInsertion(room,cards,change){
-    const plan=this.planBatchInsertion(room,cards);
+  async previewBatchInsertion(room,cards,change){
+    const profile=this._deviceLayoutProfile;
+    const naturalSizes=await Promise.all(cards.map(card=>this.measureInsertionCard(card)));
+    if(profile!==this._deviceLayoutProfile||!this.layout?.some(tab=>tab.rooms?.includes(room)))return;
+    const plan=this.planBatchInsertion(room,cards,naturalSizes);
     if(!plan){
       window.alert(this.t("Die Auswahl passt nicht vollständig in den Zielraum. Wähle weniger Karten oder einen anderen Raum.","The selection does not fit in the destination room. Select fewer cards or choose another room."));
       return;
     }
     const {width,height,draft,moves}=plan;
     const tab=this.layout.find(t=>t.rooms.includes(room));
-    const positions=this.cardPositions(tab,this.effectiveCanvas(tab),draft);
+    const positions=this.cardPositions(tab,this.effectiveCanvas(tab),draft,this.expandableInsertionCanvas());
     const movedIds=new Set(moves.map(({c})=>c.id));
     const inserted=new Set(cards);
     const dialog=document.createElement('dialog');
@@ -1815,19 +1887,19 @@ class RotapfelDashboardManager extends HTMLElement {
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
     dialog.querySelector('[data-confirm]').onclick=()=>{
-      this.commitCardInsertion(room,cards,moves);
+      this.commitCardInsertion(room,cards,moves,new Set(cards.filter((_,index)=>!naturalSizes[index])));
       dialog.close();
       change();
     };
     dialog.showModal();
   }
-  commitCardInsertion(room,cards,moves){
+  commitCardInsertion(room,cards,moves,autoFit=new Set()){
     const before=moves.map(({c})=>({card:c,position:c.position}));
     const selected=this._selectedCards?.[room.id];
     for(const {c,x,y,w,h} of moves)c.position={...c.position,x,y,w,h};
     room.cards.push(...cards);
     const tab=this.layout?.find(item=>item.rooms?.includes(room));
-    for(const card of cards)this.queueInsertedCardFit(tab,room,card);
+    for(const card of autoFit)this.queueInsertedCardFit(tab,room,card,true);
     this._selectedCards={...this._selectedCards,[room.id]:cards[0].id};
     const after=room.cards.map(c=>[c,c.position]);
     this._undoInsertion={room,cards,before,after,selected};
@@ -1894,9 +1966,9 @@ class RotapfelDashboardManager extends HTMLElement {
       slot.dataset.fitScale=String(fit.scale);
     }
   }
-  queueInsertedCardFit(tab,room,card){
+  queueInsertedCardFit(tab,room,card,relocate=false){
     if(tab&&card.type==='custom'){
-      (this._insertedCardFits??=new WeakMap()).set(card,{tab,room,profile:this._deviceLayoutProfile,position:card.position});
+      (this._insertedCardFits??=new WeakMap()).set(card,{tab,room,profile:this._deviceLayoutProfile,position:card.position,relocate,layouts:{...card.deviceLayouts}});
     }
   }
   fitInsertedCard(slot,measured,apply){
@@ -1907,22 +1979,29 @@ class RotapfelDashboardManager extends HTMLElement {
     const request=card&&this._insertedCardFits?.get(card);
     if(!request||request.tab!==tab||request.room!==room||request.profile!==this._deviceLayoutProfile)return;
     if(card.position!==request.position){this._insertedCardFits.delete(card);return;}
+    if(![measured.width,measured.height].every(n=>Number.isFinite(n)&&n>0))return;
     this._insertedCardFits.delete(card);
-    const {x,y}=card.position;
-    const cv=this.effectiveCanvas(tab);
-    const gap=this.insertionGap(cv.gap);
-    const dimensions=this.idealCardDimensions(card,cv.width,{w:measured.width,h:measured.height},Math.min(this.availableCardWidth(cv.width),cv.width-x-gap));
-    if(dimensions.w+x>cv.width-gap||dimensions.h+y>cv.height-gap)return;
-    const candidate={x,y,...dimensions};
-    const obstacles=[...this.cardPositions(tab,cv,room).filter(item=>item.c!==card),
-      ...this.measurePlacementNavigation(tab,cv.width,cv.height,room)];
-    if(obstacles.some(q=>!this.rectanglesClear(candidate,q,gap)))return;
-    if(candidate.w===card.position.w&&candidate.h===card.position.h)return;
+    const plan=this.planNewCard(room,card,{w:measured.width,h:measured.height},card.position,
+      request.relocate&&!card.position.positionLocked&&!card.position.editorLocked);
+    if(!plan){
+      if(request.relocate)this.reportInsertionSpace();
+      return;
+    }
+    const candidate=plan.position;
+    const layouts=request.relocate?this.planOtherInsertionProfiles(room,card,{w:measured.width,h:measured.height},room.cards,request.layouts):{};
+    if(!layouts)this.reportInsertionSpace();
+    else if(Object.keys(layouts).length){
+      card.deviceLayouts={...card.deviceLayouts,...layouts};
+      this.dirty=true;
+    }
+    if(['x','y','w','h'].every(key=>candidate[key]===card.position[key]))return;
     if(apply){
       if(!apply(card,candidate))return;
     }else{
       card.position={...card.position,...candidate};
       const tile=slot.closest('.position-tile');
+      tile.style.left=candidate.x+'px';
+      tile.style.top=candidate.y+'px';
       tile.style.width=candidate.w+'px';
       tile.style.height=candidate.h+'px';
     }
@@ -1949,7 +2028,17 @@ class RotapfelDashboardManager extends HTMLElement {
           const w=Number(slot.dataset.fitWidth),h=Number(slot.dataset.fitHeight);
           if(w>0&&h>0&&this.fitInsertedCard(slot,{width:w,height:h}))resized=true;
         }
-        if(resized)this.fitCanvasCards(canvas);
+        if(resized){
+          const height=Math.max(Number(canvas.closest('.preview-viewport').dataset.height),
+            ...[...canvas.querySelectorAll('.position-tile')].map(tile=>tile.offsetTop+tile.offsetHeight+16));
+          if(this.expandableInsertionCanvas()){
+            canvas.style.height=height+'px';
+            canvas.parentElement.style.height=height+'px';
+            canvas.closest('.preview-viewport').dataset.height=height;
+            this._applyPreviewZoom?.();
+          }
+          this.fitCanvasCards(canvas);
+        }
       });
     };
     const resize=new ResizeObserver(fit),hosts=new Map();
@@ -2077,22 +2166,26 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   renderCanvasPreview(t,cv){
     if(cv.mode!=='fixed')return '';
-    const e=s=>this.esc(s),width=Number(cv.width),height=Number(cv.height);
+    const e=s=>this.esc(s),width=Number(cv.width);
     const gap=Number(cv.gap)||0,cols=Number(cv.columns)||12,pitch=(width-(cols-1)*gap)/cols+gap;
     const rooms=t.rooms||[];
     const activeRoom=rooms.find(r=>r.id===this._activeRoomByTab?.[t.id])||rooms[0];
+    const expandable=this.expandableInsertionCanvas();
+    const positions=this.cardPositions(t,cv,activeRoom,expandable);
+    const height=Math.max(Number(cv.height),...(expandable?positions.map(p=>p.y+p.h+16):[]));
     const roomSelect=rooms.length?`<label class="room-preview-picker">${this.t("Raum anzeigen","Show room")}<select id="active-room-preview">${rooms.map(r=>`<option value="${e(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${e(r.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):r.name)}</option>`).join('')}</select></label>`:'';
-    return `<div class="toolbar"><h3>${this.t("Raumübersicht –","Room overview –")} ${e(activeRoom?.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):activeRoom?.name||this.t("Kein Raum","No room"))}</h3><span class="muted">${width} × ${height} ${this.t("CSS-px · nur aktiver Raum","CSS px · active room only")}</span></div><div class="room-preview-controls">${roomSelect}<span class="muted">${this._roomTestMode?this.t("Testmodus: Karten direkt bedienen. Änderungen an Geräten sind echt.","Test mode: Use cards directly. Actions affect real devices."):this.t("Andere Räume bleiben gespeichert und können oben ausgewählt werden.","Use the selector above to preview another room.")}</span></div><div class="preview-zoom-controls"><label for="preview-zoom">${this.t("Ansicht","View")}</label><select id="preview-zoom"><option value="auto">${this.t("Standard: max. 50 % (einpassen)","Default: fit up to 50%")}</option>${[25,33,50,67,75,100].map(n=>`<option value="${n}">${n} %</option>`).join('')}</select><span class="zoom-status" id="preview-zoom-status"></span></div><div class="preview-viewport" id="preview-viewport" data-width="${width}" data-height="${height}"><div class="preview-scaled" id="preview-scaled" style="width:${width}px;height:${height}px"><div class="canvas-preview ${this._roomTestMode?'room-test-mode':''}" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${this.cardPositions(t,cv).filter(({room})=>room.id===activeRoom?.id).map(({c,room,x,y,w,h})=>this.renderCanvasTile(c,room,{x,y,w,h})).join('')}</div></div></div><div class="preview-zoom-hint">${this.t("Nur die Vorschau wird skaliert – X/Y-Positionen, Kartengrößen und gespeicherte Layoutdaten bleiben unverändert.","Preview zoom preserves X/Y positions, card sizes and saved layout data.")}</div>`;
+    return `<div class="toolbar"><h3>${this.t("Raumübersicht –","Room overview –")} ${e(activeRoom?.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):activeRoom?.name||this.t("Kein Raum","No room"))}</h3><span class="muted">${width} × ${height} ${this.t("CSS-px · nur aktiver Raum","CSS px · active room only")}</span></div><div class="room-preview-controls">${roomSelect}<span class="muted">${this._roomTestMode?this.t("Testmodus: Karten direkt bedienen. Änderungen an Geräten sind echt.","Test mode: Use cards directly. Actions affect real devices."):this.t("Andere Räume bleiben gespeichert und können oben ausgewählt werden.","Use the selector above to preview another room.")}</span></div><div class="preview-zoom-controls"><label for="preview-zoom">${this.t("Ansicht","View")}</label><select id="preview-zoom"><option value="auto">${this.t("Standard: max. 50 % (einpassen)","Default: fit up to 50%")}</option>${[25,33,50,67,75,100].map(n=>`<option value="${n}">${n} %</option>`).join('')}</select><span class="zoom-status" id="preview-zoom-status"></span></div><div class="preview-viewport" id="preview-viewport" data-width="${width}" data-height="${height}"><div class="preview-scaled" id="preview-scaled" style="width:${width}px;height:${height}px"><div class="canvas-preview ${this._roomTestMode?'room-test-mode':''}" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${positions.map(({c,room,x,y,w,h})=>this.renderCanvasTile(c,room,{x,y,w,h})).join('')}</div></div></div><div class="preview-zoom-hint">${this.t("Nur die Vorschau wird skaliert – X/Y-Positionen, Kartengrößen und gespeicherte Layoutdaten bleiben unverändert.","Preview zoom preserves X/Y positions, card sizes and saved layout data.")}</div>`;
   }
   bindPreviewZoom(){
     const root=this.shadowRoot,viewport=root.querySelector('#preview-viewport'),select=root.querySelector('#preview-zoom');
     if(!viewport||!select)return;
     const scaled=root.querySelector('#preview-scaled'),status=root.querySelector('#preview-zoom-status');
-    const width=Number(viewport.dataset.width),height=Number(viewport.dataset.height);
+    const width=Number(viewport.dataset.width);
     // The zoom is local to the editor, never included in save_layout.
     select.value=this._previewZoomMode||'auto';
     const apply=()=>{
       if(!viewport.isConnected)return;
+      const height=Number(viewport.dataset.height);
       const available=viewport.clientWidth;
       if(!available)return;
       const mode=select.value;
@@ -2112,6 +2205,7 @@ class RotapfelDashboardManager extends HTMLElement {
     select.addEventListener('change',()=>{this._previewZoomMode=select.value;apply();});
     this._previewResizeObserver=new ResizeObserver(apply);
     this._previewResizeObserver.observe(viewport);
+    this._applyPreviewZoom=apply;
     apply();
   }
   renderTab(){const e=s=>this.esc(s),t=this.layout.find(x=>x.id===this.tabId);if(!t)return'';const selectedRoom=(t.rooms||[]).find(r=>r.id===this._activeRoomByTab?.[t.id])||t.rooms?.[0];const cv=this.effectiveCanvas(t),fixed=cv.mode==='fixed',cols=cv.columns||12;return `<section class="layout-band layout-band-tabs"><div class="toolbar layout-section-heading"><h2>Tab · ${e(t.name)}</h2><div class="editor-actions" aria-label="${this.t("Tab-Aktionen","Tab actions")}"><button class="editor-primary" id="position-editor">${this.t("▦ Positionierungsfläche öffnen","▦ Open positioning canvas")}</button><button id="add-tab-card">${this.t("+ Karte im Tab","+ Card in tab")}</button><button id="add-room">${this.t("+ Raum","+ Room")}</button><button class="secondary" id="tab-canvas">${this.t("Tab-Maße / Raster","Tab dimensions / grid")}</button><button class="secondary" id="tab-appearance">${this.t("Tab-Darstellung","Tab appearance")}</button><details class="editor-action-menu"><summary>${this.t("Tab-Aktionen","Tab actions")}</summary><div class="editor-menu-items"><button class="secondary" id="duplicate-tab">${this.t("Tab duplizieren","Duplicate tab")}</button><button class="secondary" id="rename-tab">${this.t("Tab umbenennen","Rename tab")}</button><button class="secondary layout-action-danger" id="remove-tab">${this.t("Tab löschen","Delete tab")}</button></div></details></div></div>
