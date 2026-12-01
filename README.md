@@ -1,124 +1,61 @@
-# Rotapfel Homeassistant Dashboard Control Manager
+# Rotapfel Dashboard Control Manager
 
-Erstelle und verwalte eigene Home-Assistant-Dashboards mit einem grafischen Layout-Editor. Ordne Karten nach Tabs und Räumen, speichere Vorlagen und passe die Arbeitsfläche an Desktop, Tablet und Smartphone an.
+[Deutsch](#deutsch) · [English](#english)
 
-**Integrationsversion:** `1.0.0` · **Domain:** `rotapfel_dashboard_manager`
+## Deutsch
 
-[Deutsche Benutzeranleitung](docs/USER_GUIDE_DE.md) · [English user guide](docs/USER_GUIDE_EN.md)
-## Installation und erster Start
+Der Dashboard Manager erstellt native Home-Assistant-Dashboards mit frei platzierbaren Karten. Du kannst Layouts für verschiedene Geräte gestalten, in Tabs und Räume gliedern, veröffentlichen und sichern.
 
-Vorausgesetzt werden ein Home-Assistant-Administratorkonto und HACS mit dem öffentlichen Rotapfel-Repository. Die Entwicklung wurde mit Home Assistant Core 2026.11.0 erprobt. Diese Angabe beschreibt den getesteten Stand.
+**Version 1.0.1** · [Vollständige deutsche Benutzeranleitung](docs/USER_GUIDE_DE.md) · **[Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)**
 
-<!-- ha-marketplace:exclude-start -->
-[![Rotapfel im Home Assistant Marketplace öffnen](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=bax680&repository=rotapfel-homeassistant-dashboard-manager&category=integration)
+### Installieren und bearbeiten
 
-Der Link öffnet das Repository im Marketplace deiner Instanz. Bestätige das Hinzufügen als benutzerdefiniertes Repository vom Typ **Integration**. Für benutzerdefinierte Repositories benötigt der Marketplace eine GitHub-Verbindung. Alternativ kannst du im Marketplace die folgende Repository-URL eintragen:
+1. Verwende Home Assistant Core **2026.11.3 oder neuer** mit HACS und einem Administratorkonto. Installiere **Rotapfel Dashboard Control Manager** über das [öffentliche HACS-Repository](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager).
+2. Starte Home Assistant neu. Füge die Integration unter **Einstellungen → Geräte & Dienste** hinzu und öffne **Rotapfel Control** in der Seitenleiste.
+3. Erstelle ein Dashboard, wähle ein Geräteprofil und lege Tabs und Räume an. Füge native Karten oder in Home Assistant registrierte Custom Cards ein. Nutze den Originaleditor oder YAML/JSON für die Kartenkonfiguration.
+4. Verschiebe und skaliere Karten auf der Positionierungsfläche. **Ideale Größe** passt den Rahmen an die Karte an. **Automatisch anordnen** verwendet die aktuellen Kartengrößen. Einfüge- und Verteilungsabstände werden getrennt eingestellt.
+5. Lege unter **Dashboard-Darstellung** Hintergrund und Navigation fest. Navigationsrahmen und Navigationselemente übernehmen standardmäßig die Hintergrundfarbe des Dashboards. Unter **Tab-Darstellung** kannst du die Beschriftung und den Hintergrund eines Tabs anpassen.
 
-`https://github.com/bax680/rotapfel-homeassistant-dashboard-manager`
-<!-- ha-marketplace:exclude-end -->
+### Veröffentlichen und sichern
 
-1. Installiere **Rotapfel Dashboard Control Manager** aus dem öffentlichen Repository in HACS.
-2. Starte Home Assistant neu.
-3. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und suche nach **Rotapfel Dashboard Control Manager**.
-4. Öffne danach **Rotapfel Control** in der Seitenleiste. Wenn der Tab bereits geöffnet war, lade die Browserseite neu.
+Speichere das Layout und wähle **Veröffentlichen**. Der Dashboard Manager kann native Dashboards für alle angemeldeten Benutzer oder mit Administrator-Seitenleistensichtbarkeit veröffentlichen. Die Admin-Option schützt die native Dashboard-Konfiguration nicht vor angemeldeten Standardbenutzern. Entitäts- und Dienstberechtigungen gelten separat.
 
-**Voraussetzung: Home Assistant Core 2026.11.3 oder neuer.** Installiere und aktualisiere Rotapfel über das öffentliche Repository in HACS. Home Assistant Core 2026.11.3 ist die technische und praktische Testbasis. Neuere Versionen werden im Rahmen der Versionspflege berücksichtigt.
+Unter **Projekt sichern** oder im Menü eines einzelnen Dashboards erstellst du eine Sicherung. Nutze den Versionsverlauf für frühere Entwurfsstände. Erstelle vor Updates eine vollständige Home-Assistant-Sicherung. Verwende keine vertraulichen Inhalte für statische Hintergrundbilder.
 
-## Sprache des Rotapfel Managers
+### Fehlerbehebung
 
-In der Übersicht kannst du **Automatisch**, **Deutsch** oder **English** auswählen. Automatisch folgt zuerst der ausdrücklich gewählten Home-Assistant-Profilsprache. Ohne diese Einstellung verwendet Rotapfel Deutsch für Deutschland, Österreich und die Schweiz, sonst Englisch. Ohne Länderangabe gilt die Browsersprache. Die Auswahl gilt pro Benutzerkonto im jeweiligen Browser. Rotapfel übersetzt seine Bedienelemente, Dialoge und Meldungen. Namen und Inhalte, die du selbst eingibst, behalten ihre Schreibweise. Native Karteneditoren verwenden weiterhin die Home-Assistant-Sprache.
+- **Karte fehlt oder lädt nicht:** Prüfe Kartentyp, Ressourceneintrag und Freigabe im Dashboard Manager. Lade die Ressource erneut und öffne die Vorschau.
+- **Anordnung passt nicht:** Prüfe das aktive Geräteprofil, Abstände und den Platz um Karten und Navigation.
+- **Veröffentlichung weicht ab:** Speichere das Layout und aktualisiere die Veröffentlichung. Vergleiche beide Ansichten im gleichen Geräteprofil.
+- **Wiederherstellung scheitert:** Prüfe Sicherungsformat und Ziel. Lade den Zielstand vor einer neuen Bestätigung erneut.
 
-## Erstes Dashboard erstellen
+## English
 
-1. Wähle in der Übersicht **Dashboard erstellen** und vergib einen Namen.
-2. Öffne den **Layoutmanager**. Lege einen Tab und darin einen Raum an.
-3. Wähle **Karte hinzufügen**. Wähle den Kartentyp und gegebenenfalls die Home-Assistant-Entität. Für eigene Custom Cards kannst du eine YAML- oder JSON-Konfiguration hinterlegen.
-4. Wähle eine Karte in der Raumübersicht aus. **Design**, **Position** und die übrigen Kartenaktionen sind direkt sichtbar. Kartenspezifische Einstellungen erscheinen abhängig vom Typ.
-5. Speichere das Layout. Öffne bei Bedarf die Positionierungsfläche über den aktiven Tab.
+Dashboard Manager creates native Home Assistant dashboards with freely positioned cards. You can design layouts for different devices, organize them into tabs and rooms, publish them and back them up.
 
-Tabs gliedern das Dashboard, etwa nach Etagen. Räume organisieren die Karten innerhalb eines Tabs. Ein Geräteprofil bestimmt die Arbeitsfläche für das jeweilige Endgerät. Wähle das Profil vor der Bearbeitung, weil Positionen und Größen je Profil gespeichert werden.
+**Version 1.0.1** · [Full English user guide](docs/USER_GUIDE_EN.md) · **[Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)**
 
-## Home-Assistant-Standardkarten
+### Install and edit
 
-1. Öffne im gewünschten Raum **Karte hinzufügen** und wähle im Dropdown **Kategorie** den Eintrag **Home Assistant**.
-2. Suche nach einer Standardkarte, etwa Wettervorhersage, Entitäten oder einem vertikalen Stapel. Wähle die Karte aus und klicke auf **Karte hinzufügen**.
-3. Konfiguriere die Karte im nativen Home-Assistant-Editor, sofern dieser für den Typ verfügbar ist. Alternativ kannst du die Konfiguration als YAML oder JSON eingeben. Bei Stapeln enthält die Konfiguration auch die untergeordneten Karten.
-4. Speichere das Layout und prüfe die Karte in der Vorschau. Über **Veröffentlichen** oder **Aktualisieren** übernimmst du sie in das veröffentlichte Dashboard.
+1. Use Home Assistant Core **2026.11.3 or later** with HACS and an administrator account. Install **Rotapfel Dashboard Control Manager** from the [public HACS repository](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager).
+2. Restart Home Assistant. Add the integration under **Settings → Devices & services** and open **Rotapfel Control** from the sidebar.
+3. Create a dashboard, select a device profile and add tabs and rooms. Insert native cards or custom cards registered in Home Assistant. Use the original editor or YAML/JSON to configure cards.
+4. Move and scale cards on the positioning canvas. **Ideal size** fits the frame to the card. **Auto arrange** uses current card sizes. Insertion and distribution spacing can be configured independently.
+5. Choose the background and navigation under **Dashboard appearance**. Navigation frames and items use the dashboard background color by default. Use **Tab appearance** to change a tab's label and background.
 
-Die verfügbaren Kartentypen und Daten hängen von deiner Home-Assistant-Version und Einrichtung ab. Energie- und Verbrauchskarten benötigen die passenden Daten in Home Assistant. Für die Standardkarten selbst brauchst du keine zusätzliche Marketplace-Ressource.
+### Publish and back up
 
-## Beschriftungen
+Save the layout and choose **Publish**. Dashboard Manager publishes native dashboards for all signed-in users or with administrator sidebar visibility. The administrator option does not protect native dashboard configuration from signed-in standard users. Entity and service permissions apply separately.
 
-Wähle unter **Karte hinzufügen** in der Kategorie **Sonstige** den Typ **Beschriftung horizontal** oder **Beschriftung vertikal** und gib den Text ein. Die Karte benötigt keine Entität. Die vertikale Beschriftung liest sich von unten nach oben. Text, Design und Position lassen sich über die üblichen Kartenaktionen bearbeiten.
+Use **Back up project** or the menu for an individual dashboard to create a backup. Use version history to access earlier drafts. Create a full Home Assistant backup before updating. Keep confidential content out of static background images.
 
-## Karten positionieren und skalieren
+### Troubleshooting
 
-- **Positionierungsfläche öffnen:** Ziehe Karten an ihre Position. Raster, Magnet und Hilfslinien helfen beim Ausrichten. Auf dem Smartphone findest du die Werkzeuge unter **Navigation**.
-- **Mehrfachauswahl:** Wähle einzelne Karten oder **Alle Karten auswählen**. Für die Tab-Anordnung gibt es Einstellungen für Gruppen und Flächennutzung.
-- **Ideale Größe:** Berechnet Zielmaße aus der verfügbaren Profilbreite und den messbaren Maßen des Karteninhalts. Wenn sich der Inhalt noch nicht zuverlässig messen lässt, verwendet der Editor passende Ersatzmaße.
-- **Rahmen automatisch anpassen:** Passt den Rahmen an den sichtbaren Karteninhalt an. Die Rahmenanpassung greift auch beim Ändern einer Kartengröße über **Ideale Größe**, per Eingabefeld oder durch Ziehen.
-- **Platzmangel:** Prüfe Nachbarkarten, Navigation und Canvas-Grenzen, falls eine Anordnung nicht übernommen wird.
-- **Automatisch anordnen:** Ordnet Karten mit ihren aktuellen Maßen an. Wenn du zuerst die Größen ändern möchtest, führe **Ideale Größe** vor der Anordnung aus.
+- **Card missing or failing to load:** Check the card type, resource registration and approval in Dashboard Manager. Reload the resource and open the preview again.
+- **Arrangement does not fit:** Check the active device profile, spacing and available space around cards and navigation.
+- **Published dashboard differs:** Save the layout and update the publication. Compare both views using the same device profile.
+- **Restore fails:** Check the backup format and target. Reload the target before confirming again.
 
-## Vorlagen und Kartenbibliothek
+## Lizenz / License
 
-Über **In Kartenbibliothek speichern** legst du eine Kartenkonfiguration als Vorlage ab. Öffne im gewünschten Raum **Gespeicherte Vorlagen**, markiere eine oder mehrere Karten und wähle den Zielraum. Die Einfügevorschau zeigt die geplante Platzierung. Bei Platzmangel bleibt der Stapel unverändert. Mit **Einfügen rückgängig** kannst du die letzte Einfügung im Editor zurücknehmen.
-
-Beim Duplizieren einer Karte zeigt Rotapfel ebenfalls eine Einfügevorschau. **Layout-Vorlagen** sind für den Aufbau eines ganzen Dashboards vorgesehen. Das Anwenden einer Layout-Vorlage ersetzt den aktuellen Layoutentwurf.
-
-## Custom Cards und Lovelace-Ressourcen
-
-Native Home-Assistant-Karten und registrierte Custom Cards werden über ihre regulären Kartenkonfigurationen eingebunden. Für die Wiederherstellung werden kompatible Rotapfel-Projektexporte unterstützt.
-
-Installiere externe Karten über Home Assistant oder HACS und registriere ihre Originalressourcen im Lovelace-Ressourcenbereich.
-
-Unter **Custom-Card-Ressourcen** im Hauptmanager kannst du die verfügbaren Zuordnungen prüfen und Kartentypen für den Layoutmanager freigeben. Alle Custom Cards werden regulär über die Freigabeliste ausgewählt. Suche nach einem Typ, markiere die gewünschten Checkboxen oder verwende **Alle auswählen** / **Alle abwählen**. **Erneut suchen** aktualisiert den Katalog und erhält die Auswahl. Mit **Speichern** wird die Freigabeliste zentral in Home Assistant gespeichert; sie gilt browser- und geräteübergreifend. Neu erkannte Typen müssen ausdrücklich freigegeben werden. Die Freigabe betrifft die direkte Custom-Card-Auswahl und Konfiguration, nicht die Installation von Ressourcen, vorhandene Vorlagen oder importierte Dashboards. Die Erkennung kann abhängig von Ressourcen und Browserregistrierung unvollständig sein. Nicht erkannte Kartentypen können manuell ergänzt werden. Marketplace-Namen werden als mögliche Kartentypen ausgewertet; ihre Nutzbarkeit hängt von der Registrierung ab. Neue Karten verwenden die gemeinsame Größenbestimmung; die Größenfunktion kann auch manuell skalierte Karten neu berechnen. Standardfarben orientieren sich am aktiven Theme. Die Navigationsleiste verwendet eine kompakte Darstellung. Verfügbare Originaleditoren bearbeiten die Kartenoptionen. Individuelle Optionen können auch als YAML oder JSON gepflegt werden.
-
-## Darstellung veröffentlichter Dashboards
-
-Im Layoutmanager stehen **Dashboard-Darstellung** und **Tab-Darstellung** zur Verfügung. Der Dashboard-Hintergrund gilt für alle Tabs, die ihn übernehmen. Jeder Tab kann stattdessen seine eigene Hintergrundfarbe und ein eigenes Bild verwenden. Bilder lassen sich in Home Assistant auswählen, über einen lokalen Bildpfad eintragen oder als PNG, JPEG und WebP bis 640 KiB hochladen. Bildgröße, Position, Wiederholung und Deckkraft sind einstellbar. Die Bilddeckkraft wirkt nur auf das Bild. Hochgeladene Dateien werden auf dieser Home-Assistant-Instanz über einen statischen Bildpfad bereitgestellt. Beim Umzug auf eine andere Instanz müssen die Bilddateien mit übernommen werden.
-
-### Navigation und Raumtabs einstellen
-
-1. Öffne **Layout bearbeiten → Design & Raster → Navigation konfigurieren**. In der Positionierungsfläche gibt es denselben Button in der Werkzeugleiste und auf Mobilgeräten im Werkzeugmenü.
-2. Wähle unter **Tab-Navigation** zwischen Manager-Leiste, Navigationsleiste, einzelnen Schaltflächen und keiner Tab-Navigation. Die Manager-Leiste steht oben links. Die Navigationsleiste lässt sich oben mittig, oben links, unten mittig, links oder rechts platzieren.
-3. Aktiviere **Raumtabs anzeigen**, wenn Besucher zwischen Räumen wechseln sollen. Bei ausgeblendeten Raumtabs zeigt das Dashboard alle Karten des Tabs an ihren gespeicherten Koordinaten. Im Editor kannst du weiterhin nach Raum arbeiten.
-4. Unter **Stil der Dashboard-Navigation** und **Stil der Raumtabs** stellst du Stil, Schriftgröße und Innenabstand getrennt ein. Für aktive und inaktive Tabs lassen sich Schrift- und Hintergrundfarbe separat eingeben. Klicke auf das Farbfeld, um eine Farbe auszuwählen. Mit **Standardfarbe verwenden** stellst du die jeweilige Standardfarbe wieder her. Leere Größenfelder verwenden die Standardwerte.
-5. Wähle **Übernehmen** und anschließend **Layout speichern**. Die Positionierungsfläche zeigt die Leisten innerhalb ihres Außenrahmens an der gewählten Position. Einen abweichenden Anzeigenamen für einen einzelnen Tab vergibst du unter **Tab-Darstellung**.
-
-**Kiosk-Modus auf allen Tabs** blendet die Home-Assistant-Seitenleiste und die native Dashboard-Kopfzeile aus. Die gewählte Rotapfel-Tab-Navigation kann weiterhin angezeigt werden. Mit `?rotapfel_exit_kiosk=1` am Ende der URL öffnest du das Dashboard mit Home-Assistant-Seitenleiste. Bei einer URL mit vorhandenen Parametern verwende `&rotapfel_exit_kiosk=1`.
-
-**Layout speichern** überträgt die Darstellungsoptionen auch in eine bestehende Veröffentlichung. Verwende **Veröffentlichung aktualisieren**, wenn du auch Karten, Tab-Struktur oder die neuen Tab-Adressen übernehmen möchtest.
-
-## Dashboard veröffentlichen
-
-1. Prüfe unter **Einstellungen → Dashboards → Ressourcen**, ob `/rotapfel_dashboard_manager/rotapfel-canvas-card.js` als JavaScript-Modul eingetragen ist. Ergänze die Ressource, falls sie fehlt.
-2. Speichere den Layoutentwurf und wähle in der Rotapfel-Übersicht **Veröffentlichen**.
-3. Wähle **Alle angemeldeten Benutzer** oder **Nur Administratoren (Seitenleistensichtbarkeit)**. Home Assistant zeigt das native Dashboard gemäß dieser Einstellung in seiner Seitenleiste.
-4. Speichere spätere Änderungen und wähle **Veröffentlichung aktualisieren**. Mit **Veröffentlichungsmodus ändern** kannst du die native Sichtbarkeit ändern. Die Öffnung für alle angemeldeten Benutzer erfordert eine Bestätigung.
-
-Die frühere Übersicht für individuelle Freigaben entfällt. Beim Update werden diese Veröffentlichungen deaktiviert. Entwürfe und Konfigurationen bleiben erhalten. Veröffentliche ein betroffenes Dashboard bei Bedarf erneut. Alte Freigabelinks liefern kein Layout mehr. Bereits geladene Inhalte können im Browser noch sichtbar sein.
-
-Native Veröffentlichungen behalten ihren Dashboard-Pfad. Tabs haben lesbare Pfadabschnitte. Der gewählte Raum kann als `?raum=bad` angegeben werden. Aktualisiere betroffene Lesezeichen nach einer Änderung des Tab-Pfads.
-
-Der Rotapfel-Editor ist Administratoren vorbehalten. **Nur Administratoren (Seitenleistensichtbarkeit)** steuert die native Seitenleistensichtbarkeit. Verwende diese Einstellung nicht zum Schutz vertraulicher Konfiguration. Im isolierten Lauf mit HA Core 2026.11.3 konnten angemeldete Standardbenutzer die native Dashboard-Konfiguration weiterhin abrufen. Entitätsberechtigungen gelten separat.
-
-Home Assistant bietet im Benutzerprofil persönliche Einstellungen für Seitenleiste und Standard-Dashboard. Persönliches Ausblenden ändert keine Zugriffsrechte. Die Entwicklung orientiert sich an aktuell unterstützten Home-Assistant-Schnittstellen.
-
-## Sicherungen, Updates und Rückmeldungen
-
-- **Versionen** zeigt den Layoutverlauf und bietet manuelle Sicherungspunkte. Nach einer Wiederherstellung kannst du das veröffentlichte Dashboard separat aktualisieren.
-- Ein **JSON-Export** sichert den Rotapfel-Entwurf. Der JSON-Import legt eine eigenständige Kopie an. Prüfe bei einem Import auf einer anderen Instanz die Entitäts-IDs und die Ressourcen der Custom Cards.
-- Der **Lovelace-YAML-Export** ist für die Nutzung in Home Assistant gedacht. Er ersetzt die Manager-Sicherung nicht.
-- Erstelle vor einem Update eine vollständige Home-Assistant-Sicherung. Beim ersten Start mit dem neuen Layoutmodell werden ältere Karten-, Layout- und Designvorlagen zurückgesetzt. Frühere integrierte funktionale Karten müssen durch installierte Originalkarten ersetzt werden. Installiere das Update über das öffentliche HACS-Repository, starte Home Assistant neu und lade den geöffneten Browser-Tab neu.
-- Melde Fehler über die [GitHub-Issues](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues). Hilfreich sind die Rotapfel- und Home-Assistant-Version, Gerät und Browser, die Schritte zur Wiederholung und das erwartete und beobachtete Ergebnis. Entferne private Entitätsnamen, URLs und Zugangsdaten aus Screenshots oder Protokollen.
-
-## Lizenz und Herkunft
-
-Historische Lizenzhinweise bleiben in [LICENSE](LICENSE) erhalten.
-
-Der eigenständige Rotapfel Dashboard Manager steht ebenfalls unter der [MIT-Lizenz](LICENSE). Copyright © 2026 Jan Schwamberger.
-
-## Versionshistorie
-
-Änderungen pro Version findest du in den [öffentlichen Release Notes](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/releases).
+[MIT](LICENSE)

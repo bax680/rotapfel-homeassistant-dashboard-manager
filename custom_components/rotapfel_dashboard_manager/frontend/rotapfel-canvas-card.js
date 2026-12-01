@@ -64,7 +64,7 @@ if(!customElements.get('rotapfel-label-card'))customElements.define('rotapfel-la
 export const rotapfelNavigationCss=`
       .rotapfel-navigation-layout{position:relative;min-width:0;isolation:isolate}
       .rotapfel-navigation-surface{width:100%;min-width:0;overflow:clip}
-      .rotapfel-navigation-layout>.rotapfel-tabs{position:absolute;z-index:10001;top:0;left:0;width:max-content;max-width:100%;box-sizing:border-box;background:var(--card-background-color);border-radius:8px}
+      .rotapfel-navigation-layout>.rotapfel-tabs{position:absolute;z-index:10001;top:0;left:0;width:max-content;max-width:100%;box-sizing:border-box;background:var(--rotapfel-tab-frame-background,var(--rotapfel-navigation-background));border-radius:8px}
       .rotapfel-navigation-layout>.rotapfel-tabs[data-position="center"]{left:50%;transform:translateX(-50%)}
       .rotapfel-navigation-layout>.rotapfel-tabs[data-position="bottom"]{top:auto;bottom:0;left:50%;transform:translateX(-50%)}
       .rotapfel-navigation-layout>.rotapfel-tabs:is([data-position="left"],[data-position="right"]){max-width:35%;flex-direction:column;flex-wrap:nowrap;align-items:stretch}
@@ -73,16 +73,16 @@ export const rotapfelNavigationCss=`
 
       .rotapfel-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:8px}
       .rotapfel-tabs :is(a,span),.rotapfel-menu{box-sizing:border-box;padding:8px 12px;color:var(--primary-text-color);text-decoration:none;font:inherit}
-      .rotapfel-tabs[data-mode="manager"] :is(a,span),.rotapfel-menu{border:1px solid var(--divider-color);border-radius:4px;background:var(--card-background-color)}
+      .rotapfel-tabs[data-mode="manager"] :is(a,span),.rotapfel-menu{border:1px solid var(--divider-color);border-radius:4px}
       .rotapfel-tabs[data-mode="bar"]{border-bottom:1px solid var(--divider-color);gap:0}
       .rotapfel-tabs[data-mode="bar"] :is(a,span)[aria-current]{border-bottom:3px solid var(--primary-color)}
-      .rotapfel-tabs[data-mode="buttons"] :is(a,span){border:1px solid var(--divider-color);border-radius:14px;background:var(--card-background-color)}
+      .rotapfel-tabs[data-mode="buttons"] :is(a,span){border:1px solid var(--divider-color);border-radius:14px}
       .rotapfel-tabs :is(a,span)[aria-current]{font-weight:bold;color:var(--primary-color)}
-      .rotapfel-navigation-layout>.rotapfel-room-tabs{position:absolute;z-index:10002;right:0;top:0;width:max-content;max-width:100%;margin:0;background:var(--card-background-color,#fff);border-radius:8px}.rotapfel-navigation-layout:has(>.rotapfel-tabs[data-position="right"])>.rotapfel-room-tabs{right:auto;left:0}.rotapfel-room-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0;margin:0 0 12px}
+      .rotapfel-navigation-layout>.rotapfel-room-tabs{position:absolute;z-index:10002;right:0;top:0;width:max-content;max-width:100%;margin:0;background:var(--rotapfel-tab-frame-background,var(--rotapfel-navigation-background));border-radius:8px}.rotapfel-navigation-layout:has(>.rotapfel-tabs[data-position="right"])>.rotapfel-room-tabs{right:auto;left:0}.rotapfel-room-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 0;margin:0 0 12px}
       .rotapfel-room-tabs .rotapfel-tab-item{display:inline-block;box-sizing:border-box;font:inherit;cursor:pointer;
         text-align:center;padding:9px 14px;border:1px solid var(--divider-color,#bbb);border-radius:8px;
-        background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)}
-      .rotapfel-room-tabs .rotapfel-tab-item[aria-current]{background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)}
+        color:var(--primary-text-color,#222)}
+      .rotapfel-room-tabs .rotapfel-tab-item[aria-current]{color:var(--text-primary-color,#fff)}
       .rotapfel-tabs .rotapfel-tab-item,.rotapfel-room-tabs .rotapfel-tab-item{
         font-size:var(--rotapfel-tab-font-size,inherit)
       }
@@ -90,29 +90,36 @@ export const rotapfelNavigationCss=`
         padding:var(--rotapfel-tab-padding) calc(1.5 * var(--rotapfel-tab-padding))
       }
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-style="underline"] .rotapfel-tab-item{
-        border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--primary-text-color,#222)
+        border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--primary-text-color,#222)
       }
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-style="underline"] .rotapfel-tab-item[aria-current]{
         border-bottom-color:var(--rotapfel-tab-active-color,var(--primary-color));color:var(--primary-color)
       }
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-style="pill"] .rotapfel-tab-item{
         border:1px solid var(--divider-color,#bbb);border-radius:999px;
-        background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)
+        color:var(--primary-text-color,#222)
       }
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-style="pill"] .rotapfel-tab-item[aria-current]{
-        background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)
+        color:var(--text-primary-color,#fff)
       }
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-style="plain"] .rotapfel-tab-item{
-        border:0;border-radius:0;background:transparent;color:var(--primary-text-color,#222)
+        border:0;border-radius:0;color:var(--primary-text-color,#222)
       }
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-style="plain"] .rotapfel-tab-item[aria-current]{
         color:var(--primary-color);font-weight:bold
       }
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-color] .rotapfel-tab-item:not([aria-current]){color:var(--rotapfel-tab-color)}
       :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-active-color] .rotapfel-tab-item[aria-current]{color:var(--rotapfel-tab-active-color)}
-      :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-background] .rotapfel-tab-item:not([aria-current]){background:var(--rotapfel-tab-background)}
-      :is(.rotapfel-tabs,.rotapfel-room-tabs)[data-tab-active-background] .rotapfel-tab-item[aria-current]{background:var(--rotapfel-tab-active-background)}
-      .rotapfel-menu{cursor:pointer}
+      :is(.rotapfel-tabs,.rotapfel-room-tabs) .rotapfel-tab-item{
+        background:var(--rotapfel-tab-background,var(--rotapfel-navigation-background));
+      }
+      :is(.rotapfel-tabs,.rotapfel-room-tabs) .rotapfel-tab-item[aria-current]{
+        background:var(--rotapfel-tab-active-background,var(--rotapfel-tab-background,var(--rotapfel-navigation-background)));
+      }
+      :is(.rotapfel-tabs,.rotapfel-room-tabs):not([data-tab-active-background]) .rotapfel-tab-item[aria-current]{
+        color:var(--rotapfel-tab-active-color,var(--primary-color,#03a9f4));font-weight:bold
+      }
+      .rotapfel-menu{cursor:pointer;background:var(--rotapfel-tab-background,var(--rotapfel-navigation-background))}
       .rotapfel-navigation-layout>.rotapfel-tabs[hidden],.rotapfel-tabs>.rotapfel-menu[hidden]{display:none!important}
       .rotapfel-navigation-layout[data-compact]{display:grid;grid-template:"tabs" auto "rooms" auto "surface" auto / minmax(0,1fr)}
       .rotapfel-navigation-layout[data-compact]:has(>.rotapfel-tabs[data-position="bottom"]){grid-template-areas:"rooms" "surface" "tabs"}
@@ -134,7 +141,7 @@ export function normalizeRotapfelTabStyle(style={}){
   const normalized={};
   if(!style||typeof style!=='object')return normalized;
   if(['underline','pill','plain'].includes(style.variant))normalized.variant=style.variant;
-  for(const field of ['color','activeColor','background','activeBackground']){
+  for(const field of ['color','activeColor','background','activeBackground','frameBackground']){
     if(typeof style[field]==='string'&&/^#[a-f0-9]{6}$/i.test(style[field]))normalized[field]=style[field];
   }
   for(const [field,min,max] of [['fontSize',10,36],['padding',4,24]]){
@@ -143,10 +150,12 @@ export function normalizeRotapfelTabStyle(style={}){
   return normalized;
 }
 
-function styleRotapfelTabs(nav,style){
+function styleRotapfelTabs(nav,style,config){
+  const dashboardColor=(config?.dashboardBackground??config?.background)?.color;
+  nav.style.setProperty('--rotapfel-navigation-background',rotapfelHex(dashboardColor,'var(--primary-background-color,#fff)'));
   const settings=normalizeRotapfelTabStyle(style);
   if(settings.variant)nav.dataset.tabStyle=settings.variant;
-  for(const [field,name] of [['color','color'],['activeColor','active-color'],['background','background'],['activeBackground','active-background'],['fontSize','font-size'],['padding','padding']]){
+  for(const [field,name] of [['color','color'],['activeColor','active-color'],['background','background'],['activeBackground','active-background'],['frameBackground','frame-background'],['fontSize','font-size'],['padding','padding']]){
     if(settings[field]===undefined)continue;
     nav.setAttribute('data-tab-'+name,'');
     nav.style.setProperty('--rotapfel-tab-'+name,typeof settings[field]==='number'?settings[field]+'px':settings[field]);
@@ -158,7 +167,7 @@ export function renderRotapfelRoomTabs(rooms,activeRoom,settings,{german,onRoom}
   const nav=document.createElement('nav');
   nav.className='rotapfel-room-tabs';
   nav.setAttribute('aria-label',german?'Raumauswahl':'Select room');
-  styleRotapfelTabs(nav,settings?.roomTabStyle);
+  styleRotapfelTabs(nav,settings?.roomTabStyle,settings);
   for(const room of rooms){
     const item=document.createElement(onRoom?'button':'span');
     item.className='rotapfel-tab-item';
@@ -220,7 +229,7 @@ export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,sh
   const kiosk=cfg.kiosk===true&&!url.searchParams.has('rotapfel_exit_kiosk');
   const nav=document.createElement('nav');
   nav.className='rotapfel-tabs';
-  styleRotapfelTabs(nav,cfg.navigationStyle);
+  styleRotapfelTabs(nav,cfg.navigationStyle,cfg);
   nav.toggleAttribute('data-wide',wide);
   nav.dataset.mode=['manager','bar','buttons','none'].includes(cfg.navigation)?cfg.navigation:'manager';
   nav.dataset.position=nav.dataset.mode==='bar'
