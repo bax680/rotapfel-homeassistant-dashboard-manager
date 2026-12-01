@@ -1,0 +1,46 @@
+name: Tester-Formular / Tester feedback form
+description: Melde einen Fehler aus einem Test. / Report a problem found during testing.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Dashboard-Manager-Version / Dashboard Manager version
+      placeholder: "1.0.1"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Umgebung / Environment
+      description: Home Assistant Core, Gerät, Betriebssystem und Browser oder App. / Home Assistant Core, device, operating system and browser or app.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Erwartetes Verhalten / Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Beobachtetes Verhalten / Observed behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots oder Logs / Screenshots or logs
+      description: Entferne Zugangsdaten und private Informationen. / Remove credentials and private information.
+    validations:
+      required: false

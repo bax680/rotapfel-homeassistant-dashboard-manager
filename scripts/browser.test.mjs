@@ -133,6 +133,17 @@ try{
    assert.ok(after[axis==='x'?'w':'h']>before[axis==='x'?'w':'h']);
    await checkFrames({a:green,b:blue});
  }
+ const beforeScale=(await geometry()).stored;
+ await editor.locator('#bulk-scale-percent').fill('80');
+ await editor.locator('#bulk-scale-apply').evaluate(button=>button.click());
+ const afterScale=(await geometry()).stored;
+ for(const [index,before] of beforeScale.entries()){
+   assert.deepEqual(afterScale[index],{...before,w:Math.round(before.w*.8),h:Math.round(before.h*.8)});
+ }
+ await checkFrames({a:green,b:blue});
+ await editor.locator('#undo-position').evaluate(button=>button.click());
+ assert.deepEqual((await geometry()).stored,beforeScale);
+ console.log('Browser: percentage scaling includes the reference and the other selected card; undo restores both');
  const beforeDrag=(await geometry()).stored;
  const cardBox=await tile('a').boundingBox();
  const x=cardBox.x+cardBox.width/2,y=cardBox.y+cardBox.height/2;
@@ -572,6 +583,67 @@ try{
    assert.equal(await liveCard.locator('.rotapfel-tab-item').first().isVisible(),true);
  }
  console.log('Browser: AP11 native drawer events, preferences, all navigation positions and wide layouts verified');
+
+ const navColors=await page.evaluate(async()=>{
+   const {renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss}=await import('/rotapfel-canvas-card.js');
+   const host=document.createElement('div');
+   const root=host.attachShadow({mode:'open'});
+   root.innerHTML=`<style>${rotapfelNavigationCss}</style>`;
+   document.body.append(host);
+   const layout=document.createElement('div');
+   layout.className='rotapfel-navigation-layout';
+   layout.style.setProperty('--primary-background-color','#abcdef');
+   root.append(layout);
+   const color=node=>getComputedStyle(node).backgroundColor;
+   try{
+     return [{},{dashboardBackground:{color:'#123456'}},{
+       dashboardBackground:{color:'#123456'},navigationStyle:{frameBackground:'#112233',background:'#445566',activeBackground:'#778899'},
+       roomTabStyle:{frameBackground:'#223344',background:'#556677',activeBackground:'#8899aa'}
+     }].map(presentation=>{
+       const settings={...presentation,navigation:'buttons',tabs:[{path:'one',label:'One'},{path:'two',label:'Two'}],path:'one'};
+       const nav=renderRotapfelNavigation(settings,{preview:true});
+       const rooms=renderRotapfelRoomTabs([{id:'one'},{id:'two'}],'one',settings);
+       layout.replaceChildren(nav,rooms);
+       return [color(nav),...Array.from(nav.querySelectorAll('.rotapfel-tab-item'),color),
+         color(rooms),...Array.from(rooms.querySelectorAll('.rotapfel-tab-item'),color)];
+     });
+   }finally{host.remove();}
+ });
+ assert.deepEqual(navColors,[
+   Array(6).fill('rgb(171, 205, 239)'),
+   Array(6).fill('rgb(18, 52, 86)'),
+   ['rgb(17, 34, 51)','rgb(119, 136, 153)','rgb(68, 85, 102)','rgb(34, 51, 68)','rgb(136, 153, 170)','rgb(85, 102, 119)'],
+ ]);
+ console.log('Browser: navigation frame and button colors inherit the dashboard and preserve explicit overrides');
+
+ for(const [language,labels] of [
+   ['de',['Hintergrundfarbe des Navigationsrahmens','Hintergrundfarbe der Navigationsbuttons und -symbole']],
+   ['en',['Navigation frame background color','Navigation button and icon background color']],
+ ]){
+   const dialogState=await page.evaluate(async language=>{
+     const manager=new window.testManager.constructor();
+     manager.refreshCustomCardCatalog=async()=>[];
+     manager.render=()=>{};
+     manager.attachShadow({mode:'open'});
+     manager._hass={selectedLanguage:language};
+     manager.canvas={background:{color:'#123456'},presentation:{navigationStyle:{background:'#112233'}}};
+     document.body.append(manager);
+     try{
+       manager.presentationDialog(null);
+       const dialog=manager.shadowRoot.querySelector('dialog:has(#presentation-nav)');
+       const frame=dialog.querySelector('#navigation-style-frameBackground');
+       const button=dialog.querySelector('#navigation-style-background');
+       const label=input=>input.closest('label').textContent.trim();
+       const initial=[frame.value,button.value];
+       frame.value='#778899';
+       frame.dispatchEvent(new Event('input'));
+       dialog.querySelector('[data-apply]').click();
+       return {initial,labels:[label(frame),label(button)],saved:manager.canvas.presentation.navigationStyle};
+     }finally{manager.remove();}
+   },language);
+   assert.deepEqual(dialogState,{initial:['#123456','#112233'],labels,saved:{frameBackground:'#778899',background:'#112233'}});
+ }
+ console.log('Browser: navigation color controls are labeled in DE/EN and save both custom values');
 
  const arrangementDecisions={};
  for(const [profile,roomId] of [['desktop','f04-direct'],['fire_hd','f04-room']]){
