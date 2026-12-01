@@ -1,5 +1,6 @@
 name: Tester-Formular / Tester feedback form
 description: Melde einen Fehler aus einem Test. / Report a problem found during testing.
+labels: [tester-feedback]
 body:
   - type: input
     id: version
