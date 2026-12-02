@@ -8,7 +8,7 @@
 
 Der Dashboard Manager erstellt native Home-Assistant-Dashboards mit frei platzierbaren Karten. Du kannst Layouts für verschiedene Geräte gestalten, in Tabs und Räume gliedern, veröffentlichen und sichern.
 
-**Version 1.0.1** · [Vollständige deutsche Benutzeranleitung](docs/USER_GUIDE_DE.md) · **[Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)**
+**Version 1.0.2** · [Vollständige deutsche Benutzeranleitung](docs/USER_GUIDE_DE.md) · **[Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)**
 
 ### Installieren und bearbeiten
 
@@ -35,7 +35,7 @@ Unter **Projekt sichern** oder im Menü eines einzelnen Dashboards erstellst du 
 
 Dashboard Manager creates native Home Assistant dashboards with freely positioned cards. You can design layouts for different devices, organize them into tabs and rooms, publish them and back them up.
 
-**Version 1.0.1** · [Full English user guide](docs/USER_GUIDE_EN.md) · **[Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)**
+**Version 1.0.2** · [Full English user guide](docs/USER_GUIDE_EN.md) · **[Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)**
 
 ### Install and edit
 
