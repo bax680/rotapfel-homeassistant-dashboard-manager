@@ -21,7 +21,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 MANAGER_MODULE_URL = f"{FRONTEND_PATH}/rotapfel-manager.js"
 
@@ -45,7 +45,8 @@ def background_type(image):
         return "webp"
     return None
 
-PROFILES = {"fire_hd", "smartphone", "tablet", "desktop"}
+PROFILES = {"fire_hd", "smartphone", "tablet", "desktop", "iphone"}
+LAYOUT_PROFILES = {"fire_hd", "iphone", "desktop", "tablet"}
 
 def save_background(path, image):
     with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
@@ -289,7 +290,7 @@ class RotapfelView(HomeAssistantView):
     @staticmethod
     def _snapshot(target, reason, message):
         # Keep at most 15 independent, server-side snapshots per dashboard.
-        keys = ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
+        keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
         snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
         RotapfelView._history_entries(target, message)
         history = target.setdefault("history", [])
@@ -352,7 +353,7 @@ class RotapfelView(HomeAssistantView):
                 raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
             version_id = request.query.get("version_id")
             if version_id == "current":
-                keys = ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
+                keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
                 snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
                 return self.json({"snapshot": snapshot})
             version = next((v for v in self._history_entries(target, message) if v.get("id") == version_id), None)
@@ -381,6 +382,42 @@ class RotapfelView(HomeAssistantView):
                         for key, lo, hi in (("width", 320, 7680), ("height", 240, 4320),
                                             ("columns", 1, 24), ("gap", 0, 64))))
 
+    @staticmethod
+    def _valid_area_frames(profiles):
+        if not isinstance(profiles, dict) or len(profiles) > 24:
+            return False
+        for frames in profiles.values():
+            if not isinstance(frames, list) or len(frames) > 100:
+                return False
+            seen = set()
+            for frame in frames:
+                if not isinstance(frame, dict):
+                    return False
+                frame_id = frame.get("id")
+                if not isinstance(frame_id, str) or not frame_id or frame_id in seen:
+                    return False
+                seen.add(frame_id)
+                if not isinstance(frame.get("label"), str) or len(frame["label"]) > 80:
+                    return False
+                color = frame.get("color")
+                if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                    return False
+                fill = frame.get("fill", "")
+                if not isinstance(fill, str) or fill and not re.fullmatch(r"#[0-9a-fA-F]{6}", fill):
+                    return False
+                if type(frame.get("shadow")) is not bool:
+                    return False
+                bounds = (
+                    ("x", 0, 10000), ("y", 0, 100000), ("w", 24, 10000),
+                    ("h", 24, 100000), ("stroke", 1, 16), ("radius", 0, 96),
+                )
+                if any(type(frame.get(key)) is not int or not lo <= frame[key] <= hi for key, lo, hi in bounds):
+                    return False
+                members = frame.get("members")
+                if not isinstance(members, list) or len(members) > 100 or any(not isinstance(member, str) for member in members):
+                    return False
+        return True
+
     def _validated_layout(self, body, message):
         tabs = body.get("tabs")
         if not isinstance(tabs, list) or len(tabs) > 30:
@@ -392,12 +429,16 @@ class RotapfelView(HomeAssistantView):
             if "canvas" in tab and not self._valid_canvas(tab["canvas"]):
                 raise web.HTTPBadRequest(text=message("Ungültige Tab-Fläche", "Invalid tab canvas"))
             seen.add(tab["id"])
+            if "areaFrames" in tab and not self._valid_area_frames(tab["areaFrames"]):
+                raise web.HTTPBadRequest(text=message("Ungültige Bereichsrahmen", "Invalid area frames"))
             rooms = tab.get("rooms")
             if not isinstance(rooms, list) or len(rooms) > 50:
                 raise web.HTTPBadRequest(text=message("Ungültige Räume", "Invalid rooms"))
             for room in rooms:
                 if not isinstance(room, dict) or not isinstance(room.get("id"), str) or not isinstance(room.get("name"), str) or not 1 <= len(room["name"].strip()) <= 80:
                     raise web.HTTPBadRequest(text=message("Ungültiger Raum", "Invalid room"))
+                if "areaFrames" in room and not self._valid_area_frames(room["areaFrames"]):
+                    raise web.HTTPBadRequest(text=message("Ungültige Bereichsrahmen", "Invalid area frames"))
                 cards = room.get("cards")
                 if not isinstance(cards, list) or len(cards) > 100:
                     raise web.HTTPBadRequest(text=message("Ungültige Karten", "Invalid cards"))
@@ -430,7 +471,7 @@ class RotapfelView(HomeAssistantView):
         if not isinstance(profiles, dict) or len(profiles) > 30:
             raise web.HTTPBadRequest(text=message("Ungültige Geräteprofile", "Invalid device profiles"))
         for key, p in profiles.items():
-            if not isinstance(key, str) or not key.startswith("custom_") or not isinstance(p, dict):
+            if not isinstance(key, str) or (key not in LAYOUT_PROFILES and not key.startswith("custom_")) or not isinstance(p, dict):
                 raise web.HTTPBadRequest(text=message("Ungültiges Geräteprofil", "Invalid device profile"))
             if not isinstance(p.get("name"), str) or not 1 <= len(p["name"]) <= 60:
                 raise web.HTTPBadRequest(text=message("Ungültiger Gerätename", "Invalid device profile name"))
@@ -472,6 +513,11 @@ class RotapfelView(HomeAssistantView):
                                        or (key in ("w", "h") and position[key] == 0)
                                        for key in ("x", "y", "w", "h") if key in position)):
                             raise web.HTTPBadRequest(text=message("Ungültige Kartengeometrie", "Invalid card geometry"))
+        layout_profile = dashboard.get("layoutProfile")
+        if "layoutProfile" in dashboard and (not isinstance(layout_profile, str) or layout_profile not in LAYOUT_PROFILES):
+            raise web.HTTPBadRequest(text=message("Ungültiges Geräteprofil", "Invalid device profile"))
+        if layout_profile:
+            layout["layoutProfile"] = layout_profile
         return {"name": name.strip(), "profile": profile, **layout}
 
     @staticmethod
@@ -518,11 +564,14 @@ class RotapfelView(HomeAssistantView):
     def _backup_export(dashboard, message):
         if dashboard.get("cards"):
             raise web.HTTPBadRequest(text=message("Inkompatibles Kartenformat; Original sichern", "Incompatible card format; keep the original"))
-        return {k: copy.deepcopy(dashboard.get(k, default)) for k, default in (
+        exported = {k: copy.deepcopy(dashboard.get(k, default)) for k, default in (
             ("name", ""), ("profile", "desktop"), ("theme", "light"),
             ("canvas", {"mode": "responsive", "width": 1920, "height": 1080, "columns": 12, "gap": 8}),
             ("deviceProfiles", {}), ("tabs", []),
         )}
+        if "layoutProfile" in dashboard:
+            exported["layoutProfile"] = dashboard["layoutProfile"]
+        return exported
 
     @staticmethod
     def _validate_backup_collection(key, entries, message):
@@ -793,6 +842,8 @@ class RotapfelView(HomeAssistantView):
                         if target.get("cards"):
                             raise web.HTTPConflict(text=message("Das Ziel hat ein inkompatibles Altformat.", "The target uses an incompatible legacy format."))
                         self._snapshot(target, "before_backup_restore", message)
+                        if "layoutProfile" not in restored:
+                            target.pop("layoutProfile", None)
                         target.update(restored, updated_at=now)
                     else:
                         dashboards.append({**restored, "id": str(uuid.uuid4()), "created_at": now, "updated_at": now, "cards": []})
@@ -859,7 +910,7 @@ class RotapfelView(HomeAssistantView):
                 label = body.get("label")
                 if not isinstance(label, str) or not 1 <= len(label.strip()) <= 80:
                     raise web.HTTPBadRequest(text=message("Sicherungspunkt-Name muss 1 bis 80 Zeichen enthalten", "Restore point name must contain 1 to 80 characters"))
-                keys = ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
+                keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
                 snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
                 self._history_entries(target, message)
                 target.setdefault("manual_history", []).append({
@@ -897,7 +948,7 @@ class RotapfelView(HomeAssistantView):
                     restored["cards"] = copy.deepcopy(snapshot["cards"])
                 self._snapshot(target, "before_version_restore", message)
                 # Keep dashboard identity and publication ownership unchanged.
-                for key in ("name", "profile", "theme", "canvas", "deviceProfiles", "tabs", "cards"):
+                for key in ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards"):
                     if key in restored:
                         target[key] = restored[key]
                     else:
@@ -915,7 +966,8 @@ class RotapfelView(HomeAssistantView):
                 now = datetime.now(timezone.utc).isoformat()
                 if action == "create":
                     target = {"id": str(uuid.uuid4()), "name": name.strip(), "profile": profile,
-                              "created_at": now, "updated_at": now, "cards": [], "tabs": []}
+                              "created_at": now, "updated_at": now, "cards": [], "tabs": [],
+                              "layoutProfile": "iphone" if profile == "smartphone" else profile}
                     dashboards.append(target)
                 else:
                     if target.get("name") != name.strip() or target.get("profile") != profile:
@@ -932,6 +984,11 @@ class RotapfelView(HomeAssistantView):
                 target.pop("publication_revision", None)
                 target.pop("needs_native_publication", None)
                 target.pop("history", None)  # A duplicate starts with its own history.
+                if "layoutProfile" in body:
+                    layout_profile = body["layoutProfile"]
+                    if not isinstance(layout_profile, str) or layout_profile not in LAYOUT_PROFILES:
+                        raise web.HTTPBadRequest(text=message("Ungültiges Geräteprofil", "Invalid device profile"))
+                    target.update(self._validated_layout(body, message), profile=layout_profile, layoutProfile=layout_profile)
                 target["id"] = str(uuid.uuid4())
                 target["name"] = (target["name"] + message(" (Kopie)", " (Copy)"))[:80]
                 target["created_at"] = target["updated_at"] = datetime.now(timezone.utc).isoformat()

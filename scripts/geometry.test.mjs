@@ -163,10 +163,11 @@ test('insertion uses available space without relocating existing cards',()=>{
 });
 
 
+const profileScopeSource=source.slice(source.indexOf('  profilesForLayout('),source.indexOf('  profileCopy('));
 const profileStart=source.indexOf('  inheritedCardPosition(');
 const profileEnd=source.indexOf('  canvasDialog(',profileStart);
 assert.ok(profileStart>=0&&profileEnd>profileStart);
-const ProfileManager=vm.runInNewContext('(class ProfileManager {\n'+source.slice(profileStart,profileEnd)+'\n})');
+const ProfileManager=vm.runInNewContext('(class ProfileManager {\n'+profileScopeSource+source.slice(profileStart,profileEnd)+'\n})');
 test('device profile switching preserves independent positions, sizes and locks',()=>{
   const original={x:120,y:100,w:300,h:200,manualSize:true,manualPosition:true,editorLocked:true};
   const card={position:{...original}};
@@ -467,14 +468,19 @@ test('ideal size includes every selected card regardless of legacy attributes',a
   const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,height:500,dynamicHeight:false,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:c=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
   await run(true);assert.deepEqual(changed,['a','b']);assert.equal(a.position.manualSize,true);
 });
+const manualPushSource=source.slice(
+  source.indexOf('    const solveManualPush='),
+  source.indexOf('    const frameOptions=')
+);
+
 test('block drag pushes neighbors atomically and preserves relative offsets',()=>{
   const startIndex=source.indexOf('        {\n          const resizing=!!start.resizeAxis;'),endIndex=source.indexOf('        });const finishResize',startIndex);
   assert.ok(startIndex>=0&&endIndex>startIndex);
-  const manager=fixture().manager;manager.normalizedProfiles=()=>({fire_hd:{fixed:true}});
+  const manager=fixture().manager;manager.editingProfiles=()=>({fire_hd:{fixed:true}});
   const a={id:'a'},b={id:'b'},c={id:'c',position:{manualPosition:true}};
   const positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:0,y:100,w:80,h:80}],['c',{x:100,y:0,w:80,h:80}]]);
   const base=new Map(positions),start={c:a,q:base.get('a'),groupStart:new Map([['a',base.get('a')],['b',base.get('b')]]),pushBase:base};
-  const run=vm.runInNewContext('(function(){'+source.slice(startIndex,endIndex)+'}).bind(manager)',{manager,start,q:{x:100,y:0,w:80,h:80},positions,cards:[{c:a},{c:b},{c}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
+  const run=vm.runInNewContext('(function(){'+manualPushSource+source.slice(startIndex,endIndex)+'}).bind(manager)',{manager,start,q:{x:100,y:0,w:80,h:80},positions,cards:[{c:a},{c:b},{c}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
   run();assert.equal(positions.get('a').x,100);assert.equal(positions.get('b').x,100);assert.equal(positions.get('b').y,100);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('c'),0),false);assert.equal(c.position.manualPosition,true);
 });
 
@@ -631,10 +637,10 @@ test('iPhone supports explicit multi-selection and deselection',()=>{
 test('manual resize pushes neighboring card without resizing it',()=>{
  const begin=source.indexOf('        {\n          const resizing=!!start.resizeAxis;'),end=source.indexOf('        });const finishResize',begin);
  assert.ok(begin>=0&&end>begin);
- const manager=fixture().manager;manager.normalizedProfiles=()=>({fire_hd:{fixed:true}});
+ const manager=fixture().manager;manager.editingProfiles=()=>({fire_hd:{fixed:true}});
  const a={id:'a'},b={id:'b'},positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:100,y:0,w:80,h:80}]]),base=new Map(positions);
  const start={c:a,q:base.get('a'),resizeAxis:'x',groupStart:new Map([['a',base.get('a')]]),pushBase:base};
- vm.runInNewContext('(function(){'+source.slice(begin,end)+'}).call(manager)',{manager,start,q:{x:0,y:0,w:150,h:80},positions,cards:[{c:a},{c:b}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
+ vm.runInNewContext('(function(){'+manualPushSource+source.slice(begin,end)+'}).call(manager)',{manager,start,q:{x:0,y:0,w:150,h:80},positions,cards:[{c:a},{c:b}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
  assert.equal(positions.get('a').w,150);assert.equal(positions.get('b').w,80);assert.equal(positions.get('b').h,80);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('b'),0),false);
 });
 
@@ -646,7 +652,7 @@ test('manual resize pushes neighboring card without resizing it',()=>{
  const positions=new Map([['a',{x:0,y:0,w:350,h:200}],['b',{x:350,y:0,w:100,h:100}]]);
  const slot={dataset:{fitWidth:'400',fitHeight:'300',fitScale:'0.5'}};
  const tile={dataset:{id:'a'},offsetWidth:350,clientWidth:348,offsetHeight:200,clientHeight:198,querySelector:()=>slot};
- const ctx=Object.assign(new Fit(),{effectiveCanvas:()=>({width:500,height:400}),minimumFrameHeight:v=>Math.max(60,v),normalizedProfiles:()=>({fire_hd:{fixed:true}}),rectanglesOverlap:manager.rectanglesOverlap.bind(manager)});
+ const ctx=Object.assign(new Fit(),{effectiveCanvas:()=>({width:500,height:400}),minimumFrameHeight:v=>Math.max(60,v),editingProfiles:()=>({fire_hd:{fixed:true}}),rectanglesOverlap:manager.rectanglesOverlap.bind(manager)});
  const count=ctx.autoFitExternalFrames({rooms:[{cards:[card]}]},{querySelectorAll:()=>[tile]},positions,(c,q)=>positions.set(c.id,q));
  assert.equal(count,1);assert.deepEqual(rect(positions.get('a')),{x:0,y:0,w:204,h:154});assert.deepEqual(rect(positions.get('b')),{x:350,y:0,w:100,h:100});
  });

@@ -1,6 +1,6 @@
-import {rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '1.0.2';
+const ROTAPFEL_FRONTEND_VERSION = '1.1.0';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -753,6 +753,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const warnings=[],views=[];
     for(const tab of d.tabs||[]){
       const canvas={...fallback,...(d.canvas||{}),...(tab.canvas||{})};
+      const profiles=this.profilesForLayout({...d,canvas});
       const elements=[];
       for(const room of tab.rooms||[])for(const c of room.cards||[]){
         const pos=c.position||{};
@@ -773,19 +774,23 @@ class RotapfelDashboardManager extends HTMLElement {
           continue;
         }
         const layouts={};
-        for(const profile of Object.keys(this.normalizedProfiles(d.deviceProfiles,canvas))){
+        for(const profile of Object.keys(profiles)){
           const p=c.deviceLayouts?.[profile]||pos;
           layouts[profile]={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
         }
         elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:layouts,card,design:c.design||{},display:c.display||{}});
       }
+      const areaScopes=this.areaScopes(tab);
+      const area_frames=Object.fromEntries(Object.keys(profiles).map(profile=>[
+        profile,areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})))
+      ]));
       const presentation=this.presentationFor(d,tab);
       const path=presentation.path;
       views.push({title:tab.name||'Tab',path,type:'panel',cards:[{
         type:'custom:rotapfel-canvas-card',canvas_width:canvas.width,canvas_height:canvas.height,
-        device_profiles:this.normalizedProfiles(d.deviceProfiles,canvas),
+        device_profiles:profiles,...(d.layoutProfile?{layout_profile:d.layoutProfile}:{}),
         show_mobile_layout_selector:canvas.show_mobile_layout_selector===true,presentation,
-        rooms:(tab.rooms||[]).map(r=>({id:r.id,name:r.name})),elements
+        rooms:areaScopes.filter(r=>(tab.rooms||[]).includes(r)||Object.values(area_frames).some(frames=>frames.some(frame=>frame.room_id===r.id))).map(r=>({id:r.id,name:r.name})),elements,...(Object.values(area_frames).some(frames=>frames.length)?{area_frames}:{})
       }]});
     }
     return {yaml:{title:d.name,views},warnings};
@@ -1226,13 +1231,14 @@ class RotapfelDashboardManager extends HTMLElement {
   async persistLayout(){
     const previous=this.items.find(item=>item.id===this.editing);
     const profile=this._deviceLayoutProfile||'fire_hd';
+    const baseProfile=previous?.layoutProfile||'fire_hd';
     this.eachLayoutCard(card=>{
       if(!card.position)return;
       card.deviceLayouts||={};
       card.deviceLayouts[profile]=structuredClone(card.position);
     });
     const tabs=this.layout.map(tab=>({...tab,rooms:(tab.rooms||[]).map(room=>({
-      ...room,cards:(room.cards||[]).map(card=>({...card,position:card.deviceLayouts?.fire_hd||card.position}))
+      ...room,cards:(room.cards||[]).map(card=>({...card,position:card.deviceLayouts?.[baseProfile]||card.position}))
     }))}));
     const response=await this.api('save_layout',{id:this.editing,tabs,theme:this.theme,canvas:this.canvas,deviceProfiles:this.deviceProfiles});
     this.items=response.dashboards;
@@ -1487,7 +1493,7 @@ class RotapfelDashboardManager extends HTMLElement {
     </style><div class="rotapfel-mobile-header"><button id="rotapfel-ha-menu" aria-label="${this.t("Home Assistant Seitenleiste öffnen","Open Home Assistant sidebar")}" title="${this.t("Home Assistant Menü","Home Assistant menu")}">☰</button><strong>Rotapfel Control Manager</strong></div><main class="${!d?'overview':''} ${d&&this.theme==='dark'?'theme-dark':''}"><div style="font-size:12px;opacity:.75;margin:0 0 12px" title="${this.t("Frontend-Build der installierten Integration","Frontend build of the installed integration")}">Rotapfel Control Manager · Version ${ROTAPFEL_FRONTEND_VERSION}</div>${d?`<div class="top"><div><button class="secondary" id="back">${this.t("← Übersicht","← Overview")}</button><h1>${e(d.name)}</h1><div class="muted">${this.t("Layout-Editor","Layout editor")} · ${e(d.profile)} ${this.dirty?this.t("· Ungespeicherte Änderungen","· Unsaved changes"):''}</div></div><button id="save-layout" ${this.dirty?'':'disabled'}>${this.t("Layout speichern","Save layout")}</button></div>
 <div class="layout-control-panel">
         <details class="layout-control-group" open><summary>${this.t("01 · Design & Raster","01 · Design & grid")}</summary><div class="layout-control-content"><button class="secondary" id="canvas-settings">${this.t("Dashboard-Maße / Raster","Dashboard dimensions / grid")}</button><button class="secondary" id="dashboard-appearance">${this.t("Dashboard-Darstellung","Dashboard appearance")}</button><button class="secondary" id="dashboard-navigation-settings">${this.t("Navigation konfigurieren","Configure navigation")}</button><strong>${this.t("Designprofil","Design profile")}</strong><select id="theme-select" aria-label="${this.t('Designprofil','Design profile')}"><option value="light" ${this.theme==='light'?'selected':''}>${this.t("Hell","Light")}</option><option value="dark" ${this.theme==='dark'?'selected':''}>${this.t("Dunkel","Dark")}</option></select><span class="muted">${this.t("Kartendesign pro Dashboard · Farben und Maße pro Karte","Design per dashboard · Colors and dimensions per card")}</span></div></details>
-        <details class="layout-control-group" open><summary>${this.t("02 · Geräteprofile & Vorlagen","02 · Device profiles & templates")}</summary><div class="layout-control-content"><strong>${this.t("Geräteprofil","Device profile")}</strong><select id="device-layout-profile" aria-label="${this.t('Geräteprofil','Device profile')}" style="width:auto;min-width:180px"><option value="fire_hd" ${this._deviceLayoutProfile==='fire_hd'||!this._deviceLayoutProfile?'selected':''}>Fire HD 10 · 1920 × 1080</option><option value="desktop" ${this._deviceLayoutProfile==='desktop'?'selected':''}>Desktop · 1920 × 1080</option><option value="iphone" ${this._deviceLayoutProfile==='iphone'?'selected':''}>iPhone · 402 × 874</option>${Object.entries(this.deviceProfiles||{}).filter(([key])=>!['fire_hd','desktop','iphone'].includes(key)).map(([key,p])=>`<option value="${e(key)}" ${this._deviceLayoutProfile===key?'selected':''}>${e(p.name)} · ${p.width} × ${p.height}</option>`).join('')}</select><button class="secondary" id="manage-device-profiles">${this.t("Profile verwalten","Manage profiles")}</button><button class="secondary" id="manage-layout-templates">${this.t("Layout-Vorlagen","Layout templates")}</button><label style="flex:1 1 100%;display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer"><input type="checkbox" id="show-mobile-layout-selector" style="flex:none;width:18px;height:18px;margin:0" ${this.canvas?.show_mobile_layout_selector===true?'checked':''}><span>${this.t("Manuelle Layout-Auswahl im Smartphone-Dashboard anzeigen","Show manual layout selection on smartphone dashboards")}</span></label><span id="device-profile-status" class="muted">${this.t("Positionen und Größen sind je Profil getrennt. Änderungen mit „Layout speichern“ sichern.","Positions and sizes are stored per profile. Choose “Save layout” to keep your changes.")}</span></div></details>
+        <details class="layout-control-group" open><summary>${this.t("02 · Geräteprofile & Vorlagen","02 · Device profiles & templates")}</summary><div class="layout-control-content"><strong>${this.t("Geräteprofil","Device profile")}</strong><select id="device-layout-profile" aria-label="${this.t('Geräteprofil','Device profile')}" style="width:auto;min-width:180px" ${d.layoutProfile?'disabled':''}>${Object.entries(this.profilesForLayout({...d,deviceProfiles:this.deviceProfiles,canvas:this.canvas})).map(([key,p])=>`<option value="${e(key)}" ${key===this._deviceLayoutProfile?'selected':''}>${e(p.name)} · ${p.width} × ${p.height}</option>`).join('')}</select><button class="secondary" id="manage-device-profiles" ${d.layoutProfile?'hidden':''}>${this.t("Profile verwalten","Manage profiles")}</button><button class="secondary" id="import-profile-colors">${this.t("Farbeinstellungen aus anderem Profil übernehmen","Import colors from another profile")}</button><button class="secondary" id="manage-layout-templates">${this.t("Layout-Vorlagen","Layout templates")}</button><label style="flex:1 1 100%;display:${d.layoutProfile?'none':'flex'};align-items:center;gap:10px;padding:6px 0;cursor:pointer"><input type="checkbox" id="show-mobile-layout-selector" style="flex:none;width:18px;height:18px;margin:0" ${this.canvas?.show_mobile_layout_selector===true?'checked':''}><span>${this.t("Manuelle Layout-Auswahl im Smartphone-Dashboard anzeigen","Show manual layout selection on smartphone dashboards")}</span></label><span id="device-profile-status" class="muted">${this.t("Positionen und Größen sind je Profil getrennt. Änderungen mit „Layout speichern“ sichern.","Positions and sizes are stored per profile. Choose “Save layout” to keep your changes.")}</span></div></details>
     </div>
     <section class="layout-band layout-band-tabs" aria-labelledby="rotapfel-tabs-heading"><div class="toolbar"><h2 id="rotapfel-tabs-heading">Tabs</h2><button id="add-tab">${this.t("+ Tab","+ Tab")}</button></div>
     <div class="tabs">${(this.layout||[]).map(t=>`<button class="${t.id===this.tabId?'active':'secondary'}" data-tab="${e(t.id)}">${e(t.name)}</button>`).join('')}</div>
@@ -1501,8 +1507,8 @@ class RotapfelDashboardManager extends HTMLElement {
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
     <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}"><strong>${e(x.name)}</strong><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">Layout</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button><button data-action="access" class="secondary">${this.t('Veröffentlichungsmodus ändern','Change publishing mode')}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<button data-action="edit" class="secondary">${this.t("Bearbeiten","Edit")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`}
     ${this.error?`<p class="error">${e(this.error)}</p>`:''}</main>
-    <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="smartphone">Smartphone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
-    const root=this.shadowRoot,dlg=root.querySelector('dialog');const open=x=>{this.editId=x?.id||null;root.querySelector('#dialog-title').textContent=x?this.t("Dashboard bearbeiten","Edit dashboard"):this.t("Dashboard erstellen","Create dashboard");root.querySelector('[name=name]').value=x?.name||'';root.querySelector('[name=profile]').value=x?.profile||'fire_hd';dlg.showModal();};
+    <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option><option value="smartphone" hidden>Smartphone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
+    const root=this.shadowRoot,dlg=root.querySelector('dialog');const open=x=>{this.editId=x?.id||null;root.querySelector('#dialog-title').textContent=x?this.t("Dashboard bearbeiten","Edit dashboard"):this.t("Dashboard erstellen","Create dashboard");root.querySelector('[name=name]').value=x?.name||'';const profileField=root.querySelector('[name=profile]');profileField.value=x?.layoutProfile||x?.profile||'fire_hd';profileField.disabled=!!x?.layoutProfile;dlg.showModal();};
     const search=root.querySelector('#dashboard-search'),filter=root.querySelector('#dashboard-filter'),sort=root.querySelector('#dashboard-sort'),list=root.querySelector('#dashboard-list');
     if(list&&search&&filter&&sort){
       const viewCards=root.querySelector('#dashboard-view-cards'),viewTable=root.querySelector('#dashboard-view-table');
@@ -1558,7 +1564,7 @@ class RotapfelDashboardManager extends HTMLElement {
       await this.importDashboardBackup(file,target);
     });
     root.querySelector('#create')?.addEventListener('click',()=>open());root.querySelector('#save').onclick=async()=>{const name=root.querySelector('[name=name]').value.trim(),profile=root.querySelector('[name=profile]').value;if(!name)return;dlg.close();await this.act(this.editId?'update':'create',{id:this.editId,name,profile});this.render();};
-    root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){await this.downloadDashboardBackup(x);}else if(a==='restore-backup'){this._restoreBackupTarget=x;backupFile.click();}else if(['publish','update','access','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile='fire_hd';this.layout=JSON.parse(JSON.stringify(x.tabs||[]));this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){if(await this.act('duplicate',{id})){this.render();window.location.reload();}}});
+    root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){await this.downloadDashboardBackup(x);}else if(a==='restore-backup'){this._restoreBackupTarget=x;backupFile.click();}else if(['publish','update','access','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile=x.layoutProfile||'fire_hd';this.layout=structuredClone(x.tabs||[]);this.eachLayoutCard(c=>{if(c.deviceLayouts?.[this._deviceLayoutProfile])c.position=structuredClone(c.deviceLayouts[this._deviceLayoutProfile]);});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){this.duplicateProfileLayout(x);}});
     if(d){
       this.bindEditor();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();
       const tab=this.layout.find(item=>item.id===this.tabId);
@@ -1574,6 +1580,171 @@ class RotapfelDashboardManager extends HTMLElement {
   normalizedProfiles(profiles,canvas){
     const base=canvas||this.canvas||{width:1920,height:1080};
     return {fire_hd:{name:'Fire HD 10',width:Number(base.width)||1920,height:Number(base.height)||1080,fixed:true},desktop:{name:'Desktop',width:Number(base.width)||1920,height:Number(base.height)||1080,fixed:true},iphone:{name:'iPhone',width:402,height:874,fixed:false},...(profiles||{})};
+  }
+  profilesForLayout(layout){
+    const profiles=this.normalizedProfiles(layout.deviceProfiles,layout.canvas);
+    if(!layout.layoutProfile)return profiles;
+    if(layout.layoutProfile==='tablet'&&!profiles.tablet)profiles.tablet={name:'Tablet',width:1024,height:768,fixed:true};
+    return {[layout.layoutProfile]:profiles[layout.layoutProfile]};
+  }
+  editingProfiles(){
+    const layout=this.items?.find(item=>item.id===this.editing);
+    return this.profilesForLayout({...layout,deviceProfiles:this.deviceProfiles,canvas:this.canvas});
+  }
+  profileCopy(source,sourceProfile,targetProfile){
+    const from=this.profilesForLayout(source);
+    const to=this.profilesForLayout({layoutProfile:targetProfile,canvas:{width:1920,height:1080}})[targetProfile];
+    const layout=structuredClone({
+      canvas:source.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8},
+      theme:source.theme||'light',tabs:source.tabs||[]
+    });
+    const outside=[];
+    const inspect=(name,q)=>{
+      if(q.x<0||q.y<0||q.x+q.w>to.width||q.y+q.h>to.height)outside.push(name);
+    };
+    const copyFrames=(scope,name)=>{
+      const frames=scope.areaFrames?.[sourceProfile]||[];
+      if(frames.length)scope.areaFrames={[targetProfile]:frames};
+      else delete scope.areaFrames;
+      for(const frame of frames)inspect(name+' · '+frame.label,frame);
+    };
+    for(const tab of layout.tabs){
+      copyFrames(tab,tab.name);
+      for(const room of tab.rooms||[]){
+        copyFrames(room,tab.name+' · '+room.name);
+        for(const [index,card] of (room.cards||[]).entries()){
+          const q=source.layoutProfile
+            ?card.deviceLayouts?.[sourceProfile]||card.position||{}
+            :this.inheritedCardPosition(card,sourceProfile,from);
+          const cardDesign=this.design(card);
+          const position={
+            ...q,x:q.x??(index%3)*Math.min(400,Math.floor(from[sourceProfile].width/3)),
+            y:q.y??Math.floor(index/3)*160,w:q.w??Math.round(cardDesign.width*from[sourceProfile].width/4),
+            h:q.h??cardDesign.height
+          };
+          card.position=structuredClone(position);
+          card.deviceLayouts={[targetProfile]:structuredClone(position)};
+          inspect(tab.name+' · '+room.name+' · '+card.title,position);
+        }
+      }
+    }
+    return {layout:{...layout,deviceProfiles:{[targetProfile]:to},layoutProfile:targetProfile},outside,dimensions:to};
+  }
+  duplicateProfileLayout(source){
+    const dialog=document.createElement('dialog');
+    dialog.innerHTML=`<form method="dialog">
+      <h2>${this.t("Layout für anderes Profil duplizieren","Duplicate layout for another profile")}</h2>
+      <label>${this.t("Quellprofil","Source profile")}<select data-source></select></label>
+      <label>${this.t("Zielprofil","Target profile")}<select data-target></select></label>
+      <h3>${this.t("Vorschau der Zielfläche","Target canvas preview")}</h3>
+      <p data-preview aria-live="polite"></p><ul data-outside></ul>
+      <div class="actions"><button type="submit">${this.t("Duplizieren","Duplicate")}</button><button type="button" class="secondary">${this.t("Abbrechen","Cancel")}</button></div>
+    </form>`;
+    this.shadowRoot.append(dialog);
+    const from=dialog.querySelector('[data-source]'),to=dialog.querySelector('[data-target]');
+    const targetProfiles={...this.normalizedProfiles({}, {width:1920,height:1080}),...this.profilesForLayout({layoutProfile:'tablet'})};
+    const options=(select,profiles)=>select.replaceChildren(...Object.entries(profiles).map(([id,p])=>new Option(p.name,id)));
+    options(from,this.profilesForLayout(source));
+    const setTargets=()=>{
+      const selected=to.value;
+      options(to,Object.fromEntries(Object.entries(targetProfiles).filter(([id])=>id!==from.value)));
+      if([...to.options].some(option=>option.value===selected))to.value=selected;
+    };
+    let copy;
+    const showPreview=()=>{
+      copy=this.profileCopy(source,from.value,to.value);
+      const {width,height}=copy.dimensions;
+      const outside=copy.outside.length
+        ?this.t("Außerhalb der Zielfläche","Outside the target canvas")
+        :this.t("Alle Elemente liegen innerhalb der Zielfläche.","All elements fit within the target canvas.");
+      dialog.querySelector('[data-preview]').textContent=`${width} × ${height} px · ${outside}`;
+      dialog.querySelector('[data-outside]').replaceChildren(...copy.outside.map(name=>{
+        const item=document.createElement('li');item.textContent=name;return item;
+      }));
+    };
+    from.onchange=()=>{setTargets();showPreview();};
+    to.onchange=showPreview;
+    dialog.querySelector('.secondary').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.querySelector('form').onsubmit=async event=>{
+      event.preventDefault();
+      const button=dialog.querySelector('[type=submit]');
+      button.disabled=true;
+      if(await this.act('duplicate',{id:source.id,...copy.layout})){dialog.close();this.render();}
+      else button.disabled=false;
+    };
+    setTargets();showPreview();dialog.showModal();
+  }
+  importProfileColors(source,profile){
+    const targetProfile=this._deviceLayoutProfile||'fire_hd';
+    const color=(destination,original,key)=>{
+      if(original&&Object.hasOwn(original,key))destination[key]=original[key];
+      else delete destination[key];
+    };
+    const background=(destination,original)=>{
+      const value={...destination.background};
+      color(value,original,'color');
+      if(Object.keys(value).length)destination.background=value;
+      else delete destination.background;
+    };
+    const matches=(target,original)=>{
+      const counts=new Map();
+      for(const item of target)counts.set(item.id,(counts.get(item.id)||0)+1);
+      return target.flatMap(item=>{
+        const candidates=original.filter(other=>other.id===item.id);
+        return counts.get(item.id)===1&&candidates.length===1?[[item,candidates[0]]]:[];
+      });
+    };
+    const frames=(target,original)=>{
+      for(const [frame,other] of matches(target.areaFrames?.[targetProfile]||[],original.areaFrames?.[profile]||[])){
+        color(frame,other,'color');color(frame,other,'fill');
+      }
+    };
+    background(this.canvas,source.canvas?.background);
+    for(const key of ['navigationStyle','roomTabStyle']){
+      const style={...this.canvas.presentation?.[key]};
+      for(const field of ['color','activeColor','frameBackground','background','activeBackground']){
+        color(style,source.canvas?.presentation?.[key],field);
+      }
+      if(Object.keys(style).length||this.canvas.presentation?.[key]){
+        (this.canvas.presentation??={})[key]=style;
+      }
+    }
+    for(const [tab,other] of matches(this.layout,source.tabs||[])){
+      const sourceColor=other.background?.color??source.canvas?.background?.color;
+      if(!tab.background&&sourceColor!==this.canvas.background?.color)tab.background={...this.canvas.background};
+      background(tab,sourceColor===undefined?undefined:{color:sourceColor});
+      frames(tab,other);
+      for(const [room,sourceRoom] of matches(tab.rooms||[],other.rooms||[]))frames(room,sourceRoom);
+    }
+    this.dirty=true;
+    this.render();
+  }
+  profileColorDialog(){
+    const available=(this.items||[]).flatMap(item=>item.id===this.editing?[]:
+      Object.entries(this.profilesForLayout(item)).filter(([key])=>key!==this._deviceLayoutProfile)
+        .map(([key,profile])=>({item,key,name:profile.name})));
+    if(!available.length){
+      alert(this.t("Kein Layout mit einem anderen Geräteprofil vorhanden.","No layout with a different device profile is available."));
+      return;
+    }
+    const dialog=document.createElement('dialog');
+    dialog.innerHTML=`<form method="dialog">
+      <h2>${this.t("Farbeinstellungen aus anderem Profil übernehmen","Import colors from another profile")}</h2>
+      <label>${this.t("Quelllayout und Profil","Source layout and profile")}<select></select></label>
+      <p>${this.t("Nur Farben werden einmalig übernommen. Rahmen müssen eindeutig zugeordnet sein.","Copies colors once. Frames must have a unique match.")}</p>
+      <div class="actions"><button type="submit">${this.t("Farben übernehmen","Import colors")}</button><button type="button" class="secondary">${this.t("Abbrechen","Cancel")}</button></div>
+    </form>`;
+    const select=dialog.querySelector('select');
+    select.replaceChildren(...available.map(({item,name},index)=>new Option(item.name+' · '+name,index)));
+    dialog.querySelector('.secondary').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.querySelector('form').onsubmit=event=>{
+      event.preventDefault();
+      const {item,key}=available[Number(select.value)];
+      dialog.close();this.importProfileColors(item,key);
+    };
+    this.shadowRoot.append(dialog);dialog.showModal();
   }
   async manageLayoutTemplates(){
     // Central Home Assistant Store.
@@ -1601,15 +1772,20 @@ class RotapfelDashboardManager extends HTMLElement {
       for(const tab of tabs)for(const room of tab.rooms||[])for(const card of room.cards||[]){
         if(card.position){card.deviceLayouts=card.deviceLayouts||{};card.deviceLayouts[profile]=JSON.parse(JSON.stringify(card.position));}
       }
-      const item={id:existing>=0?templates[existing].id:this.uid(),name:title,created:new Date().toISOString(),tabs,theme:this.theme,canvas:JSON.parse(JSON.stringify(this.canvas)),deviceProfiles:JSON.parse(JSON.stringify(this.deviceProfiles||{}))};
+      const item={id:existing>=0?templates[existing].id:this.uid(),name:title,created:new Date().toISOString(),tabs,theme:this.theme,canvas:JSON.parse(JSON.stringify(this.canvas)),deviceProfiles:structuredClone(this.deviceProfiles||{}),layoutProfile:this.items.find(d=>d.id===this.editing)?.layoutProfile};
       if(existing>=0)templates[existing]=item;else templates.push(item);
       try{await persist(templates);refresh(item.id);status.textContent=this.t("Vorlage zentral in Home Assistant gespeichert.","Template saved in Home Assistant.");}catch(err){status.textContent=this.t("Speichern fehlgeschlagen: ","Save failed: ")+err.message;}
     };
     dlg.querySelector('#lt-load').onclick=()=>{
       const item=current();if(!item){status.textContent=this.t("Bitte eine Vorlage auswählen.","Select a template.");return;}
       if(!confirm(this.t("Die Vorlage „","The template “")+item.name+this.t("“ ersetzt das aktuelle Dashboard-Layout im Editor. Nicht gespeicherte Änderungen gehen verloren. Fortfahren?","” replaces the current dashboard layout in the editor. Unsaved changes will be lost. Continue?")))return;
-      this.layout=JSON.parse(JSON.stringify(item.tabs));this.theme=item.theme||'light';this.canvas=JSON.parse(JSON.stringify(item.canvas));this.deviceProfiles=JSON.parse(JSON.stringify(item.deviceProfiles||{}));
-      this._deviceLayoutProfile='fire_hd';this.eachLayoutCard(c=>{if(c.deviceLayouts?.fire_hd)c.position=JSON.parse(JSON.stringify(c.deviceLayouts.fire_hd));});
+      const ownProfile=this.items.find(d=>d.id===this.editing)?.layoutProfile;
+      const templateProfiles=this.profilesForLayout(item);
+      const sourceProfile=item.layoutProfile||(templateProfiles[ownProfile]?ownProfile:'fire_hd');
+      const imported=ownProfile?this.profileCopy(item,sourceProfile,ownProfile).layout:structuredClone(item);
+      this.layout=imported.tabs;this.theme=imported.theme||'light';this.canvas=imported.canvas;this.deviceProfiles=imported.deviceProfiles||{};
+      this._deviceLayoutProfile=ownProfile||'fire_hd';
+      this.eachLayoutCard(c=>{if(c.deviceLayouts?.[this._deviceLayoutProfile])c.position=structuredClone(c.deviceLayouts[this._deviceLayoutProfile]);});
       this.tabId=this.layout[0]?.id;this.dirty=true;dlg.close();this.render();
     };
     dlg.querySelector('#lt-delete').onclick=async()=>{
@@ -1656,15 +1832,15 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   effectiveCanvas(t,profile=this._deviceLayoutProfile){
     const base=t.canvas||this.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8};
-    if(this.editing){const p=this.normalizedProfiles(this.deviceProfiles)[profile||'fire_hd'];if(p)return {...base,mode:'fixed',width:p.width,height:p.height};}
+    if(this.editing){const p=this.editingProfiles()[profile||'fire_hd'];if(p)return {...base,mode:'fixed',width:p.width,height:p.height};}
     return base;
   }
   eachLayoutCard(callback){for(const tab of this.layout||[])for(const room of tab.rooms||[])for(const card of room.cards||[])callback(card);}
-  inheritedCardPosition(card,next){
+  inheritedCardPosition(card,next,profileSet=this.normalizedProfiles(this.deviceProfiles)){
     if(card.deviceLayouts?.[next])return card.deviceLayouts[next];
     const base=card.deviceLayouts?.fire_hd||card.position||{};
     const q=JSON.parse(JSON.stringify(base));
-    const profiles=this.normalizedProfiles(this.deviceProfiles),baseProfile=profiles.fire_hd;
+    const baseProfile=profileSet.fire_hd;
     if(next==='iphone'){
       q.x=Math.max(0,Math.min(326,Math.round((Number(q.x)||0)*402/baseProfile.width)));
       q.y=Math.max(0,Math.min(814,Math.round((Number(q.y)||0)*874/baseProfile.height)));
@@ -1673,13 +1849,13 @@ class RotapfelDashboardManager extends HTMLElement {
       q.x=Math.min(q.x,402-q.w);q.y=Math.min(q.y,874-q.h);
     }
     if(next!=='iphone'&&next!=='fire_hd'&&next!=='desktop'){
-      const p=this.normalizedProfiles(this.deviceProfiles)[next],baseP=this.normalizedProfiles(this.deviceProfiles).fire_hd;
+      const p=profileSet[next],baseP=profileSet.fire_hd;
       if(p){const factor=p.width/baseP.width;q.x=Math.max(0,Math.round((Number(q.x)||0)*factor));q.y=Math.max(0,Math.round((Number(q.y)||0)*factor));q.w=Math.max(1,Math.min(p.width,Math.round((Number(q.w)||240)*factor)));q.h=Math.max(1,Math.round((Number(q.h)||110)*factor));q.x=Math.min(q.x,p.width-q.w);}
     }
     return q;
   }
   switchDeviceLayoutProfile(next){
-    const previous=this._deviceLayoutProfile||'fire_hd';if(next===previous||!Object.prototype.hasOwnProperty.call(this.normalizedProfiles(this.deviceProfiles),next))return;
+    const previous=this._deviceLayoutProfile||'fire_hd';if(next===previous||!Object.prototype.hasOwnProperty.call(this.editingProfiles(),next))return;
     this.eachLayoutCard(card=>{
       const request=this._insertedCardFits?.get(card);
       const pending=request&&request.position===card.position&&request.layouts[next]&&request.layouts[next]===card.deviceLayouts?.[next];
@@ -1708,12 +1884,19 @@ class RotapfelDashboardManager extends HTMLElement {
       if(tab&&overlay.querySelector('#inherit').checked){delete tab.canvas;overlay.remove();this.dirty=true;this.render();return;}
       const val=id=>Number(overlay.querySelector('#'+id).value),v={mode:overlay.querySelector('#mode').value,width:val('width'),height:val('height'),columns:val('columns'),gap:val('gap')};
       if(!Number.isInteger(v.width)||v.width<320||v.width>7680||!Number.isInteger(v.height)||v.height<240||v.height>4320||!Number.isInteger(v.columns)||v.columns<1||v.columns>24||!Number.isInteger(v.gap)||v.gap<0||v.gap>64){alert(this.t("Bitte gültige Maße und Rasterwerte eingeben.","Enter valid dimensions and grid values."));return;}
-      if(tab)tab.canvas=v;else this.canvas={...this.canvas,...v};
+      if(tab)tab.canvas=v;else {
+        this.canvas={...this.canvas,...v};
+        const profile=this.items?.find(d=>d.id===this.editing)?.layoutProfile;
+        if(profile){
+          const current=this.editingProfiles()[profile];
+          this.deviceProfiles={...this.deviceProfiles,[profile]:{...current,width:v.width,height:v.height}};
+        }
+      }
       overlay.remove();this.dirty=true;this.render();
     };
   }
   expandableInsertionCanvas(profile=this._deviceLayoutProfile){
-    return this.normalizedProfiles(this.deviceProfiles)[profile||'fire_hd']?.fixed===false;
+    return this.editingProfiles()[profile||'fire_hd']?.fixed===false;
   }
   cardPositions(tab,cv,room=null,expandable=false){
     const width=Math.max(320,Number(cv.width)||1920),height=Math.max(240,Number(cv.height)||1080);
@@ -1846,7 +2029,7 @@ class RotapfelDashboardManager extends HTMLElement {
   planOtherInsertionProfiles(room,card,natural,cards=room.cards,provisional=null){
     const layouts={};
     const active=this._deviceLayoutProfile||'fire_hd';
-    for(const profile of Object.keys(this.normalizedProfiles(this.deviceProfiles))){
+    for(const profile of Object.keys(this.editingProfiles())){
       if(profile===active)continue;
       if(provisional&&(!provisional[profile]||card.deviceLayouts?.[profile]!==provisional[profile]))continue;
       const draft={...room,cards:cards.filter(existing=>existing!==card).map(existing=>({
@@ -2263,12 +2446,12 @@ class RotapfelDashboardManager extends HTMLElement {
       if(![measuredW,measuredH,scale].every(v=>Number.isFinite(v)&&v>0))continue;
       const desiredW=Math.max(76,Math.ceil(measuredW*scale)+2+Math.max(0,tile.offsetWidth-tile.clientWidth));
       const desiredH=this.minimumFrameHeight(Math.ceil(measuredH*scale)+2+Math.max(0,tile.offsetHeight-tile.clientHeight));
-      const fittedH=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false?desiredH:Math.min(height,desiredH);
+      const fittedH=this.editingProfiles()[this._deviceLayoutProfile||'fire_hd']?.fixed===false?desiredH:Math.min(height,desiredH);
       if(!Number.isFinite(fittedH)||!Number.isFinite(desiredW))continue;
       if(Math.abs(desiredW-old.w)>2||Math.abs(fittedH-old.h)>2){
         const proposed={...old,w:desiredW,h:fittedH};
         const others=[...positions].filter(([id])=>id!==card.id).map(([,q])=>q);
-        const dynamic=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false;
+        const dynamic=this.editingProfiles()[this._deviceLayoutProfile||'fire_hd']?.fixed===false;
         const free=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(dynamic||q.y+q.h<=height)&&!others.some(t=>this.rectanglesOverlap(q,t,0));
         if(!free(proposed)){
           const xs=[0,old.x,...others.map(q=>q.x+q.w)];
@@ -2320,17 +2503,33 @@ class RotapfelDashboardManager extends HTMLElement {
       return `<section data-miniature-tab="${e(tab.id)}"><strong>${e(tab.name)}</strong>${rooms.join('')||`<p>${this.t("Keine Räume","No rooms")}</p>`}</section>`;
     }).join('')}</div>`;
   }
+  areaScopes(tab, includeDirect=false){
+    const rooms=tab.rooms||[];
+    const directId=tab.id+'-direct';
+    if(rooms.some(room=>room.id===directId))return rooms;
+    const hasFrames=Object.values(tab.areaFrames||{}).some(frames=>frames.length);
+    return includeDirect||hasFrames
+      ?[...rooms,{id:directId,name:this.t("Direkter Tab-Bereich","Direct tab area"),cards:[]}]
+      :rooms;
+  }
+  areaFrameOwner(tab,room){
+    return room&&room.id!==tab.id+'-direct'?room:tab;
+  }
+  areaFramesFor(tab,room,profile=this._deviceLayoutProfile||'fire_hd'){
+    return this.areaFrameOwner(tab,room).areaFrames?.[profile]||[];
+  }
   renderCanvasPreview(t,cv){
     if(cv.mode!=='fixed')return '';
     const e=s=>this.esc(s),width=Number(cv.width);
     const gap=Number(cv.gap)||0,cols=Number(cv.columns)||12,pitch=(width-(cols-1)*gap)/cols+gap;
-    const rooms=t.rooms||[];
+    const rooms=this.areaScopes(t);
     const activeRoom=rooms.find(r=>r.id===this._activeRoomByTab?.[t.id])||rooms[0];
     const expandable=this.expandableInsertionCanvas();
     const positions=this.cardPositions(t,cv,activeRoom,expandable);
-    const height=Math.max(Number(cv.height),...(expandable?positions.map(p=>p.y+p.h+16):[]));
+    const frames=this.areaFramesFor(t,activeRoom);
+    const height=Math.max(Number(cv.height),...(expandable?[...positions,...frames].map(p=>p.y+p.h+16):[]));
     const roomSelect=rooms.length?`<label class="room-preview-picker">${this.t("Raum anzeigen","Show room")}<select id="active-room-preview">${rooms.map(r=>`<option value="${e(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${e(r.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):r.name)}</option>`).join('')}</select></label>`:'';
-    return `<div class="toolbar"><h3>${this.t("Raumübersicht –","Room overview –")} ${e(activeRoom?.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):activeRoom?.name||this.t("Kein Raum","No room"))}</h3><span class="muted">${width} × ${height} ${this.t("CSS-px · nur aktiver Raum","CSS px · active room only")}</span></div><div class="room-preview-controls">${roomSelect}<span class="muted">${this._roomTestMode?this.t("Testmodus: Karten direkt bedienen. Änderungen an Geräten sind echt.","Test mode: Use cards directly. Actions affect real devices."):this.t("Andere Räume bleiben gespeichert und können oben ausgewählt werden.","Use the selector above to preview another room.")}</span></div><div class="preview-zoom-controls"><label for="preview-zoom">${this.t("Ansicht","View")}</label><select id="preview-zoom" aria-label="${this.t('Zoom der Raumvorschau','Room preview zoom')}"><option value="auto">${this.t("Standard: max. 50 % (einpassen)","Default: fit up to 50%")}</option>${[25,33,50,67,75,100].map(n=>`<option value="${n}">${n} %</option>`).join('')}</select><span class="zoom-status" id="preview-zoom-status"></span></div><div class="preview-viewport" id="preview-viewport" data-width="${width}" data-height="${height}"><div class="preview-scaled" id="preview-scaled" style="width:${width}px;height:${height}px"><div class="canvas-preview ${this._roomTestMode?'room-test-mode':''}" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${positions.map(({c,room,x,y,w,h})=>this.renderCanvasTile(c,room,{x,y,w,h})).join('')}</div></div></div><div class="preview-zoom-hint">${this.t("Nur die Vorschau wird skaliert – X/Y-Positionen, Kartengrößen und gespeicherte Layoutdaten bleiben unverändert.","Preview zoom preserves X/Y positions, card sizes and saved layout data.")}</div>`;
+    return `<div class="toolbar"><h3>${this.t("Raumübersicht –","Room overview –")} ${e(activeRoom?.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):activeRoom?.name||this.t("Kein Raum","No room"))}</h3><span class="muted">${width} × ${height} ${this.t("CSS-px · nur aktiver Raum","CSS px · active room only")}</span></div><div class="room-preview-controls">${roomSelect}<span class="muted">${this._roomTestMode?this.t("Testmodus: Karten direkt bedienen. Änderungen an Geräten sind echt.","Test mode: Use cards directly. Actions affect real devices."):this.t("Andere Räume bleiben gespeichert und können oben ausgewählt werden.","Use the selector above to preview another room.")}</span></div><div class="preview-zoom-controls"><label for="preview-zoom">${this.t("Ansicht","View")}</label><select id="preview-zoom" aria-label="${this.t('Zoom der Raumvorschau','Room preview zoom')}"><option value="auto">${this.t("Standard: max. 50 % (einpassen)","Default: fit up to 50%")}</option>${[25,33,50,67,75,100].map(n=>`<option value="${n}">${n} %</option>`).join('')}</select><span class="zoom-status" id="preview-zoom-status"></span></div><div class="preview-viewport" id="preview-viewport" data-width="${width}" data-height="${height}"><div class="preview-scaled" id="preview-scaled" style="width:${width}px;height:${height}px"><div class="canvas-preview ${this._roomTestMode?'room-test-mode':''}" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${frames.map(frame=>renderRotapfelAreaFrame(frame).outerHTML).join('')}${positions.map(({c,room,x,y,w,h})=>this.renderCanvasTile(c,room,{x,y,w,h})).join('')}</div></div></div><div class="preview-zoom-hint">${this.t("Nur die Vorschau wird skaliert – X/Y-Positionen, Kartengrößen und gespeicherte Layoutdaten bleiben unverändert.","Preview zoom preserves X/Y positions, card sizes and saved layout data.")}</div>`;
   }
   bindPreviewZoom(){
     const root=this.shadowRoot,viewport=root.querySelector('#preview-viewport'),select=root.querySelector('#preview-zoom');
@@ -2553,13 +2752,23 @@ class RotapfelDashboardManager extends HTMLElement {
 
   openPositionEditor(tab){
     this.refreshCustomCardCatalog();
-    const cv=this.effectiveCanvas(tab),width=Math.max(320,Number(cv.width)||1920),displayHeight=Math.max(240,Number(cv.height)||1080),dynamicHeight=this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed===false,gap=Math.max(0,Number(cv.gap)||0),cols=Math.max(1,Number(cv.columns)||12);
+    const cv=this.effectiveCanvas(tab),width=Math.max(320,Number(cv.width)||1920),displayHeight=Math.max(240,Number(cv.height)||1080),dynamicHeight=this.editingProfiles()[this._deviceLayoutProfile||'fire_hd']?.fixed===false,gap=Math.max(0,Number(cv.gap)||0),cols=Math.max(1,Number(cv.columns)||12);
     let height=displayHeight;
     if(cv.mode!=='fixed'){alert(this.t("Bitte zuerst unter Dashboard-Maße / Raster eine feste Pixelgröße wählen.","First select fixed pixel dimensions under Dashboard dimensions / grid."));return;}
     this._positionEditor?.close();
-    const rooms=tab.rooms||[];
+    const rooms=this.areaScopes(tab,true);
     const activeRoom=rooms.find(r=>r.id===this._activeRoomByTab?.[tab.id])||rooms[0];
     const cards=(activeRoom?.cards||[]).map(c=>({c,room:activeRoom}));
+    const frameProfile=this._deviceLayoutProfile||'fire_hd';
+    const frameOwner=this.areaFrameOwner(tab,activeRoom);
+    let areaFrames=structuredClone(this.areaFramesFor(tab,activeRoom,frameProfile));
+    const storeFrames=()=>{
+      if(areaFrames.length)(frameOwner.areaFrames??={})[frameProfile]=structuredClone(areaFrames);
+      else if(frameOwner.areaFrames){
+        delete frameOwner.areaFrames[frameProfile];
+        if(!Object.keys(frameOwner.areaFrames).length)delete frameOwner.areaFrames;
+      }
+    };
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
     const pitch=(width-(cols-1)*gap)/cols+gap;
     const selection=this.positionSelectionFor(tab,activeRoom);
@@ -2723,7 +2932,7 @@ class RotapfelDashboardManager extends HTMLElement {
       german,preview:true,wide:!compactNavigation&&width>=870,
       showSidebar:canShowRotapfelSidebar(this._hass,presentation,location.search)
     });
-    const roomTabs=renderRotapfelRoomTabs(rooms,activeRoom?.id,presentation,{german,onRoom:id=>{
+    const roomTabs=renderRotapfelRoomTabs(this.areaScopes(tab),activeRoom?.id,presentation,{german,onRoom:id=>{
       const select=overlay.querySelector('#position-room');
       if(select.value===id)return;
       select.value=id;
@@ -2749,6 +2958,7 @@ class RotapfelDashboardManager extends HTMLElement {
     navStyle.textContent=rotapfelNavigationCss+`
       .position-navigation-preview{box-shadow:inset 0 0 0 2px #5a9cb8;padding:2px;box-sizing:border-box}
       .position-navigation-preview .position-workspace{border:0}
+      .position-test-active .area-frame-grip{display:none!important}
       .position-navigation-preview .rotapfel-tabs{
         background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#8885);border-radius:8px
       }
@@ -2761,7 +2971,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const navigationObstacles=()=>measureRotapfelNavigationObstacles(canvasWorkspace,[navigation,roomTabs]);
     const clearsNavigation=q=>navigationObstacles().every(obstacle=>!this.rectanglesOverlap(q,obstacle,0));
     const refreshCanvasHeight=()=>{
-      const bottom=dynamicHeight||height<displayHeight?Math.max(height,...[...positions.values()].map(q=>q.y+q.h+(dynamicHeight?16:0))):height;
+      const bottom=dynamicHeight||height<displayHeight?Math.max(height,...[...positions.values(),...areaFrames].map(q=>q.y+q.h+(dynamicHeight?16:0))):height;
       canvasWorkspace.style.height=Math.ceil(bottom)+'px';
       navigationSurface.style.height=Math.ceil(bottom*workspaceScale)+'px';
       if(heightLabel)heightLabel.textContent=`${width} × ${Math.ceil(dynamicHeight?bottom:height)} CSS-px (${dynamicHeight?this.t("Höhe dynamisch","Expandable height"):this.t("feste Displaygröße","fixed display size")})`;
@@ -3048,14 +3258,14 @@ class RotapfelDashboardManager extends HTMLElement {
     });
 
     const editorEntryDirty=this.dirty;
-    const capturePositions=()=>new Map(cards.map(({c})=>[c.id,{q:{...positions.get(c.id)},position:c.position?{...c.position}:null,groupId:c.groupId||null}]));
+    const capturePositions=()=>({frames:structuredClone(areaFrames),cards:new Map(cards.map(({c})=>[c.id,{q:{...positions.get(c.id)},position:c.position?{...c.position}:null,groupId:c.groupId||null}]))});
     const initialPositions=capturePositions();
     const tileFor=id=>[...overlay.querySelectorAll('.position-tile[data-id]')].find(el=>el.dataset.id===id);
 
     const layerOf=c=>Math.max(0,Math.min(9999,Math.round(Number(c.position?.z)||0)));
     const applyLayerStyle=c=>{const el=tileFor(c.id);if(el)el.style.zIndex=String(layerOf(c));};
     const undoHistory=[],redoHistory=[];
-    const sameSnapshot=(a,b)=>JSON.stringify([...a])===JSON.stringify([...b]);
+    const sameSnapshot=(a,b)=>JSON.stringify([a.frames,[...a.cards]])===JSON.stringify([b.frames,[...b.cards]]);
     const refreshHistory=()=>{
       overlay.querySelector('#undo-position').disabled=!undoHistory.length;
       overlay.querySelector('#redo-position').disabled=!redoHistory.length;
@@ -3068,12 +3278,13 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const restorePositions=snapshot=>{
       for(const {c} of cards){
-        const v=snapshot.get(c.id);if(!v)continue;
+        const v=snapshot.cards.get(c.id);if(!v)continue;
         positions.set(c.id,{...v.q});
         if(v.position===null)delete c.position;else c.position={...v.position};if(v.groupId)c.groupId=v.groupId;else delete c.groupId;
         const el=[...overlay.querySelectorAll('.position-tile[data-id]')].find(x=>x.dataset.id===c.id);
         if(el){el.style.zIndex=String(layerOf(c));el.style.left=v.q.x+'px';el.style.top=v.q.y+'px';el.style.width=v.q.w+'px';el.style.height=v.q.h+'px';}
       }
+      areaFrames=structuredClone(snapshot.frames);storeFrames();refreshAreaFrames();
       this.dirty=editorEntryDirty||!sameSnapshot(initialPositions,capturePositions());
       refreshCanvasHeight();fitPositionCards();if(active)choose(active.id);
     };
@@ -3516,6 +3727,226 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         choose(card.id);
       }finally{button.disabled=false;}
     };
+    const solveManualPush=(base,next,movingIds,dx,dy,push,inside,overlaps,gap)=>{
+      const preferred=Math.abs(dx)>=Math.abs(dy)?
+        (dx<0?['left','right','down','up']:['right','left','down','up']):
+        (dy<0?['up','down','right','left']:['down','up','right','left']);
+      const candidates=(moving,blocker)=>{
+        const list={
+          left:{...blocker,x:moving.x-blocker.w-gap},
+          right:{...blocker,x:moving.x+moving.w+gap},
+          up:{...blocker,y:moving.y-blocker.h-gap},
+          down:{...blocker,y:moving.y+moving.h+gap}
+        };
+        return preferred.map((dir,index)=>({q:list[dir],index,
+          cost:Math.abs(list[dir].x-blocker.x)+Math.abs(list[dir].y-blocker.y)}))
+          .filter(v=>inside(v.q)).sort((a,b)=>a.cost-b.cost||a.index-b.index);
+      };
+      const resolve=(layout,depth=0)=>{
+        if(depth>cards.length*3)return null;
+        // Only resolve intersections caused by this drag. Existing overlaps
+        // between unrelated cards are intentional and must not block pushing.
+        const activeIds=new Set(movingIds);
+        for(const {c} of cards){
+          if(movingIds.has(c.id))continue;
+          const original=base.get(c.id),now=layout.get(c.id);
+          if(original.x!==now.x||original.y!==now.y)activeIds.add(c.id);
+        }
+        let pair=null;
+        for(const {c} of cards){
+          if(!activeIds.has(c.id))continue;
+          for(const {c:other} of cards){
+            if(c.id===other.id||(movingIds.has(c.id)&&movingIds.has(other.id))||!overlaps(layout.get(c.id),layout.get(other.id)))continue;
+            if(!movingIds.has(c.id)&&!movingIds.has(other.id)&&overlaps(base.get(c.id),base.get(other.id)))continue;
+            pair=[c,other];break;
+          }
+          if(pair)break;
+        }
+        if(!pair)return layout;
+        const [a,b]=pair;
+        // The dragged card is fixed. Only the obstructing card may move.
+        const movable=[a,b].filter(c=>push&&!movingIds.has(c.id)&&this.canAutomaticallyMoveBlocker(c));
+        if(!movable.length)return null;
+        for(const c of movable){
+          const other=c.id===a.id?b:a;
+          for(const choice of candidates(layout.get(other.id),layout.get(c.id))){
+            const trial=new Map(layout);
+            trial.set(c.id,choice.q);
+            const signature=[...trial].map(([id,v])=>id+':'+v.x+','+v.y).join('|');
+            if(visited.has(signature))continue;
+            visited.add(signature);
+            const solved=resolve(trial,depth+1);
+            if(solved)return solved;
+            if(visited.size>250)return null;
+          }
+        }
+        return null;
+      };
+      const visited=new Set();
+      return resolve(next);
+    };
+    const frameOptions=document.createElement('details');
+    frameOptions.className='position-section';
+    frameOptions.name='rotapfel-position-options';
+    frameOptions.innerHTML=`<summary>${this.t("05 · Bereichsrahmen","05 · Area frames")}</summary>
+      <label>${this.t("Bereichsrahmen","Area frame")}<select data-frame-field="selected"></select></label>
+      <button type="button" data-frame-action="add">${this.t("Rahmen hinzufügen","Add area frame")}</button>
+      <label>${this.t("Beschriftung","Label")}<input data-frame-field="label" maxlength="80"></label>
+      <label>${this.t("Rahmenfarbe","Border color")}<input data-frame-field="color" type="color"></label>
+      <label>${this.t("Hintergrundfarbe","Background color")}<input data-frame-field="fill" type="color"></label>
+      <label><input data-frame-field="transparent" type="checkbox" style="width:auto"> ${this.t("Transparenter Hintergrund","Transparent background")}</label>
+      <label>${this.t("Linienstärke","Border thickness")}<input data-frame-field="stroke" type="number" min="1" max="16"></label>
+      <label>${this.t("Eckenradius","Corner radius")}<input data-frame-field="radius" type="number" min="0" max="96"></label>
+      <label><input data-frame-field="shadow" type="checkbox" style="width:auto"> ${this.t("Dezenter Schatten","Subtle shadow")}</label>
+      <label>${this.t("X-Position","X position")}<input data-frame-field="x" type="number" min="0"></label>
+      <label>${this.t("Y-Position","Y position")}<input data-frame-field="y" type="number" min="0"></label>
+      <label>${this.t("Breite","Width")}<input data-frame-field="w" type="number" min="24"></label>
+      <label>${this.t("Höhe","Height")}<input data-frame-field="h" type="number" min="24"></label>
+      <button type="button" data-frame-action="apply">${this.t("Rahmen übernehmen","Apply area frame")}</button>
+      <button type="button" data-frame-action="group">${this.t("Karten im Rahmen gruppieren","Group cards inside frame")}</button>
+      <button type="button" data-frame-action="ungroup">${this.t("Rahmengruppe auflösen","Ungroup area frame")}</button>
+      <button type="button" data-frame-action="remove">${this.t("Rahmen entfernen","Remove area frame")}</button>
+      <p data-frame-status class="muted" aria-live="polite"></p>`;
+    optionsPanel.append(frameOptions);
+    const frameField=name=>frameOptions.querySelector(`[data-frame-field="${name}"]`);
+    const frameAction=name=>frameOptions.querySelector(`[data-frame-action="${name}"]`);
+    const frameStatus=frameOptions.querySelector('[data-frame-status]');
+    const frameSelect=frameField('selected');
+    const frameLayer=document.createElement('div');
+    frameLayer.style.cssText='position:absolute;inset:0;pointer-events:none';
+    canvasWorkspace.prepend(frameLayer);
+    let frameId=areaFrames[0]?.id;
+    const frameKeys=['label','color','stroke','radius','x','y','w','h'];
+    const currentFrame=()=>areaFrames.find(frame=>frame.id===frameId);
+    const refreshAreaFrames=()=>{
+      if(!currentFrame())frameId=areaFrames[0]?.id;
+      frameSelect.replaceChildren(...areaFrames.map((frame,index)=>new Option(frame.label||String(index+1),frame.id)));
+      frameSelect.value=frameId??'';
+      const frame=currentFrame();
+      for(const field of [...frameKeys,'shadow','fill','transparent'])frameField(field).disabled=!frame;
+      for(const action of ['apply','group','ungroup','remove'])frameAction(action).disabled=!frame;
+      if(frame){
+        for(const key of frameKeys)frameField(key).value=frame[key];
+        frameField('shadow').checked=frame.shadow;
+        frameField('transparent').checked=!frame.fill;
+        frameField('fill').value=frame.fill||'#ffffff';
+        frameField('fill').disabled=!frame.fill;
+        frameAction('ungroup').disabled=!frame.members.length;
+      }
+      frameLayer.replaceChildren(...areaFrames.map(item=>{
+        const area=renderRotapfelAreaFrame(item);
+        if(item===frame){
+          for(const [resize,label] of [[false,this.t("Rahmen ziehen","Drag area frame")],[true,this.t("Rahmengröße ziehen","Drag to resize area frame")]]){
+            const grip=document.createElement('span');
+            grip.className='area-frame-grip';
+            grip.textContent=resize?'◢':'✥';
+            grip.title=label;
+            grip.style.cssText='position:absolute;pointer-events:auto;touch-action:none;width:24px;height:24px;display:grid;place-items:center;user-select:none;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);'+(resize?'right:0;bottom:0;cursor:nwse-resize':'right:0;top:0;cursor:move');
+            grip.addEventListener('pointerdown',event=>beginFrameDrag(event,grip,item,area,resize));
+            area.append(grip);
+          }
+          area.style.zIndex='10000';
+        }
+        return area;
+      }));
+    };
+    const finishAreaChange=()=>{
+      storeFrames();this.dirty=true;refreshAreaFrames();refreshCanvasHeight();
+    };
+    const changeAreaFrame=(frame,proposed)=>{
+      const dx=proposed.x-frame.x,dy=proposed.y-frame.y;
+      const movingIds=new Set(frame.members.filter(id=>positions.has(id)));
+      let solved;
+      if((dx||dy)&&movingIds.size){
+        const base=new Map(positions),next=new Map(base);
+        for(const id of movingIds){
+          const q=base.get(id);
+          next.set(id,{...q,x:q.x+dx,y:q.y+dy});
+        }
+        const inside=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(dynamicHeight||q.y+q.h<=height)&&clearsNavigation(q);
+        if([...movingIds].every(id=>inside(next.get(id)))){
+          solved=solveManualPush(base,next,movingIds,dx,dy,true,inside,
+            (a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance()),fixedGap());
+        }
+        if(!solved){
+          frameStatus.textContent=this.t("Die Rahmengruppe kann hier nicht platziert werden. Das Layout bleibt unverändert.","The frame group cannot be placed here. The layout is unchanged.");
+          return;
+        }
+      }
+      rememberChange();
+      if(solved){
+        applyingLayoutBatch=true;
+        try{
+          for(const {c} of cards){
+            const before=positions.get(c.id),after=solved.get(c.id);
+            if(before.x===after.x&&before.y===after.y)continue;
+            pendingFrameFits.delete(c.id);
+            update(c,after,true);
+          }
+        }finally{applyingLayoutBatch=false;}
+      }
+      Object.assign(frame,proposed);
+      frameStatus.textContent='';
+      finishAreaChange();
+      fitPositionCards();scheduleFit();if(active)choose(active.id);
+    };
+    const beginFrameDrag=(event,grip,frame,area,resize)=>{
+      if(positionTestActive||event.button!==0)return;
+      event.preventDefault();
+      const startX=event.clientX,startY=event.clientY;
+      let proposed;
+      const preview=ev=>{
+        const dx=Math.round((ev.clientX-startX)/workspaceScale);
+        const dy=Math.round((ev.clientY-startY)/workspaceScale);
+        const maxHeight=dynamicHeight?100000:height;
+        proposed=resize
+          ?{x:frame.x,y:frame.y,w:clamp(frame.w+dx,24,width-frame.x),h:clamp(frame.h+dy,24,maxHeight-frame.y)}
+          :{x:clamp(frame.x+dx,0,width-frame.w),y:clamp(frame.y+dy,0,maxHeight-frame.h),w:frame.w,h:frame.h};
+        for(const [key,value] of Object.entries({left:proposed.x,top:proposed.y,width:proposed.w,height:proposed.h}))area.style[key]=value+'px';
+      };
+      const dragEvents=new AbortController();
+      const finish=ev=>{
+        dragEvents.abort();
+        if(ev.type==='pointerup'&&proposed&&Object.keys(proposed).some(key=>proposed[key]!==frame[key]))changeAreaFrame(frame,proposed);
+        refreshAreaFrames();
+      };
+      grip.setPointerCapture(event.pointerId);
+      grip.addEventListener('pointermove',preview,{signal:dragEvents.signal});
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(type,finish,{signal:dragEvents.signal});
+    };
+    frameField('transparent').onchange=()=>{frameField('fill').disabled=frameField('transparent').checked;};
+    frameSelect.onchange=()=>{frameId=frameSelect.value;frameStatus.textContent='';refreshAreaFrames();};
+    frameAction('add').onclick=()=>{
+      if(areaFrames.length>=100)return;
+      rememberChange();
+      frameId=this.uid();
+      areaFrames.push({
+        id:frameId,label:this.t("Neuer Bereich","New area"),color:'#64748b',fill:'',stroke:2,radius:12,shadow:false,
+        x:0,y:0,w:Math.min(width,320),h:Math.min(height,240),members:[]
+      });
+      frameStatus.textContent='';finishAreaChange();
+    };
+    frameAction('apply').onclick=()=>{
+      const frame=currentFrame();
+      const value=key=>Math.round(Number(frameField(key).value));
+      const x=value('x'),y=value('y'),w=value('w'),h=value('h');
+      if([x,y,w,h].some(v=>!Number.isFinite(v))||x<0||y<0||w<24||h<24||x+w>width||y+h>(dynamicHeight?100000:height)){
+        frameStatus.textContent=this.t("Der Rahmen muss innerhalb der Arbeitsfläche liegen.","The frame must fit within the canvas.");
+        return;
+      }
+      changeAreaFrame(frame,{x,y,w,h,label:frameField('label').value.trim(),color:frameField('color').value,
+        fill:frameField('transparent').checked?'':frameField('fill').value,stroke:clamp(value('stroke'),1,16),radius:clamp(value('radius'),0,96),shadow:frameField('shadow').checked});
+    };
+    frameAction('group').onclick=()=>{
+      const frame=currentFrame();
+      rememberChange();
+      frame.members=[...positions].filter(([,q])=>q.x>=frame.x&&q.y>=frame.y&&q.x+q.w<=frame.x+frame.w&&q.y+q.h<=frame.y+frame.h).map(([id])=>id);
+      for(const peer of areaFrames)if(peer!==frame)peer.members=peer.members.filter(id=>!frame.members.includes(id));
+      finishAreaChange();
+    };
+    frameAction('ungroup').onclick=()=>{rememberChange();currentFrame().members=[];finishAreaChange();};
+    frameAction('remove').onclick=()=>{rememberChange();areaFrames=areaFrames.filter(frame=>frame.id!==frameId);finishAreaChange();};
+    refreshAreaFrames();refreshCanvasHeight();
     overlay.querySelector('#apply-pos').onclick=()=>{if(!active)return;const q={};for(const k of ['x','y','w','h'])q[k]=Number(overlay.querySelector('#pos-'+k).value);if(Object.values(q).some(v=>!Number.isFinite(v)))return;const old=positions.get(active.id);if(old&&q.w!==old.w&&q.h===old.h){const h=heightForWidth(active,old,q.w);if(h!==null)q.h=h;}rememberChange();update(active,q);};
     canvasWorkspace.addEventListener('click',ev=>{if(!positionTestActive&&!ev.target.closest('.position-tile'))overlay.querySelector('#clear-multi').click();});
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
@@ -3553,7 +3984,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           const intended={...q,w:start.q.w,h:start.q.h};
           intended.x=clamp(Math.round(intended.x),0,width-intended.w);
           intended.y=Math.max(0,Math.round(intended.y));
-          const fixed=!!this.normalizedProfiles(this.deviceProfiles)[this._deviceLayoutProfile||'fire_hd']?.fixed;
+          const fixed=!!this.editingProfiles()[this._deviceLayoutProfile||'fire_hd']?.fixed;
           const gap=fixedGap();
           const overlaps=(a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance());
           const inside=v=>v.x>=0&&v.y>=0&&v.x+v.w<=width&&(!fixed||v.y+v.h<=height)&&clearsNavigation(v);
@@ -3567,62 +3998,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           if(resizing){next.set(start.c.id,{...start.q,w:Math.max(76,Math.min(width-start.q.x,Math.round(q.w))),h:Math.max(60,Math.min(fixed?height-start.q.y:Infinity,Math.round(q.h)))});}else for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
           if([...movingIds].some(id=>!inside(next.get(id))))return;
           if(!push&&!resizing&&movingIds.size===1){update(start.c,next.get(start.c.id),true);return;}
-          const preferred=Math.abs(dx)>=Math.abs(dy)?
-            (dx<0?['left','right','down','up']:['right','left','down','up']):
-            (dy<0?['up','down','right','left']:['down','up','right','left']);
-          const candidates=(moving,blocker)=>{
-            const list={
-              left:{...blocker,x:moving.x-blocker.w-gap},
-              right:{...blocker,x:moving.x+moving.w+gap},
-              up:{...blocker,y:moving.y-blocker.h-gap},
-              down:{...blocker,y:moving.y+moving.h+gap}
-            };
-            return preferred.map((dir,index)=>({q:list[dir],index,
-              cost:Math.abs(list[dir].x-blocker.x)+Math.abs(list[dir].y-blocker.y)}))
-              .filter(v=>inside(v.q)).sort((a,b)=>a.cost-b.cost||a.index-b.index);
-          };
-          const resolve=(layout,depth=0)=>{
-            if(depth>cards.length*3)return null;
-            // Only resolve intersections caused by this drag. Existing overlaps
-            // between unrelated cards are intentional and must not block pushing.
-            const activeIds=new Set(movingIds);
-            for(const {c} of cards){
-              if(movingIds.has(c.id))continue;
-              const original=base.get(c.id),now=layout.get(c.id);
-              if(original.x!==now.x||original.y!==now.y)activeIds.add(c.id);
-            }
-            let pair=null;
-            for(const {c} of cards){
-              if(!activeIds.has(c.id))continue;
-              for(const {c:other} of cards){
-                if(c.id===other.id||(movingIds.has(c.id)&&movingIds.has(other.id))||!overlaps(layout.get(c.id),layout.get(other.id)))continue;
-                if(!movingIds.has(c.id)&&!movingIds.has(other.id)&&overlaps(base.get(c.id),base.get(other.id)))continue;
-                pair=[c,other];break;
-              }
-              if(pair)break;
-            }
-            if(!pair)return layout;
-            const [a,b]=pair;
-            // The dragged card is fixed. Only the obstructing card may move.
-            const movable=[a,b].filter(c=>push&&!movingIds.has(c.id)&&this.canAutomaticallyMoveBlocker(c));
-            if(!movable.length)return null;
-            for(const c of movable){
-              const other=c.id===a.id?b:a;
-              for(const choice of candidates(layout.get(other.id),layout.get(c.id))){
-                const trial=new Map(layout);
-                trial.set(c.id,choice.q);
-                const signature=[...trial].map(([id,v])=>id+':'+v.x+','+v.y).join('|');
-                if(visited.has(signature))continue;
-                visited.add(signature);
-                const solved=resolve(trial,depth+1);
-                if(solved)return solved;
-                if(visited.size>250)return null;
-              }
-            }
-            return null;
-          };
-          const visited=new Set();
-          const solved=resolve(next);
+          const solved=solveManualPush(base,next,movingIds,dx,dy,push,inside,overlaps,gap);
           if(solved){
             for(const {c:peer} of cards){
               const before=positions.get(peer.id),after=solved.get(peer.id);
@@ -3681,16 +4057,31 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     choose(active?.id);
   }
   // Alpha 13.7.105: Kopien erhalten unabhängige IDs, Konfiguration und Profil-Layouts bleiben erhalten.
+  remapAreaFrameMembers(scope,cardIds){
+    for(const frames of Object.values(scope.areaFrames||{})){
+      for(const frame of frames)frame.members=frame.members.map(id=>cardIds.get(id)).filter(Boolean);
+    }
+  }
   cloneRoomForLayout(room){
-    const copy=JSON.parse(JSON.stringify(room));
+    const copy=structuredClone(room),cardIds=new Map();
     copy.id=this.uid();
-    copy.cards=(copy.cards||[]).map(card=>({...card,id:this.uid()}));
+    for(const card of copy.cards||[]){
+      const id=this.uid();cardIds.set(card.id,id);card.id=id;
+    }
+    this.remapAreaFrameMembers(copy,cardIds);
     return copy;
   }
   cloneTabForLayout(tab){
-    const copy=JSON.parse(JSON.stringify(tab));
+    const copy=structuredClone(tab);
     copy.id=this.uid();
-    copy.rooms=(tab.rooms||[]).map(room=>this.cloneRoomForLayout(room));
+    copy.rooms=(tab.rooms||[]).map(room=>{
+      const cloned=this.cloneRoomForLayout(room);
+      if(room.id===tab.id+'-direct'){
+        cloned.id=copy.id+'-direct';
+        this.remapAreaFrameMembers(copy,new Map((room.cards||[]).map((card,index)=>[card.id,cloned.cards[index].id])));
+      }
+      return cloned;
+    });
     return copy;
   }
   transferRoomDialog(sourceTab,room,change){
@@ -3734,6 +4125,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
 
     root.querySelector('#canvas-settings').onclick=()=>this.canvasDialog();
     root.querySelector('#theme-select').onchange=ev=>{this.theme=ev.target.value;change();};
+    root.querySelector('#import-profile-colors').onclick=()=>this.profileColorDialog();
     root.querySelector('#device-layout-profile').onchange=ev=>this.switchDeviceLayoutProfile(ev.target.value);root.querySelector('#show-mobile-layout-selector').onchange=ev=>{this.canvas.show_mobile_layout_selector=ev.target.checked;change();};
     root.querySelector('#manage-device-profiles').onclick=()=>this.manageDeviceProfiles();root.querySelector('#manage-layout-templates').onclick=()=>this.manageLayoutTemplates();
     root.querySelector('#add-tab').onclick=()=>{const name=ask(this.t("Name des neuen Tabs","New tab name"));if(!name)return;const t={id:this.uid(),name,rooms:[]};this.layout.push(t);this.tabId=t.id;change();};
