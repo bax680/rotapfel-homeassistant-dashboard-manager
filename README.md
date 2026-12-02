@@ -1,6 +1,8 @@
 # Rotapfel Dashboard Control Manager
 
-[Deutsch](#deutsch) · [English](#english) · [Buy me a coffee](https://buymeacoffee.com/bax680)
+[![Buy Me a Coffee](docs/assets/buy-me-a-coffee.png)](https://buymeacoffee.com/bax680)
+
+[Deutsch](#deutsch) · [English](#english)
 
 ## Deutsch
 
