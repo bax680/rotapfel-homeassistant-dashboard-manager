@@ -1093,4 +1093,230 @@ try{
  console.log('Browser: captured visible DE/EN arrangement status pixels before the slow solver; success and failure clear the status');
 
 
+ // FUT04 covers the actual positioning editor, saved layout payload and native canvas element.
+ const areaResult=await page.evaluate(async()=>{
+   const m=window.testManager;
+   m._positionEditor?.close();
+   m._deviceLayoutProfile='desktop';
+   m.deviceProfiles.desktop={name:'Desktop',width:700,height:500,fixed:true};
+   m.presentationFor=()=>({navigation:'none',showRoomTabs:true,path:'fut04'});
+   m.editing='fut04';
+   m.items=[{id:'fut04',name:'FUT04'}];
+   const direct={id:'direct',name:'Roomless tab',rooms:[]};
+   const card=(id,x)=>({id,title:id,type:'custom',variant:'ha-native',custom_config:{type:'light'},position:{x,y:50,w:80,h:80}});
+   const room={id:'room',name:'Room',cards:[card('one',20),card('two',120),card('blocker',260),card('late',440)]};
+   const tab={id:'room-tab',name:'Room tab',rooms:[room]};
+   m.layout=[direct,tab];
+   const action=name=>m.shadowRoot.querySelector(`[data-frame-action="${name}"]`).click();
+   const field=(name,value)=>{const el=m.shadowRoot.querySelector(`[data-frame-field="${name}"]`);if(name==='shadow'||name==='transparent')el.checked=value;else el.value=value;};
+   const open=t=>{m.tabId=t.id;m.openPositionEditor(t);};
+   open(direct);
+   action('add');
+   field('label','Direct frame');action('apply');
+   const directFrame=structuredClone(direct.areaFrames.desktop[0]);
+   const directScopeWasRoomless=direct.rooms.length===0;
+   open(tab);
+   action('add');
+   field('label','<Area>');field('color','#123456');field('transparent',false);field('fill','#bada55');field('stroke',5);field('radius',18);field('shadow',true);
+   field('w',220);field('h',180);action('apply');action('group');
+   const members=structuredClone(room.areaFrames.desktop[0].members);
+   const coords=()=>room.cards.map(c=>[c.position.x,c.position.y,c.position.w,c.position.h]);
+   const before=coords();
+   field('x',140);action('apply');
+   const moved=coords();
+   const movedFrame=room.areaFrames.desktop[0].x;
+   m.shadowRoot.querySelector('#undo-position').click();
+   const undone=[room.areaFrames.desktop[0].x,coords()];
+   m.shadowRoot.querySelector('#redo-position').click();
+   const redone=[room.areaFrames.desktop[0].x,coords()];
+   field('w',80);action('apply');
+   const resized=coords();
+   field('x',600);action('apply');
+   const rejected=[room.areaFrames.desktop[0].x,coords(),!!m.shadowRoot.querySelector('[data-frame-status]').textContent];
+   action('ungroup');
+   const ungrouped=coords();
+   field('x',150);action('apply');
+   const opticalMove=[room.areaFrames.desktop[0].x,coords()];
+   action('remove');
+   const removed=!room.areaFrames;
+   m.shadowRoot.querySelector('#undo-position').click();
+   const restored=room.areaFrames.desktop[0].label;
+   field('w',100);field('h',250);action('apply');action('group');
+   const positioned=m.shadowRoot.querySelector('#selected');
+   positioned.value='late';positioned.dispatchEvent(new Event('change'));
+   m.shadowRoot.querySelector('#pos-x').value=155;
+   m.shadowRoot.querySelector('#pos-y').value=160;
+   m.shadowRoot.querySelector('#apply-pos').click();
+   const beforeRegroup=structuredClone(room.areaFrames.desktop[0].members);
+   action('group');
+   m._positionEditor.close();
+   let saved;
+   m.api=async(command,body)=>{if(command!=='save_layout')throw Error(command);saved=structuredClone(body);return {dashboards:[{...saved,name:'FUT04'}]};};
+   await m.persistLayout();
+   const reloaded=new m.constructor();
+   reloaded._deviceLayoutProfile='desktop';
+   reloaded.layout=structuredClone(saved.tabs);
+   const reloadedFrame=reloaded.areaFramesFor(reloaded.layout[1],reloaded.layout[1].rooms[0])[0];
+   const otherProfile=reloaded.areaFramesFor(reloaded.layout[1],reloaded.layout[1].rooms[0],'fire_hd').length;
+   const preview=document.createElement('div');
+   preview.innerHTML=m.renderCanvasPreview(reloaded.layout[1],m.effectiveCanvas(reloaded.layout[1]));
+   const previewFrame=preview.querySelector('.rotapfel-area-frame');
+   const config=m.exportDashboard({...saved,name:'FUT04'}).yaml.views[1].cards[0];
+   const oldHelpers=window.loadCardHelpers;
+   let clicks=0;
+   window.loadCardHelpers=async()=>({createCardElement(){
+     const button=document.createElement('button');button.textContent='Card';button.onclick=()=>clicks++;return button;
+   }});
+   const live=document.createElement('rotapfel-canvas-card');
+   config.device_profiles.desktop={name:'Desktop',width:700,height:500,fixed:true};
+   live.style.cssText='position:fixed;inset:0 auto auto 0;width:700px;z-index:20000';
+   document.body.append(live);
+   try{
+     live.setConfig(config);
+     for(let i=0;i<30&&!live.shadowRoot?.querySelector('.rotapfel-area-frame');i++)await new Promise(requestAnimationFrame);
+     const liveFrame=live.shadowRoot?.querySelector('.rotapfel-area-frame');
+     for(let i=0;i<30&&!live.shadowRoot?.querySelector('.tile button');i++)await new Promise(requestAnimationFrame);
+     const button=live.shadowRoot?.querySelector('.tile button');
+     const rect=button?.getBoundingClientRect();
+     const hit=rect&&live.shadowRoot.elementFromPoint(rect.x+rect.width/2,rect.y+Math.min(rect.height/2,10));
+     hit?.click();
+     return {directFrame,directScopeWasRoomless,members,before,moved,movedFrame,undone,redone,resized,rejected,ungrouped,opticalMove,removed,restored,beforeRegroup,reloadedFrame,otherProfile,
+       visualMatch:previewFrame?.getAttribute('style')===liveFrame?.getAttribute('style'),
+       label:liveFrame?.textContent,pointerEvents:liveFrame?.style.pointerEvents,clicks};
+   }finally{live.remove();window.loadCardHelpers=oldHelpers;}
+ });
+ assert.equal(areaResult.directScopeWasRoomless,true);
+ assert.equal(areaResult.directFrame.label,'Direct frame');
+ assert.deepEqual(areaResult.members,['one','two']);
+ assert.equal(areaResult.movedFrame,140);
+ for(let i=0;i<2;i++)assert.deepEqual(areaResult.moved[i],[areaResult.before[i][0]+140,...areaResult.before[i].slice(1)]);
+ assert.notDeepEqual(areaResult.moved[2],areaResult.before[2]);
+ assert.deepEqual(areaResult.moved[3],areaResult.before[3]);
+ assert.deepEqual(areaResult.undone,[0,areaResult.before]);
+ assert.deepEqual(areaResult.redone,[140,areaResult.moved]);
+ assert.deepEqual(areaResult.resized,areaResult.moved);
+ assert.deepEqual(areaResult.rejected,[140,areaResult.moved,true]);
+ assert.deepEqual(areaResult.ungrouped,areaResult.moved);
+ assert.deepEqual(areaResult.opticalMove,[150,areaResult.moved]);
+ assert.equal(areaResult.removed,true);
+ assert.equal(areaResult.restored,'<Area>');
+ assert.equal(areaResult.reloadedFrame.color,'#123456');
+ assert.equal(areaResult.reloadedFrame.fill,'#bada55');
+ assert.equal(areaResult.directFrame.fill,'');
+ assert.equal(areaResult.reloadedFrame.stroke,5);
+ assert.equal(areaResult.reloadedFrame.radius,18);
+ assert.equal(areaResult.reloadedFrame.shadow,true);
+ assert.deepEqual(areaResult.beforeRegroup,['one']);
+ assert.deepEqual(areaResult.reloadedFrame.members,['one','late']);
+ assert.equal(areaResult.otherProfile,0);
+ assert.equal(areaResult.visualMatch,true);
+ assert.equal(areaResult.label,'<Area>');
+ assert.equal(areaResult.pointerEvents,'none');
+ assert.equal(areaResult.clicks,1);
+ await page.evaluate(()=>{
+   const m=window.testManager;
+   m.openPositionEditor(m.layout[0]);
+   m.shadowRoot.querySelector('[data-frame-field="x"]').value=40;
+   m.shadowRoot.querySelector('[data-frame-field="y"]').value=40;
+   m.shadowRoot.querySelector('[data-frame-action="apply"]').click();
+ });
+ const frameGrip=editor.locator('.area-frame-grip').first();
+ await frameGrip.scrollIntoViewIfNeeded();
+ const frameBox=await frameGrip.boundingBox();
+ await page.mouse.move(frameBox.x+frameBox.width/2,frameBox.y+frameBox.height/2);
+ await page.mouse.down();
+ await page.mouse.move(frameBox.x+frameBox.width/2+30,frameBox.y+frameBox.height/2+20,{steps:4});
+ await page.mouse.up();
+ assert.ok(await page.evaluate(()=>window.testManager.layout[0].areaFrames.desktop[0].x>40));
+ console.log('Browser: FUT04 direct tab and room frames, explicit membership, collisions, undo, reload and live card hit testing');
+
+ const profileResult=await page.evaluate(()=>{
+   const manager=new window.testManager.constructor();
+   manager._hass={selectedLanguage:'en'};
+   manager.render=()=>{};
+   const frame={id:'area',label:'Area',color:'#123456',fill:'#bada55',members:['c'],x:350,y:60,w:250,h:180};
+   const card={id:'c',title:'Fixture card',custom_config:{type:'light',entity:'light.fixture'},
+     position:{x:40,y:20,w:70,h:90},deviceLayouts:{desktop:{x:430,y:70,w:80,h:90},iphone:{x:10,y:15,w:100,h:110}}};
+   const source={id:'source',name:'Source',canvas:{width:700,height:500,background:{color:'#112233'},
+     presentation:{navigationStyle:{fontSize:18,background:'#345678'},roomTabStyle:{color:'#777777'}}},tabs:[
+       {id:'tab',name:'Tab',rooms:[{id:'room',name:'Room',cards:[card],areaFrames:{desktop:[frame]}}]}
+     ]};
+   const before=JSON.stringify(source);
+   const preview=manager.profileCopy(source,'desktop','iphone');
+   const copy=preview.layout;
+   const sourceProfiles=Object.keys(manager.profilesForLayout(source));
+   const copiedProfiles=Object.keys(manager.profilesForLayout(copy));
+   const room=copy.tabs[0].rooms[0],copied=room.areaFrames.iphone[0];
+   const startFill=copied.fill;
+   const sourceUnchanged=JSON.stringify(source)===before;
+   const sourceTab=source.tabs[0], targetTab=copy.tabs[0];
+   targetTab.background={color:'#000001',image:'/local/tab.png'};
+   sourceTab.background={color:'#223344'};
+   sourceTab.areaFrames={desktop:[{...frame,id:'direct',members:[]}]};
+   const directFrame={...frame,id:'direct',members:[]};
+   targetTab.areaFrames={iphone:[directFrame]};
+   copy.tabs.push({id:'missing',background:{color:'#000002'}},{id:'ambiguous',background:{color:'#000003'}});
+   source.tabs.push({id:'ambiguous',background:{color:'#000004'}},{id:'ambiguous',background:{color:'#000005'}});
+   const copiedCard=room.cards[0];
+   const startPosition=structuredClone(copiedCard.position);
+   const singleWithDefaultPosition=structuredClone(copy);
+   delete singleWithDefaultPosition.tabs[0].rooms[0].cards[0].deviceLayouts;
+   const singleFallback=manager.profileCopy(singleWithDefaultPosition,'iphone','desktop').layout.tabs[0].rooms[0].cards[0].position;
+   const targetCardUnchanged=JSON.stringify(copiedCard.custom_config)===JSON.stringify(card.custom_config);
+   copiedCard.position.y=99;
+   copied.w=170;copied.members=['c','retained'];
+   const unmatched={...copied,id:'other',color:'#fedcba',fill:'#ffffff'};
+   const ambiguous={...copied,id:'ambiguous',color:'#654321',fill:'#111111'};
+   room.areaFrames.iphone.push(unmatched,ambiguous);
+   source.tabs[0].rooms[0].areaFrames.desktop.push({...frame,id:'ambiguous',fill:'#999999'},{...frame,id:'ambiguous',fill:'#888888'});
+   manager.canvas=copy.canvas;manager.layout=copy.tabs;manager._deviceLayoutProfile='iphone';
+   manager.canvas.background.image='/local/keep.png';
+   manager.canvas.presentation.navigationStyle.fontSize=23;
+   frame.color='#abcdef';frame.fill='#335577';source.canvas.background.color='#224466';
+   Object.assign(source.canvas.presentation.navigationStyle,{color:'#100001',activeColor:'#100002',frameBackground:'#100003',background:'#100004',activeBackground:'#100005'});
+   Object.assign(source.canvas.presentation.roomTabStyle,{color:'#200001',activeColor:'#200002',frameBackground:'#200003',background:'#200004',activeBackground:'#200005'});
+   Object.assign(sourceTab.areaFrames.desktop[0],{color:'#305060',fill:'#567890'});
+   manager.importProfileColors(source,'desktop');
+   const updatedFill=copied.fill;
+   const unrelated=[unmatched.fill,ambiguous.fill];
+   frame.fill='';
+   manager.importProfileColors(source,'desktop');
+   const element=manager.exportDashboard({...copy,tabs:[targetTab],name:'Copy'}).yaml.views[0].cards[0];
+   return {outside:preview.outside,sourceProfiles,copiedProfiles,startPosition,singleFallback,sourceUnchanged,targetCardUnchanged,
+     startFill,updatedFill,unrelated,finalFill:copied.fill,finalBorder:copied.color,
+     originalY:card.deviceLayouts.desktop.y,copyY:copiedCard.position.y,width:copied.w,members:copied.members,
+     color:manager.canvas.background.color,image:manager.canvas.background.image,size:manager.canvas.presentation.navigationStyle.fontSize,
+     tabBackground:targetTab.background, unmatchedTabs:copy.tabs.slice(1).map(tab=>tab.background.color),
+     navigation:manager.canvas.presentation.navigationStyle, roomTabs:manager.canvas.presentation.roomTabStyle,
+     directFrameColors:[directFrame.color,directFrame.fill],
+     layoutProfile:element.layout_profile,publishedProfiles:Object.keys(element.device_profiles)};
+ });
+ assert.deepEqual(profileResult.outside,['Tab · Room · Area','Tab · Room · Fixture card']);
+ assert.deepEqual(profileResult.sourceProfiles,['fire_hd','desktop','iphone']);
+ assert.deepEqual(profileResult.copiedProfiles,['iphone']);
+ assert.deepEqual(profileResult.startPosition,{x:430,y:70,w:80,h:90});
+ assert.deepEqual(profileResult.singleFallback,profileResult.startPosition);
+ assert.equal(profileResult.sourceUnchanged,true);
+ assert.equal(profileResult.targetCardUnchanged,true);
+ assert.equal(profileResult.startFill,'#bada55');
+ assert.equal(profileResult.updatedFill,'#335577');
+ assert.deepEqual(profileResult.unrelated,['#ffffff','#111111']);
+ assert.equal(profileResult.finalFill,'');
+ assert.equal(profileResult.finalBorder,'#abcdef');
+ assert.equal(profileResult.originalY,70);
+ assert.equal(profileResult.copyY,99);
+ assert.equal(profileResult.width,170);
+ assert.deepEqual(profileResult.members,['c','retained']);
+ assert.equal(profileResult.color,'#224466');
+ assert.equal(profileResult.image,'/local/keep.png');
+ assert.equal(profileResult.size,23);
+ assert.deepEqual(profileResult.tabBackground,{color:'#223344',image:'/local/tab.png'});
+ assert.deepEqual(profileResult.unmatchedTabs,['#000002','#000003']);
+ assert.deepEqual(profileResult.navigation,{fontSize:23,color:'#100001',activeColor:'#100002',frameBackground:'#100003',background:'#100004',activeBackground:'#100005'});
+ assert.deepEqual(profileResult.roomTabs,{color:'#200001',activeColor:'#200002',frameBackground:'#200003',background:'#200004',activeBackground:'#200005'});
+ assert.deepEqual(profileResult.directFrameColors,['#305060','#567890']);
+ assert.equal(profileResult.layoutProfile,'iphone');
+ assert.deepEqual(profileResult.publishedProfiles,['iphone']);
+ console.log('Browser: independent profile copy, out-of-bounds preview, and matched-only color import including transparent fill');
+
 }finally{await browser?.close();server.close();}

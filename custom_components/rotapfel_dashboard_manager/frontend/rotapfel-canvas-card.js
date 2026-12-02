@@ -162,6 +162,28 @@ function styleRotapfelTabs(nav,style,config){
   }
 }
 
+// A decorative layer shared by the editor and the published canvas.
+export function renderRotapfelAreaFrame(frame){
+  const area=document.createElement('div');
+  area.className='rotapfel-area-frame';
+  const color=rotapfelHex(frame.color,'#64748b');
+  Object.assign(area.style,{
+    position:'absolute',boxSizing:'border-box',pointerEvents:'none',zIndex:'0',
+    left:rotapfelNumber(frame.x,0,10000,0)+'px',top:rotapfelNumber(frame.y,0,100000,0)+'px',
+    width:rotapfelNumber(frame.w,24,10000,24)+'px',height:rotapfelNumber(frame.h,24,100000,24)+'px',
+    border:rotapfelNumber(frame.stroke,1,16,2)+'px solid '+color,
+    borderRadius:rotapfelNumber(frame.radius,0,96,12)+'px',
+    backgroundColor:rotapfelHex(frame.fill,'transparent'),
+    boxShadow:frame.shadow===true?'inset 0 0 0 1px #fff5, 0 2px 6px #0003':'none'
+  });
+  const label=document.createElement('span');
+  label.style.cssText='position:absolute;top:0;left:8px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border-radius:0 0 4px 4px;font-size:13px';
+  label.textContent=String(frame.label??'');
+  label.hidden=!label.textContent;
+  area.append(label);
+  return area;
+}
+
 export function renderRotapfelRoomTabs(rooms,activeRoom,settings,{german,onRoom}={}){
   if(settings?.showRoomTabs===false||rooms.length<2)return;
   const nav=document.createElement('nav');
@@ -355,6 +377,7 @@ class RotapfelCanvasCard extends HTMLElement {
     const dimensions=key=>profiles[key]||profiles.fire_hd||{width:baseWidth,height:baseHeight};
     let width=baseWidth,height=baseHeight;
     const resolveProfile=()=>{
+      if(profiles[this._config.layout_profile])return this._config.layout_profile;
       if(this._manualProfile&&profiles[this._manualProfile])return this._manualProfile;
       const screen=window.innerWidth;
       const custom=Object.keys(profiles).filter(k=>k.startsWith('custom_'));
@@ -457,7 +480,15 @@ class RotapfelCanvasCard extends HTMLElement {
       const profile=resolveProfile(),dims=dimensions(profile);
       width=rotapfelNumber(dims.width,320,10000,baseWidth);height=rotapfelNumber(dims.height,240,10000,baseHeight);
       canvas.style.width=width+'px';
+      canvas.querySelectorAll('.rotapfel-area-frame').forEach(frame=>frame.remove());
       let maxBottom=0;
+      const frameEntries=this._config.area_frames?.[profile];
+      for(const frame of Array.isArray(frameEntries)?frameEntries:[]){
+        if(this._config.presentation?.showRoomTabs!==false&&rooms.length&&String(frame.room_id)!==String(this._activeRoomId))continue;
+        const area=renderRotapfelAreaFrame(frame);
+        canvas.prepend(area);
+        maxBottom=Math.max(maxBottom,parseFloat(area.style.top)+parseFloat(area.style.height));
+      }
       for(const tile of canvas.querySelectorAll('.tile')){
         const item=tile._rotapfelItem;if(!item)continue;
         const p=item.device_layouts?.[profile]||item.device_layouts?.fire_hd||item;
@@ -481,7 +512,7 @@ class RotapfelCanvasCard extends HTMLElement {
       viewport.style.overflowX='hidden';
       viewport.style.overflowY='visible';
       // No toolbar space in the live dashboard unless explicitly enabled for smartphones.
-      controls.style.display=this._config.show_mobile_layout_selector===true&&profile==='iphone'?'flex':'none';
+      controls.style.display=!this._config.layout_profile&&this._config.show_mobile_layout_selector===true&&profile==='iphone'?'flex':'none';
       controls.style.justifyContent=profile==='iphone'?'center':'flex-end';
       profileSelect.style.maxWidth=profile==='iphone'?'140px':'180px';
     };
