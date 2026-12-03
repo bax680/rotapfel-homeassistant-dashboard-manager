@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 1.1.0. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 2.0.0. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -10,8 +10,8 @@ Diese Anleitung beschreibt Version 1.1.0. Installiere ausschließlich freigegebe
 
 ## Dashboards, Profile und Karten
 
-1. Erstelle ein Dashboard mit Name und Geräteprofil. Öffne die Layoutbearbeitung. Wähle Desktop, Fire HD, iPhone oder ein vorhandenes individuelles Profil. Positionen und Größen sind je Profil getrennt. Ein festes Profil begrenzt die Fläche, ein dynamisches Profil kann nach unten wachsen.
-2. Lege Tabs und bei Bedarf Räume an. Wähle **Karte im Tab** für direkte Karten oder füge Karten im gewünschten Raum ein. Raumauswahl und Tabnavigation bestimmen den sichtbaren Inhalt. Mit Kopieren oder Verschieben kann eine Karte zwischen Räumen und Tabs übertragen werden.
+1. Erstelle ein Dashboard und wähle genau ein Geräteprofil: Desktop, Fire HD, iPhone oder Tablet. Öffne das Layout über **Layout bearbeiten**. Unter **Name / Gerätetyp ändern** kannst du den Dashboard-Namen ändern. Der gewählte Gerätetyp bleibt fest. Für ein weiteres Gerät wähle in der Übersicht **Duplizieren** und das Zielprofil. Original und Kopie sind unabhängig. Ein festes Profil begrenzt die Fläche. Ein dynamisches Profil kann nach unten wachsen.
+2. Lege Tabs und bei Bedarf Räume an. Wähle **+ Karte im Tab** für direkte Karten oder füge Karten im gewünschten Raum ein. Raumauswahl und Tabnavigation bestimmen den sichtbaren Inhalt. Mit Kopieren oder Verschieben kann eine Karte zwischen Räumen und Tabs übertragen werden.
 3. Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe Karten über HACS oder die vorgesehenen HA-Ressourcen. Kontrolliere **Einstellungen → Dashboards → Ressourcen** und aktiviere gewünschte Typen unter **Custom-Card-Ressourcen** im Manager. Das Abwählen eines Typs entfernt keine installierte Ressource, gespeicherte Karte oder Vorlage. Alte funktionale Rotapfel-Karten werden nicht angeboten. Beschriftungen und Platzhalter sind Layout-Hilfen.
 4. Öffne den grafischen Originaleditor, wenn er zur Verfügung steht. Andernfalls verwende YAML oder JSON. Die Textansicht zeigt die vollständige Konfiguration. Unbekannte verschachtelte Objektfelder, die ein grafischer Editor auslässt, bleiben erhalten. Entferne solche Felder bei Bedarf ausdrücklich in YAML/JSON. Formatierung und Kommentare werden beim strukturellen Roundtrip nicht zugesichert. Ungültige Eingaben korrigieren, bevor du übernimmst. Parserfehler nennen Zeile und Spalte, wenn sie verfügbar sind. Bei einem Fehler bleibt die zuletzt gültige Konfiguration erhalten.
 
@@ -27,7 +27,7 @@ Diese Anleitung beschreibt Version 1.1.0. Installiere ausschließlich freigegebe
 
 Aktiviere bei Bedarf **Tab- und Raum-Miniaturen anzeigen**. Die lokale Dashboard-Einstellung zeigt proportionale Rahmen und Titel aller Tabs und Räume einschließlich tiefer liegender Karten. Sie ändert keine gespeicherte Geometrie. Nur die aktive Vorschau rendert echte Karten. Prüfe Tab-/Raumposition und Beschriftungen bei schmalen Ansichten. Die native Menüschaltfläche nutzt die HA-Seitenleiste. Kioskmodus und Benutzerpräferenzen bestimmen, ob sie erscheint.
 
-**Speichere** das Layout. Veröffentliche als Administrator und verwende bei späteren Änderungen das Aktualisieren der Veröffentlichung. Angezeigte Bedienelemente verleihen keine zusätzlichen HA-Rechte.
+Klicke auf **Layout speichern** und wechsle zur **Übersicht**. Klicke als Administrator beim Dashboard auf **Veröffentlichen**. Öffne bei späteren Änderungen **Layout bearbeiten**, speichere erneut, wechsle zur **Übersicht** und bestätige **Veröffentlichung aktualisieren**. Angezeigte Bedienelemente verleihen keine zusätzlichen HA-Rechte.
 
 Wähle **Alle angemeldeten Benutzer** oder **Nur Administratoren (Seitenleistensichtbarkeit)**. **Veröffentlichungsmodus ändern** passt die native Sichtbarkeit an. Eine Öffnung für alle angemeldeten Benutzer erfordert eine Bestätigung. Die Einstellung **Nur Administratoren (Seitenleistensichtbarkeit)** verbirgt den Seitenleisteneintrag vor Standardbenutzern. Im isolierten Test mit HA Core 2026.11.3 konnten angemeldete Standardbenutzer die native Konfiguration weiterhin abrufen. Vertrauliche Konfiguration gehört daher nicht in ein solches Dashboard.
 

@@ -1,6 +1,6 @@
 import {renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '1.1.0';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.0';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -749,10 +749,12 @@ class RotapfelDashboardManager extends HTMLElement {
   exportDashboard(d){
     // JSON is a YAML 1.2 subset and is accepted by Home Assistant's YAML loader.
     // Keep the exported document entirely independent from manager storage.
+    if(!this.supportsLayout(d))throw Error(this.unsupportedLayoutMessage());
     const fallback={width:1920,height:1080,columns:12,gap:8};
     const warnings=[],views=[];
     for(const tab of d.tabs||[]){
       const canvas={...fallback,...(d.canvas||{}),...(tab.canvas||{})};
+      const profile=d.layoutProfile;
       const profiles=this.profilesForLayout({...d,canvas});
       const elements=[];
       for(const room of tab.rooms||[])for(const c of room.cards||[]){
@@ -773,24 +775,18 @@ class RotapfelDashboardManager extends HTMLElement {
           warnings.push(this.t("Karte ","Card ")+c.title+this.t(" hat keine gültige Konfiguration."," has no valid configuration."));
           continue;
         }
-        const layouts={};
-        for(const profile of Object.keys(profiles)){
-          const p=c.deviceLayouts?.[profile]||pos;
-          layouts[profile]={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
-        }
-        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:layouts,card,design:c.design||{},display:c.display||{}});
+        const p=c.deviceLayouts?.[profile]||pos;
+        const geometry={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
+        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:c.design||{},display:c.display||{}});
       }
       const areaScopes=this.areaScopes(tab);
-      const area_frames=Object.fromEntries(Object.keys(profiles).map(profile=>[
-        profile,areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})))
-      ]));
+      const frames=areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})));
       const presentation=this.presentationFor(d,tab);
       const path=presentation.path;
       views.push({title:tab.name||'Tab',path,type:'panel',cards:[{
         type:'custom:rotapfel-canvas-card',canvas_width:canvas.width,canvas_height:canvas.height,
-        device_profiles:profiles,...(d.layoutProfile?{layout_profile:d.layoutProfile}:{}),
-        show_mobile_layout_selector:canvas.show_mobile_layout_selector===true,presentation,
-        rooms:areaScopes.filter(r=>(tab.rooms||[]).includes(r)||Object.values(area_frames).some(frames=>frames.some(frame=>frame.room_id===r.id))).map(r=>({id:r.id,name:r.name})),elements,...(Object.values(area_frames).some(frames=>frames.length)?{area_frames}:{})
+        device_profiles:profiles,layout_profile:d.layoutProfile,presentation,
+        rooms:areaScopes.filter(r=>(tab.rooms||[]).includes(r)||frames.some(frame=>frame.room_id===r.id)).map(r=>({id:r.id,name:r.name})),elements,...(frames.length?{area_frames:{[profile]:frames}}:{})
       }]});
     }
     return {yaml:{title:d.name,views},warnings};
@@ -1230,17 +1226,12 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   async persistLayout(){
     const previous=this.items.find(item=>item.id===this.editing);
-    const profile=this._deviceLayoutProfile||'fire_hd';
-    const baseProfile=previous?.layoutProfile||'fire_hd';
-    this.eachLayoutCard(card=>{
-      if(!card.position)return;
-      card.deviceLayouts||={};
-      card.deviceLayouts[profile]=structuredClone(card.position);
-    });
-    const tabs=this.layout.map(tab=>({...tab,rooms:(tab.rooms||[]).map(room=>({
-      ...room,cards:(room.cards||[]).map(card=>({...card,position:card.deviceLayouts?.[baseProfile]||card.position}))
-    }))}));
-    const response=await this.api('save_layout',{id:this.editing,tabs,theme:this.theme,canvas:this.canvas,deviceProfiles:this.deviceProfiles});
+    const profile=this._deviceLayoutProfile;
+    const tabs=structuredClone(this.layout);
+    for(const tab of tabs)for(const room of tab.rooms||[])for(const card of room.cards||[]){
+      if(card.position)card.deviceLayouts={[profile]:structuredClone(card.position)};
+    }
+    const response=await this.api('save_layout',{id:this.editing,layoutProfile:profile,tabs,theme:this.theme,canvas:this.canvas,deviceProfiles:this.deviceProfiles});
     this.items=response.dashboards;
     this.dirty=false;
     const saved=this.items.find(item=>item.id===this.editing);
@@ -1493,7 +1484,7 @@ class RotapfelDashboardManager extends HTMLElement {
     </style><div class="rotapfel-mobile-header"><button id="rotapfel-ha-menu" aria-label="${this.t("Home Assistant Seitenleiste öffnen","Open Home Assistant sidebar")}" title="${this.t("Home Assistant Menü","Home Assistant menu")}">☰</button><strong>Rotapfel Control Manager</strong></div><main class="${!d?'overview':''} ${d&&this.theme==='dark'?'theme-dark':''}"><div style="font-size:12px;opacity:.75;margin:0 0 12px" title="${this.t("Frontend-Build der installierten Integration","Frontend build of the installed integration")}">Rotapfel Control Manager · Version ${ROTAPFEL_FRONTEND_VERSION}</div>${d?`<div class="top"><div><button class="secondary" id="back">${this.t("← Übersicht","← Overview")}</button><h1>${e(d.name)}</h1><div class="muted">${this.t("Layout-Editor","Layout editor")} · ${e(d.profile)} ${this.dirty?this.t("· Ungespeicherte Änderungen","· Unsaved changes"):''}</div></div><button id="save-layout" ${this.dirty?'':'disabled'}>${this.t("Layout speichern","Save layout")}</button></div>
 <div class="layout-control-panel">
         <details class="layout-control-group" open><summary>${this.t("01 · Design & Raster","01 · Design & grid")}</summary><div class="layout-control-content"><button class="secondary" id="canvas-settings">${this.t("Dashboard-Maße / Raster","Dashboard dimensions / grid")}</button><button class="secondary" id="dashboard-appearance">${this.t("Dashboard-Darstellung","Dashboard appearance")}</button><button class="secondary" id="dashboard-navigation-settings">${this.t("Navigation konfigurieren","Configure navigation")}</button><strong>${this.t("Designprofil","Design profile")}</strong><select id="theme-select" aria-label="${this.t('Designprofil','Design profile')}"><option value="light" ${this.theme==='light'?'selected':''}>${this.t("Hell","Light")}</option><option value="dark" ${this.theme==='dark'?'selected':''}>${this.t("Dunkel","Dark")}</option></select><span class="muted">${this.t("Kartendesign pro Dashboard · Farben und Maße pro Karte","Design per dashboard · Colors and dimensions per card")}</span></div></details>
-        <details class="layout-control-group" open><summary>${this.t("02 · Geräteprofile & Vorlagen","02 · Device profiles & templates")}</summary><div class="layout-control-content"><strong>${this.t("Geräteprofil","Device profile")}</strong><select id="device-layout-profile" aria-label="${this.t('Geräteprofil','Device profile')}" style="width:auto;min-width:180px" ${d.layoutProfile?'disabled':''}>${Object.entries(this.profilesForLayout({...d,deviceProfiles:this.deviceProfiles,canvas:this.canvas})).map(([key,p])=>`<option value="${e(key)}" ${key===this._deviceLayoutProfile?'selected':''}>${e(p.name)} · ${p.width} × ${p.height}</option>`).join('')}</select><button class="secondary" id="manage-device-profiles" ${d.layoutProfile?'hidden':''}>${this.t("Profile verwalten","Manage profiles")}</button><button class="secondary" id="import-profile-colors">${this.t("Farbeinstellungen aus anderem Profil übernehmen","Import colors from another profile")}</button><button class="secondary" id="manage-layout-templates">${this.t("Layout-Vorlagen","Layout templates")}</button><label style="flex:1 1 100%;display:${d.layoutProfile?'none':'flex'};align-items:center;gap:10px;padding:6px 0;cursor:pointer"><input type="checkbox" id="show-mobile-layout-selector" style="flex:none;width:18px;height:18px;margin:0" ${this.canvas?.show_mobile_layout_selector===true?'checked':''}><span>${this.t("Manuelle Layout-Auswahl im Smartphone-Dashboard anzeigen","Show manual layout selection on smartphone dashboards")}</span></label><span id="device-profile-status" class="muted">${this.t("Positionen und Größen sind je Profil getrennt. Änderungen mit „Layout speichern“ sichern.","Positions and sizes are stored per profile. Choose “Save layout” to keep your changes.")}</span></div></details>
+        <details class="layout-control-group" open><summary>${this.t("02 · Geräteprofile & Vorlagen","02 · Device profiles & templates")}</summary><div class="layout-control-content"><strong>${this.t("Geräteprofil","Device profile")}</strong><span>${e(this.editingProfiles()[this._deviceLayoutProfile]?.name||'')}</span><button class="secondary" id="import-profile-colors">${this.t("Farbeinstellungen aus anderem Profil übernehmen","Import colors from another profile")}</button><button class="secondary" id="manage-layout-templates">${this.t("Layout-Vorlagen","Layout templates")}</button></div></details>
     </div>
     <section class="layout-band layout-band-tabs" aria-labelledby="rotapfel-tabs-heading"><div class="toolbar"><h2 id="rotapfel-tabs-heading">Tabs</h2><button id="add-tab">${this.t("+ Tab","+ Tab")}</button></div>
     <div class="tabs">${(this.layout||[]).map(t=>`<button class="${t.id===this.tabId?'active':'secondary'}" data-tab="${e(t.id)}">${e(t.name)}</button>`).join('')}</div>
@@ -1505,10 +1496,10 @@ class RotapfelDashboardManager extends HTMLElement {
     <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>
     <div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
-    <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}"><strong>${e(x.name)}</strong><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">Layout</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button><button data-action="access" class="secondary">${this.t('Veröffentlichungsmodus ändern','Change publishing mode')}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<button data-action="edit" class="secondary">${this.t("Bearbeiten","Edit")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`}
+    <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}"><strong>${e(x.name)}</strong><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">${this.t("Layout bearbeiten","Edit layout")}</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button><button data-action="access" class="secondary">${this.t('Veröffentlichungsmodus ändern','Change publishing mode')}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<button data-action="edit" class="secondary">${this.t("Name / Gerätetyp ändern","Edit Name / Device type")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`}
     ${this.error?`<p class="error">${e(this.error)}</p>`:''}</main>
-    <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option><option value="smartphone" hidden>Smartphone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
-    const root=this.shadowRoot,dlg=root.querySelector('dialog');const open=x=>{this.editId=x?.id||null;root.querySelector('#dialog-title').textContent=x?this.t("Dashboard bearbeiten","Edit dashboard"):this.t("Dashboard erstellen","Create dashboard");root.querySelector('[name=name]').value=x?.name||'';const profileField=root.querySelector('[name=profile]');profileField.value=x?.layoutProfile||x?.profile||'fire_hd';profileField.disabled=!!x?.layoutProfile;dlg.showModal();};
+    <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
+    const root=this.shadowRoot,dlg=root.querySelector('dialog');const open=x=>{this.editId=x?.id||null;root.querySelector('#dialog-title').textContent=x?this.t("Dashboard-Namen ändern","Rename dashboard"):this.t("Dashboard erstellen","Create dashboard");root.querySelector('[name=name]').value=x?.name||'';const profileField=root.querySelector('[name=profile]');profileField.value=x?.layoutProfile||'fire_hd';profileField.disabled=!!x;dlg.showModal();};
     const search=root.querySelector('#dashboard-search'),filter=root.querySelector('#dashboard-filter'),sort=root.querySelector('#dashboard-sort'),list=root.querySelector('#dashboard-list');
     if(list&&search&&filter&&sort){
       const viewCards=root.querySelector('#dashboard-view-cards'),viewTable=root.querySelector('#dashboard-view-table');
@@ -1564,7 +1555,7 @@ class RotapfelDashboardManager extends HTMLElement {
       await this.importDashboardBackup(file,target);
     });
     root.querySelector('#create')?.addEventListener('click',()=>open());root.querySelector('#save').onclick=async()=>{const name=root.querySelector('[name=name]').value.trim(),profile=root.querySelector('[name=profile]').value;if(!name)return;dlg.close();await this.act(this.editId?'update':'create',{id:this.editId,name,profile});this.render();};
-    root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){await this.downloadDashboardBackup(x);}else if(a==='restore-backup'){this._restoreBackupTarget=x;backupFile.click();}else if(['publish','update','access','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile=x.layoutProfile||'fire_hd';this.layout=structuredClone(x.tabs||[]);this.eachLayoutCard(c=>{if(c.deviceLayouts?.[this._deviceLayoutProfile])c.position=structuredClone(c.deviceLayouts[this._deviceLayoutProfile]);});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){this.duplicateProfileLayout(x);}});
+    root.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const id=b.closest('article').dataset.id,x=this.items.find(y=>y.id===id),a=b.dataset.action;if(['layout','edit','duplicate','export','publish','update','access','repair-publish'].includes(a)&&!this.supportsLayout(x)){alert(this.unsupportedLayoutMessage());return;}if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){await this.downloadDashboardBackup(x);}else if(a==='restore-backup'){this._restoreBackupTarget=x;backupFile.click();}else if(['publish','update','access','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._appearancePending=null;this._deviceLayoutProfile=x.layoutProfile;this.layout=structuredClone(x.tabs||[]);this.eachLayoutCard(c=>{if(c.deviceLayouts?.[this._deviceLayoutProfile])c.position=structuredClone(c.deviceLayouts[this._deviceLayoutProfile]);});this.tabId=this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){this.duplicateProfileLayout(x);}});
     if(d){
       this.bindEditor();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();
       const tab=this.layout.find(item=>item.id===this.tabId);
@@ -1578,20 +1569,33 @@ class RotapfelDashboardManager extends HTMLElement {
     }
   }
   normalizedProfiles(profiles,canvas){
-    const base=canvas||this.canvas||{width:1920,height:1080};
-    return {fire_hd:{name:'Fire HD 10',width:Number(base.width)||1920,height:Number(base.height)||1080,fixed:true},desktop:{name:'Desktop',width:Number(base.width)||1920,height:Number(base.height)||1080,fixed:true},iphone:{name:'iPhone',width:402,height:874,fixed:false},...(profiles||{})};
+    const base=canvas||{width:1920,height:1080};
+    const dimensions={width:Number(base.width)||1920,height:Number(base.height)||1080,fixed:true};
+    return {fire_hd:{name:'Fire HD 10',...dimensions},desktop:{name:'Desktop',...dimensions},
+      iphone:{name:'iPhone',width:402,height:874,fixed:false},tablet:{name:'Tablet',width:1024,height:768,fixed:true},...(profiles||{})};
+  }
+  supportsLayout(layout){
+    const profile=layout?.layoutProfile;
+    const matches=map=>Object.keys(map??{}).every(key=>key===profile);
+    const scopeMatches=scope=>matches(scope.areaFrames);
+    return ['fire_hd','desktop','iphone','tablet'].includes(profile)&&matches(layout.deviceProfiles)
+      &&(layout.tabs||[]).every(tab=>scopeMatches(tab)&&(tab.rooms||[]).every(room=>
+        scopeMatches(room)&&(room.cards||[]).every(card=>matches(card.deviceLayouts))));
+  }
+  unsupportedLayoutMessage(){
+    return this.t("Dieses Layout braucht genau ein Geräteprofil. Alte Mehrprofil-Layouts werden nicht unterstützt.",
+      "This layout requires exactly one device profile. Legacy multi-profile layouts are unsupported.");
   }
   profilesForLayout(layout){
-    const profiles=this.normalizedProfiles(layout.deviceProfiles,layout.canvas);
-    if(!layout.layoutProfile)return profiles;
-    if(layout.layoutProfile==='tablet'&&!profiles.tablet)profiles.tablet={name:'Tablet',width:1024,height:768,fixed:true};
-    return {[layout.layoutProfile]:profiles[layout.layoutProfile]};
+    const key=layout.layoutProfile;
+    return key?{[key]:this.normalizedProfiles(layout.deviceProfiles,layout.canvas)[key]}:{};
   }
   editingProfiles(){
-    const layout=this.items?.find(item=>item.id===this.editing);
-    return this.profilesForLayout({...layout,deviceProfiles:this.deviceProfiles,canvas:this.canvas});
+    return this.profilesForLayout({layoutProfile:this._deviceLayoutProfile,deviceProfiles:this.deviceProfiles,canvas:this.canvas});
   }
-  profileCopy(source,sourceProfile,targetProfile){
+  profileCopy(source,targetProfile){
+    if(!this.supportsLayout(source))throw Error(this.unsupportedLayoutMessage());
+    const sourceProfile=source.layoutProfile;
     const from=this.profilesForLayout(source);
     const to=this.profilesForLayout({layoutProfile:targetProfile,canvas:{width:1920,height:1080}})[targetProfile];
     const layout=structuredClone({
@@ -1613,9 +1617,7 @@ class RotapfelDashboardManager extends HTMLElement {
       for(const room of tab.rooms||[]){
         copyFrames(room,tab.name+' · '+room.name);
         for(const [index,card] of (room.cards||[]).entries()){
-          const q=source.layoutProfile
-            ?card.deviceLayouts?.[sourceProfile]||card.position||{}
-            :this.inheritedCardPosition(card,sourceProfile,from);
+          const q=card.deviceLayouts?.[sourceProfile]||card.position||{};
           const cardDesign=this.design(card);
           const position={
             ...q,x:q.x??(index%3)*Math.min(400,Math.floor(from[sourceProfile].width/3)),
@@ -1634,25 +1636,18 @@ class RotapfelDashboardManager extends HTMLElement {
     const dialog=document.createElement('dialog');
     dialog.innerHTML=`<form method="dialog">
       <h2>${this.t("Layout für anderes Profil duplizieren","Duplicate layout for another profile")}</h2>
-      <label>${this.t("Quellprofil","Source profile")}<select data-source></select></label>
       <label>${this.t("Zielprofil","Target profile")}<select data-target></select></label>
       <h3>${this.t("Vorschau der Zielfläche","Target canvas preview")}</h3>
       <p data-preview aria-live="polite"></p><ul data-outside></ul>
       <div class="actions"><button type="submit">${this.t("Duplizieren","Duplicate")}</button><button type="button" class="secondary">${this.t("Abbrechen","Cancel")}</button></div>
     </form>`;
     this.shadowRoot.append(dialog);
-    const from=dialog.querySelector('[data-source]'),to=dialog.querySelector('[data-target]');
-    const targetProfiles={...this.normalizedProfiles({}, {width:1920,height:1080}),...this.profilesForLayout({layoutProfile:'tablet'})};
-    const options=(select,profiles)=>select.replaceChildren(...Object.entries(profiles).map(([id,p])=>new Option(p.name,id)));
-    options(from,this.profilesForLayout(source));
-    const setTargets=()=>{
-      const selected=to.value;
-      options(to,Object.fromEntries(Object.entries(targetProfiles).filter(([id])=>id!==from.value)));
-      if([...to.options].some(option=>option.value===selected))to.value=selected;
-    };
+    const to=dialog.querySelector('[data-target]');
+    const targetProfiles=this.normalizedProfiles();
+    to.replaceChildren(...Object.entries(targetProfiles).filter(([id])=>id!==source.layoutProfile).map(([id,p])=>new Option(p.name,id)));
     let copy;
     const showPreview=()=>{
-      copy=this.profileCopy(source,from.value,to.value);
+      copy=this.profileCopy(source,to.value);
       const {width,height}=copy.dimensions;
       const outside=copy.outside.length
         ?this.t("Außerhalb der Zielfläche","Outside the target canvas")
@@ -1662,7 +1657,6 @@ class RotapfelDashboardManager extends HTMLElement {
         const item=document.createElement('li');item.textContent=name;return item;
       }));
     };
-    from.onchange=()=>{setTargets();showPreview();};
     to.onchange=showPreview;
     dialog.querySelector('.secondary').onclick=()=>dialog.close();
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -1673,7 +1667,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(await this.act('duplicate',{id:source.id,...copy.layout})){dialog.close();this.render();}
       else button.disabled=false;
     };
-    setTargets();showPreview();dialog.showModal();
+    showPreview();dialog.showModal();
   }
   importProfileColors(source,profile){
     const targetProfile=this._deviceLayoutProfile||'fire_hd';
@@ -1722,7 +1716,7 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   profileColorDialog(){
     const available=(this.items||[]).flatMap(item=>item.id===this.editing?[]:
-      Object.entries(this.profilesForLayout(item)).filter(([key])=>key!==this._deviceLayoutProfile)
+      Object.entries(this.supportsLayout(item)?this.profilesForLayout(item):{}).filter(([key])=>key!==this._deviceLayoutProfile)
         .map(([key,profile])=>({item,key,name:profile.name})));
     if(!available.length){
       alert(this.t("Kein Layout mit einem anderen Geräteprofil vorhanden.","No layout with a different device profile is available."));
@@ -1757,7 +1751,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const persist=async next=>{const response=await this.api('save_layout_templates',{templates:next});templates=response.templates;};
     const dlg=document.createElement('dialog');
     dlg.style.cssText='padding:22px;border-radius:14px;border:1px solid #999;min-width:min(460px,90vw);max-width:90vw;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)';
-    dlg.innerHTML=`<div style="display:grid;gap:12px"><h3 style="margin:0">${this.t("Layout-Vorlagen","Layout templates")}</h3><p style="margin:0">${this.t("Speichere die komplette Dashboard-Anordnung inklusive aller Tabs, Räume, Karten und Geräteprofile als wiederverwendbare Vorlage.","Save the complete dashboard layout as a reusable template, including tabs, rooms, cards and device profiles.")}</p><label>${this.t("Vorlage auswählen","Select template")}<select id="lt-select" style="width:100%;padding:9px"></select></label><label>${this.t("Vorlagenname","Template name")}<input id="lt-name" maxlength="80" placeholder="${this.t("z. B. Wohnzimmer-Layout","e.g. Living room layout")}" style="width:100%;padding:9px;box-sizing:border-box"></label><p id="lt-status" style="margin:0;color:var(--secondary-text-color,#666)"></p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="lt-save">${this.t("Aktuelles Layout speichern","Save current layout")}</button><button type="button" id="lt-load">${this.t("Vorlage anwenden","Apply template")}</button><button type="button" id="lt-delete">${this.t("Vorlage löschen","Delete template")}</button><button type="button" id="lt-close">${this.t("Schließen","Close")}</button></div><small>${this.t("Vorlagen werden zentral in Home Assistant gespeichert und stehen auf allen Geräten zur Verfügung.","Templates are stored in Home Assistant and available on every device.")}</small></div>`;
+    dlg.innerHTML=`<div style="display:grid;gap:12px"><h3 style="margin:0">${this.t("Layout-Vorlagen","Layout templates")}</h3><p style="margin:0">${this.t("Speichere die komplette Dashboard-Anordnung inklusive aller Tabs, Räume, Karten und des Geräteprofils als wiederverwendbare Vorlage.","Save the complete dashboard layout as a reusable template, including tabs, rooms, cards and the device profile.")}</p><label>${this.t("Vorlage auswählen","Select template")}<select id="lt-select" style="width:100%;padding:9px"></select></label><label>${this.t("Vorlagenname","Template name")}<input id="lt-name" maxlength="80" placeholder="${this.t("z. B. Wohnzimmer-Layout","e.g. Living room layout")}" style="width:100%;padding:9px;box-sizing:border-box"></label><p id="lt-status" style="margin:0;color:var(--secondary-text-color,#666)"></p><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="lt-save">${this.t("Aktuelles Layout speichern","Save current layout")}</button><button type="button" id="lt-load">${this.t("Vorlage anwenden","Apply template")}</button><button type="button" id="lt-delete">${this.t("Vorlage löschen","Delete template")}</button><button type="button" id="lt-close">${this.t("Schließen","Close")}</button></div><small>${this.t("Vorlagen werden zentral in Home Assistant gespeichert und stehen auf allen Geräten zur Verfügung.","Templates are stored in Home Assistant and available on every device.")}</small></div>`;
     this.shadowRoot.append(dlg);
     const select=dlg.querySelector('#lt-select'),name=dlg.querySelector('#lt-name'),status=dlg.querySelector('#lt-status');
     const refresh=(preferred='')=>{const templates=read();select.replaceChildren(new Option(this.t("Vorlage auswählen …","Select template …"),''),...templates.map(t=>new Option(t.name,t.id)));if(preferred)select.value=preferred;};
@@ -1770,7 +1764,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const tabs=JSON.parse(JSON.stringify(this.layout||[]));
       const profile=this._deviceLayoutProfile||'fire_hd';
       for(const tab of tabs)for(const room of tab.rooms||[])for(const card of room.cards||[]){
-        if(card.position){card.deviceLayouts=card.deviceLayouts||{};card.deviceLayouts[profile]=JSON.parse(JSON.stringify(card.position));}
+        if(card.position)card.deviceLayouts={[profile]:structuredClone(card.position)};
       }
       const item={id:existing>=0?templates[existing].id:this.uid(),name:title,created:new Date().toISOString(),tabs,theme:this.theme,canvas:JSON.parse(JSON.stringify(this.canvas)),deviceProfiles:structuredClone(this.deviceProfiles||{}),layoutProfile:this.items.find(d=>d.id===this.editing)?.layoutProfile};
       if(existing>=0)templates[existing]=item;else templates.push(item);
@@ -1778,14 +1772,12 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     dlg.querySelector('#lt-load').onclick=()=>{
       const item=current();if(!item){status.textContent=this.t("Bitte eine Vorlage auswählen.","Select a template.");return;}
+      if(!this.supportsLayout(item)){status.textContent=this.unsupportedLayoutMessage();return;}
       if(!confirm(this.t("Die Vorlage „","The template “")+item.name+this.t("“ ersetzt das aktuelle Dashboard-Layout im Editor. Nicht gespeicherte Änderungen gehen verloren. Fortfahren?","” replaces the current dashboard layout in the editor. Unsaved changes will be lost. Continue?")))return;
       const ownProfile=this.items.find(d=>d.id===this.editing)?.layoutProfile;
-      const templateProfiles=this.profilesForLayout(item);
-      const sourceProfile=item.layoutProfile||(templateProfiles[ownProfile]?ownProfile:'fire_hd');
-      const imported=ownProfile?this.profileCopy(item,sourceProfile,ownProfile).layout:structuredClone(item);
+      const imported=item.layoutProfile===ownProfile?structuredClone(item):this.profileCopy(item,ownProfile).layout;
       this.layout=imported.tabs;this.theme=imported.theme||'light';this.canvas=imported.canvas;this.deviceProfiles=imported.deviceProfiles||{};
-      this._deviceLayoutProfile=ownProfile||'fire_hd';
-      this.eachLayoutCard(c=>{if(c.deviceLayouts?.[this._deviceLayoutProfile])c.position=structuredClone(c.deviceLayouts[this._deviceLayoutProfile]);});
+      this.eachLayoutCard(c=>{if(c.deviceLayouts?.[ownProfile])c.position=structuredClone(c.deviceLayouts[ownProfile]);});
       this.tabId=this.layout[0]?.id;this.dirty=true;dlg.close();this.render();
     };
     dlg.querySelector('#lt-delete').onclick=async()=>{
@@ -1796,88 +1788,17 @@ class RotapfelDashboardManager extends HTMLElement {
     select.onchange=()=>{name.value=current()?.name||'';};
     dlg.querySelector('#lt-close').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});refresh();dlg.showModal();
   }
-  manageDeviceProfiles(){
-    const profiles=this.normalizedProfiles(this.deviceProfiles);
-    const custom=Object.keys(profiles).filter(k=>!['fire_hd','desktop','iphone'].includes(k));
-    const dlg=document.createElement('dialog');
-    dlg.style.cssText='padding:24px;border-radius:14px;border:1px solid #999;min-width:min(480px,90vw);background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)';
-    dlg.innerHTML=`<form style="display:grid;gap:12px"><h3>${this.t("Geräteprofile verwalten","Manage device profiles")}</h3>
-      <label>${this.t("Aktion","Action")}<select name="action"><option value="1">${this.t("Neues Profil","New profile")}</option><option value="2">${this.t("Profil duplizieren","Duplicate profile")}</option><option value="3">${this.t("Profil bearbeiten","Edit profile")}</option><option value="4">${this.t("Profil löschen","Delete profile")}</option></select></label>
-      <label id="profile-source-row">${this.t("Profil auswählen","Select profile")}<select name="source" style="display:block;width:100%;min-height:38px;padding:8px"></select></label>
-      <div id="profile-fields" style="display:grid;gap:10px"><label>Name<input name="profileName" maxlength="60"></label>
-      <label>${this.t("Breite in CSS-px","Width in CSS px")}<input name="width" type="number" min="320" max="10000"></label>
-      <label>${this.t("Höhe in CSS-px","Height in CSS px")}<input name="height" type="number" min="240" max="10000"></label>
-      <fieldset><legend>${this.t("Höhenverhalten","Height behavior")}</legend><button type="button" data-mode="dynamic">${this.t("Dynamisch","Expandable")}</button> <button type="button" data-mode="fixed">${this.t("Fix","Fixed")}</button><p id="mode-description"></p></fieldset></div>
-      <p id="profile-error" style="color:var(--error-color,#c33)"></p>
-      <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" id="profile-cancel">${this.t("Abbrechen","Cancel")}</button><button type="submit" id="profile-submit">${this.t("Übernehmen","Apply")}</button></div></form>`;
-    this.shadowRoot.append(dlg);
-    const form=dlg.querySelector('form'),action=form.elements.action,source=form.elements.source;
-    let fixed=false;
-    const showMode=()=>{dlg.querySelectorAll('[data-mode]').forEach(b=>{const selected=(b.dataset.mode==='fixed')===fixed;b.style.setProperty('background',selected?'var(--primary-color,#039fc7)':'#e5e7eb','important');b.style.setProperty('color',selected?'#fff':'#1f2937','important');b.style.setProperty('border',selected?'2px solid var(--primary-color,#039fc7)':'1px solid #9ca3af','important');b.style.setProperty('box-shadow',selected?'0 0 0 2px #039fc733':'none','important');b.style.outline='none';b.style.fontWeight=selected?'700':'500';b.setAttribute('aria-pressed',String(selected));});dlg.querySelector('#mode-description').textContent=fixed?this.t("Feste Displayhöhe","Fixed display height"):this.t("Dynamisch wachsende Höhe","Expandable height");};
-    dlg.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{fixed=b.dataset.mode==='fixed';showMode();});
-    const fill=()=>{const original=profiles[source.value]||profiles.fire_hd;form.elements.profileName.value=action.value==='1'?this.t("Neues Gerät","New device"):action.value==='2'?original.name+this.t(" Kopie"," Copy"):original.name;form.elements.width.value=original.width;form.elements.height.value=original.height;fixed=!!original.fixed;showMode();};
-    const update=()=>{const a=action.value,keys=a==='3'||a==='4'?custom:Object.keys(profiles);source.innerHTML=keys.map(k=>`<option value="${k}">${this.esc(profiles[k].name)} · ${profiles[k].width} × ${profiles[k].height}</option>`).join('');dlg.querySelector('#profile-source-row').style.display=a==='1'?'none':'';dlg.querySelector('#profile-fields').style.display=a==='4'?'none':'grid';dlg.querySelector('#profile-submit').disabled=!keys.length&&a!=='1';dlg.querySelector('#profile-error').textContent=!keys.length&&a!=='1'?this.t("Keine eigenen Profile vorhanden. Bitte zuerst ein Profil erstellen oder duplizieren.","No custom profiles yet. Create or duplicate a profile first."):'';fill();};
-    action.onchange=update;source.onchange=fill;
-    dlg.querySelector('#profile-cancel').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});
-    form.onsubmit=ev=>{ev.preventDefault();const a=action.value,src=a==='1'?'fire_hd':source.value,original=profiles[src];if(!original)return;
-      if(a==='4'){if(!confirm(this.t(`Profil „${original.name}“ und seine Kartenpositionen löschen?`,`Delete profile “${original.name}” and its card positions?`)))return;this.eachLayoutCard(c=>{if(c.deviceLayouts)delete c.deviceLayouts[src];});delete profiles[src];if(this._deviceLayoutProfile===src)this.switchDeviceLayoutProfile('fire_hd');}
-      else{const name=form.elements.profileName.value.trim(),width=Number(form.elements.width.value),height=Number(form.elements.height.value);if(!name||!Number.isInteger(width)||width<320||width>10000||!Number.isInteger(height)||height<240||height>10000){dlg.querySelector('#profile-error').textContent=this.t("Bitte gültige Profilmaße eingeben.","Enter valid profile dimensions.");return;}
-        const key=a==='3'?src:'custom_'+this.uid().replace(/[^a-z0-9]/gi,'').slice(0,12);profiles[key]={name:name.slice(0,60),width,height,fixed};
-        if(a!=='3')this.eachLayoutCard(c=>{c.deviceLayouts=c.deviceLayouts||{};if(c.position)c.deviceLayouts[this._deviceLayoutProfile||'fire_hd']=JSON.parse(JSON.stringify(c.position));const base=c.deviceLayouts[src]||c.position;if(base){const q=JSON.parse(JSON.stringify(base)),factor=width/original.width;q.x=Math.max(0,Math.round((Number(q.x)||0)*factor));q.y=Math.max(0,Math.round((Number(q.y)||0)*height/original.height));q.w=Math.max(1,Math.min(width,Math.round((Number(q.w)||240)*factor)));q.h=Math.max(1,Math.round((Number(q.h)||110)*factor));q.x=Math.min(q.x,width-q.w);c.deviceLayouts[key]=q;}});
-        if(a!=='3'){this._deviceLayoutProfile=key;this.eachLayoutCard(c=>{if(c.deviceLayouts?.[key])c.position=JSON.parse(JSON.stringify(c.deviceLayouts[key]));});}
-      }
-      for(const k of ['fire_hd','desktop','iphone'])delete profiles[k];this.deviceProfiles=profiles;this.dirty=true;dlg.close();this.render();
-    };
-    update();dlg.showModal();
-  }
   effectiveCanvas(t,profile=this._deviceLayoutProfile){
     const base=t.canvas||this.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8};
     if(this.editing){const p=this.editingProfiles()[profile||'fire_hd'];if(p)return {...base,mode:'fixed',width:p.width,height:p.height};}
     return base;
   }
   eachLayoutCard(callback){for(const tab of this.layout||[])for(const room of tab.rooms||[])for(const card of room.cards||[])callback(card);}
-  inheritedCardPosition(card,next,profileSet=this.normalizedProfiles(this.deviceProfiles)){
-    if(card.deviceLayouts?.[next])return card.deviceLayouts[next];
-    const base=card.deviceLayouts?.fire_hd||card.position||{};
-    const q=JSON.parse(JSON.stringify(base));
-    const baseProfile=profileSet.fire_hd;
-    if(next==='iphone'){
-      q.x=Math.max(0,Math.min(326,Math.round((Number(q.x)||0)*402/baseProfile.width)));
-      q.y=Math.max(0,Math.min(814,Math.round((Number(q.y)||0)*874/baseProfile.height)));
-      q.w=Math.max(76,Math.min(402,Math.round((Number(q.w)||300)*402/baseProfile.width)));
-      q.h=Math.max(60,Math.min(874,Math.round((Number(q.h)||200)*874/baseProfile.height)));
-      q.x=Math.min(q.x,402-q.w);q.y=Math.min(q.y,874-q.h);
-    }
-    if(next!=='iphone'&&next!=='fire_hd'&&next!=='desktop'){
-      const p=profileSet[next],baseP=profileSet.fire_hd;
-      if(p){const factor=p.width/baseP.width;q.x=Math.max(0,Math.round((Number(q.x)||0)*factor));q.y=Math.max(0,Math.round((Number(q.y)||0)*factor));q.w=Math.max(1,Math.min(p.width,Math.round((Number(q.w)||240)*factor)));q.h=Math.max(1,Math.round((Number(q.h)||110)*factor));q.x=Math.min(q.x,p.width-q.w);}
-    }
-    return q;
-  }
-  switchDeviceLayoutProfile(next){
-    const previous=this._deviceLayoutProfile||'fire_hd';if(next===previous||!Object.prototype.hasOwnProperty.call(this.editingProfiles(),next))return;
-    this.eachLayoutCard(card=>{
-      const request=this._insertedCardFits?.get(card);
-      const pending=request&&request.position===card.position&&request.layouts[next]&&request.layouts[next]===card.deviceLayouts?.[next];
-      card.deviceLayouts=card.deviceLayouts||{};
-      if(card.position)card.deviceLayouts[previous]=JSON.parse(JSON.stringify(card.position));
-      if(!card.deviceLayouts[next]){
-        card.deviceLayouts[next]=this.inheritedCardPosition(card,next);
-      }
-      card.position=JSON.parse(JSON.stringify(card.deviceLayouts[next]));
-      if(pending){
-        request.layouts[previous]=card.deviceLayouts[previous];
-        request.position=card.position;
-        request.profile=next;
-      }else if(request)this._insertedCardFits.delete(card);
-    });
-    this._deviceLayoutProfile=next;this.dirty=true;this.render();
-  }
   canvasDialog(tab=null){
     const current=tab?.canvas||this.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8};
     const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
     const e=s=>this.esc(s);
-    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(460px,95vw);max-height:90vh;overflow:auto"><h2>${tab?this.t("Tab-Abmessungen","Tab dimensions"):this.t("Dashboard-Abmessungen","Dashboard dimensions")}</h2>${tab?`<label><input type="checkbox" id="inherit" style="width:auto;display:inline" ${!tab.canvas?'checked':''}> ${this.t("Dashboard-Einstellungen übernehmen","Apply dashboard settings")}</label>`:''}<label>${this.t("Layoutmodus","Layout mode")}<select id="mode"><option value="responsive" ${current.mode==='responsive'?'selected':''}>${this.t("Responsiv","Responsive")}</option><option value="fixed" ${current.mode==='fixed'?'selected':''}>${this.t("Feste Pixelgröße","Fixed pixel dimensions")}</option></select></label><label>${this.t("Breite (CSS-Pixel)","Width (CSS pixels)")}<input id="width" type="number" min="320" max="7680" value="${e(current.width)}"></label><label>${this.t("Höhe (CSS-Pixel)","Height (CSS pixels)")}<input id="height" type="number" min="240" max="4320" value="${e(current.height)}"></label><label>${this.t("Rasterspalten","Grid columns")}<input id="columns" type="number" min="1" max="24" value="${e(current.columns)}"></label><label>${this.t("Rasterabstand (Pixel)","Grid spacing (pixels)")}<input id="gap" type="number" min="0" max="64" value="${e(current.gap)}"></label><div class="actions"><button id="apply">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="cancel">${this.t("Abbrechen","Cancel")}</button></div><p class="muted">${this.t("Bei fester Größe kann die Arbeitsfläche horizontal gescrollt werden. Die Maße sind CSS-Pixel, nicht zwingend physische Displaypixel.","A fixed-size canvas can scroll horizontally. Its dimensions use CSS pixels, which can differ from physical display pixels.")}</p></div>`;
+    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(460px,95vw);max-height:90vh;overflow:auto"><h2>${tab?this.t("Tab-Abmessungen","Tab dimensions"):this.t("Dashboard-Abmessungen","Dashboard dimensions")}</h2>${tab?`<label><input type="checkbox" id="inherit" style="width:auto;display:inline" ${!tab.canvas?'checked':''}> ${this.t("Dashboard-Einstellungen übernehmen","Apply dashboard settings")}</label>`:''}<label>${this.t("Layoutmodus","Layout mode")}<select id="mode"><option value="responsive" ${current.mode==='responsive'?'selected':''}>${this.t("Variabel","Responsive")}</option><option value="fixed" ${current.mode==='fixed'?'selected':''}>${this.t("Feste Pixelgröße","Fixed pixel dimensions")}</option></select></label><label>${this.t("Breite (CSS-Pixel)","Width (CSS pixels)")}<input id="width" type="number" min="320" max="7680" value="${e(current.width)}"></label><label>${this.t("Höhe (CSS-Pixel)","Height (CSS pixels)")}<input id="height" type="number" min="240" max="4320" value="${e(current.height)}"></label><label>${this.t("Rasterspalten","Grid columns")}<input id="columns" type="number" min="1" max="24" value="${e(current.columns)}"></label><label>${this.t("Rasterabstand (Pixel)","Grid spacing (pixels)")}<input id="gap" type="number" min="0" max="64" value="${e(current.gap)}"></label><div class="actions"><button id="apply">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="cancel">${this.t("Abbrechen","Cancel")}</button></div><p class="muted">${this.t("Bei fester Größe kann die Arbeitsfläche horizontal gescrollt werden. Die Maße sind CSS-Pixel, nicht zwingend physische Displaypixel.","A fixed-size canvas can scroll horizontally. Its dimensions use CSS pixels, which can differ from physical display pixels.")}</p></div>`;
     this.shadowRoot.appendChild(overlay);
     overlay.querySelector('#cancel').onclick=()=>overlay.remove();
     overlay.querySelector('#apply').onclick=()=>{
@@ -2026,23 +1947,8 @@ class RotapfelDashboardManager extends HTMLElement {
     const dimensions=size??this.idealCardDimensions(card,width,natural,Math.min(this.availableCardWidth(width),width-gap*2));
     return this.planCardPlacement(room,card,dimensions,target,tab,{expandable:this.expandableInsertionCanvas(profile),relocate,profile});
   }
-  planOtherInsertionProfiles(room,card,natural,cards=room.cards,provisional=null){
-    const layouts={};
-    const active=this._deviceLayoutProfile||'fire_hd';
-    for(const profile of Object.keys(this.editingProfiles())){
-      if(profile===active)continue;
-      if(provisional&&(!provisional[profile]||card.deviceLayouts?.[profile]!==provisional[profile]))continue;
-      const draft={...room,cards:cards.filter(existing=>existing!==card).map(existing=>({
-        ...existing,position:this.inheritedCardPosition(existing,profile)
-      }))};
-      const plan=this.planNewCard(draft,card,natural,provisional?.[profile]??null,!!provisional,null,profile);
-      if(!plan)return null;
-      layouts[profile]=plan.position;
-    }
-    return layouts;
-  }
   reportInsertionSpace(){
-    window.alert(this.t("Kein freier Platz für die benötigte Kartengröße. Bitte die Layouts der Geräteprofile prüfen oder die Dashboardmaße erhöhen.","There is no room for the required card size. Check the device profile layouts or increase the dashboard dimensions."));
+    window.alert(this.t("Kein freier Platz für die benötigte Kartengröße. Bitte das Geräteprofil prüfen oder die Dashboardmaße erhöhen.","There is no room for the required card size. Check the device profile or increase the dashboard dimensions."));
   }
   async placeNewCard(room,card){
     const tab=this.layout?.find(item=>item.rooms?.includes(room));
@@ -2050,9 +1956,8 @@ class RotapfelDashboardManager extends HTMLElement {
     const natural=await this.measureInsertionCard(card);
     if(!tab||!this.layout?.includes(tab)||!tab.rooms.includes(room)||profile!==this._deviceLayoutProfile)return false;
     const plan=this.planNewCard(room,card,natural);
-    const layouts=plan&&this.planOtherInsertionProfiles(room,card,natural);
-    if(!layouts){this.reportInsertionSpace();return false;}
-    card.deviceLayouts=layouts;
+    if(!plan){this.reportInsertionSpace();return false;}
+    delete card.deviceLayouts;
     this.applyCardPlacement(card,plan);
     this.queueInsertedCardFit(tab,room,card,!natural);
     return true;
@@ -2062,8 +1967,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const natural=size?null:await this.measureInsertionCard(card);
     if(profile!==this._deviceLayoutProfile||!this.layout?.some(tab=>tab.rooms?.includes(room))){onCancel?.();return;}
     const initial=this.planNewCard(room,card,natural,null,false,size);
-    const layouts=initial&&this.planOtherInsertionProfiles(room,card,natural);
-    if(!layouts){
+    if(!initial){
       this.reportInsertionSpace();
       onCancel?.();
       return;
@@ -2139,7 +2043,7 @@ class RotapfelDashboardManager extends HTMLElement {
     dialog.addEventListener('close',()=>{dialog.remove();if(!accepted)onCancel?.();},{once:true});
     apply.onclick=()=>{
       card.position=plan.position;
-      card.deviceLayouts=layouts;
+      delete card.deviceLayouts;
       this.commitCardInsertion(room,[card],plan.moves,new Set(!natural&&!size&&!manual?[card]:[]));
       accepted=true;
       dialog.close();
@@ -2155,9 +2059,8 @@ class RotapfelDashboardManager extends HTMLElement {
     let plan,height=0;
     for(const [index,card] of cards.entries()){
       plan=this.planNewCard(draft,card,naturalSizes[index]);
-      const layouts=plan&&this.planOtherInsertionProfiles(room,card,naturalSizes[index],draft.cards);
-      if(!layouts)return null;
-      card.deviceLayouts=layouts;
+      if(!plan)return null;
+      delete card.deviceLayouts;
       this.applyCardPlacement(card,plan);
       draft.cards.push(card);
       height=Math.max(height,plan.height);
@@ -2275,7 +2178,7 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   queueInsertedCardFit(tab,room,card,relocate=false){
     if(tab&&card.type==='custom'){
-      (this._insertedCardFits??=new WeakMap()).set(card,{tab,room,profile:this._deviceLayoutProfile,position:card.position,relocate,layouts:{...card.deviceLayouts}});
+      (this._insertedCardFits??=new WeakMap()).set(card,{tab,room,profile:this._deviceLayoutProfile,position:card.position,relocate});
     }
   }
   fitInsertedCard(slot,measured,apply){
@@ -2295,12 +2198,6 @@ class RotapfelDashboardManager extends HTMLElement {
       return;
     }
     const candidate=plan.position;
-    const layouts=request.relocate?this.planOtherInsertionProfiles(room,card,{w:measured.width,h:measured.height},room.cards,request.layouts):{};
-    if(!layouts)this.reportInsertionSpace();
-    else if(Object.keys(layouts).length){
-      card.deviceLayouts={...card.deviceLayouts,...layouts};
-      this.dirty=true;
-    }
     if(['x','y','w','h'].every(key=>candidate[key]===card.position[key]))return;
     if(apply){
       if(!apply(card,candidate))return;
@@ -2564,7 +2461,7 @@ class RotapfelDashboardManager extends HTMLElement {
     apply();
   }
   renderTab(){const e=s=>this.esc(s),t=this.layout.find(x=>x.id===this.tabId);if(!t)return'';const selectedRoom=(t.rooms||[]).find(r=>r.id===this._activeRoomByTab?.[t.id])||t.rooms?.[0];const cv=this.effectiveCanvas(t),fixed=cv.mode==='fixed',cols=cv.columns||12;return `<section class="layout-band layout-band-tabs"><div class="toolbar layout-section-heading"><h2>Tab · ${e(t.name)}</h2><div class="editor-actions" aria-label="${this.t("Tab-Aktionen","Tab actions")}"><button class="editor-primary" id="position-editor">${this.t("▦ Positionierungsfläche öffnen","▦ Open positioning canvas")}</button><button id="add-tab-card">${this.t("+ Karte im Tab","+ Card in tab")}</button><button id="add-room">${this.t("+ Raum","+ Room")}</button><button class="secondary" id="tab-canvas">${this.t("Tab-Maße / Raster","Tab dimensions / grid")}</button><button class="secondary" id="tab-appearance">${this.t("Tab-Darstellung","Tab appearance")}</button><details class="editor-action-menu"><summary>${this.t("Tab-Aktionen","Tab actions")}</summary><div class="editor-menu-items"><button class="secondary" id="duplicate-tab">${this.t("Tab duplizieren","Duplicate tab")}</button><button class="secondary" id="rename-tab">${this.t("Tab umbenennen","Rename tab")}</button><button class="secondary layout-action-danger" id="remove-tab">${this.t("Tab löschen","Delete tab")}</button></div></details></div></div>
-    <div class="canvas-meta">${fixed?`${this.t("Arbeitsfläche:","Canvas:")} ${cv.width} × ${cv.height} ${this.t('CSS-Pixel','CSS pixels')}`:this.t("Responsive Arbeitsfläche","Responsive canvas")} · ${cols} ${this.t("Rasterspalten","Grid columns")} · ${cv.gap}${this.t("px Abstand","px spacing")} ${t.canvas?this.t('· Tab-Einstellungen','· Tab settings'):this.t('· Dashboard-Einstellungen','· Dashboard settings')}</div>
+    <div class="canvas-meta">${fixed?`${this.t("Arbeitsfläche:","Canvas:")} ${cv.width} × ${cv.height} ${this.t('CSS-Pixel','CSS pixels')}`:this.t("Variable Arbeitsfläche","Responsive canvas")} · ${cols} ${this.t("Rasterspalten","Grid columns")} · ${cv.gap}${this.t("px Abstand","px spacing")} ${t.canvas?this.t('· Tab-Einstellungen','· Tab settings'):this.t('· Dashboard-Einstellungen','· Dashboard settings')}</div>
     <label><input type="checkbox" id="show-layout-miniatures" ${this.layoutMiniaturesEnabled()?'checked':''}> ${this.t("Tab- und Raum-Miniaturen anzeigen","Show tab and room thumbnails")}</label><div id="layout-miniatures">${this.renderLayoutMiniatures()}</div>
     ${this.renderCanvasPreview(t,cv)}
     </section>
@@ -3102,11 +2999,10 @@ class RotapfelDashboardManager extends HTMLElement {
         magnetBadge.style.top=Math.max(0,q.y-38)+'px';
       }
     };
-    const magnetize=(c,q,axis,applySnap=false)=>{
+    const magnetize=(peers,q,axis,applySnap=false)=>{
       // Prefer exact adjacent edges over matching centers or distant edges.
       // Use the unrounded pointer coordinates; grid is only a fallback.
       const threshold=18/Math.max(0.5,workspaceScale||1);
-      const peers=cards.filter(v=>v.c.id!==c.id&&(!c.groupId||v.c.groupId!==c.groupId)).map(v=>positions.get(v.c.id)).filter(Boolean);
       const overlap=(a,b,c,d)=>Math.min(b,d)-Math.max(a,c)>=-threshold;
       const choicesX=[],choicesY=[];
       const offer=(list,delta,line,priority)=>{if(Math.abs(delta)<=threshold)list.push({delta,line,priority});};
@@ -3148,6 +3044,26 @@ class RotapfelDashboardManager extends HTMLElement {
       guideX.style.display=show&&mx?'block':'none';if(mx)guideX.style.left=mx.line+'px';
       guideY.style.display=show&&my?'block':'none';if(my)guideY.style.top=my.line+'px';
       return q;
+    };
+    const snapPosition=(raw,axis,free,peers,constrain=q=>q)=>{
+      const gridActive=overlay.querySelector('#snap').checked&&!free;
+      const magnetActive=overlay.querySelector('#magnet').checked&&!free;
+      const keys=axis==='move'?['x','y']:[...axis].map(key=>key==='x'?'w':'h');
+      const aligned=magnetize(peers,{...raw},axis,magnetActive);
+      const q={...raw};
+      for(const key of keys){
+        if(magnetActive&&aligned[key]!==raw[key])q[key]=aligned[key];
+        else if(gridActive)q[key]=snap(raw[key]);
+      }
+      const result=constrain(q);
+      for(const [key,guide] of [['x',guideX],['w',guideX],['y',guideY],['h',guideY]]){
+        if(result[key]!==q[key]){
+          guide.style.display='none';
+          aligned[key]=raw[key];
+        }
+      }
+      showMagnetFeedback(raw,aligned,result,magnetActive);
+      return result;
     };
     let workspaceScale=1;
     const scaleWorkspace=()=>{
@@ -3727,7 +3643,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
         choose(card.id);
       }finally{button.disabled=false;}
     };
-    const solveManualPush=(base,next,movingIds,dx,dy,push,inside,overlaps,gap)=>{
+    const solveManualPush=(base,next,movingIds,dx,dy,push,inside,overlaps,gap,fixedObstacle)=>{
       const preferred=Math.abs(dx)>=Math.abs(dy)?
         (dx<0?['left','right','down','up']:['right','left','down','up']):
         (dy<0?['up','down','right','left']:['down','up','right','left']);
@@ -3742,20 +3658,21 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           cost:Math.abs(list[dir].x-blocker.x)+Math.abs(list[dir].y-blocker.y)}))
           .filter(v=>inside(v.q)).sort((a,b)=>a.cost-b.cost||a.index-b.index);
       };
+      const participants=fixedObstacle?[...cards,{c:{id:fixedObstacle}}]:cards;
       const resolve=(layout,depth=0)=>{
         if(depth>cards.length*3)return null;
         // Only resolve intersections caused by this drag. Existing overlaps
         // between unrelated cards are intentional and must not block pushing.
         const activeIds=new Set(movingIds);
-        for(const {c} of cards){
+        for(const {c} of participants){
           if(movingIds.has(c.id))continue;
           const original=base.get(c.id),now=layout.get(c.id);
           if(original.x!==now.x||original.y!==now.y)activeIds.add(c.id);
         }
         let pair=null;
-        for(const {c} of cards){
+        for(const {c} of participants){
           if(!activeIds.has(c.id))continue;
-          for(const {c:other} of cards){
+          for(const {c:other} of participants){
             if(c.id===other.id||(movingIds.has(c.id)&&movingIds.has(other.id))||!overlaps(layout.get(c.id),layout.get(other.id)))continue;
             if(!movingIds.has(c.id)&&!movingIds.has(other.id)&&overlaps(base.get(c.id),base.get(other.id)))continue;
             pair=[c,other];break;
@@ -3772,7 +3689,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
           for(const choice of candidates(layout.get(other.id),layout.get(c.id))){
             const trial=new Map(layout);
             trial.set(c.id,choice.q);
-            const signature=[...trial].map(([id,v])=>id+':'+v.x+','+v.y).join('|');
+            const signature=[...trial].map(([id,v])=>String(id)+':'+v.x+','+v.y).join('|');
             if(visited.has(signature))continue;
             visited.add(signature);
             const solved=resolve(trial,depth+1);
@@ -3853,28 +3770,31 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     const finishAreaChange=()=>{
       storeFrames();this.dirty=true;refreshAreaFrames();refreshCanvasHeight();
     };
-    const changeAreaFrame=(frame,proposed)=>{
+    const planAreaChange=(frame,proposed)=>{
       const dx=proposed.x-frame.x,dy=proposed.y-frame.y;
       const movingIds=new Set(frame.members.filter(id=>positions.has(id)));
-      let solved;
-      if((dx||dy)&&movingIds.size){
-        const base=new Map(positions),next=new Map(base);
-        for(const id of movingIds){
-          const q=base.get(id);
-          next.set(id,{...q,x:q.x+dx,y:q.y+dy});
-        }
-        const inside=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(dynamicHeight||q.y+q.h<=height)&&clearsNavigation(q);
-        if([...movingIds].every(id=>inside(next.get(id)))){
-          solved=solveManualPush(base,next,movingIds,dx,dy,true,inside,
-            (a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance()),fixedGap());
-        }
-        if(!solved){
-          frameStatus.textContent=this.t("Die Rahmengruppe kann hier nicht platziert werden. Das Layout bleibt unverändert.","The frame group cannot be placed here. The layout is unchanged.");
-          return;
-        }
+      if(!(dx||dy)||!movingIds.size)return positions;
+      const base=new Map(positions),next=new Map(base);
+      for(const id of movingIds){
+        const q=base.get(id);
+        next.set(id,{...q,x:q.x+dx,y:q.y+dy});
+      }
+      const inside=q=>q.x>=0&&q.y>=0&&q.x+q.w<=width&&(dynamicHeight||q.y+q.h<=height)&&clearsNavigation(q);
+      if([...movingIds].some(id=>!inside(next.get(id))))return null;
+      const obstacle=Symbol('area frame');
+      movingIds.add(obstacle);
+      base.set(obstacle,frame);
+      next.set(obstacle,proposed);
+      return solveManualPush(base,next,movingIds,dx,dy,overlay.querySelector('#auto-push-cards').checked,inside,
+        (a,b)=>this.rectanglesOverlap(a,b,a===proposed||b===proposed?0:this.collisionTolerance()),fixedGap(),obstacle);
+    };
+    const changeAreaFrame=(frame,proposed,solved=planAreaChange(frame,proposed))=>{
+      if(!solved){
+        frameStatus.textContent=this.t("Die Rahmengruppe kann hier nicht platziert werden. Das Layout bleibt unverändert.","The frame group cannot be placed here. The layout is unchanged.");
+        return;
       }
       rememberChange();
-      if(solved){
+      if(solved!==positions){
         applyingLayoutBatch=true;
         try{
           for(const {c} of cards){
@@ -3894,21 +3814,34 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       if(positionTestActive||event.button!==0)return;
       event.preventDefault();
       const startX=event.clientX,startY=event.clientY;
-      let proposed;
-      const preview=ev=>{
-        const dx=Math.round((ev.clientX-startX)/workspaceScale);
-        const dy=Math.round((ev.clientY-startY)/workspaceScale);
+      let proposed,solved;
+      const constrain=q=>{
         const maxHeight=dynamicHeight?100000:height;
-        proposed=resize
-          ?{x:frame.x,y:frame.y,w:clamp(frame.w+dx,24,width-frame.x),h:clamp(frame.h+dy,24,maxHeight-frame.y)}
-          :{x:clamp(frame.x+dx,0,width-frame.w),y:clamp(frame.y+dy,0,maxHeight-frame.h),w:frame.w,h:frame.h};
-        for(const [key,value] of Object.entries({left:proposed.x,top:proposed.y,width:proposed.w,height:proposed.h}))area.style[key]=value+'px';
+        if(resize)return {...q,w:clamp(Math.round(q.w),24,width-frame.x),h:clamp(Math.round(q.h),24,maxHeight-frame.y)};
+        return {...q,x:clamp(Math.round(q.x),0,width-frame.w),y:clamp(Math.round(q.y),0,maxHeight-frame.h)};
+      };
+      const peers=[
+        ...cards.filter(({c})=>!frame.members.includes(c.id)).map(({c})=>positions.get(c.id)),
+        ...areaFrames.filter(other=>other!==frame)
+      ];
+      const preview=ev=>{
+        const dx=(ev.clientX-startX)/workspaceScale,dy=(ev.clientY-startY)/workspaceScale;
+        const {x,y,w,h}=frame;
+        const raw=resize?{x,y,w:w+dx,h:h+dy}:{x:x+dx,y:y+dy,w,h};
+        proposed=snapPosition(raw,resize?'xy':'move',ev.altKey,peers,constrain);
+        solved=planAreaChange(frame,proposed);
+        if(!solved)hideGuides();
+        const q=solved?proposed:frame;
+        Object.assign(area.style,{left:q.x+'px',top:q.y+'px',width:q.w+'px',height:q.h+'px'});
       };
       const dragEvents=new AbortController();
       const finish=ev=>{
         dragEvents.abort();
-        if(ev.type==='pointerup'&&proposed&&Object.keys(proposed).some(key=>proposed[key]!==frame[key]))changeAreaFrame(frame,proposed);
-        refreshAreaFrames();
+        hideGuides();
+        if(ev.type==='pointerup'&&proposed&&Object.keys(proposed).some(key=>proposed[key]!==frame[key])){
+          changeAreaFrame(frame,proposed,solved);
+        }
+        if(!solved||ev.type!=='pointerup')Object.assign(area.style,{left:frame.x+'px',top:frame.y+'px',width:frame.w+'px',height:frame.h+'px'});
       };
       grip.setPointerCapture(event.pointerId);
       grip.addEventListener('pointermove',preview,{signal:dragEvents.signal});
@@ -3930,7 +3863,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
       const frame=currentFrame();
       const value=key=>Math.round(Number(frameField(key).value));
       const x=value('x'),y=value('y'),w=value('w'),h=value('h');
-      if([x,y,w,h].some(v=>!Number.isFinite(v))||x<0||y<0||w<24||h<24||x+w>width||y+h>(dynamicHeight?100000:height)){
+      const geometryChanged=x!==frame.x||y!==frame.y||w!==frame.w||h!==frame.h;
+      if(geometryChanged&&([x,y,w,h].some(v=>!Number.isFinite(v))||x<0||y<0||w<24||h<24||x+w>width||y+h>(dynamicHeight?100000:height))){
         frameStatus.textContent=this.t("Der Rahmen muss innerhalb der Arbeitsfläche liegen.","The frame must fit within the canvas.");
         return;
       }
@@ -3952,30 +3886,8 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
     overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
-          if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;if(start.resizeAxis==='x'){const h=heightForWidth(start.c,start.q,q.w);if(h!==null)q.h=h;}}else{q.x+=dx;q.y+=dy;}const gridActive=overlay.querySelector('#snap').checked&&!ev.altKey;
-        const magnetActive=overlay.querySelector('#magnet').checked&&!ev.altKey;
-        // Apply grid first, then magnet alignment independently. The magnet
-        // wins when a nearby card edge is within its acquisition threshold.
-        const raw={...q};
-        if(gridActive){
-          if(start.resizeAxis){
-            if(start.resizeAxis.includes('x'))q.w=snap(raw.w);
-            if(start.resizeAxis.includes('y'))q.h=snap(raw.h);
-          }else{q.x=snap(raw.x);q.y=snap(raw.y);}
-        }
-        // Magnetic edges are evaluated from the raw pointer position, so a
-        // grid step cannot hide an edge that is actually within reach.
-        const aligned=magnetize(start.c,{...raw},start.resizeAxis||'move',magnetActive);
-        if(magnetActive){
-          if(start.resizeAxis){
-            if(start.resizeAxis.includes('x')&&aligned.w!==raw.w)q.w=aligned.w;
-            if(start.resizeAxis.includes('y')&&aligned.h!==raw.h)q.h=aligned.h;
-          }else{
-            if(aligned.x!==raw.x)q.x=aligned.x;
-            if(aligned.y!==raw.y)q.y=aligned.y;
-          }
-        }
-        showMagnetFeedback(raw,aligned,q,magnetActive);
+          if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;if(start.resizeAxis==='x'){const h=heightForWidth(start.c,start.q,q.w);if(h!==null)q.h=h;}}else{q.x+=dx;q.y+=dy;}q=snapPosition(q,start.resizeAxis||'move',ev.altKey,
+          cards.filter(({c})=>c.id!==start.c.id&&(!start.c.groupId||c.groupId!==start.c.groupId)).map(({c})=>positions.get(c.id)));
         // Calculate the optional push chain before applying any movement.
         {
           const resizing=!!start.resizeAxis;
@@ -4126,8 +4038,7 @@ ${this.t("Gruppen zuerst · Einzelkarten nach Typ · dem eingestellten Abstand.\
     root.querySelector('#canvas-settings').onclick=()=>this.canvasDialog();
     root.querySelector('#theme-select').onchange=ev=>{this.theme=ev.target.value;change();};
     root.querySelector('#import-profile-colors').onclick=()=>this.profileColorDialog();
-    root.querySelector('#device-layout-profile').onchange=ev=>this.switchDeviceLayoutProfile(ev.target.value);root.querySelector('#show-mobile-layout-selector').onchange=ev=>{this.canvas.show_mobile_layout_selector=ev.target.checked;change();};
-    root.querySelector('#manage-device-profiles').onclick=()=>this.manageDeviceProfiles();root.querySelector('#manage-layout-templates').onclick=()=>this.manageLayoutTemplates();
+    root.querySelector('#manage-layout-templates').onclick=()=>this.manageLayoutTemplates();
     root.querySelector('#add-tab').onclick=()=>{const name=ask(this.t("Name des neuen Tabs","New tab name"));if(!name)return;const t={id:this.uid(),name,rooms:[]};this.layout.push(t);this.tabId=t.id;change();};
     root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{this.tabId=b.dataset.tab;this.render();});
     const t=this.layout.find(x=>x.id===this.tabId);if(!t)return;

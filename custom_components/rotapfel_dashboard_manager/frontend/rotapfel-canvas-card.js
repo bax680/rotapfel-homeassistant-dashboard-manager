@@ -294,6 +294,14 @@ export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,sh
 class RotapfelCanvasCard extends HTMLElement {
   setConfig(config){
     if(!config||!Array.isArray(config.elements))throw new Error(rotapfelCardLanguage(this._hass)==='de'?'Rotapfel Canvas: elements erforderlich':'Rotapfel Canvas requires elements');
+    const profile=config.layout_profile;
+    const matches=map=>Object.keys(map??{}).every(key=>key===profile);
+    if(!['fire_hd','desktop','iphone','tablet'].includes(profile)||!matches(config.device_profiles)||
+        !matches(config.area_frames)||!config.elements.every(element=>matches(element.device_layouts))){
+      throw new Error(rotapfelCardLanguage(this._hass)==='de'
+        ?'Rotapfel Canvas benötigt genau ein Geräteprofil. Alte Mehrprofil-Layouts werden nicht unterstützt.'
+        :'Rotapfel Canvas requires exactly one device profile. Legacy multi-profile layouts are unsupported.');
+    }
     this._config=structuredClone(config);
     const rooms=Array.isArray(this._config.rooms)?this._config.rooms:[];
     const roomPath=config.presentation?.roomPath||new URLSearchParams(location.search).get('raum');
@@ -373,17 +381,10 @@ class RotapfelCanvasCard extends HTMLElement {
     const language=this._language=rotapfelCardLanguage(this._hass);
     const german=language==='de';
     const baseWidth=rotapfelNumber(this._config.canvas_width,320,10000,1920),baseHeight=rotapfelNumber(this._config.canvas_height,240,10000,1080);
-    const profiles=this._config.device_profiles||{fire_hd:{width:baseWidth,height:baseHeight},desktop:{width:baseWidth,height:baseHeight},iphone:{width:402,height:874}};
-    const dimensions=key=>profiles[key]||profiles.fire_hd||{width:baseWidth,height:baseHeight};
-    let width=baseWidth,height=baseHeight;
-    const resolveProfile=()=>{
-      if(profiles[this._config.layout_profile])return this._config.layout_profile;
-      if(this._manualProfile&&profiles[this._manualProfile])return this._manualProfile;
-      const screen=window.innerWidth;
-      const custom=Object.keys(profiles).filter(k=>k.startsWith('custom_'));
-      const candidates=[...custom,'iphone','fire_hd','desktop'];
-      return candidates.reduce((best,key)=>Math.abs((profiles[key]?.width||baseWidth)-screen)<Math.abs((profiles[best]?.width||baseWidth)-screen)?key:best,screen<=600?'iphone':screen>=1600?'desktop':'fire_hd');
-    };
+    const profile=this._config.layout_profile;
+    const dims=this._config.device_profiles?.[profile]||{};
+    const width=rotapfelNumber(dims.width,320,10000,baseWidth);
+    const height=rotapfelNumber(dims.height,240,10000,baseHeight);
     const style=document.createElement('style');style.textContent=`:host{display:block;width:100%;min-width:0;overflow:visible!important}.viewport{width:100%;overflow-x:hidden;overflow-y:visible;position:relative}.canvas{position:relative;transform-origin:top left;background:transparent!important;background-image:none!important}.tile{position:absolute;box-sizing:border-box;overflow:hidden}.tile>*{width:100%;box-sizing:border-box}.external-fit{position:absolute;left:0;top:0;transform-origin:top left;overflow:visible}.external-fit>*{display:block;width:100%;box-sizing:border-box}`;
     root.append(style);
     style.textContent+=`
@@ -419,15 +420,8 @@ class RotapfelCanvasCard extends HTMLElement {
       }
     });
     
-    const controls=document.createElement('div');controls.style.cssText='display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 8px;font:12px var(--primary-font-family,Arial,sans-serif)';
-    const profileLabel=document.createElement('span');profileLabel.textContent='Layout:';
-    const profileSelect=document.createElement('select');profileSelect.setAttribute('aria-label',german?'Geräteprofil':'Device profile');profileSelect.style.cssText='max-width:180px;padding:5px;border-radius:6px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border:1px solid var(--divider-color,#bbb)';
-    for(const [value,label] of [['auto',german?'Automatisch':'Automatic'],...Object.entries(profiles).map(([key,p])=>[key,p.name||key])]){const o=document.createElement('option');o.value=value;o.textContent=label;profileSelect.append(o);}
-    profileSelect.value=this._manualProfile||'auto';profileSelect.onchange=()=>{this._manualProfile=profileSelect.value==='auto'?null:profileSelect.value;fit();};
-    controls.append(profileLabel,profileSelect);
     this.style.background='transparent';this.style.backgroundImage='none';
     const viewport=document.createElement('div');viewport.className='viewport';
-    viewport.append(controls);
     const navigationLayout=document.createElement('div');
     navigationLayout.className='rotapfel-navigation-layout';
     const surface=document.createElement('div');
@@ -477,8 +471,6 @@ class RotapfelCanvasCard extends HTMLElement {
     if(this._backgroundLayer)this._setBackground(this._backgroundLayer,background);
     const fit=()=>{
       this._syncSidebarMenu?.();
-      const profile=resolveProfile(),dims=dimensions(profile);
-      width=rotapfelNumber(dims.width,320,10000,baseWidth);height=rotapfelNumber(dims.height,240,10000,baseHeight);
       canvas.style.width=width+'px';
       canvas.querySelectorAll('.rotapfel-area-frame').forEach(frame=>frame.remove());
       let maxBottom=0;
@@ -491,7 +483,7 @@ class RotapfelCanvasCard extends HTMLElement {
       }
       for(const tile of canvas.querySelectorAll('.tile')){
         const item=tile._rotapfelItem;if(!item)continue;
-        const p=item.device_layouts?.[profile]||item.device_layouts?.fire_hd||item;
+        const p=item.device_layouts?.[profile]||item;
         const x=rotapfelNumber(p.x,0,10000,0),y=rotapfelNumber(p.y,0,100000,0);
         const w=Math.min(width,rotapfelNumber(p.w,0,10000,0)),h=rotapfelNumber(p.h,0,100000,0);
         for(const [key,value] of Object.entries({left:Math.min(x,Math.max(0,width-w)),top:y,width:w,height:h}))tile.style[key]=value+'px';
@@ -503,7 +495,7 @@ class RotapfelCanvasCard extends HTMLElement {
       navigation?.toggleAttribute('data-wide',width>=870);
       const scale=Math.min(1,(surface.clientWidth||width)/width);
       canvas.style.transform=`scale(${scale})`;
-      const expandable=profiles[profile]?.fixed===false||profile==='iphone';
+      const expandable=!(dims.fixed??(profile!=='iphone'));
       const effectiveHeight=expandable?Math.max(height,maxBottom+16):height;
       canvas.style.height=effectiveHeight+'px';
       surface.style.height=Math.ceil(effectiveHeight*scale)+'px';
@@ -511,10 +503,6 @@ class RotapfelCanvasCard extends HTMLElement {
       this.style.height='auto';
       viewport.style.overflowX='hidden';
       viewport.style.overflowY='visible';
-      // No toolbar space in the live dashboard unless explicitly enabled for smartphones.
-      controls.style.display=!this._config.layout_profile&&this._config.show_mobile_layout_selector===true&&profile==='iphone'?'flex':'none';
-      controls.style.justifyContent=profile==='iphone'?'center':'flex-end';
-      profileSelect.style.maxWidth=profile==='iphone'?'140px':'180px';
     };
     this._resizeObserver=new ResizeObserver(fit);this._resizeObserver.observe(viewport);
     this._windowResizeHandler=()=>fit();window.addEventListener('resize',this._windowResizeHandler);

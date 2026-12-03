@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers version 1.1.0. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers version 2.0.0. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -10,8 +10,8 @@ This guide covers version 1.1.0. Install only approved versions from the public 
 
 ## Dashboards, profiles and cards
 
-1. Create a dashboard with a name and device profile. Open the layout editor and select Desktop, Fire HD, iPhone or an existing custom profile. Each profile has independent positions and sizes. A fixed profile limits the canvas. An expandable profile can grow downward.
-2. Create tabs and optional rooms. Use **Card in tab** for direct tab cards or insert into the selected room. Navigation determines which content is visible. Copy or move cards between tabs and rooms.
+1. Create a dashboard and select one device profile: Desktop, Fire HD, iPhone, or Tablet. Open the layout with **Edit layout**. Use **Edit Name / Device type** to change the dashboard name. The selected device type stays fixed. For another device, choose **Duplicate** in the overview and select the target profile. The original and copy are independent. A fixed profile limits the canvas. An expandable profile can grow downward.
+2. Create tabs and optional rooms. Use **+ Card in tab** for direct tab cards or insert into the selected room. Navigation determines which content is visible. Copy or move cards between tabs and rooms.
 3. Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Rotapfel cards are excluded. Labels and placeholders are layout aids.
 4. Open the original visual editor when available or use YAML/JSON. The code field exposes the full configuration. Unknown nested object fields omitted by a visual editor are retained. Explicitly remove them in YAML/JSON when needed. Formatting and comments are not guaranteed to round-trip. Fix invalid input before applying. Parser errors include line and column when available. An error leaves the last valid configuration intact.
 
@@ -27,7 +27,7 @@ This guide covers version 1.1.0. Install only approved versions from the public 
 
 Enable **Show tab and room thumbnails** when needed. The local dashboard preference shows proportional frames and titles in every tab and room, including below-fold cards. It does not alter saved geometry. The active preview still renders live cards. Check tab and room positions and labels on narrow clients. The native menu controls the HA sidebar. Kiosk mode and user preferences determine whether it appears.
 
-**Save** the layout. Publish as an administrator and update the publication after later changes. Controls do not grant extra HA permissions.
+Click **Save layout** and return to **Overview**. As an administrator, click **Publish** on the dashboard entry. For later changes, use **Edit layout**, save again, return to **Overview**, and confirm **Update publication**. Controls do not grant extra HA permissions.
 
 Choose **All signed-in users** or **Administrators only (sidebar visibility)**. Use **Change publishing mode** to change native sidebar visibility. Opening a dashboard to all signed-in users requires confirmation. **Administrators only (sidebar visibility)** hides its sidebar entry from standard users. In the isolated HA Core 2026.11.3 test, signed-in standard users could still retrieve the native dashboard configuration. Keep confidential configuration out of these dashboards.
 

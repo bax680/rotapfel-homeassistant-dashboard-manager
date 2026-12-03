@@ -41,7 +41,7 @@ try{
   m.deviceProfiles={desktop:{width:800,height:600,fixed:true}};
   const cards=[{id:'a',type:'placeholder',title:'Light',position:{x:20,y:30,w:300,h:120}},{id:'b',type:'placeholder',title:'Second',position:{x:350,y:30,w:250,h:110}}];
   const tab={id:'tab',name:'Test',rooms:[{id:'room',name:'Room',cards}]};
-  m.layout=[tab];m.tabId=tab.id;m.items=[{id:m.editing,name:'Test'}];m.theme='light';
+  m.layout=[tab];m.tabId=tab.id;m.items=[{id:m.editing,name:'Test',layoutProfile:'desktop'}];m.theme='light';
   Object.assign(m,{refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:'none',kiosk:true})});
   document.body.append(m);
   m.openPositionEditor(tab);
@@ -157,8 +157,6 @@ try{
  await checkFrames({a:green,b:blue});
  await editor.locator('#fit-selected-frames').evaluate(button=>button.click());
  await checkFrames({a:green,b:blue});
- await page.evaluate(()=>window.testManager.switchDeviceLayoutProfile('fire_hd'));
- await checkFrames({a:green,b:blue});
  await editor.locator('#close').evaluate(button=>button.click());
  assert.equal(await editor.count(),0);
  await page.evaluate(()=>{
@@ -168,7 +166,7 @@ try{
  });
  assert.equal(await editor.count(),1);
  await checkFrames({a:green,b:blue});
- console.log('Browser: frames follow all resize axes, group movement, frame fitting, redraw and profile changes');
+ console.log('Browser: frames follow all resize axes, group movement, frame fitting, redraw');
  await page.locator('rotapfel-dashboard-manager #selected').selectOption('a');
  await page.locator('rotapfel-dashboard-manager #ideal-size-selected').evaluate(b=>b.click());
  await page.waitForTimeout(500);
@@ -250,6 +248,7 @@ try{
    const manager=window.testManager;
    manager.canvas={mode:'fixed',width:800,height:600,columns:12,gap:8};
    manager._deviceLayoutProfile='fire_hd';
+   manager.deviceProfiles={fire_hd:{name:'Fire HD',width:800,height:600,fixed:true}};
    manager.layout=[{id:'spacing',name:'Spacing',rooms:[{id:'space',name:'Space',cards:[
      {id:'a',type:'placeholder',title:'Reference',position:{x:160,y:150,w:101,h:81}},
      {id:'b',type:'placeholder',title:'Second',position:{x:400,y:320,w:80,h:60}},
@@ -396,6 +395,7 @@ try{
    const manager=window.testManager;
    manager._positionEditor?.close();
    manager._deviceLayoutProfile='iphone';
+   manager.deviceProfiles={};
    manager.standardExternalSize=async()=>null;
    const blocker={id:'insert-blocker',type:'placeholder',position:{x:8,y:125,w:380,h:60,positionLocked:true}};
    const below={id:'insert-below',type:'placeholder',position:{x:8,y:750,w:380,h:115}};
@@ -428,14 +428,12 @@ try{
  });
  assert.equal(fitted,true);
  console.log('Browser: F02 newly inserted 402px-profile card fits automatically after late mounting');
- const profileLayouts=await page.evaluate(()=>window.insertFixture.card.deviceLayouts);
- assert.deepEqual(profileLayouts.desktop,{x:8,y:193,w:504,h:254});
- assert.deepEqual(profileLayouts.fire_hd,profileLayouts.desktop);
+ assert.equal(await page.evaluate(()=>window.insertFixture.card.deviceLayouts),undefined);
  await page.evaluate(async()=>{
    const manager=window.testManager;
    const tab=manager.layout[0];
    const direct={id:tab.id+'-direct',name:'Direct tab cards',cards:[{id:'template-obstacle',type:'placeholder',
-     position:{x:8,y:125,w:380,h:60},deviceLayouts:{desktop:{x:8,y:125,w:380,h:60},fire_hd:{x:8,y:285,w:380,h:60}}}]};
+     position:{x:8,y:125,w:380,h:60}}]};
    tab.rooms.push(direct);
    manager.standardExternalSize=async()=>({w:500,h:250});
    const template=manager.libraryCardData({id:'original',type:'custom',title:'Custom template',position:{x:4,y:4,w:95,h:65},
@@ -447,17 +445,14 @@ try{
  await page.locator('dialog[open] #insertion-apply').click();
  const templateResult=await page.evaluate(()=>window.templateFixture.template);
  assert.deepEqual(templateResult.position,{x:8,y:193,w:378,h:191});
- assert.deepEqual(templateResult.deviceLayouts.desktop,{x:8,y:193,w:504,h:254});
- assert.deepEqual(templateResult.deviceLayouts.fire_hd,{x:8,y:8,w:504,h:254});
+ assert.equal(templateResult.deviceLayouts,undefined);
  assert.deepEqual(templateResult.custom_config,{type:'custom:template-fixture',settings:{label:'preserved'}});
  const exportedLayouts=await page.evaluate(()=>{
    const m=window.testManager;
-   const {yaml}=m.exportDashboard({tabs:m.layout,canvas:m.canvas,deviceProfiles:m.deviceProfiles});
+   const {yaml}=m.exportDashboard({layoutProfile:'iphone',tabs:m.layout,canvas:m.canvas,deviceProfiles:{iphone:m.deviceProfiles.iphone}});
    return yaml.views[0].cards[0].elements.find(element=>element.card.type==='custom:template-fixture').device_layouts;
  });
- for(const [profile,position] of Object.entries({...templateResult.deviceLayouts,iphone:templateResult.position})){
-   assert.deepEqual(exportedLayouts[profile],{...position,z:0});
- }
+ assert.deepEqual(exportedLayouts,{iphone:{...templateResult.position,z:0}});
  await page.evaluate(async()=>{
    const manager=window.testManager;
    const room=window.templateFixture.direct;
@@ -500,7 +495,7 @@ try{
    live.hass={dockedSidebar:'auto',selectedLanguage:'en'};
    window.nativeShell=main;
    live._manualProfile='iphone';
-   live.setConfig({canvas_width:800,canvas_height:600,device_profiles:{iphone:{width:402,height:844,fixed:false},desktop:{width:800,height:600,fixed:true}},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],presentation:{navigation:'none',showRoomTabs:true},elements:[{x:0,y:100,w:300,h:240,card:{type:'custom:example-svg-card'},device_layouts:{iphone:{x:10,y:100,w:380,h:240}}}]});
+   live.setConfig({canvas_width:800,canvas_height:600,layout_profile:"iphone",device_profiles:{iphone:{width:402,height:844,fixed:false}},rooms:[{id:'a',name:'A'},{id:'b',name:'B'}],presentation:{navigation:'none',showRoomTabs:true},elements:[{x:0,y:100,w:300,h:240,card:{type:'custom:example-svg-card'},device_layouts:{iphone:{x:10,y:100,w:380,h:240}}}]});
    window.liveCanvas=live;
  });
  await page.waitForFunction(()=>window.liveCanvas?.shadowRoot.querySelector('.external-fit')?.style.transform);
@@ -512,10 +507,11 @@ try{
  const menu=liveCard.locator('.rotapfel-menu');
  const nativeDrawer=page.locator('home-assistant-main ha-drawer');
  await page.evaluate(()=>{
-   window.setSidebarFixture=(position,overrides={})=>{
+   window.setSidebarFixture=(position,overrides={},profile='iphone')=>{
+     const screens={iphone:{width:390,height:600,fixed:false},fire_hd:{width:1024,height:600,fixed:true},desktop:{width:1440,height:600,fixed:true}};
      window.liveCanvas.setConfig({
        canvas_width:800,canvas_height:600,
-       device_profiles:{iphone:{width:390,height:600,fixed:false},fire_hd:{width:1024,height:600,fixed:true},desktop:{width:1440,height:600,fixed:true}},
+       layout_profile:profile,device_profiles:{[profile]:screens[profile]},
        rooms:[{id:'a',name:'Kitchen and dining room'},{id:'b',name:'Living room'}],
        presentation:{
          navigation:'bar',navigationPosition:position,showRoomTabs:true,
@@ -575,8 +571,7 @@ try{
    await page.setViewportSize({width,height:900});
    await page.evaluate(profile=>{
      window.nativeShell.narrow=false;
-     window.liveCanvas._manualProfile=profile;
-     window.setSidebarFixture('right');
+     window.setSidebarFixture('right',{},profile);
    },width===1024?'fire_hd':'desktop');
    assert.equal(await menu.isVisible(),false);
    assert.equal(await liveCard.locator('.rotapfel-tabs').evaluate(nav=>getComputedStyle(nav).position),'absolute');
@@ -1098,13 +1093,14 @@ try{
    const m=window.testManager;
    m._positionEditor?.close();
    m._deviceLayoutProfile='desktop';
-   m.deviceProfiles.desktop={name:'Desktop',width:700,height:500,fixed:true};
+   m.deviceProfiles={desktop:{name:'Desktop',width:700,height:500,fixed:true}};
    m.presentationFor=()=>({navigation:'none',showRoomTabs:true,path:'fut04'});
    m.editing='fut04';
-   m.items=[{id:'fut04',name:'FUT04'}];
+   m.items=[{id:'fut04',name:'FUT04',layoutProfile:'desktop'}];
    const direct={id:'direct',name:'Roomless tab',rooms:[]};
    const card=(id,x)=>({id,title:id,type:'custom',variant:'ha-native',custom_config:{type:'light'},position:{x,y:50,w:80,h:80}});
    const room={id:'room',name:'Room',cards:[card('one',20),card('two',120),card('blocker',260),card('late',440)]};
+   room.cards.find(card=>card.id==='blocker').position.y=145;
    const tab={id:'room-tab',name:'Room tab',rooms:[room]};
    m.layout=[direct,tab];
    const action=name=>m.shadowRoot.querySelector(`[data-frame-action="${name}"]`).click();
@@ -1129,6 +1125,9 @@ try{
    const undone=[room.areaFrames.desktop[0].x,coords()];
    m.shadowRoot.querySelector('#redo-position').click();
    const redone=[room.areaFrames.desktop[0].x,coords()];
+   field('x',0);field('y',1);field('w',700);field('h',499);action('apply');
+   const blocked=[room.areaFrames.desktop[0].x,room.areaFrames.desktop[0].w,coords(),!!m.shadowRoot.querySelector('[data-frame-status]').textContent];
+   field('x',140);field('y',0);field('h',180);
    field('w',80);action('apply');
    const resized=coords();
    field('x',600);action('apply');
@@ -1180,7 +1179,7 @@ try{
      const rect=button?.getBoundingClientRect();
      const hit=rect&&live.shadowRoot.elementFromPoint(rect.x+rect.width/2,rect.y+Math.min(rect.height/2,10));
      hit?.click();
-     return {directFrame,directScopeWasRoomless,members,before,moved,movedFrame,undone,redone,resized,rejected,ungrouped,opticalMove,removed,restored,beforeRegroup,reloadedFrame,otherProfile,
+     return {directFrame,directScopeWasRoomless,members,before,moved,movedFrame,undone,redone,blocked,resized,rejected,ungrouped,opticalMove,removed,restored,beforeRegroup,reloadedFrame,otherProfile,
        visualMatch:previewFrame?.getAttribute('style')===liveFrame?.getAttribute('style'),
        label:liveFrame?.textContent,pointerEvents:liveFrame?.style.pointerEvents,clicks};
    }finally{live.remove();window.loadCardHelpers=oldHelpers;}
@@ -1190,7 +1189,12 @@ try{
  assert.deepEqual(areaResult.members,['one','two']);
  assert.equal(areaResult.movedFrame,140);
  for(let i=0;i<2;i++)assert.deepEqual(areaResult.moved[i],[areaResult.before[i][0]+140,...areaResult.before[i].slice(1)]);
+ assert.equal(areaResult.before[2][1],145);
+ assert.ok(areaResult.moved.slice(0,2).every(([,y,,h])=>y+h<areaResult.before[2][1]));
  assert.notDeepEqual(areaResult.moved[2],areaResult.before[2]);
+ const [blockX,blockY,blockW,blockH]=areaResult.moved[2];
+ assert.ok(blockX>=360||blockX+blockW<=140||blockY>=180||blockY+blockH<=0);
+ assert.deepEqual(areaResult.blocked,[140,220,areaResult.moved,true]);
  assert.deepEqual(areaResult.moved[3],areaResult.before[3]);
  assert.deepEqual(areaResult.undone,[0,areaResult.before]);
  assert.deepEqual(areaResult.redone,[140,areaResult.moved]);
@@ -1230,19 +1234,106 @@ try{
  assert.ok(await page.evaluate(()=>window.testManager.layout[0].areaFrames.desktop[0].x>40));
  console.log('Browser: FUT04 direct tab and room frames, explicit membership, collisions, undo, reload and live card hit testing');
 
+ // Use actual pointer input and the on-screen guide, including a roomless tab.
+ await page.evaluate(()=>{
+   const manager=window.testManager;
+   const tab=manager.layout[0];
+   Object.assign(tab.areaFrames.desktop[0],{x:40,y:40,w:100,h:100});
+   tab.areaFrames.desktop.push({...tab.areaFrames.desktop[0],id:'snap-peer',label:'Snap peer',x:250,y:70});
+   manager.openPositionEditor(tab);
+ });
+ const area=editor.locator('.rotapfel-area-frame').first();
+ const horizontalGuide=editor.locator('.rotapfel-snap-guide-x');
+ const frameDrag=async (resize,dx,expectedEdge)=>{
+   const handle=area.locator('.area-frame-grip').nth(resize?1:0);
+   await handle.scrollIntoViewIfNeeded();
+   const box=await handle.boundingBox();
+   const scale=await area.evaluate(el=>el.getBoundingClientRect().width/parseFloat(el.style.width));
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+   await page.mouse.down();
+   await page.mouse.move(box.x+box.width/2+dx*scale,box.y+box.height/2,{steps:4});
+   assert.ok(await horizontalGuide.isVisible());
+   assert.equal(await horizontalGuide.evaluate(el=>el.style.left),expectedEdge+'px');
+   const geometry=el=>[el.style.left,el.style.top,el.style.width,el.style.height];
+   const preview=await area.evaluate(geometry);
+   assert.equal(parseFloat(preview[0])+parseFloat(preview[2]),expectedEdge);
+   await page.mouse.up();
+   assert.deepEqual(await area.evaluate(geometry),preview);
+   assert.equal(await horizontalGuide.isVisible(),false);
+ };
+ await frameDrag(false,103,250);
+ await frameDrag(true,94,350);
+ console.log('Browser: area frame move and resize snap the preview and committed outer edge to the same guide');
+
+ // The available canvas can shrink when room navigation wraps after creation.
+ await page.evaluate(()=>{
+   const manager=window.testManager;
+   const tab=manager.layout[1];
+   tab.rooms.push({id:'extra-room',name:'Extra room',cards:[]});
+   manager._activeRoomByTab={[tab.id]:'extra-room'};
+   manager.openPositionEditor(tab);
+ });
+ await editor.locator('details:has([data-frame-action="add"]) > summary').click();
+ const frameField=name=>editor.locator(`[data-frame-field="${name}"]`);
+ const applyArea=editor.locator('[data-frame-action="apply"]');
+ await editor.locator('[data-frame-action="add"]').click();
+ const initialHeight=await frameField('h').inputValue();
+ await editor.locator('.rotapfel-room-tabs').evaluate(el=>{el.style.height='300px';});
+ await editor.locator('#position-test-toggle').evaluate(button=>{button.click();button.click();});
+ assert.ok(Number((await editor.locator('#position-height-label').textContent()).match(/× (\d+)/)[1])<Number(initialHeight));
+ await frameField('label').fill('First style');
+ await frameField('color').fill('#cc5500');
+ await frameField('stroke').fill('7');
+ await frameField('radius').fill('22');
+ await frameField('shadow').check();
+ await frameField('transparent').uncheck();
+ await frameField('fill').fill('#aabbcc');
+ await applyArea.click();
+ assert.equal(await frameField('label').inputValue(),'First style');
+ assert.equal(await frameField('color').inputValue(),'#cc5500');
+ assert.equal(await frameField('stroke').inputValue(),'7');
+ assert.equal(await frameField('radius').inputValue(),'22');
+ assert.ok(await frameField('shadow').isChecked());
+ assert.equal(await frameField('fill').inputValue(),'#aabbcc');
+ assert.equal(await area.evaluate(el=>el.style.backgroundColor),'rgb(170, 187, 204)');
+ await frameField('label').fill('Edited style');
+ await frameField('stroke').fill('9');
+ await applyArea.click();
+ const savedArea=await page.evaluate(async()=>{
+   const manager=window.testManager;
+   const api=manager.api;
+   const tabId=manager.layout[1].id;
+   manager._positionEditor.close();
+   let request;
+   manager.api=async(action,body)=>{
+     if(action!=='save_layout')throw Error(action);
+     request=structuredClone(body);
+     return {dashboards:[{...request,name:'FUT04'}]};
+   };
+   try{await manager.persistLayout();}finally{manager.api=api;}
+   manager.layout=structuredClone(request.tabs);
+   manager.openPositionEditor(manager.layout.find(tab=>tab.id===tabId));
+   return manager.layout[1].rooms.find(room=>room.id==='extra-room').areaFrames.desktop[0];
+ });
+ assert.deepEqual([savedArea.label,savedArea.color,savedArea.stroke,savedArea.radius,savedArea.shadow,savedArea.fill,savedArea.h],
+   ['Edited style','#cc5500',9,22,true,'#aabbcc',Number(initialHeight)]);
+ assert.equal(await frameField('label').inputValue(),'Edited style');
+ assert.equal(await frameField('h').inputValue(),initialHeight);
+ console.log('Browser: first area frame style applies after the available canvas shrinks; subsequent edits survive reopening');
+
  const profileResult=await page.evaluate(()=>{
    const manager=new window.testManager.constructor();
    manager._hass={selectedLanguage:'en'};
    manager.render=()=>{};
    const frame={id:'area',label:'Area',color:'#123456',fill:'#bada55',members:['c'],x:350,y:60,w:250,h:180};
    const card={id:'c',title:'Fixture card',custom_config:{type:'light',entity:'light.fixture'},
-     position:{x:40,y:20,w:70,h:90},deviceLayouts:{desktop:{x:430,y:70,w:80,h:90},iphone:{x:10,y:15,w:100,h:110}}};
-   const source={id:'source',name:'Source',canvas:{width:700,height:500,background:{color:'#112233'},
+     position:{x:40,y:20,w:70,h:90},deviceLayouts:{desktop:{x:430,y:70,w:80,h:90}}};
+   const source={id:'source',name:'Source',layoutProfile:'desktop',canvas:{width:700,height:500,background:{color:'#112233'},
      presentation:{navigationStyle:{fontSize:18,background:'#345678'},roomTabStyle:{color:'#777777'}}},tabs:[
        {id:'tab',name:'Tab',rooms:[{id:'room',name:'Room',cards:[card],areaFrames:{desktop:[frame]}}]}
      ]};
    const before=JSON.stringify(source);
-   const preview=manager.profileCopy(source,'desktop','iphone');
+   const preview=manager.profileCopy(source,'iphone');
    const copy=preview.layout;
    const sourceProfiles=Object.keys(manager.profilesForLayout(source));
    const copiedProfiles=Object.keys(manager.profilesForLayout(copy));
@@ -1261,7 +1352,7 @@ try{
    const startPosition=structuredClone(copiedCard.position);
    const singleWithDefaultPosition=structuredClone(copy);
    delete singleWithDefaultPosition.tabs[0].rooms[0].cards[0].deviceLayouts;
-   const singleFallback=manager.profileCopy(singleWithDefaultPosition,'iphone','desktop').layout.tabs[0].rooms[0].cards[0].position;
+   const singleFallback=manager.profileCopy(singleWithDefaultPosition,'desktop').layout.tabs[0].rooms[0].cards[0].position;
    const targetCardUnchanged=JSON.stringify(copiedCard.custom_config)===JSON.stringify(card.custom_config);
    copiedCard.position.y=99;
    copied.w=170;copied.members=['c','retained'];
@@ -1292,7 +1383,7 @@ try{
      layoutProfile:element.layout_profile,publishedProfiles:Object.keys(element.device_profiles)};
  });
  assert.deepEqual(profileResult.outside,['Tab · Room · Area','Tab · Room · Fixture card']);
- assert.deepEqual(profileResult.sourceProfiles,['fire_hd','desktop','iphone']);
+ assert.deepEqual(profileResult.sourceProfiles,['desktop']);
  assert.deepEqual(profileResult.copiedProfiles,['iphone']);
  assert.deepEqual(profileResult.startPosition,{x:430,y:70,w:80,h:90});
  assert.deepEqual(profileResult.singleFallback,profileResult.startPosition);
@@ -1318,5 +1409,107 @@ try{
  assert.equal(profileResult.layoutProfile,'iphone');
  assert.deepEqual(profileResult.publishedProfiles,['iphone']);
  console.log('Browser: independent profile copy, out-of-bounds preview, and matched-only color import including transparent fill');
+
+ const singleLifecycle=await page.evaluate(async()=>{
+   const manager=new window.testManager.constructor();
+   manager.connectedCallback=()=>{};
+   manager.items=[{id:'legacy',name:'Legacy',tabs:[]}];
+   manager.refreshCustomCardCatalog=()=>Promise.resolve([]);
+   manager.mountExternalCards=()=>{};
+   manager.updateExternalCards=()=>{};
+   let native,config;
+   manager._hass={selectedLanguage:'en',states:{},callWS:async message=>{
+     switch(message.type){
+       case 'lovelace/dashboards/list':return native?[native]:[];
+       case 'lovelace/dashboards/create':return native={id:'native',url_path:message.url_path,title:message.title};
+       case 'lovelace/resources':return [{url:'/rotapfel_dashboard_manager/rotapfel-canvas-card.js'}];
+       case 'lovelace/config':if(!config)throw {code:'config_not_found'};return config;
+       case 'lovelace/config/save':config=structuredClone(message.config);return;
+       default:throw Error(message.type);
+     }
+   }};
+   manager.api=async(action,body)=>{
+     switch(action){
+       case 'create':return {dashboards:[...manager.items,{id:'source',name:body.name,layoutProfile:body.profile,tabs:[]}]};
+       case 'save_layout':return {dashboards:manager.items.map(item=>item.id===body.id?{...item,...structuredClone(body)}:item)};
+       case 'duplicate':return {dashboards:[...manager.items,{...structuredClone(body),id:'copy',name:'Copy'}]};
+       case 'begin_publication':return {lease:'lease'};
+       case 'check_publication':case 'end_publication':return {};
+       case 'publication':return {dashboards:manager.items.map(item=>item.id===body.id?{...item,publication:body.publication}:item)};
+       default:throw Error(action);
+     }
+   };
+   document.body.append(manager);manager.render();
+   const root=manager.shadowRoot;
+   const click=selector=>root.querySelector(selector).click();
+   const action=(id,key)=>click(`[data-id="${id}"] [data-action="${key}"]`);
+   const oldAlert=window.alert;
+   let legacyNotice;
+   try{window.alert=message=>{legacyNotice=message;};action('legacy','layout');}finally{window.alert=oldAlert;}
+   const legacyUnchanged=JSON.stringify(manager.items[0])===JSON.stringify({id:'legacy',name:'Legacy',tabs:[]})&&!manager.editing;
+   click('#create');root.querySelector('[name=name]').value='Example';root.querySelector('[name=profile]').value='desktop';
+   click('#save');await new Promise(requestAnimationFrame);
+   action('source','layout');
+   const noSelector=!root.querySelector('#device-layout-profile, #manage-device-profiles');
+   manager.layout=[{id:'home',name:'Home',rooms:[{id:'room',name:'Room',cards:[{id:'light',type:'custom',custom_config:{type:'light',entity:'light.demo'},position:{x:22,y:44,w:100,h:80}}]}]}];
+   await manager.persistLayout();
+   manager.editing=null;manager.render();action('source','layout');
+   const reopened=manager.layout[0].rooms[0].cards[0].position.x;
+   manager.editing=null;manager.render();action('source','duplicate');
+   const dialog=root.querySelector('dialog[open]');
+   const noSourceSelector=!dialog.querySelector('[data-source]');
+   dialog.querySelector('[data-target]').value='iphone';
+   dialog.querySelector('[data-target]').dispatchEvent(new Event('change'));
+   dialog.querySelector('form').requestSubmit();
+   await new Promise(requestAnimationFrame);
+   const target=manager.items.find(item=>item.id==='copy');
+   manager.choosePublicationAccess=async()=> 'admin';
+   await manager.runPublicationAction(target,'publish',manager.publicationPath(target),null);
+   const button=(key)=>root.querySelector(`[data-id="copy"] [data-action="${key}"]`).textContent.trim();
+   manager.render();
+   assertLabels('Edit layout','Edit Name / Device type','Rename dashboard');
+   manager._hass.selectedLanguage='de';manager.render();
+   assertLabels('Layout bearbeiten','Name / Gerätetyp ändern','Dashboard-Namen ändern');
+   function assertLabels(layout,metadata,title){
+     if(button('layout')!==layout||button('edit')!==metadata)throw Error('Incorrect overview action labels');
+     action('copy','edit');
+     const modal=root.querySelector('dialog[open]');
+     if(modal.querySelector('h2').textContent!==title||modal.querySelector('[name=name]').value!=='Copy')throw Error('Rename dialog did not open');
+     modal.close();
+   }
+   action('copy','layout');
+   manager.layout[0].rooms[0].cards[0].custom_config.entity='light.updated';
+   manager.dirty=true;
+   manager.render();
+   click('#save-layout');
+   for(let tries=0;manager._savingLayout&&tries<20;tries++)await new Promise(requestAnimationFrame);
+   if(manager._savingLayout||manager.dirty||manager.error)throw Error('Layout save did not finish: '+manager.error);
+   click('#back');
+   const originalConfirm=window.confirm;
+   let confirmed=false,releaseUpdate,failUpdate;
+   const updateDone=new Promise((resolve,reject)=>{releaseUpdate=resolve;failUpdate=reject;});
+   const originalRun=manager.runPublicationAction.bind(manager);
+   manager.runPublicationAction=async(...args)=>{try{await originalRun(...args);releaseUpdate();}catch(error){failUpdate(error);}return false;};
+   try{
+     window.confirm=message=>{confirmed=message.includes('aktualisieren');return true;};
+     action('copy','update');
+     await updateDone;
+   }finally{window.confirm=originalConfirm;}
+   if(!confirmed||config.views[0].cards[0].elements[0].card.entity!=='light.updated')throw Error('Saved edit did not reach publication');
+   manager._hass.selectedLanguage='en';
+   const published=config.views[0].cards[0];
+   const live=document.createElement('rotapfel-canvas-card');
+   let rejectsLegacy=false;
+   try{live.setConfig({...published,layout_profile:undefined});}catch(error){rejectsLegacy=error.message.includes('multi-profile');}
+   live.setConfig(published);
+   manager.remove();
+   return {legacyNotice,legacyUnchanged,noSelector,noSourceSelector,reopened,rejectsLegacy,
+     profile:published.layout_profile,dimensions:Object.keys(published.device_profiles),keys:Object.keys(published.elements[0].device_layouts),
+     x:published.elements[0].device_layouts.iphone.x,config:published.elements[0].card,noLiveSelector:!live.shadowRoot.querySelector('select')};
+ });
+ assert.match(singleLifecycle.legacyNotice,/multi-profile/);
+ assert.deepEqual({...singleLifecycle,legacyNotice:''},{legacyNotice:'',legacyUnchanged:true,noSelector:true,noSourceSelector:true,reopened:22,
+   rejectsLegacy:true,profile:'iphone',dimensions:['iphone'],keys:['iphone'],x:22,config:{type:'light',entity:'light.updated'},noLiveSelector:true});
+ console.log('Browser: create, save, reopen, duplicate to selected profile, publish and reject legacy data through real UI handlers');
 
 }finally{await browser?.close();server.close();}
