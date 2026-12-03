@@ -1431,6 +1431,7 @@ try{
    manager.api=async(action,body)=>{
      switch(action){
        case 'create':return {dashboards:[...manager.items,{id:'source',name:body.name,layoutProfile:body.profile,tabs:[]}]};
+       case 'update':return {dashboards:manager.items.map(item=>item.id===body.id?{...item,name:body.name,profile:body.profile}:item)};
        case 'save_layout':return {dashboards:manager.items.map(item=>item.id===body.id?{...item,...structuredClone(body)}:item)};
        case 'duplicate':return {dashboards:[...manager.items,{...structuredClone(body),id:'copy',name:'Copy'}]};
        case 'begin_publication':return {lease:'lease'};
@@ -1467,9 +1468,9 @@ try{
    await manager.runPublicationAction(target,'publish',manager.publicationPath(target),null);
    const button=(key)=>root.querySelector(`[data-id="copy"] [data-action="${key}"]`).textContent.trim();
    manager.render();
-   assertLabels('Edit layout','Edit Name / Device type','Rename dashboard');
+   assertLabels('Edit layout','Rename Dashboard','Rename Dashboard');
    manager._hass.selectedLanguage='de';manager.render();
-   assertLabels('Layout bearbeiten','Name / Gerätetyp ändern','Dashboard-Namen ändern');
+   assertLabels('Layout bearbeiten','Dashboard umbenennen','Dashboard umbenennen');
    function assertLabels(layout,metadata,title){
      if(button('layout')!==layout||button('edit')!==metadata)throw Error('Incorrect overview action labels');
      action('copy','edit');
@@ -1496,6 +1497,13 @@ try{
      await updateDone;
    }finally{window.confirm=originalConfirm;}
    if(!confirmed||config.views[0].cards[0].elements[0].card.entity!=='light.updated')throw Error('Saved edit did not reach publication');
+   action('copy','edit');
+   root.querySelector('dialog[open] [name=name]').value='Wandpanel neu';
+   click('#save');
+   await new Promise(requestAnimationFrame);
+   const renamed=manager.items.find(item=>item.id==='copy');
+   if(renamed.name!=='Wandpanel neu'||renamed.profile!=='iphone'||renamed.layoutProfile!=='iphone'||
+      root.querySelector('[data-id="copy"] strong').textContent!=='Wandpanel neu')throw Error('Rename did not persist or changed device profile');
    manager._hass.selectedLanguage='en';
    const published=config.views[0].cards[0];
    const live=document.createElement('rotapfel-canvas-card');
