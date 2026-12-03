@@ -163,29 +163,17 @@ test('insertion uses available space without relocating existing cards',()=>{
 });
 
 
-const profileScopeSource=source.slice(source.indexOf('  profilesForLayout('),source.indexOf('  profileCopy('));
-const profileStart=source.indexOf('  inheritedCardPosition(');
-const profileEnd=source.indexOf('  canvasDialog(',profileStart);
-assert.ok(profileStart>=0&&profileEnd>profileStart);
-const ProfileManager=vm.runInNewContext('(class ProfileManager {\n'+profileScopeSource+source.slice(profileStart,profileEnd)+'\n})');
-test('device profile switching preserves independent positions, sizes and locks',()=>{
-  const original={x:120,y:100,w:300,h:200,manualSize:true,manualPosition:true,editorLocked:true};
-  const card={position:{...original}};
+const profileSource=source.slice(source.indexOf('  normalizedProfiles('),source.indexOf('  duplicateProfileLayout('));
+const ProfileManager=vm.runInNewContext('(class ProfileManager {\n'+profileSource+'\n})',{structuredClone});
+test('single-profile layout validation rejects missing and foreign profile data',()=>{
   const manager=new ProfileManager();
-  Object.assign(manager,{_deviceLayoutProfile:'fire_hd',eachLayoutCard:fn=>fn(card),render:()=>{},normalizedProfiles:()=>({fire_hd:{width:1920,height:1080},iphone:{width:402,height:874},desktop:{width:1920,height:1080}})});
-  manager.switchDeviceLayoutProfile('iphone');
-  assert.equal(card.position.manualSize,true);
-  assert.equal(card.position.manualPosition,true);
-  assert.equal(card.position.editorLocked,true);
-  card.position.x=20;
-  const phone=rect(card.position);
-  manager.switchDeviceLayoutProfile('fire_hd');
-  assert.deepEqual(rect(card.position),original);
-  card.position.x=150;
-  manager.switchDeviceLayoutProfile('iphone');
-  assert.deepEqual(rect(card.position),phone);
-  assert.equal(card.deviceLayouts.fire_hd.x,150);
-  assert.notEqual(card.position,card.deviceLayouts.iphone);
+  const layout={layoutProfile:'desktop',tabs:[{rooms:[{cards:[{deviceLayouts:{desktop:{x:16}}}]}]}]};
+  assert.equal(manager.supportsLayout(layout),true);
+  assert.equal(manager.supportsLayout({...layout,layoutProfile:undefined}),false);
+  assert.equal(manager.supportsLayout({...layout,deviceProfiles:{iphone:{}}}),false);
+  assert.equal(manager.supportsLayout({...layout,tabs:[{...layout.tabs[0],areaFrames:{iphone:[]}}]}),false);
+  layout.tabs[0].rooms[0].cards[0].deviceLayouts.iphone={x:4};
+  assert.equal(manager.supportsLayout(layout),false);
 });
 
 test('interactive pushing permits previously positioned cards but respects layout locks and groups',()=>{
@@ -303,17 +291,19 @@ test('same-room copy retains original and adds independent card',()=>{
   assert.equal(from.cards[1],copy);
 });
 
-test('mobile initialization uses configured base dimensions and rejects unknown profiles',()=>{
-  const card={position:{x:200,y:100,w:400,h:200}};
+test('single-profile copy retains geometry and configuration in the new profile independently',()=>{
   const manager=new ProfileManager();
-  Object.assign(manager,{eachLayoutCard:fn=>fn(card),render:()=>{},normalizedProfiles:()=>({fire_hd:{width:1000,height:500},iphone:{width:402,height:874}})});
-  manager.switchDeviceLayoutProfile('unknown');
-  assert.equal(card.deviceLayouts,undefined);
-  manager.switchDeviceLayoutProfile('iphone');
-  assert.equal(card.position.x,80);
-  assert.equal(card.position.y,175);
-  assert.equal(card.position.w,161);
-  assert.equal(card.position.h,350);
+  manager.design=()=>({width:1,height:120});
+  const position={x:200,y:100,w:400,h:200,manualSize:true};
+  const source={layoutProfile:'desktop',tabs:[{name:'Home',rooms:[{name:'Room',cards:[{title:'Card',position,custom_config:{type:'light'}}]}]}]};
+  const {layout,outside}=manager.profileCopy(source,'iphone');
+  const card=layout.tabs[0].rooms[0].cards[0];
+  assert.deepEqual(rect(card.position),position);
+  assert.deepEqual(Object.keys(card.deviceLayouts),['iphone']);
+  assert.deepEqual(rect(outside),['Home · Room · Card']);
+  card.position.x=0;card.custom_config.type='button';
+  assert.equal(source.tabs[0].rooms[0].cards[0].position.x,200);
+  assert.equal(source.tabs[0].rooms[0].cards[0].custom_config.type,'light');
 });
 const libraryStart=source.indexOf('  libraryCardData(');
 const libraryEnd=source.indexOf('  async saveCardToLibrary(',libraryStart);
@@ -797,8 +787,7 @@ test('delayed insertion ignores historical position and editor locks',()=>{
       assert.equal(target,original);
       assert.equal(relocate,true);
       return {position};
-    },
-    planOtherInsertionProfiles:()=>({})
+    }
   });
   manager.queueInsertedCardFit(tab,room,card,true);
   assert.equal(manager.fitInsertedCard({dataset:{externalCard:'new'}},{width:500,height:250},(item,q)=>{

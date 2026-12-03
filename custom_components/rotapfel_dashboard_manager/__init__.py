@@ -21,7 +21,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "1.1.0"
+VERSION = "2.0.0"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 MANAGER_MODULE_URL = f"{FRONTEND_PATH}/rotapfel-manager.js"
 
@@ -45,7 +45,6 @@ def background_type(image):
         return "webp"
     return None
 
-PROFILES = {"fire_hd", "smartphone", "tablet", "desktop", "iphone"}
 LAYOUT_PROFILES = {"fire_hd", "iphone", "desktop", "tablet"}
 
 def save_background(path, image):
@@ -325,6 +324,8 @@ class RotapfelView(HomeAssistantView):
                           **{key: copy.deepcopy(data.get(key, [])) for key in (
                               "custom_card_allowed", "card_library", "layout_templates", "design_templates",
                           )}}
+            for template in result.get("layout_templates", []):
+                self._single_profile(template, message)
             self._reject_backup_secrets(result, message)
             result["dependencies"] = self._backup_dependencies(result)
             try:
@@ -418,7 +419,37 @@ class RotapfelView(HomeAssistantView):
                     return False
         return True
 
+    @staticmethod
+    def _single_profile(layout, message):
+        profile = layout.get("layoutProfile")
+        def matches(mapping):
+            return isinstance(mapping, dict) and all(key == profile for key in mapping)
+
+        tabs = layout.get("tabs", [])
+        valid = isinstance(profile, str) and profile in LAYOUT_PROFILES and matches(layout.get("deviceProfiles", {}))
+        if valid and isinstance(tabs, list):
+            for tab in tabs:
+                if not isinstance(tab, dict):
+                    continue
+                rooms = tab.get("rooms", [])
+                valid = valid and matches(tab.get("areaFrames", {}))
+                if not isinstance(rooms, list):
+                    continue
+                for room in rooms:
+                    if not isinstance(room, dict):
+                        continue
+                    valid = valid and matches(room.get("areaFrames", {}))
+                    cards = room.get("cards", [])
+                    if isinstance(cards, list):
+                        valid = valid and all(matches(card.get("deviceLayouts", {})) for card in cards if isinstance(card, dict))
+        if not valid:
+            raise web.HTTPBadRequest(text=message(
+                "Dieses Layout braucht genau ein Geräteprofil. Alte Mehrprofil-Layouts werden nicht unterstützt.",
+                "This layout requires exactly one device profile. Legacy multi-profile layouts are unsupported."))
+        return profile
+
     def _validated_layout(self, body, message):
+        self._single_profile(body, message)
         tabs = body.get("tabs")
         if not isinstance(tabs, list) or len(tabs) > 30:
             raise web.HTTPBadRequest(text=message("Ungültige Tabs", "Invalid tabs"))
@@ -470,8 +501,8 @@ class RotapfelView(HomeAssistantView):
         profiles = body.get("deviceProfiles", {})
         if not isinstance(profiles, dict) or len(profiles) > 30:
             raise web.HTTPBadRequest(text=message("Ungültige Geräteprofile", "Invalid device profiles"))
-        for key, p in profiles.items():
-            if not isinstance(key, str) or (key not in LAYOUT_PROFILES and not key.startswith("custom_")) or not isinstance(p, dict):
+        for p in profiles.values():
+            if not isinstance(p, dict):
                 raise web.HTTPBadRequest(text=message("Ungültiges Geräteprofil", "Invalid device profile"))
             if not isinstance(p.get("name"), str) or not 1 <= len(p["name"]) <= 60:
                 raise web.HTTPBadRequest(text=message("Ungültiger Gerätename", "Invalid device profile name"))
@@ -484,9 +515,9 @@ class RotapfelView(HomeAssistantView):
     def _backup_dashboard(self, dashboard, message):
         if not isinstance(dashboard, dict):
             raise web.HTTPBadRequest(text=message("Ungültiges Dashboard-Backup", "Invalid dashboard backup"))
-        name, profile = dashboard.get("name"), dashboard.get("profile")
-        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not isinstance(profile, str) or profile not in PROFILES:
-            raise web.HTTPBadRequest(text=message("Ungültiger Name oder Profiltyp", "Invalid name or profile type"))
+        name = dashboard.get("name")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
+            raise web.HTTPBadRequest(text=message("Ungültiger Name", "Invalid name"))
         if not {"tabs", "canvas", "deviceProfiles"}.issubset(dashboard):
             raise web.HTTPBadRequest(text=message("Unvollständiges Dashboard-Backup", "Incomplete dashboard backup"))
         layout = self._validated_layout(dashboard, message)
@@ -513,12 +544,9 @@ class RotapfelView(HomeAssistantView):
                                        or (key in ("w", "h") and position[key] == 0)
                                        for key in ("x", "y", "w", "h") if key in position)):
                             raise web.HTTPBadRequest(text=message("Ungültige Kartengeometrie", "Invalid card geometry"))
-        layout_profile = dashboard.get("layoutProfile")
-        if "layoutProfile" in dashboard and (not isinstance(layout_profile, str) or layout_profile not in LAYOUT_PROFILES):
-            raise web.HTTPBadRequest(text=message("Ungültiges Geräteprofil", "Invalid device profile"))
-        if layout_profile:
-            layout["layoutProfile"] = layout_profile
-        return {"name": name.strip(), "profile": profile, **layout}
+        layout_profile = self._single_profile(dashboard, message)
+        # Older single-profile iPhone exports used smartphone as the descriptive field.
+        return {"name": name.strip(), "profile": layout_profile, "layoutProfile": layout_profile, **layout}
 
     @staticmethod
     def _reject_backup_secrets(value, message):
@@ -562,6 +590,7 @@ class RotapfelView(HomeAssistantView):
 
     @staticmethod
     def _backup_export(dashboard, message):
+        RotapfelView._single_profile(dashboard, message)
         if dashboard.get("cards"):
             raise web.HTTPBadRequest(text=message("Inkompatibles Kartenformat; Original sichern", "Incompatible card format; keep the original"))
         exported = {k: copy.deepcopy(dashboard.get(k, default)) for k, default in (
@@ -569,12 +598,10 @@ class RotapfelView(HomeAssistantView):
             ("canvas", {"mode": "responsive", "width": 1920, "height": 1080, "columns": 12, "gap": 8}),
             ("deviceProfiles", {}), ("tabs", []),
         )}
-        if "layoutProfile" in dashboard:
-            exported["layoutProfile"] = dashboard["layoutProfile"]
+        exported["layoutProfile"] = dashboard["layoutProfile"]
         return exported
 
-    @staticmethod
-    def _validate_backup_collection(key, entries, message):
+    def _validate_backup_collection(self, key, entries, message, existing=()):
         if key == "custom_card_allowed":
             allowed = entries
             if not isinstance(allowed, list) or len(allowed) > 2000 or any(not isinstance(t, str) or len(t) > 128 or not t.startswith("custom:") or not t[7:] or not all(c.isascii() and (c.isalnum() or c in "-_") for c in t[7:]) for t in allowed):
@@ -611,6 +638,8 @@ class RotapfelView(HomeAssistantView):
                 names.add(name.casefold())
                 if not isinstance(template.get("id"), str) or not 1 <= len(template["id"]) <= 100:
                     raise web.HTTPBadRequest(text=message("Ungültige Vorlagen-ID", "Invalid template id"))
+                if template not in existing:
+                    self._validated_layout(template, message)
                 tabs = template.get("tabs")
                 if not isinstance(tabs, list) or len(tabs) > 30:
                     raise web.HTTPBadRequest(text=message("Ungültige Vorlagen-Tabs", "Invalid template tabs"))
@@ -727,6 +756,7 @@ class RotapfelView(HomeAssistantView):
                     raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
                 user_id = self._active_user(request).id
                 if action == "begin_publication":
+                    self._single_profile(target, message)
                     if active:
                         raise web.HTTPConflict(text=message(
                             "Eine andere Manager-Sitzung bearbeitet diese Veröffentlichung.",
@@ -775,7 +805,7 @@ class RotapfelView(HomeAssistantView):
                 return self.json({"cards": cards})
             if action == "save_layout_templates":
                 templates = body.get("templates")
-                self._validate_backup_collection("layout_templates", templates, message)
+                self._validate_backup_collection("layout_templates", templates, message, data.get("layout_templates", []))
                 data["layout_templates"] = templates
                 await save()
                 return self.json({"templates": templates})
@@ -788,6 +818,8 @@ class RotapfelView(HomeAssistantView):
             dashboards = data["dashboards"]
             if action == "publication":
                 target = next((d for d in dashboards if d["id"] == body.get("id")), None)
+                if target is not None:
+                    self._single_profile(target, message)
                 if target is None:
                     raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
                 publication = body.get("publication")
@@ -841,9 +873,11 @@ class RotapfelView(HomeAssistantView):
                             raise web.HTTPConflict(text=message("Ziel geändert oder nicht bestätigt. Bitte neu laden.", "Target changed or was not confirmed. Reload first."))
                         if target.get("cards"):
                             raise web.HTTPConflict(text=message("Das Ziel hat ein inkompatibles Altformat.", "The target uses an incompatible legacy format."))
+                        if self._single_profile(target, message) != restored["layoutProfile"]:
+                            raise web.HTTPBadRequest(text=message(
+                                "Das Geräteprofil weicht ab. Stelle die Sicherung als Kopie wieder her.",
+                                "The device profile differs. Restore the backup as a copy."))
                         self._snapshot(target, "before_backup_restore", message)
-                        if "layoutProfile" not in restored:
-                            target.pop("layoutProfile", None)
                         target.update(restored, updated_at=now)
                     else:
                         dashboards.append({**restored, "id": str(uuid.uuid4()), "created_at": now, "updated_at": now, "cards": []})
@@ -859,8 +893,8 @@ class RotapfelView(HomeAssistantView):
                             raise web.HTTPBadRequest(text=message("Unvollständige Projektsicherung", "Incomplete project backup"))
                         if data.get(key) and data[key] != entries:
                             raise web.HTTPConflict(text=message("Gemeinsame Einstellungen weichen ab. Verwende eine leere Testinstanz.", "Shared settings differ. Use an empty test instance.") + f" ({key})")
+                        self._validate_backup_collection(key, entries, message)
                         if not data.get(key):
-                            self._validate_backup_collection(key, entries, message)
                             data[key] = entries
                     dashboards.extend({**item, "id": str(uuid.uuid4()), "created_at": now,
                                        "updated_at": now, "cards": []} for item in restored)
@@ -904,6 +938,8 @@ class RotapfelView(HomeAssistantView):
                         "Die Sicherung konnte nicht gespeichert werden.",
                         "The backup could not be saved.")) from exc
                 return self.json({"dashboards": dashboards})
+            if target is not None and action in {"update", "save_layout", "duplicate", "restore_version", "create_manual_version"}:
+                self._single_profile(target, message)
             if action == "create_manual_version":
                 if target is None:
                     raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
@@ -944,6 +980,8 @@ class RotapfelView(HomeAssistantView):
                     raise web.HTTPBadRequest(text=message("Ungültiger Sicherungspunkt", "Invalid restore point"))
                 restored = self._backup_export(snapshot, message)
                 restored = self._backup_dashboard(restored, message)
+                if restored["layoutProfile"] != target["layoutProfile"]:
+                    raise web.HTTPBadRequest(text=message("Der Sicherungspunkt hat ein anderes Geräteprofil.", "The restore point has a different device profile."))
                 if "cards" in snapshot:
                     restored["cards"] = copy.deepcopy(snapshot["cards"])
                 self._snapshot(target, "before_version_restore", message)
@@ -961,20 +999,24 @@ class RotapfelView(HomeAssistantView):
             if action in {"create", "update"}:
                 name = body.get("name")
                 profile = body.get("profile")
-                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not isinstance(profile, str) or profile not in PROFILES:
+                if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or not isinstance(profile, str) or profile not in LAYOUT_PROFILES:
                     raise web.HTTPBadRequest(text=message("Name (1–80 Zeichen) und gültiges Profil erforderlich", "Name (1-80 characters) and valid profile required"))
                 now = datetime.now(timezone.utc).isoformat()
                 if action == "create":
                     target = {"id": str(uuid.uuid4()), "name": name.strip(), "profile": profile,
                               "created_at": now, "updated_at": now, "cards": [], "tabs": [],
-                              "layoutProfile": "iphone" if profile == "smartphone" else profile}
+                              "layoutProfile": profile}
                     dashboards.append(target)
                 else:
+                    if profile != target["layoutProfile"]:
+                        raise web.HTTPBadRequest(text=message("Wähle beim Duplizieren ein anderes Geräteprofil.", "Choose another device profile when duplicating the layout."))
                     if target.get("name") != name.strip() or target.get("profile") != profile:
                         self._snapshot(target, "before_metadata_change", message)
                     target.update(name=name.strip(), profile=profile, updated_at=now)
             elif action == "save_layout":
-                layout = self._validated_layout(body, message)
+                if body.get("layoutProfile", target["layoutProfile"]) != target["layoutProfile"]:
+                    raise web.HTTPBadRequest(text=message("Wähle beim Duplizieren ein anderes Geräteprofil.", "Choose another device profile when duplicating the layout."))
+                layout = self._validated_layout({**body, "layoutProfile": target["layoutProfile"]}, message)
                 self._snapshot(target, "before_layout_save", message)
                 target.update(layout)
                 target["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -984,11 +1026,11 @@ class RotapfelView(HomeAssistantView):
                 target.pop("publication_revision", None)
                 target.pop("needs_native_publication", None)
                 target.pop("history", None)  # A duplicate starts with its own history.
-                if "layoutProfile" in body:
-                    layout_profile = body["layoutProfile"]
-                    if not isinstance(layout_profile, str) or layout_profile not in LAYOUT_PROFILES:
-                        raise web.HTTPBadRequest(text=message("Ungültiges Geräteprofil", "Invalid device profile"))
-                    target.update(self._validated_layout(body, message), profile=layout_profile, layoutProfile=layout_profile)
+                layout_profile = self._single_profile(body, message)
+                if layout_profile == target["layoutProfile"]:
+                    raise web.HTTPBadRequest(text=message("Wähle beim Duplizieren ein anderes Geräteprofil.", "Choose another device profile when duplicating the layout."))
+                target.update(self._validated_layout(body, message), profile=layout_profile, layoutProfile=layout_profile)
+                target.pop("manual_history", None)
                 target["id"] = str(uuid.uuid4())
                 target["name"] = (target["name"] + message(" (Kopie)", " (Copy)"))[:80]
                 target["created_at"] = target["updated_at"] = datetime.now(timezone.utc).isoformat()
