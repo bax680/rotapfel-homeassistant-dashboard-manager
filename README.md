@@ -17,7 +17,9 @@ Du benötigst Home Assistant Core **2026.11.3 oder neuer**, HACS und ein Adminis
 1. Klicke in der **Dashboard-Verwaltung** auf **+ Dashboard erstellen** und gib unter **Dashboard-Name** den Namen **Wandpanel** ein.
 2. Wähle unter **Standard-Geräteprofil** zum Beispiel **Fire HD** und klicke auf **Speichern**. Du wählst pro Layout genau ein Geräteprofil. Für ein weiteres Gerät duplizierst du das Layout und wählst das Zielprofil.
 
-   ![Dialog Dashboard erstellen mit dem Namen Wandpanel und dem Geräteprofil Fire HD](docs/assets/wall-panel-create.png)
+   ![Dialog Dashboard erstellen mit dem Namen Wandpanel und dem Geräteprofil Fire HD](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-create-steps.svg)
+
+   **Im Bild:** (1) Dashboard-Name, (2) Geräteprofil, (3) Speichern.
 
    *Wandpanel mit dem Geräteprofil Fire HD anlegen.*
 
@@ -29,7 +31,9 @@ Du benötigst Home Assistant Core **2026.11.3 oder neuer**, HACS und ein Adminis
 1. Klappe **Wohnzimmer** auf, klicke auf **+ Karte hinzufügen** und wähle eine passende Lichtkarte. Stelle im Karteneditor die Wohnzimmer-Entität ein. Kartenkonfigurationen lassen sich auch als YAML oder JSON bearbeiten.
 2. Klicke im Tab auf **Positionierungsfläche öffnen** und wähle **Wohnzimmer** im Feld **Raum**. Wähle die Karte in der Fläche oder unter **Kartenauswahl**. Ziehe sie an ihren Platz und ändere ihre Größe am Rand oder an der Ecke. Unter **Position, Größe & Rahmen** kannst du Maße direkt eingeben und mit **Position und Größe übernehmen** anwenden. **Ideale Größe – Auswahl** passt die ausgewählte Kartengröße an den Inhalt an.
 
-   ![Positionierungsfläche mit zwei Beispielkarten im Wohnzimmer und geöffneter Kartenauswahl](docs/assets/wall-panel-position.png)
+   ![Positionierungsfläche mit zwei Beispielkarten im Wohnzimmer und geöffneter Kartenauswahl](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-steps.svg)
+
+   **Im Bild:** (1) Raum wählen, (2) Karte am Rahmen verschieben, (3) Kartengröße am Eckgriff ändern, (4) Position und Maße einstellen, (5) übernehmen.
 
    *Karten im Raum Wohnzimmer auswählen und positionieren.*
 
@@ -44,7 +48,9 @@ Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ei
 1. Klicke auf **Layout speichern** und wechsle über **Übersicht** zurück zur Dashboard-Verwaltung.
 2. Klicke bei **Wandpanel** auf **Veröffentlichen**. Wähle im Dialog **Dashboard veröffentlichen** unter **Zugriff** die gewünschte Sichtbarkeit, etwa **Alle angemeldeten Benutzer**. Bestätige mit **Veröffentlichen**.
 
-   ![Dialog Dashboard veröffentlichen für Wandpanel mit Alle angemeldeten Benutzer als Zugriff](docs/assets/wall-panel-publish.png)
+   ![Dialog Dashboard veröffentlichen für Wandpanel mit Alle angemeldeten Benutzer als Zugriff](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-publish-steps.svg)
+
+   **Im Bild:** (1) Zugriff wählen, (2) veröffentlichen.
 
    *Sichtbarkeit für das veröffentlichte Wandpanel auswählen.*
 
@@ -60,7 +66,7 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 - **Sichern und wiederherstellen:** Verwende **Projekt sichern** oder die Sicherung im Dashboard-Menü. Frühere Entwürfe findest du im Versionsverlauf.
 - **Zugriff:** Die Administrator-Option steuert die Sichtbarkeit in der Home-Assistant-Seitenleiste. Die native Dashboard-Konfiguration kann für andere angemeldete Benutzer weiterhin abrufbar sein. Entitätsberechtigungen gelten separat. Verwende als statische Hintergrundbilder nur unkritische Inhalte.
 
-[Ausführliche Benutzeranleitung](docs/USER_GUIDE_DE.md) · [Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
+[Ausführliche Benutzeranleitung](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_DE.md) · [Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
 
 ## English
 
@@ -75,7 +81,9 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 1. In **Dashboard management**, click **+ Create dashboard** and enter **Wall panel** under **Dashboard name**.
 2. Under **Default device profile**, choose **Fire HD** and click **Save**. Choose one device profile per layout. For another device, duplicate the layout and choose the target profile.
 
-   ![Create dashboard dialog in German showing the Wall panel name and Fire HD device profile](docs/assets/wall-panel-create.png)
+   ![Create dashboard dialog in German showing the Wall panel name and Fire HD device profile](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-create-steps.svg)
+
+   **In the image:** (1) dashboard name, (2) device profile, (3) save.
 
    *Creating the Wall panel layout with the Fire HD profile. The example screenshot uses the German interface.*
 
@@ -87,7 +95,9 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 1. Expand **Living room**, click **+ Add card**, and choose a light card. Set the living room light entity in the card editor. You can also edit card configuration as YAML or JSON.
 2. Click **Open positioning canvas** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
 
-   ![Positioning canvas in German showing two living room example cards and the card selection panel](docs/assets/wall-panel-position.png)
+   ![Positioning canvas in German showing two living room example cards and the card selection panel](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-steps.svg)
+
+   **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) apply.
 
    *Selecting and positioning cards in the living room.*
 
@@ -102,7 +112,9 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 1. Click **Save layout** and use **Overview** to return to dashboard management.
 2. Click **Publish** on the Wall panel entry. In **Publish dashboard**, choose the desired visibility under **Access**, such as **All signed-in users**, and confirm with **Publish**.
 
-   ![Publish dashboard dialog in German showing the Wall panel and access for all signed-in users](docs/assets/wall-panel-publish.png)
+   ![Publish dashboard dialog in German showing the Wall panel and access for all signed-in users](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-publish-steps.svg)
+
+   **In the image:** (1) select access, (2) publish.
 
    *Choosing sidebar visibility for the published wall panel.*
 
@@ -118,7 +130,7 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 - **Back up and restore:** Use **Back up project** or the backup option in the dashboard menu. Use version history to access earlier drafts.
 - **Access:** The administrator option controls Home Assistant sidebar visibility. Other signed-in users may still be able to read the native dashboard configuration. Entity permissions apply separately. Use only non-sensitive content in static background images.
 
-[Full user guide](docs/USER_GUIDE_EN.md) · [Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
+[Full user guide](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_EN.md) · [Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
 
 ## License
 
