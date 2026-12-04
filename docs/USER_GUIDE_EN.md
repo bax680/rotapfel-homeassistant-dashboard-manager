@@ -8,6 +8,89 @@ This guide covers version 2.0.3. Install only approved versions from the public 
 2. Create a complete Home Assistant backup before updating. Add the public Rotapfel repository to HACS if necessary and install the integration. Restart Home Assistant and reload the browser frontend after installation or upgrade.
 3. Add Rotapfel under **Settings → Devices & services → Add integration**. Open the manager. Choose the automatic HA language or explicitly select German or English. Administrators manage and publish layouts. Publications appear as native HA dashboards.
 
+## Walkthrough · From wall panel draft to publication
+
+### Create the layout
+
+1. In **Dashboard management**, click **+ Create dashboard** and enter **Wall panel** under **Dashboard name**.
+2. Under **Default device profile**, choose **Fire HD** and click **Save**. Choose one device profile per layout. For another device, duplicate the layout and choose the target profile.
+
+   ![Create dashboard dialog in German showing the Wall panel name and Fire HD device profile](assets/wall-panel-create-steps.svg)
+
+   **In the image:** (1) dashboard name, (2) device profile, (3) save.
+
+   *Creating the Wall panel layout with the Fire HD profile. The example screenshot uses the German interface.*
+
+3. Open the layout with **Edit layout**. Choose **Dashboard dimensions / grid**, then set the **Layout mode** in **Dashboard dimensions**. **Responsive** adapts the canvas to the view. For this example, choose **Fixed pixel dimensions**, enter the width and height in CSS pixels, and click **Apply**. The manual positioning canvas requires fixed pixel dimensions.
+4. Add a **Home** tab with **+ Tab**. Click **+ Room** and name it **Living room**. To add cards directly to the tab, use **+ Card in tab**.
+
+### Add and arrange cards
+
+1. Expand **Living room**, click **+ Add card**, and choose a light card. Set the living room light entity in the card editor. You can also edit card configuration as YAML or JSON.
+2. Click **Open positioning canvas** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
+
+   ![Positioning canvas in German showing two living room example cards and the card selection panel](assets/wall-panel-position-steps.svg)
+
+   **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) apply.
+
+   *Selecting and positioning cards in the living room.*
+
+3. To add a labeled frame, open **Area frames** and click **Add area frame**. Set its label, border color, thickness, corner radius, shadow, and background color, then click **Apply area frame**. Use **Group cards inside frame** to move fully enclosed cards with the frame. Click **Back to layout editor** to close the canvas.
+
+### Set the appearance
+
+Use **Dashboard appearance** for the background and navigation and **Tab appearance** for the selected tab’s label and background. Check contrast and card placement in the target profile’s preview.
+
+### Save and publish
+
+1. Click **Save layout** and use **Overview** to return to dashboard management.
+2. Click **Publish** on the Wall panel entry. In **Publish dashboard**, choose the desired visibility under **Access**, such as **All signed-in users**, and confirm with **Publish**.
+
+   ![Publish dashboard dialog in German showing the Wall panel and access for all signed-in users](assets/wall-panel-publish-steps.svg)
+
+   **In the image:** (1) select access, (2) publish.
+
+   *Choosing sidebar visibility for the published wall panel.*
+
+3. Open the published dashboard with **Open** or from the Home Assistant sidebar. Go to **Home → Living room** and use the light card.
+4. To apply later edits, choose **Edit layout** in dashboard management, then click **Save layout**. Return to **Overview**, click **Update publication** on the same dashboard, and confirm.
+
+To change the dashboard name, choose **Rename Dashboard** in the overview and click **Save**.
+
+### Create and style an area frame
+
+1. Open the **positioning canvas** for the tab. Select a room under **Room**, or work directly in the tab.
+2. Under **Area frames**, choose **Add area frame**. Enter a label and set the border color, thickness, corner radius, shadow and background color. Click **Apply area frame**.
+3. Drag the frame around the cards. Resize it using the corner handle (2). Use **Group cards inside frame** to move fully enclosed cards with the frame.
+4. Fit the frame to its cards to adjust the padding. If needed, distribute the grouped cards horizontally or vertically. Save the layout.
+
+![Diagram of a labeled area frame with two light cards](assets/area-frame-guide.svg)
+
+**In the diagram:** (1) frame and its “Beleuchtung” (Lighting) label, (2) corner resize handle, (3) gap between cards.
+
+### Configure dashboard and room navigation
+
+1. Open **Dashboard appearance** or use **Configure navigation** on the positioning canvas. Set the position of the dashboard tab navigation (1) and check how much room remains for cards on the target device.
+2. Create at least two rooms in a tab to try switching between them. Enable the room selector to show the room tab bar (2). When the selector is off, the tab shows cards from all its rooms.
+3. Adjust the room tab style. In the preview, switch tabs and then rooms. Check which cards (3) are visible and whether the active selection is clear. Click **Save layout** and update the publication if needed.
+
+![Diagram of dashboard tabs, room tabs and card content](assets/dashboard-navigation-guide.svg)
+
+**In the diagram:** (1) dashboard tabs, (2) room tabs for the active dashboard tab, (3) card in the selected room.
+
+### Edit area frames
+
+1. Open the positioning canvas for the correct tab or room. Click the frame border, label or a handle to select it.
+2. Fully enclose the cards you want to move together and choose **Group cards inside frame**. Repeat this step after adding cards to the group.
+3. Fit the frame to its cards to reduce the free space around the group. Distribute cards **horizontally** for a row or **vertically** for a column. Spacing along that axis includes both ends of the frame. Each card is centered across the other axis.
+4. Drag the frame into place. Check that grouped cards move with it and that another frame moves aside together with its cards. Use **Undo** to restore the previous arrangement.
+
+### Use the same layout on a second device
+
+1. From **Overview**, choose **Duplicate** on the source dashboard, name the copy and select a target profile such as **iPhone**.
+2. Review any cards or frames that extend beyond the target canvas. Open the copy with **Edit layout** and arrange the elements for the second device.
+3. To copy colors later, open **Import colors from another profile** in the copy and choose the source layout. Check the background, navigation and colors of matched tabs and frames. Card positions and settings are preserved.
+
 ## Dashboards, profiles and cards
 
 1. Create a dashboard and select one device profile: Desktop, Fire HD, iPhone, or Tablet. Open the layout with **Edit layout**. Use **Rename Dashboard** to change the dashboard name. The selected device type stays fixed. For another device, choose **Duplicate** in the overview and select the target profile. The original and copy are independent. A fixed profile limits the canvas. An expandable profile can grow downward.
