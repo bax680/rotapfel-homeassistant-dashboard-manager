@@ -1244,6 +1244,7 @@ try{
  });
  const area=editor.locator('.rotapfel-area-frame').first();
  const horizontalGuide=editor.locator('.rotapfel-snap-guide-x');
+ await editor.locator('#fixed-card-gap').evaluate(el=>{el.value='0';});
  const frameDrag=async (resize,dx,expectedEdge)=>{
    const handle=area.locator('.area-frame-grip').nth(resize?1:0);
    await handle.scrollIntoViewIfNeeded();
@@ -1519,5 +1520,192 @@ try{
  assert.deepEqual({...singleLifecycle,legacyNotice:''},{legacyNotice:'',legacyUnchanged:true,noSelector:true,noSourceSelector:true,reopened:22,
    rejectsLegacy:true,profile:'iphone',dimensions:['iphone'],keys:['iphone'],x:22,config:{type:'light',entity:'light.updated'},noLiveSelector:true});
  console.log('Browser: create, save, reopen, duplicate to selected profile, publish and reject legacy data through real UI handlers');
+
+ const legacyDeletion=await page.evaluate(async()=>{
+   const responses=[];
+   for(const kind of ['draft','published','missing','stale-missing','foreign']){
+     const manager=new window.testManager.constructor();
+     const legacy={id:'legacy',name:'Old layout'};
+     const publication={url_path:kind==='stale-missing'?'previous-legacy':'rotapfel-legacy',dashboard_id:'native-legacy',owner_key:'legacy-owner'};
+     if(kind!=='draft')legacy.publication=publication;
+     const native={id:kind==='foreign'?'foreign':'native-legacy',url_path:publication.url_path,title:'Legacy native'};
+     const other={id:'other',name:'Other dashboard'};
+     manager.items=[legacy,other];
+     manager.refreshCustomCardCatalog=()=>Promise.resolve([]);
+     manager.load=()=>{};
+     const writes=[],otherNative={id:'other-native',url_path:'rotapfel-other'};
+     manager._hass={selectedLanguage:'en',states:{},callWS:async message=>{
+       if(message.type==='lovelace/dashboards/list')return kind==='published'||kind==='foreign'?[native,otherNative]:[otherNative];
+       if(message.type==='lovelace/config')return {rotapfel_publication_id:'legacy-owner'};
+       if(message.type==='lovelace/dashboards/delete'){writes.push(message.dashboard_id);return {};}
+       throw Error(message.type);
+     }};
+     manager.api=async(action,body)=>{
+       if(body.id!=='legacy')throw Error('wrong manager target');
+       if(action==='begin_publication'&&body.delete_only===true)return {lease:'delete-only'};
+       if(body.lease!=='delete-only')throw Error('missing deletion lease');
+       if(action==='delete'){writes.push('manager:legacy');return {dashboards:[other]};}
+       return {};
+     };
+     const oldConfirm=window.confirm,oldAlert=window.alert;
+     let prompt='';
+     try{
+       window.confirm=message=>{prompt=message;return true;};
+       window.alert=()=>{};
+       // Prevent navigation in this fixture while retaining the genuine ownership checks.
+       const deleteNative=manager.deletePublishedDashboard.bind(manager);
+       manager.deletePublishedDashboard=async(...args)=>{await deleteNative(...args);return false;};
+       document.body.append(manager);
+       manager.render();
+       let resolveDelete;
+       const done=new Promise(resolve=>{resolveDelete=resolve;});
+       const deleteDashboard=manager.deleteManagedDashboard.bind(manager);
+       manager.deleteManagedDashboard=async(...args)=>{try{await deleteDashboard(...args);}finally{resolveDelete();}};
+       manager.shadowRoot.querySelector('[data-id="legacy"] [data-action="delete"]').click();
+       await done;
+       manager.remove();
+     }finally{window.confirm=oldConfirm;window.alert=oldAlert;}
+     responses.push({kind,writes,prompt,remaining:manager.items.map(item=>item.id)});
+   }
+   return responses;
+ });
+ for(const {kind,writes,prompt,remaining} of legacyDeletion){
+   assert.deepEqual(writes,kind==='foreign'?[]:kind==='published'?['native-legacy','manager:legacy']:['manager:legacy']);
+   assert.deepEqual(remaining,kind==='foreign'?['legacy','other']:['other']);
+   if(kind==='published')assert.match(prompt,/Legacy native.*rotapfel-legacy.*native-legacy/);
+   else if(kind!=='foreign')assert.match(prompt,/Only the Dashboard Manager entry/);
+ }
+
+ const frameFixture=async room=>page.evaluate(room=>{
+   const m=window.testManager;
+   m._positionEditor?.close();
+   m._deviceLayoutProfile='desktop';
+   m.deviceProfiles={desktop:{name:'Desktop',width:700,height:500,fixed:true}};
+   m.presentationFor=()=>({navigation:'none',showRoomTabs:false});
+   const card=(id,x,y,groupId)=>({id,title:id,groupId,type:'placeholder',position:{x,y,w:80,h:65}});
+   const frames=[
+     {id:'one',label:'Rahmen 1',x:300,y:40,w:180,h:250,color:'#000000',fill:'#fafafa',radius:8,stroke:2,shadow:false,members:['a']},
+     {id:'two',label:'Rahmen 2',x:30,y:40,w:220,h:250,color:'#000000',fill:'#4488cc',radius:8,stroke:2,shadow:false,members:['b','c']}
+   ];
+   const scope={id:room?'room':'test-direct',name:'Test',cards:[card('a',335,180),card('b',50,100,'g'),card('c',145,175,'g')]};
+   const tab={id:'test',name:'Test',rooms:[scope]};
+   (room?scope:tab).areaFrames={desktop:frames};
+   m.layout=[tab];m.tabId=tab.id;m._activeRoomByTab={[tab.id]:scope.id};
+   m.openPositionEditor(tab);
+   window.readFrameFixture=()=>{
+     const owners=(room?scope:tab).areaFrames?.desktop;
+     return {frames:structuredClone(owners),cards:scope.cards.map(c=>({id:c.id,groupId:c.groupId,position:c.position}))};
+   };
+ },room);
+ const fieldGap=()=>editor.locator('#fixed-card-gap').evaluate(el=>{el.value='8';});
+ const frameState=()=>page.evaluate(()=>window.readFrameFixture());
+ const pressFrame=name=>editor.locator(`[data-frame-action="${name}"]`).evaluate(el=>el.click());
+ const dragArea=async(second,offset)=>{
+   const handle=second.locator('.area-frame-grip').first();
+   await handle.scrollIntoViewIfNeeded();
+   const box=await handle.boundingBox();
+   const scale=await second.evaluate(el=>el.getBoundingClientRect().width/parseFloat(el.style.width));
+   await page.keyboard.down('Alt');
+   try{
+     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+     await page.mouse.down();
+     await page.mouse.move(box.x+box.width/2+offset*scale,box.y+box.height/2,{steps:4});
+     await page.mouse.up();
+   }finally{await page.keyboard.up('Alt');}
+ };
+ for(const room of [false,true]){
+   await frameFixture(room);
+   await fieldGap();
+   const before=await frameState();
+   const second=editor.locator('[data-frame-id="two"]');
+   await second.getByText('Rahmen 2',{exact:true}).click();
+   assert.equal(await second.getAttribute('data-selected'),'');
+   assert.equal(await editor.locator('[data-frame-field="selected"]').inputValue(),'two');
+   await dragArea(second,75);
+   const moved=await frameState();
+   const [first,dragged]=moved.frames;
+   assert.equal(dragged.x,105);
+   assert.equal(first.x,dragged.x+dragged.w+8);
+   assert.equal(moved.cards[0].position.x-first.x,before.cards[0].position.x-before.frames[0].x);
+   assert.deepEqual(moved.cards.map(c=>[c.position.w,c.position.h]),before.cards.map(c=>[c.position.w,c.position.h]));
+   await editor.locator('#undo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),before);
+   await editor.locator('#redo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),moved);
+   await tile('b').click();
+   assert.equal(await editor.locator('#selected').inputValue(),'b');
+   await editor.locator('[data-frame-field="selected"]').selectOption('two');
+   await pressFrame('distribute-x');
+   const horizontal=await frameState();
+   assert.equal(horizontal.cards[1].position.x,dragged.x+10);
+   assert.equal(horizontal.cards[2].position.x+80,dragged.x+dragged.w-10);
+   await pressFrame('distribute-y');
+   const vertical=await frameState();
+   assert.equal(vertical.cards[1].position.y,dragged.y+30);
+   assert.equal(vertical.cards[2].position.y+65,dragged.y+dragged.h-10);
+   await pressFrame('fit');
+   const fitted=await frameState();
+   assert.deepEqual(fitted.cards,vertical.cards);
+   assert.equal(fitted.frames[1].y,vertical.cards[1].position.y-30);
+   assert.equal(await editor.locator('#auto-dissolve-groups').isChecked(),false);
+   await page.evaluate(()=>{
+     window.testManager.cancelAutoFixture=window.confirm;
+     window.confirm=()=>true;
+     window.testManager.shadowRoot.querySelector('#auto-layout-tab').click();
+   });
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+   const retained=await frameState();
+   assert.deepEqual(retained.frames.map(frame=>frame.members),fitted.frames.map(frame=>frame.members));
+   assert.deepEqual(retained.cards.map(card=>card.groupId),fitted.cards.map(card=>card.groupId));
+   if(JSON.stringify(retained)!==JSON.stringify(fitted))await editor.locator('#undo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),fitted);
+
+   await page.evaluate(()=>{
+     const overlay=window.testManager.shadowRoot.querySelector('.rotapfel-position-overlay');
+     overlay.querySelector('#auto-dissolve-groups').checked=true;
+     window.confirm=()=>false;
+     overlay.querySelector('#auto-layout-tab').click();
+   });
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+   assert.deepEqual(await frameState(),fitted);
+   await page.evaluate(()=>{
+     window.confirm=()=>true;
+     window.testManager.shadowRoot.querySelector('#auto-layout-tab').click();
+   });
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+   const dissolved=await frameState();
+   assert.ok(dissolved.frames.every(frame=>!frame.members.length));
+   assert.ok(dissolved.cards.every(card=>!card.groupId));
+   await editor.locator('#undo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),fitted);
+   await page.evaluate(()=>{window.confirm=window.testManager.cancelAutoFixture;});
+ }
+ await frameFixture(true);
+ await fieldGap();
+ await page.evaluate(()=>{
+   const m=window.testManager,overlay=m.shadowRoot.querySelector('.rotapfel-position-overlay');
+   overlay.querySelector('[data-frame-field="selected"]').value='one';
+   overlay.querySelector('[data-frame-field="selected"]').dispatchEvent(new Event('change'));
+   for(const [key,value] of [['w',400],['h',460]])overlay.querySelector(`[data-frame-field="${key}"]`).value=value;
+   overlay.querySelector('[data-frame-action="apply"]').click();
+ });
+ const blockedFrame=await frameState();
+ await dragArea(editor.locator('[data-frame-id="two"]'),75);
+ assert.deepEqual(await frameState(),blockedFrame);
+ await page.evaluate(()=>{
+   const m=window.testManager;
+   m._positionEditor.close();
+   const tab=m.layout[0],card=tab.rooms[0].cards[0];
+   card.position={x:0,y:0,w:700,h:500};
+   m.openPositionEditor(tab);
+ });
+ const packedFull=await frameState();
+ await page.evaluate(()=>{
+   const overlay=window.testManager.shadowRoot.querySelector('.rotapfel-position-overlay');
+   overlay.querySelector('#auto-dissolve-groups').checked=true;
+   overlay.querySelector('#auto-layout-tab').click();
+ });
+ assert.deepEqual(await frameState(),packedFull);
+ console.log('Browser: legacy deletion, frame-to-frame movement in tab and room, in-frame actions, and atomic group dissolution');
 
 }finally{await browser?.close();server.close();}

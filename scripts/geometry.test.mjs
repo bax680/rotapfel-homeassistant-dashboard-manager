@@ -397,12 +397,12 @@ test('position update moves legacy protected card and removes obsolete flags',()
   for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])assert.equal(key in card.position,false);
 });
 test('automatic arrangement ignores legacy locks',()=>{
-  const start=source.indexOf('const planAutoLayout=(selection=null)=>');
+  const start=source.indexOf('const planAutoLayout=');
   const end=source.indexOf('const applyAutoLayout=',start);
   const a={id:'a',position:{editorLocked:true}},b={id:'b',position:{}};
   const positions=new Map([['a',{x:12,y:12,w:100,h:80}],['b',{x:200,y:12,w:100,h:80}]]);
   const manager=fixture().manager;manager.cardKind=()=> 'test';
-  const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[],overlay:{querySelector:()=>({value:'keep'})}});
+  const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout()?.proposal;}).call(manager)',{manager,areaFrames:[],cards:[{c:a},{c:b}],positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[],overlay:{querySelector:()=>({value:'keep'})}});
   assert.ok(plan);assert.equal(plan.has('a'),true);assert.ok(plan.has('b'));
   assert.ok(manager.rectanglesClear(plan.get('a')||positions.get('a'),plan.get('b'),8));
 });
@@ -499,12 +499,12 @@ test('selection toggles individual cards and never retains a deselected active c
 });
 
  test('automatic packing uses free space around navigation on all four edges',()=>{
- const start=source.indexOf('const planAutoLayout=(selection=null)=>'),end=source.indexOf('const applyAutoLayout=',start);
+ const start=source.indexOf('const planAutoLayout='),end=source.indexOf('const applyAutoLayout=',start);
  const manager=fixture().manager;manager.cardKind=()=> 'test';
  for(const obstacle of [{x:100,y:0,w:100,h:40},{x:100,y:260,w:100,h:40},{x:0,y:0,w:40,h:100},{x:260,y:0,w:40,h:100}]){
  const cards=Array.from({length:4},(_,i)=>({c:{id:String(i),position:{editorLocked:true}}}));
  const positions=new Map(cards.map(({c})=>[c.id,{x:0,y:0,w:80,h:80}]));
- const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout();}).call(manager)',{manager,cards,positions,width:300,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[obstacle],overlay:{querySelector:()=>({value:'keep'})}});
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout()?.proposal;}).call(manager)',{manager,areaFrames:[],cards,positions,width:300,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[obstacle],overlay:{querySelector:()=>({value:'keep'})}});
  assert.ok(plan);assert.equal(plan.size,4);const values=[...plan.values()];
  for(const [i,q] of values.entries()){assert.equal(q.w,80);assert.equal(q.h,80);assert.ok(q.x>=0&&q.y>=0&&q.x+q.w<=300&&q.y+q.h<=300);assert.ok(manager.rectanglesClear(q,obstacle,8));for(const other of values.slice(i+1))assert.ok(manager.rectanglesClear(q,other,8));}
  }
@@ -522,11 +522,11 @@ test('transfer destination planning supports empty tabs and rejects full navigat
 });
 
 test('selected arrangement leaves unselected cards and partial groups stationary',()=>{
- const start=source.indexOf('const planAutoLayout=(selection=null)=>'),end=source.indexOf('const applyAutoLayout=',start);
+ const start=source.indexOf('const planAutoLayout='),end=source.indexOf('const applyAutoLayout=',start);
  const manager=fixture().manager;manager.cardKind=()=> 'test';
  const cards=[{c:{id:'a'}},{c:{id:'b'}},{c:{id:'c',groupId:'g'}},{c:{id:'d',groupId:'g'}}];
  const positions=new Map(cards.map(({c},i)=>[c.id,{x:i*90,y:0,w:80,h:80}]));
- const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]));}).call(manager)',{manager,cards,positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[],overlay:{querySelector:()=>({value:'keep'})}});
+ const plan=vm.runInNewContext('(function(){'+source.slice(start,end)+'return planAutoLayout(new Set(["a","c"]))?.proposal;}).call(manager)',{manager,areaFrames:[],cards,positions,width:500,height:300,dynamicHeight:false,gap:8,fixedGap:()=>8,navigationObstacles:()=>[],overlay:{querySelector:()=>({value:'keep'})}});
  assert.ok(plan);assert.deepEqual([...plan.keys()],['a']);for(const id of ['b','c','d'])assert.ok(manager.rectanglesClear(plan.get('a'),positions.get(id),8));
 });
 
@@ -601,7 +601,7 @@ test('functional cards use identical fallback size regardless of type',()=>{
 });
 
 test('automatic arrangement rejects overlap before changing any card',()=>{
- const start=source.indexOf('const applyAutoLayout=(proposal)=>'),end=source.indexOf('// Store editor preferences',start);
+ const start=source.indexOf('const applyAutoLayout='),end=source.indexOf('// Store editor preferences',start);
  const cards=['a','b'].map(id=>({c:{id}})),positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:100,y:0,w:80,h:80}]]);
  const manager=fixture().manager;
  const pendingFrameFits=new Map(cards.map(({c})=>[c.id,{}]));

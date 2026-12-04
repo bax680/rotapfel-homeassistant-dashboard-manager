@@ -21,7 +21,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.1"
+VERSION = "2.0.2"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 MANAGER_MODULE_URL = f"{FRONTEND_PATH}/rotapfel-manager.js"
 
@@ -756,7 +756,9 @@ class RotapfelView(HomeAssistantView):
                     raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
                 user_id = self._active_user(request).id
                 if action == "begin_publication":
-                    self._single_profile(target, message)
+                    delete_only = body.get("delete_only") is True
+                    if not delete_only:
+                        self._single_profile(target, message)
                     if active:
                         raise web.HTTPConflict(text=message(
                             "Eine andere Manager-Sitzung bearbeitet diese Veröffentlichung.",
@@ -767,7 +769,7 @@ class RotapfelView(HomeAssistantView):
                             "Dashboard oder Veröffentlichung wurde geändert. Bitte neu laden.",
                             "The dashboard or publication changed. Reload first."))
                     token = uuid.uuid4().hex
-                    leases[ident] = (user_id, token, now + 300)
+                    leases[ident] = (user_id, token, now + 300, delete_only)
                     return self.json({"lease": token})
                 if not active or active[:2] != (user_id, body.get("lease")):
                     raise web.HTTPConflict(text=message(
@@ -776,11 +778,11 @@ class RotapfelView(HomeAssistantView):
                 if action == "end_publication":
                     del leases[ident]
                 else:
-                    leases[ident] = (*active[:2], now + 300)
+                    leases[ident] = (*active[:2], now + 300, active[3])
                 return self.json({"ok": True})
             if action in {"publication", "delete", "update", "save_layout",
                           "restore_backup", "restore_version"} and (active or body.get("lease")):
-                if not active or active[:2] != (self._active_user(request).id, body.get("lease")):
+                if not active or active[:2] != (self._active_user(request).id, body.get("lease")) or (active[3] and action != "delete"):
                     raise web.HTTPConflict(text=message(
                         "Diese Veröffentlichung wird bearbeitet oder die Freigabe ist abgelaufen.",
                         "The publication is busy or the lease expired."))
