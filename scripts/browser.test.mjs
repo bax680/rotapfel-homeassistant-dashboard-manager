@@ -1582,12 +1582,12 @@ try{
    m._deviceLayoutProfile='desktop';
    m.deviceProfiles={desktop:{name:'Desktop',width:700,height:500,fixed:true}};
    m.presentationFor=()=>({navigation:'none',showRoomTabs:false});
-   const card=(id,x,y,groupId)=>({id,title:id,groupId,type:'placeholder',position:{x,y,w:80,h:65}});
+   const card=(id,x,y,groupId,w=80,h=65)=>({id,title:id,groupId,type:'placeholder',position:{x,y,w,h}});
    const frames=[
      {id:'one',label:'Rahmen 1',x:300,y:40,w:180,h:250,color:'#000000',fill:'#fafafa',radius:8,stroke:2,shadow:false,members:['a']},
      {id:'two',label:'Rahmen 2',x:30,y:40,w:220,h:250,color:'#000000',fill:'#4488cc',radius:8,stroke:2,shadow:false,members:['b','c']}
    ];
-   const scope={id:room?'room':'test-direct',name:'Test',cards:[card('a',335,180),card('b',50,100,'g'),card('c',145,175,'g')]};
+   const scope={id:room?'room':'test-direct',name:'Test',cards:[card('a',335,180),card('b',50,100,'g',80,70),card('c',145,175,'g',90,110)]};
    const tab={id:'test',name:'Test',rooms:[scope]};
    (room?scope:tab).areaFrames={desktop:frames};
    m.layout=[tab];m.tabId=tab.id;m._activeRoomByTab={[tab.id]:scope.id};
@@ -1613,6 +1613,17 @@ try{
      await page.mouse.up();
    }finally{await page.keyboard.up('Alt');}
  };
+ const assertCenteredDistribution=(state,frame,axis,previous)=>{
+   const [length,cross,crossLength]=axis==='x'?['w','y','h']:['h','x','w'];
+   const inner={x:frame.x+10,y:frame.y+30,w:frame.w-20,h:frame.h-40};
+   const cards=state.cards.slice(1).map(card=>card.position);
+   const [first,second]=cards;
+   const gaps=[first[axis]-inner[axis],second[axis]-first[axis]-first[length],
+     inner[axis]+inner[length]-second[axis]-second[length]];
+   assert.ok(gaps.every(value=>value>=0)&&Math.max(...gaps)-Math.min(...gaps)<=1);
+   for(const q of cards)assert.ok(Math.abs(q[cross]+q[crossLength]/2-inner[cross]-inner[crossLength]/2)<=0.5);
+   assert.deepEqual(state.cards.map(({id,position})=>[id,position.w,position.h]),previous.cards.map(({id,position})=>[id,position.w,position.h]));
+ };
  for(const room of [false,true]){
    await frameFixture(room);
    await fieldGap();
@@ -1637,12 +1648,12 @@ try{
    await editor.locator('[data-frame-field="selected"]').selectOption('two');
    await pressFrame('distribute-x');
    const horizontal=await frameState();
-   assert.equal(horizontal.cards[1].position.x,dragged.x+10);
-   assert.equal(horizontal.cards[2].position.x+80,dragged.x+dragged.w-10);
+   assertCenteredDistribution(horizontal,dragged,'x',moved);
+   await editor.locator('#undo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),moved);
    await pressFrame('distribute-y');
    const vertical=await frameState();
-   assert.equal(vertical.cards[1].position.y,dragged.y+30);
-   assert.equal(vertical.cards[2].position.y+65,dragged.y+dragged.h-10);
+   assertCenteredDistribution(vertical,dragged,'y',moved);
    await pressFrame('fit');
    const fitted=await frameState();
    assert.deepEqual(fitted.cards,vertical.cards);
@@ -1706,6 +1717,46 @@ try{
    overlay.querySelector('#auto-layout-tab').click();
  });
  assert.deepEqual(await frameState(),packedFull);
+ await frameFixture(true);
+ const distributionInput=editor.locator('[data-frame-field="selected"]');
+ await pressFrame('distribute-x');
+ const single=await frameState();
+ assert.deepEqual(single.cards[0].position,{x:350,y:143,w:80,h:65});
+ await distributionInput.evaluate(el=>{el.value='two';el.dispatchEvent(new Event('change'));});
+ await editor.locator('[data-frame-field="h"]').evaluate(el=>{el.value='100';});
+ await pressFrame('apply');
+ const crowded=await frameState();
+ for(const axis of ['x','y']){
+   await pressFrame('distribute-'+axis);
+   assert.deepEqual(await frameState(),crowded);
+ }
+
+ await page.setViewportSize({width:360,height:800});
+ await frameFixture(true);
+ const touch=await page.context().newCDPSession(page);
+ await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ const tap=async locator=>{
+   await locator.scrollIntoViewIfNeeded();
+   const box=await locator.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ };
+ try{
+   await tap(editor.locator('#position-nav-toggle'));
+   const frameSection=editor.locator('.area-frame-options');
+   await tap(frameSection.locator('summary'));
+   const geometry=await frameSection.locator('.area-frame-actions').evaluate(grid=>{
+     const buttons=[...grid.querySelectorAll('button')];
+     return {gap:parseFloat(getComputedStyle(grid).gap),height:Math.min(...buttons.map(button=>button.getBoundingClientRect().height)),
+       fits:buttons.every(button=>button.scrollWidth<=button.clientWidth&&button.scrollHeight<=button.clientHeight)};
+   });
+   assert.ok(geometry.gap>=8&&geometry.height>=44&&geometry.fits);
+   const beforeTap=await frameState();
+   await tap(frameSection.locator('[data-frame-action="distribute-x"]'));
+   const afterTap=await frameState();
+   assert.notDeepEqual(afterTap,beforeTap);
+   assert.deepEqual(afterTap.cards[0].position,{x:350,y:143,w:80,h:65});
+ }finally{await touch.detach();}
  console.log('Browser: legacy deletion, frame-to-frame movement in tab and room, in-frame actions, and atomic group dissolution');
 
 }finally{await browser?.close();server.close();}

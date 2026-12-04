@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 2.0.2. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 2.0.3. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -21,7 +21,7 @@ Diese Anleitung beschreibt Version 2.0.2. Installiere ausschließlich freigegebe
 - Ideale Größe und Rahmen-Fit ermitteln Maße anhand der verfügbaren Kartenoberfläche. Bei der automatischen Platzwahl werden zu kleine Lücken übersprungen. Eine neu automatisch platzierte Karte kann bei einer späteren ersten Messung einmalig umziehen. Manuelle Änderungen haben Vorrang.
 - Der Canvas-Abstand gilt beim Einfügen. Ohne eigenen Wert ist der Fallback 8 px. Explizite 0, 8 und 20 px sind möglich. Im Positionsmanager gilt der separate Abstand für **Anordnung und Verteilung**. Er wird mit dem Dashboard gespeichert, sobald du das Layout speicherst.
 - Wähle mehrere Karten für horizontale oder vertikale Verteilung und Ausrichtung an der Referenz. Gruppen verbinden Karten. Im Gruppenmodus „beibehalten“ wird ihre relative Geometrie nicht geändert. Die automatische Suche arbeitet mit Gruppenblöcken, Grenzen und Hindernissen. Bei erfolgloser Suche bleiben Positionen unverändert. Reduziere den Abstand, wähle weniger Karten, vergrößere die Fläche oder ordne manuell an. Eine begrenzte erfolglose Suche beweist keine mathematische Unmöglichkeit. **Gruppen auflösen** ist standardmäßig aus. Aktiviere die Option für eine Einzelanordnung der betroffenen Karten. Abbrechen oder Rückgängig stellt Positionen und Gruppenzugehörigkeiten wieder her.
-- Wähle einen Bereichsrahmen an Linie, Beschriftung oder Griff aus. Mit **Rahmen an Karten anpassen** umschließt er seine gruppierten Karten mit Abstand für die Beschriftung. **Karten im Rahmen horizontal verteilen** und **Karten im Rahmen vertikal verteilen** setzen gleichmäßige Kantenabstände. Sind Ausweichbewegungen aktiviert, kann ein anderer Rahmen samt seinen Karten verschoben werden. Der eingestellte Abstand gilt zwischen den Außenkanten.
+- Wähle einen Bereichsrahmen an Linie, Beschriftung oder Griff aus. Mit **Rahmen an Karten anpassen** umschließt er seine gruppierten Karten mit Abstand für die Beschriftung. **Karten im Rahmen horizontal verteilen** und **Karten im Rahmen vertikal verteilen** zentrieren die Karten quer zur gewählten Richtung. Die freien Abstände zwischen den Karten und zu den nutzbaren Innenkanten sind bis auf Pixelrundung gleich. Eine einzelne Karte wird mittig platziert. Sind Ausweichbewegungen aktiviert, kann ein anderer Rahmen samt seinen Karten verschoben werden. Der eingestellte Abstand gilt zwischen den Außenkanten.
 - Speichere eine Karte in der Kartenbibliothek und füge eine Einzel- oder Mehrfachauswahl als Vorlage ein. Verwendete Kopien sind unabhängig. Layoutvorlagen umfassen Tabs/Räume und Geometrie, Designvorlagen Gestaltung und Anzeige. Prüfe vor Anwendung Zielprofil und aktuelle Daten. Inkompatible Altformate werden nicht automatisch migriert.
 
 ## Vorschau, Navigation und Veröffentlichung
