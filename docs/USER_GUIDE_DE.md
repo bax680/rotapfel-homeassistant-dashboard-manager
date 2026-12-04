@@ -8,6 +8,89 @@ Diese Anleitung beschreibt Version 2.0.3. Installiere ausschließlich freigegebe
 2. Erstelle vor einem Update eine vollständige Home-Assistant-Sicherung. Füge bei Bedarf das öffentliche Rotapfel-Repository in HACS hinzu und installiere die Integration. Nach Installation oder Update Home Assistant neu starten und die Browseransicht neu laden.
 3. Füge Rotapfel unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** hinzu. Öffne den Verwaltungsbereich. Wähle die Sprache automatisch aus den HA-Einstellungen oder explizit DE/EN. Administratoren verwalten und veröffentlichen. Veröffentlichungen erscheinen als native HA-Dashboards.
 
+## Praxisbeispiel · Vom Wandpanel-Entwurf zur Veröffentlichung
+
+### Layout anlegen
+
+1. Klicke in der **Dashboard-Verwaltung** auf **+ Dashboard erstellen** und gib unter **Dashboard-Name** den Namen **Wandpanel** ein.
+2. Wähle unter **Standard-Geräteprofil** zum Beispiel **Fire HD** und klicke auf **Speichern**. Du wählst pro Layout genau ein Geräteprofil. Für ein weiteres Gerät duplizierst du das Layout und wählst das Zielprofil.
+
+   ![Dialog Dashboard erstellen mit dem Namen Wandpanel und dem Geräteprofil Fire HD](assets/wall-panel-create-steps.svg)
+
+   **Im Bild:** (1) Dashboard-Name, (2) Geräteprofil, (3) Speichern.
+
+   *Wandpanel mit dem Geräteprofil Fire HD anlegen.*
+
+3. Öffne das Layout über **Layout bearbeiten**. Wähle **Dashboard-Maße / Raster** und dann im Dialog **Dashboard-Abmessungen** den **Layoutmodus**. **Variabel** passt die Arbeitsfläche an die Ansicht an. Wähle für dieses Beispiel **Feste Pixelgröße**, trage Breite und Höhe in CSS-Pixeln ein und klicke auf **Übernehmen**. Die manuelle Positionierungsfläche setzt die feste Pixelgröße voraus.
+4. Lege mit **+ Tab** den Tab **Zuhause** an. Klicke auf **+ Raum** und nenne den Raum **Wohnzimmer**. Mit **+ Karte im Tab** kannst du alternativ Karten direkt im Tab ablegen.
+
+### Karten einfügen und anordnen
+
+1. Klappe **Wohnzimmer** auf, klicke auf **+ Karte hinzufügen** und wähle eine passende Lichtkarte. Stelle im Karteneditor die Wohnzimmer-Entität ein. Kartenkonfigurationen lassen sich auch als YAML oder JSON bearbeiten.
+2. Klicke im Tab auf **Positionierungsfläche öffnen** und wähle **Wohnzimmer** im Feld **Raum**. Wähle die Karte in der Fläche oder unter **Kartenauswahl**. Ziehe sie an ihren Platz und ändere ihre Größe am Rand oder an der Ecke. Unter **Position, Größe & Rahmen** kannst du Maße direkt eingeben und mit **Position und Größe übernehmen** anwenden. **Ideale Größe – Auswahl** passt die ausgewählte Kartengröße an den Inhalt an.
+
+   ![Positionierungsfläche mit zwei Beispielkarten im Wohnzimmer und geöffneter Kartenauswahl](assets/wall-panel-position-steps.svg)
+
+   **Im Bild:** (1) Raum wählen, (2) Karte am Rahmen verschieben, (3) Kartengröße am Eckgriff ändern, (4) Position und Maße einstellen, (5) übernehmen.
+
+   *Karten im Raum Wohnzimmer auswählen und positionieren.*
+
+3. Öffne bei Bedarf **Bereichsrahmen** und klicke auf **Rahmen hinzufügen**. Stelle Beschriftung, Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein und klicke auf **Rahmen übernehmen**. **Karten im Rahmen gruppieren** nimmt vollständig umschlossene Karten beim Verschieben des Rahmens mit. Schließe die Fläche über **Zurück zum Layout-Editor**.
+
+### Gestaltung einstellen
+
+Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ein. Unter **Tab-Darstellung** kannst du die Beschriftung und den Hintergrund des ausgewählten Tabs anpassen. Prüfe den Kontrast und die Anordnung in der Vorschau des Zielprofils.
+
+### Speichern und veröffentlichen
+
+1. Klicke auf **Layout speichern** und wechsle über **Übersicht** zurück zur Dashboard-Verwaltung.
+2. Klicke bei **Wandpanel** auf **Veröffentlichen**. Wähle im Dialog **Dashboard veröffentlichen** unter **Zugriff** die gewünschte Sichtbarkeit, etwa **Alle angemeldeten Benutzer**. Bestätige mit **Veröffentlichen**.
+
+   ![Dialog Dashboard veröffentlichen für Wandpanel mit Alle angemeldeten Benutzer als Zugriff](assets/wall-panel-publish-steps.svg)
+
+   **Im Bild:** (1) Zugriff wählen, (2) veröffentlichen.
+
+   *Sichtbarkeit für das veröffentlichte Wandpanel auswählen.*
+
+3. Öffne das veröffentlichte Dashboard über **Öffnen** oder die Home-Assistant-Seitenleiste. Wechsle zu **Zuhause → Wohnzimmer** und bediene die Lichtkarte.
+4. Für spätere Änderungen klicke in der Dashboard-Verwaltung auf **Layout bearbeiten**, danach auf **Layout speichern**. Kehre zur **Übersicht** zurück, klicke beim selben Dashboard auf **Veröffentlichung aktualisieren** und bestätige.
+
+Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbenennen** und bestätige mit **Speichern**.
+
+### Bereichsrahmen erstellen und gestalten
+
+1. Öffne die **Positionierungsfläche** des gewünschten Tabs. Wähle im Feld **Raum** den Zielraum oder arbeite direkt im Tab.
+2. Öffne **Bereichsrahmen → Rahmen hinzufügen**. Gib eine Beschriftung ein und stelle Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein. Klicke auf **Rahmen übernehmen**.
+3. Ziehe den Rahmen um die Karten. Nutze den Eckgriff (2), um die Größe anzupassen. Wähle **Karten im Rahmen gruppieren**, damit vollständig umschlossene Karten beim Verschieben mitkommen.
+4. Nutze **Rahmen an Karten anpassen** für einen passenden Innenabstand. Verteile gruppierte Karten bei Bedarf horizontal oder vertikal. Speichere das Layout.
+
+![Schaubild eines beschrifteten Bereichsrahmens mit zwei Lichtkarten](assets/area-frame-guide.svg)
+
+**Im Schaubild:** (1) Rahmen und Beschriftung „Beleuchtung“, (2) Eckgriff zum Ändern der Größe, (3) Abstand zwischen den Karten.
+
+### Navigationsleiste und Raumauswahl einstellen
+
+1. Öffne **Dashboard-Darstellung** oder auf der Positionierungsfläche **Navigation konfigurieren**. Wähle bei **Position der Navigationsleiste**, wo die Tab-Navigation (1) erscheinen soll. Prüfe, wie viel Platz auf dem Zielgerät für die Karten bleibt.
+2. Lege in einem Tab mindestens zwei Räume an, um den Raumwechsel auszuprobieren. Aktiviere **Raumauswahl anzeigen (Raumtabs)** für die Raumleiste (2). Bei ausgeschalteter Raumauswahl erscheinen die Karten aller Räume im jeweiligen Tab.
+3. Passe unter **Stil der Raumtabs** deren Darstellung an. Wechsle in der Vorschau zuerst den Tab und dann den Raum. Prüfe, welche Karten (3) sichtbar sind und ob die aktive Auswahl erkennbar ist. Klicke auf **Layout speichern** und aktualisiere bei Bedarf die Veröffentlichung.
+
+![Schaubild mit Tab-Navigation, Raumleiste und Karteninhalt](assets/dashboard-navigation-guide.svg)
+
+**Im Schaubild:** (1) Tab-Navigation, (2) Raumleiste des aktiven Tabs, (3) Karte des ausgewählten Raums.
+
+### Bereichsrahmen nachträglich bearbeiten
+
+1. Öffne die Positionierungsfläche im richtigen Tab oder Raum. Klicke auf die Rahmenlinie, die Beschriftung oder einen Griff, um den Rahmen auszuwählen.
+2. Umschließe die gewünschten Karten vollständig und klicke auf **Karten im Rahmen gruppieren**. Wenn du später Karten hinzufügst, führe die Gruppierung erneut aus.
+3. Passe den Rahmen an seine Karten an, wenn du den freien Platz um die Gruppe verringern möchtest. Verteile die Karten **horizontal** für eine Reihe oder **vertikal** für eine Spalte. Die Randabstände entlang der Verteilungsachse werden mitgerechnet. Quer dazu sitzt jede Karte mittig.
+4. Ziehe den Rahmen an seinen neuen Platz. Prüfe, ob die gruppierten Karten mitkommen und ein anderer Rahmen samt seinen Karten ausweicht. Mit **Rückgängig** stellst du die vorherige Anordnung wieder her.
+
+### Dasselbe Layout für ein zweites Gerät verwenden
+
+1. Klicke in der **Übersicht** beim Ausgangsdashboard auf **Duplizieren**, gib der Kopie einen eigenen Namen und wähle das Zielprofil, etwa **iPhone**.
+2. Prüfe in der Vorschau, ob Karten oder Rahmen über die Zielfläche hinausragen. Öffne die Kopie über **Layout bearbeiten** und ordne die Elemente für das zweite Gerät an.
+3. Falls du später nur die Farbgestaltung abgleichen möchtest, öffne in der Kopie **Farbeinstellungen aus anderem Profil übernehmen** und wähle das Quelllayout. Prüfe anschließend Hintergrund, Navigation und die Farben zugeordneter Tabs und Rahmen. Positionen und Karteneinstellungen bleiben erhalten.
+
 ## Dashboards, Profile und Karten
 
 1. Erstelle ein Dashboard und wähle genau ein Geräteprofil: Desktop, Fire HD, iPhone oder Tablet. Öffne das Layout über **Layout bearbeiten**. Unter **Dashboard umbenennen** kannst du den Dashboard umbenennen. Der gewählte Gerätetyp bleibt fest. Für ein weiteres Gerät wähle in der Übersicht **Duplizieren** und das Zielprofil. Original und Kopie sind unabhängig. Ein festes Profil begrenzt die Fläche. Ein dynamisches Profil kann nach unten wachsen.
