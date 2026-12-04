@@ -1,6 +1,6 @@
 import {renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.2';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.3';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -3749,9 +3749,30 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       return resolve(next);
     };
     const frameOptions=document.createElement('details');
-    frameOptions.className='position-section';
+    frameOptions.className='position-section area-frame-options';
     frameOptions.name='rotapfel-position-options';
     frameOptions.innerHTML=`<summary>${this.t("05 · Bereichsrahmen","05 · Area frames")}</summary>
+      <style>
+        .rotapfel-position-overlay .position-options-pane .area-frame-options > summary{min-height:36px;padding:8px 4px}
+        .rotapfel-position-overlay .position-options-pane .area-frame-options label{margin:4px 0}
+        .rotapfel-position-overlay .position-options-pane .area-frame-options :is(input:not([type=checkbox]),select){
+          box-sizing:border-box;min-height:34px;padding:5px 8px;max-width:100%;
+        }
+        .rotapfel-position-overlay .position-options-pane .area-frame-options input[type=color]{height:34px}
+        .rotapfel-position-overlay .position-options-pane .area-frame-options button{
+          min-height:34px;padding:6px 9px;white-space:normal;overflow-wrap:anywhere;
+        }
+        .area-frame-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin-top:8px}
+        .area-frame-actions > button{width:100%;margin:0}
+        @media (max-width:767px),(pointer:coarse){
+          .rotapfel-position-overlay .position-options-pane .area-frame-options :is(summary,button,input:not([type=checkbox]),select){min-height:44px}
+        }
+        @media (pointer:coarse){
+          .rotapfel-position-overlay .position-options-pane .area-frame-options label:has(input[type=checkbox]){
+            display:flex;align-items:center;gap:6px;min-height:44px;
+          }
+        }
+      </style>
       <label>${this.t("Bereichsrahmen","Area frame")}<select data-frame-field="selected"></select></label>
       <button type="button" data-frame-action="add">${this.t("Rahmen hinzufügen","Add area frame")}</button>
       <label>${this.t("Beschriftung","Label")}<input data-frame-field="label" maxlength="80"></label>
@@ -3765,13 +3786,13 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       <label>${this.t("Y-Position","Y position")}<input data-frame-field="y" type="number" min="0"></label>
       <label>${this.t("Breite","Width")}<input data-frame-field="w" type="number" min="24"></label>
       <label>${this.t("Höhe","Height")}<input data-frame-field="h" type="number" min="24"></label>
-      <button type="button" data-frame-action="apply">${this.t("Rahmen übernehmen","Apply area frame")}</button>
+      <div class="area-frame-actions"><button type="button" data-frame-action="apply">${this.t("Rahmen übernehmen","Apply area frame")}</button>
       <button type="button" data-frame-action="group">${this.t("Karten im Rahmen gruppieren","Group cards inside frame")}</button>
       <button type="button" data-frame-action="fit">${this.t("Rahmen an Karten anpassen","Fit frame to cards")}</button>
       <button type="button" data-frame-action="distribute-x">${this.t("Karten im Rahmen horizontal verteilen","Distribute cards horizontally in frame")}</button>
       <button type="button" data-frame-action="distribute-y">${this.t("Karten im Rahmen vertikal verteilen","Distribute cards vertically in frame")}</button>
       <button type="button" data-frame-action="ungroup">${this.t("Rahmengruppe auflösen","Ungroup area frame")}</button>
-      <button type="button" data-frame-action="remove">${this.t("Rahmen entfernen","Remove area frame")}</button>
+      <button type="button" data-frame-action="remove">${this.t("Rahmen entfernen","Remove area frame")}</button></div>
       <p data-frame-status class="muted" aria-live="polite"></p>`;
     optionsPanel.append(frameOptions);
     const frameField=name=>frameOptions.querySelector(`[data-frame-field="${name}"]`);
@@ -3793,7 +3814,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       for(const action of ['apply','group','remove'])frameAction(action).disabled=!frame;
       const count=frame?.members.filter(id=>positions.has(id)).length??0;
       for(const action of ['ungroup','fit'])frameAction(action).disabled=!count;
-      for(const action of ['distribute-x','distribute-y'])frameAction(action).disabled=count<2;
+      for(const action of ['distribute-x','distribute-y'])frameAction(action).disabled=!count;
       if(frame){
         for(const key of frameKeys)frameField(key).value=frame[key];
         frameField('shadow').checked=frame.shadow;
@@ -3994,15 +4015,19 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       changeAreaFrame(frame,{x,y,w:right-x,h:bottom-y},positions);
     };
     const distributeInFrame=axis=>{
-      const frame=currentFrame(),{pad,top}=frameInsets(frame),size=axis==='x'?'w':'h';
+      const frame=currentFrame(),{pad,top}=frameInsets(frame);
+      const [size,cross,crossSize]=axis==='x'?['w','y','h']:['h','x','w'];
       const inner={x:frame.x+pad,y:frame.y+top,w:frame.w-2*pad,h:frame.h-pad-top};
       const selected=frame.members.filter(id=>positions.has(id)).sort((a,b)=>positions.get(a)[axis]-positions.get(b)[axis]);
       const space=inner[size]-selected.reduce((sum,id)=>sum+positions.get(id)[size],0);
-      if(space<0){reportArrangementFailure();return;}
+      if(!selected.length)return;
+      if(space<0||selected.some(id=>positions.get(id)[crossSize]>inner[crossSize])){reportArrangementFailure();return;}
+      const gap=space/(selected.length+1);
       let cursor=inner[axis];
       const proposal=new Map(selected.map((id,index)=>{
         const q=positions.get(id);
-        const placed={...q,[axis]:Math.round(cursor+index*space/(selected.length-1))};
+        const placed={...q,[axis]:Math.round(cursor+(index+1)*gap),
+          [cross]:Math.round(inner[cross]+(inner[crossSize]-q[crossSize])/2)};
         cursor+=q[size];
         return [id,placed];
       }));
