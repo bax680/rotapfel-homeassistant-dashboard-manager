@@ -64,6 +64,10 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 3. Ziehe den Rahmen um die Karten. Nutze den Eckgriff (2), um die Größe anzupassen. Wähle **Karten im Rahmen gruppieren**, damit vollständig umschlossene Karten beim Verschieben mitkommen.
 4. Nutze **Rahmen an Karten anpassen** für einen passenden Innenabstand. Verteile gruppierte Karten bei Bedarf horizontal oder vertikal. Speichere das Layout.
 
+![Rahmeneinstellungen in der deutschen Positionierungsfläche](assets/area-frame-de.png)
+
+**Im Screenshot:** (1) **Rahmen hinzufügen**, (2) **Beschriftung**, (3) **Rahmenfarbe**, (4) **Hintergrundfarbe**, (5) **Linienstärke**, (6) **Eckenradius**, (7) **Dezenter Schatten**, (8) **Rahmen übernehmen**, (9) **Karten im Rahmen gruppieren**.
+
 ![Schaubild eines beschrifteten Bereichsrahmens mit zwei Lichtkarten](assets/area-frame-guide.svg)
 
 **Im Schaubild:** (1) Rahmen und Beschriftung „Beleuchtung“, (2) Eckgriff zum Ändern der Größe, (3) Abstand zwischen den Karten.
@@ -73,6 +77,18 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 1. Öffne **Dashboard-Darstellung** oder auf der Positionierungsfläche **Navigation konfigurieren**. Wähle bei **Position der Navigationsleiste**, wo die Tab-Navigation (1) erscheinen soll. Prüfe, wie viel Platz auf dem Zielgerät für die Karten bleibt.
 2. Lege in einem Tab mindestens zwei Räume an, um den Raumwechsel auszuprobieren. Aktiviere **Raumauswahl anzeigen (Raumtabs)** für die Raumleiste (2). Bei ausgeschalteter Raumauswahl erscheinen die Karten aller Räume im jeweiligen Tab.
 3. Passe unter **Stil der Raumtabs** deren Darstellung an. Wechsle in der Vorschau zuerst den Tab und dann den Raum. Prüfe, welche Karten (3) sichtbar sind und ob die aktive Auswahl erkennbar ist. Klicke auf **Layout speichern** und aktualisiere bei Bedarf die Veröffentlichung.
+
+![Deutsche Einstellungen für die Tab-Navigation und die Raumleiste](assets/tab-navigation-de.png)
+
+**Im Screenshot:** (1) Wähle **Navigationsleiste** unter **Tab-Navigation**. (2) Stelle die **Position der Navigationsleiste** ein. (3) Aktiviere **Raumauswahl anzeigen (Raumtabs)**. (4) Wähle unter **Stil der Dashboard-Navigation** den gewünschten **Stil**.
+
+![Deutsche Einstellungen für den Stil der Raumtabs](assets/room-tab-style-de.png)
+
+**Im Screenshot:** (1) **Stil** und (2) **Schriftfarbe** der Raumtabs. Übernimm die Darstellungsoptionen.
+
+![Deutsche Testansicht mit dem ausgewählten Raum Küche](assets/room-preview-de.png)
+
+**Im Screenshot:** (1) Die Positionierungsfläche ist im Modus **Testen**. Die Schaltfläche zeigt **Zurück zu Bearbeiten**. (2) Der Raumtab **Küche** ist ausgewählt. Die Fläche zeigt die Karte dieses Raums.
 
 ![Schaubild mit Tab-Navigation, Raumleiste und Karteninhalt](assets/dashboard-navigation-guide.svg)
 
@@ -93,12 +109,22 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 
 ## Dashboards, Profile und Karten
 
+![Dashboard anlegen und Geräteprofil auswählen](assets/wall-panel-create-steps.svg)
+
+**Im Bild:** (1) Dashboard-Name, (2) Geräteprofil, (3) Speichern.
+
+
 1. Erstelle ein Dashboard und wähle genau ein Geräteprofil: Desktop, Fire HD, iPhone oder Tablet. Öffne das Layout über **Layout bearbeiten**. Unter **Dashboard umbenennen** kannst du den Dashboard umbenennen. Der gewählte Gerätetyp bleibt fest. Für ein weiteres Gerät wähle in der Übersicht **Duplizieren** und das Zielprofil. Original und Kopie sind unabhängig. Ein festes Profil begrenzt die Fläche. Ein dynamisches Profil kann nach unten wachsen.
 2. Lege Tabs und bei Bedarf Räume an. Wähle **+ Karte im Tab** für direkte Karten oder füge Karten im gewünschten Raum ein. Raumauswahl und Tabnavigation bestimmen den sichtbaren Inhalt. Mit Kopieren oder Verschieben kann eine Karte zwischen Räumen und Tabs übertragen werden.
 3. Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe Karten über HACS oder die vorgesehenen HA-Ressourcen. Kontrolliere **Einstellungen → Dashboards → Ressourcen** und aktiviere gewünschte Typen unter **Custom-Card-Ressourcen** im Manager. Das Abwählen eines Typs entfernt keine installierte Ressource, gespeicherte Karte oder Vorlage. Alte funktionale Rotapfel-Karten werden nicht angeboten. Beschriftungen und Platzhalter sind Layout-Hilfen.
 4. Öffne den grafischen Originaleditor, wenn er zur Verfügung steht. Andernfalls verwende YAML oder JSON. Die Textansicht zeigt die vollständige Konfiguration. Unbekannte verschachtelte Objektfelder, die ein grafischer Editor auslässt, bleiben erhalten. Entferne solche Felder bei Bedarf ausdrücklich in YAML/JSON. Formatierung und Kommentare werden beim strukturellen Roundtrip nicht zugesichert. Ungültige Eingaben korrigieren, bevor du übernimmst. Parserfehler nennen Zeile und Spalte, wenn sie verfügbar sind. Bei einem Fehler bleibt die zuletzt gültige Konfiguration erhalten.
 
 ## Positionierung, Geometrie und Vorlagen
+
+![Positionierungsfläche mit geöffneten Rahmeneinstellungen](assets/area-frame-de.png)
+
+**Im Screenshot:** (1) **Rahmen hinzufügen**, (2) **Beschriftung**, (3) **Rahmenfarbe**, (4) **Hintergrundfarbe**, (5) **Linienstärke**, (6) **Eckenradius**, (7) **Dezenter Schatten**, (8) **Rahmen übernehmen**, (9) **Karten im Rahmen gruppieren**.
+
 
 - Öffne die Positionierungsfläche, ziehe Karten und ändere die Größe mit den Griffen. Raster und Magnet sind optional. Kollisionsketten können Nachbarn bewegen und behalten deren Größen bei.
 - Ideale Größe und Rahmen-Fit ermitteln Maße anhand der verfügbaren Kartenoberfläche. Bei der automatischen Platzwahl werden zu kleine Lücken übersprungen. Eine neu automatisch platzierte Karte kann bei einer späteren ersten Messung einmalig umziehen. Manuelle Änderungen haben Vorrang.
@@ -108,6 +134,11 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 - Speichere eine Karte in der Kartenbibliothek und füge eine Einzel- oder Mehrfachauswahl als Vorlage ein. Verwendete Kopien sind unabhängig. Layoutvorlagen umfassen Tabs/Räume und Geometrie, Designvorlagen Gestaltung und Anzeige. Prüfe vor Anwendung Zielprofil und aktuelle Daten. Inkompatible Altformate werden nicht automatisch migriert.
 
 ## Vorschau, Navigation und Veröffentlichung
+
+![Vorschau mit Tab-Navigation und ausgewähltem Raum](assets/room-preview-de.png)
+
+**Im Screenshot:** (1) Die Positionierungsfläche ist im Modus **Testen**. Die Schaltfläche zeigt **Zurück zu Bearbeiten**. (2) Der Raumtab **Küche** ist ausgewählt. Die Fläche zeigt die Karte dieses Raums.
+
 
 Aktiviere bei Bedarf **Tab- und Raum-Miniaturen anzeigen**. Die lokale Dashboard-Einstellung zeigt proportionale Rahmen und Titel aller Tabs und Räume einschließlich tiefer liegender Karten. Sie ändert keine gespeicherte Geometrie. Nur die aktive Vorschau rendert echte Karten. Prüfe Tab-/Raumposition und Beschriftungen bei schmalen Ansichten. Die native Menüschaltfläche nutzt die HA-Seitenleiste. Kioskmodus und Benutzerpräferenzen bestimmen, ob sie erscheint.
 
@@ -121,7 +152,11 @@ Der Manager bearbeitet native Dashboards, die er eindeutig anhand von Pfad, Home
 
 Im Home-Assistant-Benutzerprofil kannst du die Seitenleiste persönlich anpassen und, sofern angeboten, ein Standard-Dashboard wählen. Das verändert keine Berechtigungen. HA Core 2026.11.3 ist die technische und praktische Testbasis. Neuere Versionen werden im Rahmen der Versionspflege berücksichtigt.
 
-## Sicherung und Rückkehr zum gesicherten Stand
+## Sicherung und Wiederherstellung
+
+![Ablauf für Sicherung, Import und Wiederherstellung](assets/backup-recovery-de.svg)
+
+**Im Schaubild:** (1) Projekt sichern, (2) Sicherungsdatei auswählen, (3) als Kopie importieren oder das ausgewählte Dashboard wiederherstellen.
 
 Die Projektsicherung ist auf 8 MiB begrenzt. Enthaltene Rotapfel-Bilder sind zusammen auf 4 MiB Rohdaten und 64 Dateien begrenzt, je Bild auf 640 KiB und 8 Megapixel. PNG, JPEG und WebP ohne Animation werden unterstützt. Sichere bei Platzmangel einzelne Dashboards.
 
