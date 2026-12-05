@@ -2,9 +2,11 @@
 
 [![Buy Me a Coffee](docs/assets/buy-me-a-coffee.png)](https://buymeacoffee.com/bax680)
 
+The quick guide starts in German. Scroll down for the English version.
+
 ## Deutsch
 
-[English quick guide on GitHub](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager#english) · [Ausführliche Benutzeranleitung](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_DE.md)
+[Ausführliche Benutzeranleitung](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_DE.md)
 
 Mit dem Dashboard Manager erstellst du ein Home-Assistant-Dashboard, auf dem du Karten frei platzierst. In diesem Beispiel legst du das Layout **Wandpanel** mit einem Tab, einem Raum und einer Lichtkarte an.
 
@@ -19,7 +21,7 @@ Du benötigst Home Assistant Core **2026.11.3 oder neuer**, HACS und ein Adminis
 
    ![Dialog Dashboard erstellen mit dem Namen Wandpanel und dem Geräteprofil Fire HD](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-create-steps.svg)
 
-   **Im Bild:** (1) Dashboard-Name, (2) Geräteprofil, (3) Speichern.
+   **Im Bild:** (1) **Dashboard-Name**, (2) **Standard-Geräteprofil**, (3) **Speichern**.
 
    *Wandpanel mit dem Geräteprofil Fire HD anlegen.*
 
@@ -33,7 +35,7 @@ Du benötigst Home Assistant Core **2026.11.3 oder neuer**, HACS und ein Adminis
 
    ![Positionierungsfläche mit zwei Beispielkarten im Wohnzimmer und geöffneter Kartenauswahl](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-steps.svg)
 
-   **Im Bild:** (1) Raum wählen, (2) Karte am Rahmen verschieben, (3) Kartengröße am Eckgriff ändern, (4) Position und Maße einstellen, (5) übernehmen.
+   **Im Bild:** (1) Raum wählen, (2) Karte am Rahmen verschieben, (3) Kartengröße am Eckgriff ändern, (4) Position und Maße einstellen, (5) **Position und Größe übernehmen**.
 
    *Karten im Raum Wohnzimmer auswählen und positionieren.*
 
@@ -50,7 +52,7 @@ Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ei
 
    ![Dialog Dashboard veröffentlichen für Wandpanel mit Alle angemeldeten Benutzer als Zugriff](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-publish-steps.svg)
 
-   **Im Bild:** (1) Zugriff wählen, (2) veröffentlichen.
+   **Im Bild:** (1) **Zugriff** wählen, (2) **Veröffentlichen**.
 
    *Sichtbarkeit für das veröffentlichte Wandpanel auswählen.*
 
@@ -70,7 +72,7 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 
 ## English
 
-[Deutsche Kurzanleitung auf GitHub](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager#deutsch) · [Full user guide](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_EN.md)
+[Full user guide](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_EN.md)
 
 Use Dashboard Manager to build a Home Assistant dashboard with freely positioned cards. This example creates a **Wall panel** layout with a tab, a room and a light card.
 
@@ -85,7 +87,7 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 
    ![Create dashboard dialog showing the Wall panel name and Fire HD device profile](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-create-en.png)
 
-   **In the image:** (1) dashboard name, (2) device profile, (3) save.
+   **In the image:** (1) **Dashboard name**, (2) **Default device profile**, (3) **Save**.
 
    *Creating the Wall panel layout with the Fire HD profile.*
 
@@ -99,7 +101,7 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 
    ![Positioning canvas showing two living room example cards and the card selection panel](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-en.png)
 
-   **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) apply.
+   **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) **Apply position and size**.
 
    *Selecting and positioning cards in the living room.*
 
@@ -116,7 +118,7 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 
    ![Publish dashboard dialog showing the Wall panel and access for all signed-in users](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-publish-en.png)
 
-   **In the image:** (1) select access, (2) publish.
+   **In the image:** (1) select **Access**, (2) **Publish**.
 
    *Choosing sidebar visibility for the published wall panel.*
 

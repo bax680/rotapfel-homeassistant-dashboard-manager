@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 2.0.4. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 2.0.5. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -17,7 +17,7 @@ Diese Anleitung beschreibt Version 2.0.4. Installiere ausschließlich freigegebe
 
    ![Dialog Dashboard erstellen mit dem Namen Wandpanel und dem Geräteprofil Fire HD](assets/wall-panel-create-steps.svg)
 
-   **Im Bild:** (1) Dashboard-Name, (2) Geräteprofil, (3) Speichern.
+   **Im Bild:** (1) **Dashboard-Name**, (2) **Standard-Geräteprofil**, (3) **Speichern**.
 
    *Wandpanel mit dem Geräteprofil Fire HD anlegen.*
 
@@ -31,7 +31,7 @@ Diese Anleitung beschreibt Version 2.0.4. Installiere ausschließlich freigegebe
 
    ![Positionierungsfläche mit zwei Beispielkarten im Wohnzimmer und geöffneter Kartenauswahl](assets/wall-panel-position-steps.svg)
 
-   **Im Bild:** (1) Raum wählen, (2) Karte am Rahmen verschieben, (3) Kartengröße am Eckgriff ändern, (4) Position und Maße einstellen, (5) übernehmen.
+   **Im Bild:** (1) Raum wählen, (2) Karte am Rahmen verschieben, (3) Kartengröße am Eckgriff ändern, (4) Position und Maße einstellen, (5) **Position und Größe übernehmen**.
 
    *Karten im Raum Wohnzimmer auswählen und positionieren.*
 
@@ -48,7 +48,7 @@ Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ei
 
    ![Dialog Dashboard veröffentlichen für Wandpanel mit Alle angemeldeten Benutzer als Zugriff](assets/wall-panel-publish-steps.svg)
 
-   **Im Bild:** (1) Zugriff wählen, (2) veröffentlichen.
+   **Im Bild:** (1) **Zugriff** wählen, (2) **Veröffentlichen**.
 
    *Sichtbarkeit für das veröffentlichte Wandpanel auswählen.*
 
@@ -111,7 +111,7 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 
 ![Dashboard anlegen und Geräteprofil auswählen](assets/wall-panel-create-steps.svg)
 
-**Im Bild:** (1) Dashboard-Name, (2) Geräteprofil, (3) Speichern.
+**Im Bild:** (1) **Dashboard-Name**, (2) **Standard-Geräteprofil**, (3) **Speichern**.
 
 
 1. Erstelle ein Dashboard und wähle genau ein Geräteprofil: Desktop, Fire HD, iPhone oder Tablet. Öffne das Layout über **Layout bearbeiten**. Unter **Dashboard umbenennen** kannst du den Dashboard umbenennen. Der gewählte Gerätetyp bleibt fest. Für ein weiteres Gerät wähle in der Übersicht **Duplizieren** und das Zielprofil. Original und Kopie sind unabhängig. Ein festes Profil begrenzt die Fläche. Ein dynamisches Profil kann nach unten wachsen.

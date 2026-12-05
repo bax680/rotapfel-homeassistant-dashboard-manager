@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers version 2.0.4. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers version 2.0.5. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -17,7 +17,7 @@ This guide covers version 2.0.4. Install only approved versions from the public 
 
    ![Create dashboard dialog showing the Wall panel name and Fire HD device profile](assets/wall-panel-create-en.png)
 
-   **In the image:** (1) dashboard name, (2) device profile, (3) save.
+   **In the image:** (1) **Dashboard name**, (2) **Default device profile**, (3) **Save**.
 
    *Creating the Wall panel layout with the Fire HD profile.*
 
@@ -31,7 +31,7 @@ This guide covers version 2.0.4. Install only approved versions from the public 
 
    ![Positioning canvas showing two living room example cards and the card selection panel](assets/wall-panel-position-en.png)
 
-   **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) apply.
+   **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) **Apply position and size**.
 
    *Selecting and positioning cards in the living room.*
 
@@ -48,7 +48,7 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 
    ![Publish dashboard dialog showing the Wall panel and access for all signed-in users](assets/wall-panel-publish-en.png)
 
-   **In the image:** (1) select access, (2) publish.
+   **In the image:** (1) select **Access**, (2) **Publish**.
 
    *Choosing sidebar visibility for the published wall panel.*
 
@@ -111,7 +111,7 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 
 ![Create a dashboard and select a device profile](assets/wall-panel-create-en.png)
 
-**In the image:** (1) dashboard name, (2) device profile, (3) save.
+**In the image:** (1) **Dashboard name**, (2) **Default device profile**, (3) **Save**.
 
 
 1. Create a dashboard and select one device profile: Desktop, Fire HD, iPhone, or Tablet. Open the layout with **Edit layout**. Use **Rename Dashboard** to change the dashboard name. The selected device type stays fixed. For another device, choose **Duplicate** in the overview and select the target profile. The original and copy are independent. A fixed profile limits the canvas. An expandable profile can grow downward.
