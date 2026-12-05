@@ -2,9 +2,9 @@
 
 [![Buy Me a Coffee](docs/assets/buy-me-a-coffee.png)](https://buymeacoffee.com/bax680)
 
-[Deutsch](#deutsch) · [English](#english)
-
 ## Deutsch
+
+[English quick guide on GitHub](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager#english) · [Ausführliche Benutzeranleitung](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_DE.md)
 
 Mit dem Dashboard Manager erstellst du ein Home-Assistant-Dashboard, auf dem du Karten frei platzierst. In diesem Beispiel legst du das Layout **Wandpanel** mit einem Tab, einem Raum und einer Lichtkarte an.
 
@@ -66,9 +66,11 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 - **Sichern und wiederherstellen:** Verwende **Projekt sichern** oder die Sicherung im Dashboard-Menü. Frühere Entwürfe findest du im Versionsverlauf.
 - **Zugriff:** Die Administrator-Option steuert die Sichtbarkeit in der Home-Assistant-Seitenleiste. Die native Dashboard-Konfiguration kann für andere angemeldete Benutzer weiterhin abrufbar sein. Entitätsberechtigungen gelten separat. Verwende als statische Hintergrundbilder nur unkritische Inhalte.
 
-[Ausführliche Benutzeranleitung](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_DE.md) · [Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
+[Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
 
 ## English
+
+[Deutsche Kurzanleitung auf GitHub](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager#deutsch) · [Full user guide](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_EN.md)
 
 Use Dashboard Manager to build a Home Assistant dashboard with freely positioned cards. This example creates a **Wall panel** layout with a tab, a room and a light card.
 
@@ -130,7 +132,7 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 - **Back up and restore:** Use **Back up project** or the backup option in the dashboard menu. Use version history to access earlier drafts.
 - **Access:** The administrator option controls Home Assistant sidebar visibility. Other signed-in users may still be able to read the native dashboard configuration. Entity permissions apply separately. Use only non-sensitive content in static background images.
 
-[Full user guide](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_EN.md) · [Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
+[Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
 
 ## License
 
