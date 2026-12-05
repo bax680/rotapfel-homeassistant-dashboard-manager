@@ -15,11 +15,11 @@ This guide covers version 2.0.4. Install only approved versions from the public 
 1. In **Dashboard management**, click **+ Create dashboard** and enter **Wall panel** under **Dashboard name**.
 2. Under **Default device profile**, choose **Fire HD** and click **Save**. Choose one device profile per layout. For another device, duplicate the layout and choose the target profile.
 
-   ![Create dashboard dialog in German showing the Wall panel name and Fire HD device profile](assets/wall-panel-create-steps.svg)
+   ![Create dashboard dialog showing the Wall panel name and Fire HD device profile](assets/wall-panel-create-en.png)
 
    **In the image:** (1) dashboard name, (2) device profile, (3) save.
 
-   *Creating the Wall panel layout with the Fire HD profile. The example screenshot uses the German interface.*
+   *Creating the Wall panel layout with the Fire HD profile.*
 
 3. Open the layout with **Edit layout**. Choose **Dashboard dimensions / grid**, then set the **Layout mode** in **Dashboard dimensions**. **Responsive** adapts the canvas to the view. For this example, choose **Fixed pixel dimensions**, enter the width and height in CSS pixels, and click **Apply**. The manual positioning canvas requires fixed pixel dimensions.
 4. Add a **Home** tab with **+ Tab**. Click **+ Room** and name it **Living room**. To add cards directly to the tab, use **+ Card in tab**.
@@ -29,7 +29,7 @@ This guide covers version 2.0.4. Install only approved versions from the public 
 1. Expand **Living room**, click **+ Add card**, and choose a light card. Set the living room light entity in the card editor. You can also edit card configuration as YAML or JSON.
 2. Click **Open positioning canvas** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
 
-   ![Positioning canvas in German showing two living room example cards and the card selection panel](assets/wall-panel-position-steps.svg)
+   ![Positioning canvas showing two living room example cards and the card selection panel](assets/wall-panel-position-en.png)
 
    **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) apply.
 
@@ -46,7 +46,7 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 1. Click **Save layout** and use **Overview** to return to dashboard management.
 2. Click **Publish** on the Wall panel entry. In **Publish dashboard**, choose the desired visibility under **Access**, such as **All signed-in users**, and confirm with **Publish**.
 
-   ![Publish dashboard dialog in German showing the Wall panel and access for all signed-in users](assets/wall-panel-publish-steps.svg)
+   ![Publish dashboard dialog showing the Wall panel and access for all signed-in users](assets/wall-panel-publish-en.png)
 
    **In the image:** (1) select access, (2) publish.
 
@@ -64,9 +64,13 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 3. Drag the frame around the cards. Resize it using the corner handle (2). Use **Group cards inside frame** to move fully enclosed cards with the frame.
 4. Fit the frame to its cards to adjust the padding. If needed, distribute the grouped cards horizontally or vertically. Save the layout.
 
-![Diagram of a labeled area frame with two light cards](assets/area-frame-guide.svg)
+![Area frame settings on the English positioning canvas](assets/area-frame-en.png)
 
-**In the diagram:** (1) frame and its “Beleuchtung” (Lighting) label, (2) corner resize handle, (3) gap between cards.
+**In the screenshot:** (1) **Add area frame**, (2) **Label**, (3) **Border color**, (4) **Background color**, (5) **Border thickness**, (6) **Corner radius**, (7) **Subtle shadow**, (8) **Apply area frame**, (9) **Group cards inside frame**.
+
+![Diagram of a labeled area frame with two light cards](assets/area-frame-guide-en.svg)
+
+**In the diagram:** (1) frame and its “Lighting” label, (2) corner resize handle, (3) gap between cards.
 
 ### Configure dashboard and room navigation
 
@@ -74,7 +78,19 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 2. Create at least two rooms in a tab to try switching between them. Enable the room selector to show the room tab bar (2). When the selector is off, the tab shows cards from all its rooms.
 3. Adjust the room tab style. In the preview, switch tabs and then rooms. Check which cards (3) are visible and whether the active selection is clear. Click **Save layout** and update the publication if needed.
 
-![Diagram of dashboard tabs, room tabs and card content](assets/dashboard-navigation-guide.svg)
+![English settings for dashboard tabs and the room tab bar](assets/tab-navigation-en.png)
+
+**In the screenshot:** (1) Select **Navigation bar** under **Tab navigation**. (2) Set **Navigation bar placement**. (3) Turn on **Show room selection (room tabs)**. (4) Choose a **Style** under **Dashboard navigation style**.
+
+![English settings for the room tab style](assets/room-tab-style-en.png)
+
+**In the screenshot:** (1) **Style** and (2) **Text color** for room tabs. Apply the appearance settings.
+
+![English test view with the Kitchen room selected](assets/room-preview-en.png)
+
+**In the screenshot:** (1) The positioning canvas is in **Test** mode. The button shows **Back to editing**. (2) The **Kitchen** room tab is selected. The canvas shows the card for that room.
+
+![Diagram of dashboard tabs, room tabs and card content](assets/dashboard-navigation-guide-en.svg)
 
 **In the diagram:** (1) dashboard tabs, (2) room tabs for the active dashboard tab, (3) card in the selected room.
 
@@ -93,12 +109,22 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 
 ## Dashboards, profiles and cards
 
+![Create a dashboard and select a device profile](assets/wall-panel-create-en.png)
+
+**In the image:** (1) dashboard name, (2) device profile, (3) save.
+
+
 1. Create a dashboard and select one device profile: Desktop, Fire HD, iPhone, or Tablet. Open the layout with **Edit layout**. Use **Rename Dashboard** to change the dashboard name. The selected device type stays fixed. For another device, choose **Duplicate** in the overview and select the target profile. The original and copy are independent. A fixed profile limits the canvas. An expandable profile can grow downward.
 2. Create tabs and optional rooms. Use **+ Card in tab** for direct tab cards or insert into the selected room. Navigation determines which content is visible. Copy or move cards between tabs and rooms.
 3. Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Rotapfel cards are excluded. Labels and placeholders are layout aids.
 4. Open the original visual editor when available or use YAML/JSON. The code field exposes the full configuration. Unknown nested object fields omitted by a visual editor are retained. Explicitly remove them in YAML/JSON when needed. Formatting and comments are not guaranteed to round-trip. Fix invalid input before applying. Parser errors include line and column when available. An error leaves the last valid configuration intact.
 
 ## Placement, geometry and templates
+
+![Positioning canvas with area frame settings](assets/area-frame-en.png)
+
+**In the screenshot:** (1) **Add area frame**, (2) **Label**, (3) **Border color**, (4) **Background color**, (5) **Border thickness**, (6) **Corner radius**, (7) **Subtle shadow**, (8) **Apply area frame**, (9) **Group cards inside frame**.
+
 
 - Open the positioning canvas, drag cards and use the resize handles. Grid and snap are optional. Collision chains can move neighboring cards while preserving their sizes.
 - Ideal size and frame fit use the available card surface. Automatic placement skips undersized openings. A newly auto-placed card can move once after its first usable late measurement. Manual adjustments take precedence.
@@ -108,6 +134,11 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 - Save a card to the library and insert one or multiple templates as independent copies. Layout templates contain tabs, rooms and geometry. Design templates hold visual and display settings. Verify the current profile and data before applying. Incompatible legacy formats are not automatically migrated.
 
 ## Preview, navigation and publication
+
+![Preview with dashboard navigation and the selected room](assets/room-preview-en.png)
+
+**In the screenshot:** (1) The positioning canvas is in **Test** mode. The button shows **Back to editing**. (2) The **Kitchen** room tab is selected. The canvas shows the card for that room.
+
 
 Enable **Show tab and room thumbnails** when needed. The local dashboard preference shows proportional frames and titles in every tab and room, including below-fold cards. It does not alter saved geometry. The active preview still renders live cards. Check tab and room positions and labels on narrow clients. The native menu controls the HA sidebar. Kiosk mode and user preferences determine whether it appears.
 
@@ -122,6 +153,10 @@ The Manager edits native dashboards it can match by path, Home Assistant ID and 
 Use your Home Assistant profile to personalize the sidebar and choose a default dashboard where available. These preferences do not change permissions. HA Core 2026.11.3 is the baseline for technical and practical testing. Newer versions will be considered as the integration is maintained.
 
 ## Backup and recovery
+
+![Backup, import and restore workflow](assets/backup-recovery-en.svg)
+
+**In the diagram:** (1) back up the project, (2) select the backup file, (3) import as a copy or restore the selected dashboard.
 
 A project archive is limited to 8 MiB. Its Rotapfel backgrounds are limited to 4 MiB of raw data across 64 files, with up to 640 KiB and 8 megapixels per image. PNG, JPEG and WebP without animation are supported. If the archive exceeds the limit, back up individual dashboards.
 

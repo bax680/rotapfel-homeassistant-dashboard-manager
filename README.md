@@ -81,11 +81,11 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 1. In **Dashboard management**, click **+ Create dashboard** and enter **Wall panel** under **Dashboard name**.
 2. Under **Default device profile**, choose **Fire HD** and click **Save**. Choose one device profile per layout. For another device, duplicate the layout and choose the target profile.
 
-   ![Create dashboard dialog in German showing the Wall panel name and Fire HD device profile](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-create-steps.svg)
+   ![Create dashboard dialog showing the Wall panel name and Fire HD device profile](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-create-en.png)
 
    **In the image:** (1) dashboard name, (2) device profile, (3) save.
 
-   *Creating the Wall panel layout with the Fire HD profile. The example screenshot uses the German interface.*
+   *Creating the Wall panel layout with the Fire HD profile.*
 
 3. Open the layout with **Edit layout**. Choose **Dashboard dimensions / grid**, then set the **Layout mode** in **Dashboard dimensions**. **Responsive** adapts the canvas to the view. For this example, choose **Fixed pixel dimensions**, enter the width and height in CSS pixels, and click **Apply**. The manual positioning canvas requires fixed pixel dimensions.
 4. Add a **Home** tab with **+ Tab**. Click **+ Room** and name it **Living room**. To add cards directly to the tab, use **+ Card in tab**.
@@ -95,7 +95,7 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 1. Expand **Living room**, click **+ Add card**, and choose a light card. Set the living room light entity in the card editor. You can also edit card configuration as YAML or JSON.
 2. Click **Open positioning canvas** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
 
-   ![Positioning canvas in German showing two living room example cards and the card selection panel](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-steps.svg)
+   ![Positioning canvas showing two living room example cards and the card selection panel](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-en.png)
 
    **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) apply.
 
@@ -112,7 +112,7 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 1. Click **Save layout** and use **Overview** to return to dashboard management.
 2. Click **Publish** on the Wall panel entry. In **Publish dashboard**, choose the desired visibility under **Access**, such as **All signed-in users**, and confirm with **Publish**.
 
-   ![Publish dashboard dialog in German showing the Wall panel and access for all signed-in users](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-publish-steps.svg)
+   ![Publish dashboard dialog showing the Wall panel and access for all signed-in users](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-publish-en.png)
 
    **In the image:** (1) select access, (2) publish.
 
