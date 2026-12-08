@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers version 2.0.6. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers version 2.0.7. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -38,6 +38,8 @@ This guide covers version 2.0.6. Install only approved versions from the public 
 3. To add a labeled frame, open **Area frames** and click **Add area frame**. Set its label, border color, thickness, corner radius, shadow, and background color, then click **Apply area frame**. Use **Group cards inside frame** to move fully enclosed cards with the frame. Click **Back to layout editor** to close the canvas.
 
 ### Set the appearance
+
+In **Edit design**, enable **Background transparency** for an individual card. **0%** is opaque and **100%** is fully transparent. Text and controls retain their opacity. For custom cards, the setting applies to the outer Rotapfel container when custom colors are enabled. The custom card controls its internal background.
 
 Use **Dashboard appearance** for the background and navigation and **Tab appearance** for the selected tab’s label and background. Check contrast and card placement in the target profile’s preview.
 
@@ -169,6 +171,8 @@ A project archive is limited to 8 MiB. Its Rotapfel backgrounds are limited to 4
 - Use **Version history** to inspect existing automatic and manual restore points. Confirm the intended version before restoring and review the result before publishing again. Invalid or incompatible backups leave the stored data in place. Retain original files and the HA system backup for older formats and rebuild only supported layouts manually. For a full rollback, use the HA recovery procedure and the HA backup created before updating.
 
 ## Troubleshooting
+
+- **Rotapfel layout resource is missing:** When Home Assistant manages dashboard resources in the UI, the Dashboard Manager registers the resource automatically. For YAML-managed resources, add the URL `/rotapfel_dashboard_manager/rotapfel-canvas-card.js` with `type: module` under `lovelace.resources`.
 
 - **Card fails to load or its frame does not fit:** For loading failures, check the type, resource path and registration. The message reports the detectable cause. Make the test resource available again and choose **Retry load** in the preview. Existing configuration and placement are retained. Closed shadow DOM, internal clipping and delayed content can limit automatic measurement. Review and adjust the frame manually if needed.
 - **A transfer or arrangement does not fit:** Check the profile, available space, spacing and obstacles.

@@ -5,6 +5,7 @@ import binascii
 import hashlib
 import copy
 import json
+import logging
 import os
 import stat
 import yaml
@@ -21,8 +22,10 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.6"
+VERSION = "2.0.7"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
+LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
+_LOGGER = logging.getLogger(__name__)
 MANAGER_MODULE_URL = f"{FRONTEND_PATH}/rotapfel-manager.js"
 
 BACKGROUND_LIMIT = 640 * 1024
@@ -178,6 +181,31 @@ def migrate_individual_publications(data):
     return changed
 
 
+async def ensure_layout_resource(resources, storage_mode):
+    """Reuse the Lovelace resource or register it through its storage collection."""
+    await resources.async_get_info()
+    matches = [
+        item for item in resources.async_items()
+        if item.get("url", "").split("?", 1)[0].split("#", 1)[0] == LAYOUT_RESOURCE_URL
+    ]
+    if any(item.get("type") == "module" for item in matches):
+        return True
+    if not storage_mode:
+        return False
+    if matches:
+        await resources.async_update_item(matches[0]["id"], {"res_type": "module"})
+    else:
+        await resources.async_create_item({"url": LAYOUT_RESOURCE_URL, "res_type": "module"})
+    return True
+
+
+async def register_layout_resource(hass):
+    from homeassistant.components.lovelace import LOVELACE_DATA
+
+    lovelace = hass.data[LOVELACE_DATA]
+    return await ensure_layout_resource(lovelace.resources, lovelace.resource_mode == "storage")
+
+
 async def async_setup(hass, config):
     return True
 
@@ -223,6 +251,11 @@ async def async_setup_entry(hass, entry):
             cache_headers=False,
         ),
     ])
+    try:
+        async with lock:
+            await register_layout_resource(hass)
+    except Exception:
+        _LOGGER.warning("Could not register the Rotapfel layout resource", exc_info=True)
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name="rotapfel-dashboard-manager",
@@ -677,7 +710,7 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication"}:
+        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication", "ensure_layout_resource"}:
             raise web.HTTPNotFound()
         try:
             body = await request.json()
@@ -685,6 +718,10 @@ class RotapfelView(HomeAssistantView):
             raise web.HTTPBadRequest(text=message("Ungültiges JSON", "Invalid JSON"))
         if not isinstance(body, dict):
             raise web.HTTPBadRequest(text=message("Ein JSON-Objekt wird erwartet", "Expected a JSON object"))
+        if action == "ensure_layout_resource":
+            async with self._state()["lock"]:
+                available = await register_layout_resource(self.hass)
+            return self.json({"available": available})
         if action == "upload_background":
             encoded = body.get("image")
             if not isinstance(encoded, str) or len(encoded) > 4 * ((BACKGROUND_LIMIT + 2) // 3):

@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 2.0.6. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 2.0.7. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -38,6 +38,8 @@ Diese Anleitung beschreibt Version 2.0.6. Installiere ausschließlich freigegebe
 3. Öffne bei Bedarf **Bereichsrahmen** und klicke auf **Rahmen hinzufügen**. Stelle Beschriftung, Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein und klicke auf **Rahmen übernehmen**. **Karten im Rahmen gruppieren** nimmt vollständig umschlossene Karten beim Verschieben des Rahmens mit. Schließe die Fläche über **Zurück zum Layout-Editor**.
 
 ### Gestaltung einstellen
+
+Unter **Design bearbeiten** lässt sich die **Hintergrundtransparenz** pro Karte einschalten. **0 %** ist deckend und **100 %** vollständig transparent. Texte und Bedienelemente behalten ihre Deckkraft. Bei Custom Cards wirkt die Einstellung auf den äußeren Rotapfel-Container bei eigener Farbgestaltung. Den inneren Hintergrund steuert die Custom Card.
 
 Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ein. Unter **Tab-Darstellung** kannst du die Beschriftung und den Hintergrund des ausgewählten Tabs anpassen. Prüfe den Kontrast und die Anordnung in der Vorschau des Zielprofils.
 
@@ -169,6 +171,8 @@ Die Projektsicherung ist auf 8 MiB begrenzt. Enthaltene Rotapfel-Bilder sind zus
 - Im **Versionsverlauf** werden bestehende automatische und manuelle Sicherungspunkte angezeigt. Prüfe den Zielstand, stelle ihn wieder her und veröffentliche erst nach Kontrolle erneut. Fehlerhafte oder inkompatible Sicherungen behalten ihren Originalstand. Bei alten Formaten Originaldatei und HA-Systembackup behalten und nur bestätigte aktuelle Layoutdaten manuell neu aufbauen. Bei einer nötigen vollständigen Rückkehr das zuvor erstellte HA-Backup nach HA-Verfahren verwenden.
 
 ## Fehlerbehebung
+
+- **Rotapfel-Layout-Ressource fehlt:** Verwaltet Home Assistant Dashboard-Ressourcen über die Oberfläche, registriert der Dashboard Manager die Ressource automatisch. Bei YAML-Verwaltung unter `lovelace.resources` die URL `/rotapfel_dashboard_manager/rotapfel-canvas-card.js` mit `type: module` eintragen.
 
 - **Karte lädt nicht oder Rahmen passt nicht:** Bei einem Ressourcenfehler prüfe Typ, Ressourcenpfad und Registrierung. Die Meldung beschreibt die erkennbare Ursache. Stelle die Testressource wieder bereit und nutze **Erneut laden** in der Vorschau. Vorhandene Konfiguration und Position bleiben bestehen. Nicht jede externe Karte lässt sich bei geschlossenem Shadow DOM, internem Clipping oder verspäteten Inhalten automatisch vermessen. Prüfe und korrigiere den Rahmen bei Bedarf manuell.
 - **Übertragung oder Anordnung passt nicht:** Prüfe Profil, Platz, Abstände und Hindernisse.
