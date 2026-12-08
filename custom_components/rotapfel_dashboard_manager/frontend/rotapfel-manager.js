@@ -1,6 +1,6 @@
-import {renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.6';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.7';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -300,6 +300,7 @@ class RotapfelDashboardManager extends HTMLElement {
         const el=helpers.createCardElement(structuredClone(cfg));
         el.hass=this._hass;
         slot.replaceChildren(el);
+        applyRotapfelNativeTransparency(el,c.custom_config,c.design);
         slot.dataset.mounted='1';
         if(slot.closest('.room-card-item'))requestAnimationFrame(()=>requestAnimationFrame(()=>this.fitRoomCardPreviews()));
         return;
@@ -363,14 +364,15 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!kind)continue;
       const preview=item.querySelector('.external-card-preview');
       if(!preview)continue;
-      const available=Math.max(100,preview.clientWidth-8);
-      const width=rotapfelCardStageWidth(available);
+      const available=Math.max(100,item.clientWidth-16);
+      const frameWidth=Math.min(available,Number(card.position?.w)||available);
+      const width=rotapfelCardStageWidth(frameWidth);
       slot.style.setProperty('width',width+'px','important');
       slot.style.setProperty('height','auto','important');
       const measured=measureRotapfelCard(host);
       if(!measured)continue;
       const height=measured.height;
-      const scale=Math.min(1,calculateRotapfelFit(measured.width,height,available,244)?.scale||1);
+      const scale=Math.min(1,calculateRotapfelFit(measured.width,height,frameWidth,Math.min(244,Number(card.position?.h)||244))?.scale||1);
       const fittedHeight=Math.ceil(height*scale);
       slot.style.setProperty('position','relative','important');
       slot.style.setProperty('width',width+'px','important');
@@ -381,7 +383,8 @@ class RotapfelDashboardManager extends HTMLElement {
       slot.style.setProperty('overflow','visible','important');
       slot.style.transformOrigin='top left';
       slot.style.transform=`scale(${scale})`;
-      preview.style.setProperty('height',fittedHeight+8+'px','important');
+      preview.style.setProperty('width',frameWidth+'px','important');
+      preview.style.setProperty('height',fittedHeight+'px','important');
       preview.style.setProperty('max-height','none','important');
       preview.style.setProperty('overflow','hidden','important');
       slot.dataset.fitScale=String(scale);
@@ -414,8 +417,8 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   design(c){const x=c.design||{};return {width:Math.min(4,Math.max(1,Number(x.width)||2)),height:Math.min(320,Math.max(76,Number(x.height)||110)),bg:/^#[0-9a-fA-F]{6}$/.test(x.bg||'')?x.bg:(this.theme==='dark'?'#293241':'#e5e7eb'),fg:/^#[0-9a-fA-F]{6}$/.test(x.fg||'')?x.fg:(this.theme==='dark'?'#f4f5f7':'#202124'),accent:/^#[0-9a-fA-F]{6}$/.test(x.accent||'')?x.accent:'#009ac4'};}
   cardVisualStyle(c){
-    if(c.type==='custom'&&c.design?.external_mode!=='wrapper')return '';
-    const d=this.design(c),v=c.design||{},alpha=Math.max(0,Math.min(100,Number(v.opacity??100)))/100;
+    if(c.type==='custom')return rotapfelWrapperStyle(c.design);
+    const d=this.design(c),v=c.design||{},alpha=rotapfelBackgroundAlpha(v,Math.max(0,Math.min(100,Number(v.opacity??100)))/100);
     const rgb=[1,3,5].map(i=>parseInt(d.bg.slice(i,i+2),16));
     const shadow=v.shadow==='strong'?'0 12px 26px #0006':v.shadow==='soft'?'0 4px 12px #0003':'none';
     const clamp=(n,a,b,def)=>Math.min(b,Math.max(a,Number.isFinite(Number(n))?Number(n):def));
@@ -786,7 +789,7 @@ class RotapfelDashboardManager extends HTMLElement {
       views.push({title:tab.name||'Tab',path,type:'panel',cards:[{
         type:'custom:rotapfel-canvas-card',canvas_width:canvas.width,canvas_height:canvas.height,
         device_profiles:profiles,layout_profile:d.layoutProfile,presentation,
-        rooms:areaScopes.filter(r=>(tab.rooms||[]).includes(r)||frames.some(frame=>frame.room_id===r.id)).map(r=>({id:r.id,name:r.name})),elements,...(frames.length?{area_frames:{[profile]:frames}}:{})
+        rooms:rotapfelNavigationRooms(tab.rooms||[]).map(r=>({id:r.id,name:r.name})),elements,...(frames.length?{area_frames:{[profile]:frames}}:{})
       }]});
     }
     return {yaml:{title:d.name,views},warnings};
@@ -1122,6 +1125,15 @@ class RotapfelDashboardManager extends HTMLElement {
       alert(this.t("Veröffentlichung fehlgeschlagen:\n","Publication failed:\n")+this.managerErrorText(err));
     }
   }
+  async ensureLayoutResource(){
+    const path='/rotapfel_dashboard_manager/rotapfel-canvas-card.js';
+    const resources=await this._hass.callWS({type:'lovelace/resources'});
+    if(Array.isArray(resources)&&resources.some(item=>item.type==='module'&&String(item.url||'').split(/[?#]/)[0]===path))return;
+    if((await this.api('ensure_layout_resource',{})).available)return;
+    throw Error(this.t(
+      "Die Rotapfel-Layout-Ressource fehlt. Ergänze /rotapfel_dashboard_manager/rotapfel-canvas-card.js in den YAML-Ressourcen mit Typ module.",
+      "The Rotapfel layout resource is missing. Add /rotapfel_dashboard_manager/rotapfel-canvas-card.js to YAML resources with type module."));
+  }
   async runPublicationAction(d,action,path,stored){
     let reload=false;
     await this.withPublicationLease(d,async(mutate,checkpoint)=>{
@@ -1160,6 +1172,7 @@ class RotapfelDashboardManager extends HTMLElement {
           if(!stored||!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
           await this.verifyPublication(stored,target);
           if(!confirm(this.t(`Veröffentlichtes Dashboard „${d.name}“ aktualisieren?`,`Update published dashboard “${d.name}”?`)))return;
+          await this.ensureLayoutResource();
           await checkpoint();
           await this.verifyPublication(stored,await this.findPublication(path));
           await this._hass.callWS({type:'lovelace/config/save',url_path:path,
@@ -1173,11 +1186,8 @@ class RotapfelDashboardManager extends HTMLElement {
           if(target)throw Error(this.t("Der Dashboard-Pfad ist bereits vergeben.","The dashboard path is already in use."));
           const access=await this.choosePublicationAccess(d);
           if(access===null)return;
-          const resources=await this._hass.callWS({type:'lovelace/resources'});
-          if(!Array.isArray(resources)||!resources.some(x=>String(x.url||'').split('?')[0]==='/rotapfel_dashboard_manager/rotapfel-canvas-card.js')){
-            throw Error(this.t("Die erforderliche Rotapfel-Canvas-Ressource ist nicht registriert.","The required Rotapfel Canvas resource is not registered."));
-          }
           if(stored)throw Error(this.t('Entferne zuerst die bestehende Veröffentlichung.','Remove the existing publication first.'));
+          await this.ensureLayoutResource();
           await checkpoint();
           if(await this.findPublication(path))throw Error(this.t("Der Dashboard-Pfad ist inzwischen vergeben.","The dashboard path is now in use."));
           const created=await this._hass.callWS({type:'lovelace/dashboards/create',url_path:path,mode:'storage',
@@ -1393,7 +1403,7 @@ class RotapfelDashboardManager extends HTMLElement {
     .room-card-item.selected{border-color:#009ac4;box-shadow:0 0 0 2px #009ac433}
     .room-card-head{display:flex;gap:8px;align-items:flex-start;font-size:13px;overflow-wrap:anywhere}
     /* Alpha 13.5.15: original cards get the full preview width, no extra horizontal inset */
-    .room-card-item .external-card-preview{padding:4px!important;box-sizing:border-box;overflow:hidden!important;max-height:260px!important;height:auto!important;min-height:0!important;contain:paint}
+    .room-card-item .external-card-preview{padding:0!important;box-sizing:border-box;overflow:hidden!important;max-height:260px!important;height:auto!important;min-height:0!important;contain:paint}
     .room-card-item .external-card-slot{overflow:hidden!important;max-height:250px!important;min-height:0!important;contain:paint}
     .room-card-item .external-card-slot > *{max-width:100%!important;box-sizing:border-box}
     .room-card-item{overflow:hidden}
@@ -1871,7 +1881,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const nav=renderRotapfelNavigation(cfg,{
       german,preview:true,wide:!compact&&width>=870,showSidebar:canShowRotapfelSidebar(this._hass,cfg,location.search)
     });
-    const rooms=renderRotapfelRoomTabs(tab.rooms||[],room?.id,cfg,{german});
+    const rooms=renderRotapfelRoomTabs(rotapfelNavigationRooms(tab.rooms||[]),room?.id,cfg,{german,onRoom:()=>{}});
     const host=document.createElement('div');host.style.cssText='position:fixed;left:-20000px;top:0;visibility:hidden;';
     const style=document.createElement('style');style.textContent=rotapfelNavigationCss;
     const layout=document.createElement('div');layout.className='rotapfel-navigation-layout';layout.style.width=width+'px';
@@ -1894,7 +1904,10 @@ class RotapfelDashboardManager extends HTMLElement {
     const w=insertion?desired.w:Math.min(width-gap*2,desired.w);
     const h=insertion?desired.h:Math.min(height-gap*2,desired.h);
     if(w>width-gap*2||(!insertion?.expandable&&h>height-gap*2))return null;
-    const occupied=this.cardPositions(tab,cv,room,insertion?.expandable).filter(p=>!insertion||p.c!==c);
+    const direct=room.id===tab.id+'-direct';
+    const visibleScopes=[room,...(tab.rooms||[]).filter(other=>other.id!==room.id
+      &&(direct||other.id===tab.id+'-direct'||this.presentationFor?.({canvas:this.canvas,tabs:this.layout},tab)?.showRoomTabs===false))];
+    const occupied=visibleScopes.flatMap(scope=>this.cardPositions(tab,cv,scope,insertion?.expandable)).filter(p=>!insertion||p.c!==c);
     const bottom=occupied.reduce((m,p)=>Math.max(m,p.y+p.h),0);
     const surfaceHeight=insertion?.expandable?Math.max(height,bottom+16):height;
     const navigation=this.measurePlacementNavigation?.(tab,width,surfaceHeight,room,insertion?.profile)??[];
@@ -1941,7 +1954,9 @@ class RotapfelDashboardManager extends HTMLElement {
       const tab=this.layout?.find(item=>item.id===this.tabId);
       const canvas=tab?this.effectiveCanvas(tab):null;
       const width=Number(canvas?.width)||1920;
-      try{return await this.standardExternalSize(card,Math.min(this.availableCardWidth(width),width-2*this.insertionGap(canvas?.gap)));}catch{return null;}
+      const responsive=(tab?.canvas?.mode??this.canvas?.mode)==='responsive';
+      const maxWidth=Math.min(this.availableCardWidth(width),width-2*this.insertionGap(canvas?.gap),responsive?320:Infinity);
+      try{return await this.standardExternalSize(card,maxWidth);}catch{return null;}
     }
     return null;
   }
@@ -1951,7 +1966,8 @@ class RotapfelDashboardManager extends HTMLElement {
     const cv=this.effectiveCanvas(tab,profile);
     const width=Math.max(320,Number(cv.width)||1920);
     const gap=this.insertionGap(cv.gap);
-    const dimensions=size??this.idealCardDimensions(card,width,natural,Math.min(this.availableCardWidth(width),width-gap*2));
+    const responsive=(tab.canvas?.mode??this.canvas?.mode)==='responsive';
+    const dimensions=size??this.idealCardDimensions(card,width,natural,Math.min(this.availableCardWidth(width),width-gap*2,responsive?320:Infinity));
     return this.planCardPlacement(room,card,dimensions,target,tab,{expandable:this.expandableInsertionCanvas(profile),relocate,profile});
   }
   reportInsertionSpace(){
@@ -2429,8 +2445,9 @@ class RotapfelDashboardManager extends HTMLElement {
     const rooms=this.areaScopes(t);
     const activeRoom=rooms.find(r=>r.id===this._activeRoomByTab?.[t.id])||rooms[0];
     const expandable=this.expandableInsertionCanvas();
-    const positions=this.cardPositions(t,cv,activeRoom,expandable);
-    const frames=this.areaFramesFor(t,activeRoom);
+    const scopes=[activeRoom,...rooms.filter(room=>room!==activeRoom&&room.id===t.id+'-direct')].filter(Boolean);
+    const positions=scopes.flatMap(room=>this.cardPositions(t,cv,room,expandable));
+    const frames=scopes.flatMap(room=>this.areaFramesFor(t,room));
     const height=Math.max(Number(cv.height),...(expandable?[...positions,...frames].map(p=>p.y+p.h+16):[]));
     const roomSelect=rooms.length?`<label class="room-preview-picker">${this.t("Raum anzeigen","Show room")}<select id="active-room-preview">${rooms.map(r=>`<option value="${e(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${e(r.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):r.name)}</option>`).join('')}</select></label>`:'';
     return `<div class="toolbar"><h3>${this.t("Raumübersicht –","Room overview –")} ${e(activeRoom?.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):activeRoom?.name||this.t("Kein Raum","No room"))}</h3><span class="muted">${width} × ${height} ${this.t("CSS-px · nur aktiver Raum","CSS px · active room only")}</span></div><div class="room-preview-controls">${roomSelect}<span class="muted">${this._roomTestMode?this.t("Testmodus: Karten direkt bedienen. Änderungen an Geräten sind echt.","Test mode: Use cards directly. Actions affect real devices."):this.t("Andere Räume bleiben gespeichert und können oben ausgewählt werden.","Use the selector above to preview another room.")}</span></div><div class="preview-zoom-controls"><label for="preview-zoom">${this.t("Ansicht","View")}</label><select id="preview-zoom" aria-label="${this.t('Zoom der Raumvorschau','Room preview zoom')}"><option value="auto">${this.t("Standard: max. 50 % (einpassen)","Default: fit up to 50%")}</option>${[25,33,50,67,75,100].map(n=>`<option value="${n}">${n} %</option>`).join('')}</select><span class="zoom-status" id="preview-zoom-status"></span></div><div class="preview-viewport" id="preview-viewport" data-width="${width}" data-height="${height}"><div class="preview-scaled" id="preview-scaled" style="width:${width}px;height:${height}px"><div class="canvas-preview ${this._roomTestMode?'room-test-mode':''}" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${frames.map(frame=>renderRotapfelAreaFrame(frame).outerHTML).join('')}${positions.map(({c,room,x,y,w,h})=>this.renderCanvasTile(c,room,{x,y,w,h})).join('')}</div></div></div><div class="preview-zoom-hint">${this.t("Nur die Vorschau wird skaliert – X/Y-Positionen, Kartengrößen und gespeicherte Layoutdaten bleiben unverändert.","Preview zoom preserves X/Y positions, card sizes and saved layout data.")}</div>`;
@@ -2837,7 +2854,7 @@ class RotapfelDashboardManager extends HTMLElement {
       german,preview:true,wide:!compactNavigation&&width>=870,
       showSidebar:canShowRotapfelSidebar(this._hass,presentation,location.search)
     });
-    const roomTabs=renderRotapfelRoomTabs(this.areaScopes(tab),activeRoom?.id,presentation,{german,onRoom:id=>{
+    const roomTabs=renderRotapfelRoomTabs(rotapfelNavigationRooms(tab.rooms||[]),activeRoom?.id,presentation,{german,onRoom:id=>{
       const select=overlay.querySelector('#position-room');
       if(select.value===id)return;
       select.value=id;
@@ -2865,10 +2882,6 @@ class RotapfelDashboardManager extends HTMLElement {
       .position-navigation-preview .position-workspace{border:0}
       .position-test-active :is(.area-frame-grip,.area-frame-edge){display:none!important}
       .position-test-active .rotapfel-area-frame > span{pointer-events:none!important}
-      .position-navigation-preview .rotapfel-tabs{
-        background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#8885);border-radius:8px
-      }
-      .position-navigation-preview .rotapfel-tab-item{line-height:1.4}
     `;
     if(/^#[a-f0-9]{6}$/i.test(presentation.background?.color||'')){
       navigation?.style.setProperty('background-color',presentation.background.color);
@@ -4801,20 +4814,25 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       <p class="muted">${external?this.t("Externe Custom Card: Rahmen- und Vorschau-Effekte; die interne Darstellung wird weiterhin von der Custom Card gesteuert.","Custom card: Adjust the frame and preview. The card controls its internal appearance."):this.t("Rotapfel-Karte: Farben, Text und Kartenrahmen können angepasst werden.","Rotapfel card: Adjust colors, text and frame.")}</p>
       ${external?`<div style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:12px 0"><strong>${this.t("Externe Karte · Design","External card design")}</strong>
         <p class="muted">${this.t("Interne Einstellungen werden im Originaleditor bearbeitet. Hier kann der äußere Container gestaltet werden.","Internal settings are edited in the original editor. The outer container can be customized here.")}</p>
-        <label>${this.t("Äußerer Kartencontainer","Outer card container")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Originalkarte ohne zusätzliche Rotapfel-Farben","Original card colors")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Rotapfel-Rahmen separat gestalten","Customize the Rotapfel frame")}</option></select></label>
+        <label>${this.t("Äußerer Kartencontainer","Outer card container")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Originalkarte ohne zusätzliche Rotapfel-Farben","Original card colors")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Äußeren Rahmen und Containerhintergrund gestalten","Customize outer border and container background")}</option></select></label>
       </div>`:''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px">
       <div>
       <div id="d-wrapper-options" style="display:${external&&externalMode!=='wrapper'?'none':'block'}"><details open><summary><strong>${external?this.t("Äußerer Rahmen & Farben","Outer frame and colors"):this.t("Hintergrund & Farben","Background and colors")}</strong></summary>
-        ${[['bg',this.t("Hintergrund","Background"),x.bg],['fg',this.t("Schrift","Text"),x.fg],['accent',this.t("Akzent","Accent"),x.accent],['border_color',this.t("Rahmenfarbe","Border color"),color(original.border_color,'#64748b')]].map(([key,label,val])=>`<label class="color-row"><span>${label}</span><input type="color" id="d-${key}" value="${val}"><span id="v-${key}">${val}</span></label>`).join('')}
-        <label>${this.t("Transparenz des Hintergrunds","Background transparency")} <input type="range" id="d-opacity" min="0" max="100" value="${num(original.opacity,0,100,100)}"><span id="v-opacity"></span></label>
+        ${[['bg',external?this.t("Containerhintergrund","Container background"):this.t("Hintergrund","Background"),x.bg],['fg',this.t("Schrift","Text"),x.fg],['accent',this.t("Akzent","Accent"),x.accent],['border_color',this.t("Rahmenfarbe","Border color"),color(original.border_color,'#64748b')]].map(([key,label,val])=>`<label class="color-row"><span>${label}</span><input type="color" id="d-${key}" value="${val}"><span id="v-${key}">${val}</span></label>`).join('')}
+        <label>${this.t("Deckkraft ohne Transparenzschalter","Opacity with transparency off")} <input type="range" id="d-opacity" min="0" max="100" value="${num(original.opacity,0,100,100)}"><span id="v-opacity"></span></label>
       </details>
       <details open><summary><strong>${this.t("Rahmen & Effekte","Border and effects")}</strong></summary>
         <label>${this.t("Rahmenstärke (px)","Border width (px)")}<input type="number" id="d-border_width" min="0" max="12" value="${num(original.border_width,0,12,0)}"></label>
         <label>${this.t("Eckenrundung (px)","Corner radius (px)")}<input type="number" id="d-radius" min="0" max="48" value="${num(original.radius,0,48,12)}"></label>
         <label>${this.t("Schatten","Shadow")}<select id="d-shadow"><option value="none" ${selected(original.shadow||'none','none')}>${this.t("Kein Schatten","No shadow")}</option><option value="soft" ${selected(original.shadow,'soft')}>${this.t("Dezent","Subtle")}</option><option value="strong" ${selected(original.shadow,'strong')}>${this.t("Stark","Strong")}</option></select></label>
       </details>
-      </div><details style="display:${external?'none':''}"><summary><strong>${this.t("Text & Anzeige","Text and display")}</strong></summary>
+      </div>
+      <details open><summary><strong>${this.t("Hintergrundtransparenz","Background transparency")}</strong></summary>
+        <label><input id="d-background_transparent" type="checkbox" ${original.background_transparent===true?'checked':''}>${this.t("Hintergrundtransparenz verwenden","Use background transparency")}</label>
+        <label>${this.t("Transparenz (%)","Transparency (%)")}<input id="d-background_transparency" type="number" min="0" max="100" step="1" value="${num(original.background_transparency,0,100,0)}"></label>
+        ${String(c.custom_config?.type||'').startsWith('custom:')?'<p class="muted">'+this.t("Die Transparenz wirkt auf den Rotapfel-Container bei eigener Farbgestaltung. Den inneren Hintergrund steuert die Custom Card.","Transparency applies to the Rotapfel container when custom colors are enabled. The custom card controls its internal background.")+'</p>':''}
+      </details><details style="display:${external?'none':''}"><summary><strong>${this.t("Text & Anzeige","Text and display")}</strong></summary>
         <label>${this.t("Schriftgröße (px)","Font size (px)")}<input type="number" id="d-font_size" min="10" max="32" value="${num(original.font_size,10,32,14)}"></label>
         <label>${this.t("Textausrichtung","Text alignment")}<select id="d-text_align"><option value="left" ${selected(original.text_align||'left','left')}>${this.t("Links","Left")}</option><option value="center" ${selected(original.text_align,'center')}>${this.t("Zentriert","Centered")}</option><option value="right" ${selected(original.text_align,'right')}>${this.t("Rechts","Right")}</option></select></label>
         <label><input id="d-show-name" type="checkbox" style="width:auto" ${c.display?.show_name!==false?'checked':''}> ${this.t("Kartenname anzeigen","Show card name")}</label>
@@ -4844,6 +4862,8 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       ...original,
       width:Number(el('width').value),height:Math.round(num(el('height').value,76,320,110)),
       ...(external?{external_mode:el('external-mode').value}:{}),
+      background_transparent:el('background_transparent').checked,
+      background_transparency:num(el('background_transparency').value,0,100,0),
       bg:el('bg').value,fg:el('fg').value,accent:el('accent').value,
       border_color:el('border_color').value,opacity:num(el('opacity').value,0,100,100),
       border_width:num(el('border_width').value,0,12,0),radius:num(el('radius').value,0,48,12),
@@ -4853,7 +4873,8 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       const d=read(),rgb=[1,3,5].map(i=>parseInt(d.bg.slice(i,i+2),16));
       const shadow=d.shadow==='strong'?'0 12px 26px #0006':d.shadow==='soft'?'0 4px 12px #0003':'none';
       const box=overlay.querySelector('#d-preview');
-      const style=`background:rgba(${rgb.join(',')},${d.opacity/100});color:${d.fg};border:${d.border_width}px solid ${d.border_color};border-radius:${d.radius}px;box-shadow:${shadow};font-size:${d.font_size}px;text-align:${d.text_align};padding:16px;min-height:90px;box-sizing:border-box;`;
+      el('background_transparency').disabled=!d.background_transparent;
+      const style=`background:rgba(${rgb.join(',')},${rotapfelBackgroundAlpha(d,d.opacity/100)});color:${d.fg};border:${d.border_width}px solid ${d.border_color};border-radius:${d.radius}px;box-shadow:${shadow};font-size:${d.font_size}px;text-align:${d.text_align};padding:16px;min-height:90px;box-sizing:border-box;`;
       const name=el('show-name').checked?`<strong>${this.esc(c.title)}</strong>`:'';
       const id=el('show-id').checked?`<small style="display:block">${this.esc(c.entity_id||this.t("Keine Entität","No entity"))}</small>`:'';
       box.innerHTML=external&&el('external-mode').value!=='wrapper'?`<div style="padding:16px;border:1px dashed #888;border-radius:8px">${this.esc('Custom Card')} ${this.t("– Originaldarstellung wird von der Karte selbst erzeugt.","– The card controls its own appearance.")}<div class="muted">${this.t("Farbvorschau oben ist eine Browser-Näherung. Die echte Karte wird nach Übernehmen neu geladen.","The browser preview approximates the colors. The actual card reloads after you apply the changes.")}</div></div>`:`<div style="${style}">${name}${id}<div style="margin-top:12px;color:${d.fg}">${external?this.t("Äußerer Kartencontainer – Vorschau","Outer card container preview"):this.esc(c.title||c.name||'')}</div><span style="display:inline-block;margin-top:10px;background:${d.accent};color:white;padding:5px 12px;border-radius:8px">${this.t("Akzent","Accent")}</span></div>`;
@@ -4866,6 +4887,8 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     el('reset').onclick=()=>{
       const defaults={bg:this.theme==='dark'?'#293241':'#e5e7eb',fg:this.theme==='dark'?'#f4f5f7':'#202124',accent:'#009ac4',border_color:'#64748b',opacity:100,border_width:0,radius:12,shadow:'none',font_size:14,text_align:'left'};
       for(const [key,val] of Object.entries(defaults))if(el(key))el(key).value=val;
+      el('background_transparent').checked=false;
+      el('background_transparency').value=0;
       if(external&&el('external-mode')){
         el('external-mode').value='original';
         el('external-mode').dispatchEvent(new Event('change',{bubbles:true}));

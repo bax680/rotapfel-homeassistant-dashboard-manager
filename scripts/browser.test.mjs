@@ -444,7 +444,7 @@ try{
  });
  await page.locator('dialog[open] #insertion-apply').click();
  const templateResult=await page.evaluate(()=>window.templateFixture.template);
- assert.deepEqual(templateResult.position,{x:8,y:193,w:378,h:191});
+ assert.deepEqual(templateResult.position,{x:8,y:392,w:378,h:191});
  assert.equal(templateResult.deviceLayouts,undefined);
  assert.deepEqual(templateResult.custom_config,{type:'custom:template-fixture',settings:{label:'preserved'}});
  const exportedLayouts=await page.evaluate(()=>{
@@ -869,6 +869,7 @@ try{
        callWS:async({type})=>{
          if(type==='lovelace/dashboards/list')return [{id:scenario==='foreign'?'other':'native',url_path:path}];
          if(type==='lovelace/config')return {rotapfel_publication_id:'owned-fixture'};
+         if(type==='lovelace/resources')return [{url:'/rotapfel_dashboard_manager/rotapfel-canvas-card.js',type:'module'}];
          if(type==='lovelace/config/save')throw Error('HA fixture failure');
          throw Error('Unexpected native action: '+type);
        },
@@ -1419,11 +1420,12 @@ try{
    manager.mountExternalCards=()=>{};
    manager.updateExternalCards=()=>{};
    let native,config;
+   const resources=[{url:'/local/rotapfel-thermostat.js',type:'module'}];
    manager._hass={selectedLanguage:'en',states:{},callWS:async message=>{
      switch(message.type){
        case 'lovelace/dashboards/list':return native?[native]:[];
        case 'lovelace/dashboards/create':return native={id:'native',url_path:message.url_path,title:message.title};
-       case 'lovelace/resources':return [{url:'/rotapfel_dashboard_manager/rotapfel-canvas-card.js'}];
+       case 'lovelace/resources':return resources;
        case 'lovelace/config':if(!config)throw {code:'config_not_found'};return config;
        case 'lovelace/config/save':config=structuredClone(message.config);return;
        default:throw Error(message.type);
@@ -1435,6 +1437,7 @@ try{
        case 'update':return {dashboards:manager.items.map(item=>item.id===body.id?{...item,name:body.name,profile:body.profile}:item)};
        case 'save_layout':return {dashboards:manager.items.map(item=>item.id===body.id?{...item,...structuredClone(body)}:item)};
        case 'duplicate':return {dashboards:[...manager.items,{...structuredClone(body),id:'copy',name:'Copy'}]};
+       case 'ensure_layout_resource':resources.push({url:'/rotapfel_dashboard_manager/rotapfel-canvas-card.js',type:'module'});return {available:true};
        case 'begin_publication':return {lease:'lease'};
        case 'check_publication':case 'end_publication':return {};
        case 'publication':return {dashboards:manager.items.map(item=>item.id===body.id?{...item,publication:body.publication}:item)};
@@ -1758,5 +1761,115 @@ try{
    assert.deepEqual(afterTap.cards[0].position,{x:350,y:143,w:80,h:65});
  }finally{await touch.detach();}
  console.log('Browser: legacy deletion, frame-to-frame movement in tab and room, in-frame actions, and atomic group dissolution');
+
+ const repairedLayout=await page.evaluate(async()=>{
+   const manager=new window.testManager.constructor();
+   manager.connectedCallback=()=>{};
+   manager._hass={selectedLanguage:'en',states:{},callWS:async()=>[{url:'/local/rotapfel-thermostat.js',type:'module'}]};
+   manager.api=async()=>({available:false});
+   for(const [language,wording] of [['de','Rotapfel-Layout-Ressource'],['en','Rotapfel layout resource']]){
+     manager._hass.selectedLanguage=language;
+     let message;
+     try{await manager.ensureLayoutResource();}catch(error){message=error.message;}
+     if(!message?.includes(wording)||!message.includes('/rotapfel_dashboard_manager/rotapfel-canvas-card.js')||!message.includes('module'))throw Error('Missing YAML remedy for '+language);
+   }
+
+   const originalHelpers=window.loadCardHelpers;
+   window.loadCardHelpers=async()=>({createCardElement:config=>{
+     const card=document.createElement('div');
+     card.style.cssText='display:block;width:100%;height:100px';
+     card.attachShadow({mode:'open'}).innerHTML='<button style="width:100%;height:95px;background:var(--ha-card-background,#fff)">'+config.type+'</button>';
+     return card;
+   }});
+   document.body.append(manager);
+   const live=document.createElement('rotapfel-canvas-card');
+   try{
+     manager.editing='responsive';
+     manager.items=[{id:'responsive',name:'Example',layoutProfile:'iphone'}];
+     manager.tabId='tc';
+     manager.canvas={mode:'responsive',width:1000,height:550,columns:12,gap:8,
+       presentation:{navigation:'bar',navigationPosition:'top',showRoomTabs:true,kiosk:true}};
+     const direct={id:'tc-direct',name:'Direct tab cards',cards:[]};
+     const room={id:'living',name:'Living room',cards:[]};
+     const tab={id:'tc',name:'Example',rooms:[direct,room]};
+     manager.layout=[tab,{id:'second',name:'Another tab',rooms:[]}];
+     manager.deviceProfiles={desktop:{width:1000,height:550,fixed:true},iphone:{width:402,height:550,fixed:true}};
+     const thermostat={id:'climate',title:'Thermostat',type:'custom',variant:'ha-native',custom_config:{type:'thermostat'}};
+     const custom={id:'other',title:'Custom',type:'custom',custom_config:{type:'custom:fixture'}};
+     const placement={};
+     for(const profile of ['desktop','iphone']){
+       manager._deviceLayoutProfile=profile;
+       const first=manager.planNewCard(direct,thermostat,{w:950,h:370});
+       if(!first||first.position.w>320)throw Error('Oversized thermostat in '+profile);
+       direct.cards=[thermostat];thermostat.position=first.position;
+       const second=manager.planNewCard(room,custom,{w:155,h:100});
+       const controls=manager.measurePlacementNavigation(tab,first.width,550,room,profile);
+       if(!second||[first,second].some(plan=>controls.some(q=>!manager.rectanglesClear(plan.position,q,8)))
+         ||!manager.rectanglesClear(first.position,second.position,8))throw Error('Placement overlaps in '+profile);
+       placement[profile]=controls.length;
+       custom.position=second.position;
+     }
+     room.cards.push(custom);
+     thermostat.position={...thermostat.position,w:190,h:140};
+     const before=JSON.stringify(thermostat.position);
+     manager.api=async()=>({templates:[]});
+     const style=manager.shadowRoot;
+     for(const mode of ['wrapper','original']){
+       manager.editDesign(thermostat,()=>{});
+       style.querySelector('#d-external-mode').value=mode;
+       style.querySelector('#d-border_width').value='10';
+       style.querySelector('#d-background_transparent').checked=true;
+       style.querySelector('#d-background_transparency').value='75';
+       style.querySelector('#d-save').click();
+       if(JSON.stringify(thermostat.position)!==before)throw Error('Design changed saved geometry');
+     }
+     custom.design={external_mode:'wrapper',border_width:10,border_color:'#003344',bg:'#aa4400',background_transparent:true,background_transparency:50};
+     manager.deviceProfiles={iphone:manager.deviceProfiles.iphone};
+     let saved;
+     manager.api=async(action,body)=>{
+       if(action!=='save_layout')throw Error(action);
+       saved=structuredClone(body);
+       return {dashboards:[saved]};
+     };
+     await manager.persistLayout();
+     const restored={...saved,name:'Example',layoutProfile:'iphone'};
+     const published=manager.exportDashboard(restored).yaml.views[0].cards[0];
+     if(published.rooms.length!==1||published.rooms[0].id!=='living')throw Error('Virtual room leaked into the room list');
+     live.setConfig(published);
+     document.body.append(live);
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const tiles=[...live.shadowRoot.querySelectorAll('.tile')];
+     const native=tiles[0].querySelector('.external-fit > *');
+     const button=native.shadowRoot.querySelector('button');
+     const customButton=tiles[1].querySelector('.external-fit > *').shadowRoot.querySelector('button');
+     const colorOf=element=>getComputedStyle(element).backgroundColor;
+     const pixels=css=>{
+       const context=document.createElement('canvas').getContext('2d');
+       context.fillStyle=css;context.fillRect(0,0,1,1);
+       return [...context.getImageData(0,0,1,1).data];
+     };
+     const result={placement,publishedSize:[tiles[0].style.width,tiles[0].style.height],
+       rooms:[...live.shadowRoot.querySelectorAll('.rotapfel-room-tabs button')].map(button=>button.textContent),
+       native:pixels(colorOf(button)),contentOpacity:getComputedStyle(button).opacity,
+       nativeContainer:pixels(colorOf(tiles[0])),customContainer:pixels(colorOf(tiles[1])),
+       customContent:pixels(colorOf(customButton)),customWidth:tiles[1].clientWidth,savedCustomWidth:custom.position.w};
+     live.setConfig({...published,rooms:[{id:'tc-direct',name:'Direct tab cards'}],elements:published.elements.slice(0,1)});
+     await new Promise(requestAnimationFrame);
+     result.roomless=!live.shadowRoot.querySelector('.rotapfel-room-tabs')&&live.shadowRoot.querySelectorAll('.tile').length===1;
+     return result;
+   }finally{window.loadCardHelpers=originalHelpers;live.remove();manager.remove();}
+ });
+ assert.deepEqual(repairedLayout.publishedSize,['190px','140px']);
+ assert.deepEqual(repairedLayout.rooms,['Living room']);
+ assert.equal(repairedLayout.roomless,true);
+ assert.equal(repairedLayout.placement.desktop,2);
+ assert.equal(repairedLayout.placement.iphone,0);
+ assert.equal(repairedLayout.native[3],64);
+ assert.equal(repairedLayout.contentOpacity,'1');
+ assert.equal(repairedLayout.nativeContainer[3],0);
+ assert.equal(repairedLayout.customContainer[3],128);
+ assert.equal(repairedLayout.customContent[3],255);
+ assert.equal(repairedLayout.customWidth,repairedLayout.savedCustomWidth);
+ console.log('Browser: bilingual YAML remedy, direct and room cards, responsive thermostat geometry, and separate native and custom backgrounds');
 
 }finally{await browser?.close();server.close();}
