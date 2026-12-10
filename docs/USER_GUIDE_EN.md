@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers version 2.0.7. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers version 2.0.8. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -120,6 +120,12 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 2. Create tabs and optional rooms. Use **+ Card in tab** for direct tab cards or insert into the selected room. Navigation determines which content is visible. Copy or move cards between tabs and rooms.
 3. Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Rotapfel cards are excluded. Labels and placeholders are layout aids.
 4. Open the original visual editor when available or use YAML/JSON. The code field exposes the full configuration. Unknown nested object fields omitted by a visual editor are retained. Explicitly remove them in YAML/JSON when needed. Formatting and comments are not guaranteed to round-trip. Fix invalid input before applying. Parser errors include line and column when available. An error leaves the last valid configuration intact.
+
+### Live preview while editing
+
+The card editor and **Edit design** show a live preview. Changes in the visual editor, YAML or JSON, and design settings appear before you apply them. Invalid input keeps the last valid preview visible. **Apply** keeps the draft in the layout. **Cancel** discards it. On narrow screens, expand **Live preview** below the settings.
+
+Card controls are inactive in the preview. Rotapfel provides current entity states and blocks the preview card’s service, API, and WebSocket calls. Custom cards that use those calls to load additional data may appear incomplete.
 
 ## Placement, geometry and templates
 

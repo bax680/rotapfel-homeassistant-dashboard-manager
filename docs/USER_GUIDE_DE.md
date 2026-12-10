@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 2.0.7. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 2.0.8. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -120,6 +120,12 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 2. Lege Tabs und bei Bedarf Räume an. Wähle **+ Karte im Tab** für direkte Karten oder füge Karten im gewünschten Raum ein. Raumauswahl und Tabnavigation bestimmen den sichtbaren Inhalt. Mit Kopieren oder Verschieben kann eine Karte zwischen Räumen und Tabs übertragen werden.
 3. Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe Karten über HACS oder die vorgesehenen HA-Ressourcen. Kontrolliere **Einstellungen → Dashboards → Ressourcen** und aktiviere gewünschte Typen unter **Custom-Card-Ressourcen** im Manager. Das Abwählen eines Typs entfernt keine installierte Ressource, gespeicherte Karte oder Vorlage. Alte funktionale Rotapfel-Karten werden nicht angeboten. Beschriftungen und Platzhalter sind Layout-Hilfen.
 4. Öffne den grafischen Originaleditor, wenn er zur Verfügung steht. Andernfalls verwende YAML oder JSON. Die Textansicht zeigt die vollständige Konfiguration. Unbekannte verschachtelte Objektfelder, die ein grafischer Editor auslässt, bleiben erhalten. Entferne solche Felder bei Bedarf ausdrücklich in YAML/JSON. Formatierung und Kommentare werden beim strukturellen Roundtrip nicht zugesichert. Ungültige Eingaben korrigieren, bevor du übernimmst. Parserfehler nennen Zeile und Spalte, wenn sie verfügbar sind. Bei einem Fehler bleibt die zuletzt gültige Konfiguration erhalten.
+
+### Live-Vorschau beim Bearbeiten
+
+Der Karteneditor und **Design bearbeiten** zeigen eine Live-Vorschau. Änderungen im grafischen Editor, in YAML oder JSON und an den Designeinstellungen sind vor dem Übernehmen sichtbar. Bei ungültiger Eingabe bleibt die letzte gültige Vorschau stehen. **Übernehmen** übernimmt den Entwurf ins Layout. **Abbrechen** verwirft ihn. Auf schmalen Bildschirmen kannst du **Live-Vorschau** unter den Einstellungen aufklappen.
+
+Kartenbedienelemente sind in der Vorschau gesperrt. Rotapfel stellt aktuelle Entitätszustände bereit und blockiert die Dienst-, API- und WebSocket-Aufrufe der Vorschaukarte. Custom Cards, die darüber zusätzliche Daten laden, können deshalb unvollständig erscheinen.
 
 ## Positionierung, Geometrie und Vorlagen
 
