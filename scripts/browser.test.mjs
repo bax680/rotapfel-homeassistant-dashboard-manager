@@ -1973,4 +1973,109 @@ try{
  assert.deepEqual(liveEditor,{collapsed:true,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
  console.log('Browser: native, custom and design editor previews use unsaved changes without executing card actions');
 
+ await page.setViewportSize({width:1440,height:1000});
+ await page.exposeFunction('dragFittedCard',async({x,y,dx})=>{
+   await page.mouse.move(x,y);
+   await page.mouse.down();
+   await page.mouse.move(x+dx,y,{steps:5});
+   await page.mouse.up();
+ });
+ const frameFit=await page.evaluate(async()=>{
+   const Manager=customElements.get('rotapfel-dashboard-manager');
+   const manager=new Manager();
+   manager.connectedCallback=()=>{};
+   manager.refreshCustomCardCatalog=async()=>[];
+   const canvas={mode:'fixed',width:2000,height:1200,columns:12,gap:8};
+   const makeCard=(id,type,position)=>({id,type:'custom',title:id,position,custom_config:{type}});
+   const cards=[
+     makeCard('pv','custom:pv-responsive-fixture',{x:80,y:110,w:720,h:480}),
+     makeCard('native','thermostat',{x:850,y:110,w:324,h:183}),
+     makeCard('flush','custom:flush-fixture',{x:1250,y:110,w:324,h:183})
+   ];
+   const tab={id:'power',name:'Power',rooms:[{id:'power-direct',name:'Direct',cards}]};
+   const fixture=config=>{
+     const host=document.createElement('div');
+     const pv=config.type==='custom:pv-responsive-fixture';
+     host.style.cssText='display:block;width:100%;height:'+(pv?'400px':'180px');
+     host.attachShadow({mode:'open'}).innerHTML='<ha-card style="display:block;width:'+(pv?'75%':'100%')+';height:'+(pv?'220px':'180px')+';background:#3178ab"></ha-card>';
+     return host;
+   };
+   const oldHelpers=window.loadCardHelpers;
+   window.loadCardHelpers=async()=>({createCardElement:fixture});
+   let saved;
+   manager.api=async(action,body)=>{
+     if(action==='save_layout'){saved=structuredClone(body);return {dashboards:[{...saved,name:'Power'}]};}
+     return {};
+   };
+   manager._hass={selectedLanguage:'en',states:{}};
+   manager.presentationFor=()=>({path:'power',navigation:'none',showRoomTabs:false});
+   manager.items=[{id:'fit',name:'Power',layoutProfile:'desktop'}];
+   manager.editing='fit';manager.canvas=canvas;manager.layout=[tab];manager.tabId=tab.id;
+   manager._deviceLayoutProfile='desktop';manager.deviceProfiles={desktop:{width:2000,height:1200,fixed:true}};
+   manager.mountExternalCards=()=>{
+     for(const slot of manager.shadowRoot.querySelectorAll('.external-card-slot[data-external-card]')){
+       const card=manager.layout[0].rooms[0].cards.find(c=>c.id===slot.dataset.externalCard);
+       if(card&&!slot.firstElementChild)slot.replaceChildren(fixture(card.custom_config));
+     }
+   };
+   manager.updateExternalCards=()=>{};
+   const live=document.createElement('rotapfel-canvas-card');
+   const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   const capture=(tile,zoom,selector)=>{
+     const frame=tile.getBoundingClientRect();
+     const surface=tile.querySelector(selector).firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
+     return {frame:[parseFloat(tile.style.width),parseFloat(tile.style.height)],
+       card:[surface.width/zoom,surface.height/zoom],
+       origin:[parseFloat(tile.style.left)+(surface.left-frame.left)/zoom,parseFloat(tile.style.top)+(surface.top-frame.top)/zoom],
+       gap:[(frame.right-surface.right)/zoom,(frame.bottom-surface.bottom)/zoom]};
+   };
+   const readEditor=()=>{
+     const workspace=manager.shadowRoot.querySelector('.position-workspace');
+     const zoom=workspace.getBoundingClientRect().width/workspace.offsetWidth;
+     return [...workspace.querySelectorAll('.position-tile[data-id]')].map(tile=>capture(tile,zoom,'.external-card-slot'));
+   };
+   document.body.append(manager);
+   try{
+     manager.render();
+     manager.openPositionEditor(tab);
+     manager.mountExternalCards();
+     await tick();
+     const before=readEditor();
+     const fit=()=>manager.shadowRoot.querySelector('#auto-fit-frames').click();
+     fit();await tick();
+     const first=readEditor();
+     fit();await tick();
+     const second=readEditor();
+     manager._positionEditor.close();
+     await manager.persistLayout();
+     manager.layout=structuredClone(saved.tabs);
+     manager.openPositionEditor(manager.layout[0]);manager.mountExternalCards();await tick();
+     const reopened=readEditor();
+     const config=manager.exportDashboard({...saved,name:'Power'}).yaml.views[0].cards[0];
+     live.setConfig(config);document.body.append(live);await tick();
+     const liveCanvas=live.shadowRoot.querySelector('.canvas'),zoom=liveCanvas.getBoundingClientRect().width/liveCanvas.offsetWidth;
+     const published=capture(liveCanvas.querySelector('.tile'),zoom,'.external-fit');
+     const stored=manager.layout[0].rooms[0].cards.map(card=>structuredClone(card.position));
+     const handle=manager.shadowRoot.querySelector('[data-id="pv"] .position-resize-right').getBoundingClientRect();
+     await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,dx:-35});
+     await tick();
+     const resized=readEditor()[0];
+     const manualFitCleared=!manager.layout[0].rooms[0].cards[0].position.frameFit;
+     return {before,first,second,reopened,published,stored,resized,manualFitCleared};
+   }finally{manager._positionEditor?.close();manager.remove();live.remove();window.loadCardHelpers=oldHelpers;}
+ });
+ const closeGeometry=(a,b)=>a.forEach((value,i)=>assert.ok(Math.abs(value-b[i])<1.1,`${value} vs ${b[i]}`));
+ assert.ok(frameFit.before[0].gap.every(value=>value>100));
+ assert.ok(frameFit.first[0].gap.every(value=>value>=0&&value<=2.1));
+ assert.ok(frameFit.published.gap.every(value=>value>=0&&value<=2.1));
+ for(const fitted of [frameFit.first[0],frameFit.second[0],frameFit.reopened[0],frameFit.published]){
+   closeGeometry(fitted.card,frameFit.before[0].card);
+   closeGeometry(fitted.origin,frameFit.before[0].origin);
+   assert.deepEqual(fitted.frame,frameFit.first[0].frame);
+ }
+ for(const i of [1,2])assert.deepEqual(frameFit.first[i],frameFit.before[i]);
+ assert.ok(frameFit.stored[0].frameFit);
+ assert.ok(frameFit.manualFitCleared&&frameFit.resized.card[0]<frameFit.first[0].card[0]-15);
+ console.log('Browser: responsive direct-tab card fits without reflow in a 2000×1200 layout, including save, reopen and publication');
+
 }finally{await browser?.close();server.close();}
