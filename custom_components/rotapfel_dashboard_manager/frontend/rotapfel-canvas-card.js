@@ -562,7 +562,7 @@ class RotapfelCanvasCard extends HTMLElement {
           const host=document.createElement('div');host.className='external-fit';
           host.append(card);tile.append(host);
           applyRotapfelNativeTransparency(card,item.card,d);
-          let pending=false;
+          let pending=false,observedSurface;
           const updateFit=()=>{
             pending=false;if(!host.isConnected)return;
             const geometry=item.device_layouts?.[profile]||item;
@@ -575,6 +575,12 @@ class RotapfelCanvasCard extends HTMLElement {
               return;
             }
             const measured=measureRotapfelCard(card);
+            const surface=measured?.surface===card?undefined:measured?.surface;
+            if(surface!==observedSurface){
+              if(observedSurface)observer.unobserve(observedSurface);
+              if(surface)observer.observe(surface);
+              observedSurface=surface;
+            }
             const fit=measured&&calculateRotapfelFit(measured.width,measured.height,tile.clientWidth,tile.clientHeight);
             host.style.transform=fit?`scale(${fit.scale})`:'';
           };
