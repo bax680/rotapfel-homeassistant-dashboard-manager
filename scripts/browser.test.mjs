@@ -1974,30 +1974,46 @@ try{
  console.log('Browser: native, custom and design editor previews use unsaved changes without executing card actions');
 
  await page.setViewportSize({width:1440,height:1000});
- await page.exposeFunction('dragFittedCard',async({x,y,dx})=>{
+ await page.exposeFunction('dragFittedCard',async({x,y,dx,dy=0,id})=>{
    await page.mouse.move(x,y);
    await page.mouse.down();
-   await page.mouse.move(x+dx,y,{steps:5});
+   await page.mouse.move(x+dx,y+dy,{steps:5});
+   const frame=await page.locator('rotapfel-dashboard-manager[data-resize-fixture] .position-tile[data-id="'+id+'"]').evaluate(tile=>[parseFloat(tile.style.width),parseFloat(tile.style.height)]);
    await page.mouse.up();
+   return frame;
  });
- const frameFit=await page.evaluate(async()=>{
+ const runFrameFit=columns=>page.evaluate(async columns=>{
    const Manager=customElements.get('rotapfel-dashboard-manager');
    const manager=new Manager();
    manager.connectedCallback=()=>{};
+   manager.dataset.resizeFixture="";
    manager.refreshCustomCardCatalog=async()=>[];
-   const canvas={mode:'fixed',width:2000,height:1200,columns:12,gap:8};
+   const canvas={mode:'fixed',width:2000,height:1200,columns,gap:8};
    const makeCard=(id,type,position)=>({id,type:'custom',title:id,position,custom_config:{type}});
    const cards=[
      makeCard('pv','custom:pv-responsive-fixture',{x:80,y:110,w:720,h:480}),
-     makeCard('native','thermostat',{x:850,y:110,w:324,h:183}),
+     {...makeCard('native','thermostat',{x:80,y:740,w:324,h:183}),variant:'ha-native'},
      makeCard('flush','custom:flush-fixture',{x:1250,y:110,w:324,h:183})
    ];
+   cards[0].design={width:columns===4?4:2};
    const tab={id:'power',name:'Power',rooms:[{id:'power-direct',name:'Direct',cards}]};
+   const fixtureObservers=[];
+   let responsive=false;
    const fixture=config=>{
      const host=document.createElement('div');
      const pv=config.type==='custom:pv-responsive-fixture';
      host.style.cssText='display:block;width:100%;height:'+(pv?'400px':'180px');
      host.attachShadow({mode:'open'}).innerHTML='<ha-card style="display:block;width:'+(pv?'75%':'100%')+';height:'+(pv?'220px':'180px')+';background:#3178ab"></ha-card>';
+     if(pv){
+       const surface=host.shadowRoot.querySelector('ha-card');
+       const observer=new ResizeObserver(([entry])=>{
+         const height=responsive&&entry.contentRect.width>=700?650:220;
+         // Responsive cards can paint a new surface after the host has resized.
+         setTimeout(()=>{if(host.isConnected)surface.style.height=height+'px';},240);
+       });
+       observer.observe(host);
+       fixtureObservers.push(observer);
+     }
      return host;
    };
    const oldHelpers=window.loadCardHelpers;
@@ -2023,9 +2039,11 @@ try{
    const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const capture=(tile,zoom,selector)=>{
      const frame=tile.getBoundingClientRect();
-     const surface=tile.querySelector(selector).firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
+     const card=tile.querySelector(selector).firstElementChild.shadowRoot.querySelector('ha-card');
+     const surface=card.getBoundingClientRect();
      return {frame:[parseFloat(tile.style.width),parseFloat(tile.style.height)],
        card:[surface.width/zoom,surface.height/zoom],
+       intrinsicHeight:card.offsetHeight,
        origin:[parseFloat(tile.style.left)+(surface.left-frame.left)/zoom,parseFloat(tile.style.top)+(surface.top-frame.top)/zoom],
        gap:[(frame.right-surface.right)/zoom,(frame.bottom-surface.bottom)/zoom]};
    };
@@ -2056,26 +2074,74 @@ try{
      const liveCanvas=live.shadowRoot.querySelector('.canvas'),zoom=liveCanvas.getBoundingClientRect().width/liveCanvas.offsetWidth;
      const published=capture(liveCanvas.querySelector('.tile'),zoom,'.external-fit');
      const stored=manager.layout[0].rooms[0].cards.map(card=>structuredClone(card.position));
-     const handle=manager.shadowRoot.querySelector('[data-id="pv"] .position-resize-right').getBoundingClientRect();
-     await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,dx:-35});
+     const drags=[];
+     responsive=true;
+     for(const [dx,dy] of [[160,90],[-110,-65]]){
+       const handle=manager.shadowRoot.querySelector('[data-id="pv"] .position-resize').getBoundingClientRect();
+       const releasedFrame=await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,dx,dy,id:'pv'});
+       await tick();
+       const released=readEditor()[0];
+       // Allow the fixture's delayed responsive drawing and the next paint.
+       await new Promise(resolve=>setTimeout(resolve,320));
+       await tick();
+       const resized=readEditor()[0];
+       const manualFitCleared=!manager.layout[0].rooms[0].cards[0].position.frameFit;
+       manager._positionEditor.close();
+       await manager.persistLayout();
+       manager.layout=structuredClone(saved.tabs);
+       manager.openPositionEditor(manager.layout[0]);manager.mountExternalCards();
+       await new Promise(resolve=>setTimeout(resolve,320));await tick();
+       const savedAndReopened=readEditor()[0];
+       live.setConfig(manager.exportDashboard({...saved,name:'Power'}).yaml.views[0].cards[0]);
+       await new Promise(resolve=>setTimeout(resolve,320));await tick();
+       const rendered=live.shadowRoot.querySelector('.canvas'),scale=rendered.getBoundingClientRect().width/rendered.offsetWidth;
+       const liveResized=capture(rendered.querySelector('.tile'),scale,'.external-fit');
+       drags.push({releasedFrame,released,resized,savedAndReopened,liveResized,manualFitCleared});
+     }
+     const nativeHandle=manager.shadowRoot.querySelector('[data-id="native"] .position-resize-right').getBoundingClientRect();
+     await window.dragFittedCard({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'});
      await tick();
-     const resized=readEditor()[0];
-     const manualFitCleared=!manager.layout[0].rooms[0].cards[0].position.frameFit;
-     return {before,first,second,reopened,published,stored,resized,manualFitCleared};
-   }finally{manager._positionEditor?.close();manager.remove();live.remove();window.loadCardHelpers=oldHelpers;}
- });
- const closeGeometry=(a,b)=>a.forEach((value,i)=>assert.ok(Math.abs(value-b[i])<1.1,`${value} vs ${b[i]}`));
- assert.ok(frameFit.before[0].gap.every(value=>value>100));
- assert.ok(frameFit.first[0].gap.every(value=>value>=0&&value<=2.1));
- assert.ok(frameFit.published.gap.every(value=>value>=0&&value<=2.1));
- for(const fitted of [frameFit.first[0],frameFit.second[0],frameFit.reopened[0],frameFit.published]){
-   closeGeometry(fitted.card,frameFit.before[0].card);
-   closeGeometry(fitted.origin,frameFit.before[0].origin);
-   assert.deepEqual(fitted.frame,frameFit.first[0].frame);
+     const nativeResized=readEditor()[1];
+     return {before,first,second,reopened,published,stored,drags,nativeResized};
+   }finally{
+     for(const observer of fixtureObservers)observer.disconnect();
+     manager._positionEditor?.close();manager.remove();live.remove();window.loadCardHelpers=oldHelpers;
+   }
+ },columns);
+ const columnResults=[];
+ for(const columns of [12,4]){
+   const frameFit=await runFrameFit(columns);
+   const closeGeometry=(a,b)=>a.forEach((value,i)=>assert.ok(Math.abs(value-b[i])<1.1,`${value} vs ${b[i]}`));
+   assert.ok(frameFit.before[0].gap.every(value=>value>100));
+   assert.ok(frameFit.first[0].gap.every(value=>value>=0&&value<=2.1));
+   assert.ok(frameFit.published.gap.every(value=>value>=0&&value<=2.1));
+   for(const fitted of [frameFit.first[0],frameFit.second[0],frameFit.reopened[0],frameFit.published]){
+     closeGeometry(fitted.card,frameFit.before[0].card);
+     closeGeometry(fitted.origin,frameFit.before[0].origin);
+     assert.deepEqual(fitted.frame,frameFit.first[0].frame);
+   }
+   for(const i of [1,2])assert.deepEqual(frameFit.first[i],frameFit.before[i]);
+   assert.ok(frameFit.stored[0].frameFit);
+   const [larger,smaller]=frameFit.drags;
+   assert.ok(larger.releasedFrame[0]>frameFit.first[0].frame[0]+100);
+   assert.ok(smaller.releasedFrame[0]<larger.releasedFrame[0]-100);
+   assert.equal(larger.resized.intrinsicHeight,650);
+   assert.equal(smaller.resized.intrinsicHeight,220);
+   assert.ok(frameFit.nativeResized.card[0]>frameFit.before[1].card[0]+10);
+   assert.ok(frameFit.nativeResized.gap.every(gap=>gap>=-0.1));
+   for(const drag of frameFit.drags){
+     assert.ok(drag.manualFitCleared);
+     for(const current of [drag.released,drag.resized,drag.savedAndReopened,drag.liveResized]){
+       assert.deepEqual(current.frame,drag.releasedFrame);
+       assert.ok(current.gap.every(gap=>gap>=-0.1),`columns ${columns}, clipped card: ${current.gap}`);
+     }
+     closeGeometry(drag.resized.card,drag.savedAndReopened.card);
+     closeGeometry(drag.resized.origin,drag.savedAndReopened.origin);
+     for(const [i,value] of drag.resized.card.entries())assert.ok(Math.abs(value-drag.liveResized.card[i])<6);
+   }
+   columnResults.push(frameFit.drags.map(({releasedFrame,resized})=>[releasedFrame,resized.card]));
  }
- for(const i of [1,2])assert.deepEqual(frameFit.first[i],frameFit.before[i]);
- assert.ok(frameFit.stored[0].frameFit);
- assert.ok(frameFit.manualFitCleared&&frameFit.resized.card[0]<frameFit.first[0].card[0]-15);
- console.log('Browser: responsive direct-tab card fits without reflow in a 2000×1200 layout, including save, reopen and publication');
+ assert.deepEqual(columnResults[0],columnResults[1]);
+ console.log('Browser: automatic fit and responsive manual resizing at 12 and 4 columns, including save, reopen and publication');
 
 }finally{await browser?.close();server.close();}

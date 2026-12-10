@@ -1,6 +1,6 @@
 import {rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.9';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.10';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -2173,7 +2173,7 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   // Fit the external content INSIDE the frame; never resize the frame based on
   // card measurements. Both editors therefore display identical saved bounds.
-  fitCanvasCards(container){
+  fitCanvasCards(container,observeSurface){
     if(!container)return;
     for(const tile of container.querySelectorAll('.position-tile')){
       // The positioning frame is the fixed geometry; fitting its contents
@@ -2205,6 +2205,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const stagingWidth=frameFit?.stageWidth??rotapfelCardStageWidth(tile.clientWidth);
       Object.assign(slot.style,{position:'absolute',left:'0',top:'0',width:stagingWidth+'px',minWidth:stagingWidth+'px',maxWidth:'none',height:'auto',maxHeight:'none',overflow:'visible',transformOrigin:'0 0'});
       const measured=measureRotapfelCard(host);
+      observeSurface?.(slot,measured?.surface);
       const fit=measured&&calculateRotapfelFit(measured.width,measured.height,width,height);
       if(!fit){delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;continue;}
       const scale=frameFit?.scale??fit.scale;
@@ -3180,7 +3181,7 @@ class RotapfelDashboardManager extends HTMLElement {
       }
     };
     const fitPositionCards=()=>{
-      this.fitCanvasCards(overlay);
+      this.fitCanvasCards(overlay,observeCardSurface);
       for(const slot of overlay.querySelectorAll('.external-card-slot[data-fit-width]')){
         this.fitInsertedCard(slot,{width:Number(slot.dataset.fitWidth),height:Number(slot.dataset.fitHeight)},update);
       }
@@ -3220,10 +3221,20 @@ class RotapfelDashboardManager extends HTMLElement {
       if(pendingFrameFits.size)queueFrameFits();
     };
     const positionObserver=new ResizeObserver(onCardGeometry);
-    const observedHosts=new WeakMap();
+    const observedHosts=new WeakMap(),observedSurfaces=new WeakMap();
+    // A responsive card can change its inner surface without resizing the host.
+    const observeCardSurface=(slot,surface)=>{
+      const next=surface===slot.firstElementChild?undefined:surface;
+      const previous=observedSurfaces.get(slot);
+      if(previous===next)return;
+      if(previous)positionObserver.unobserve(previous);
+      if(next)positionObserver.observe(next);
+      observedSurfaces.set(slot,next);
+    };
     const observeCardHost=slot=>{
       const previous=observedHosts.get(slot),host=slot.firstElementChild;
       if(previous===host)return;
+      observeCardSurface(slot,undefined);
       if(previous)positionObserver.unobserve(previous);
       if(host)positionObserver.observe(host);
       observedHosts.set(slot,host);
@@ -4150,8 +4161,9 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
           if(ev.type!=='pointerup')return;
           if(!finished.historyCaptured&&!finished.resizeAxis){if(!selectedIds.has(finished.c.id))selectCard(finished.c.id);return;}
           if(!finished.historyCaptured)return;
-          scheduleFit();if(!finished.resizeAxis)return;
-          requestFrameFit(finished.c.id);
+          scheduleFit();
+          // Custom cards reflow within the dragged rectangle; do not resize it again.
+          if(finished.resizeAxis&&finished.c.variant==='ha-native')requestFrameFit(finished.c.id);
         };
         el.addEventListener('pointerup',finishResize);
         el.addEventListener('pointercancel',finishResize);
