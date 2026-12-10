@@ -1,6 +1,6 @@
 import {rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.7';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.8';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -288,7 +288,7 @@ class RotapfelDashboardManager extends HTMLElement {
     if(failures.length)throw Error(this.t("Kartenressource konnte nicht vollständig geladen werden: ","Card resource could not be fully loaded: ")+tag+' — '+failures.join('; '));
     throw Error(this.t("Ressource geladen, aber ","Resource loaded, but ")+tag+this.t(" wurde nicht registriert. Geprüfte Ressourcen: "," was not registered. Resources checked: ")+urls.join(', '));
   }
-  async mountExternalCard(slot,c,retry=false){
+  async mountExternalCard(slot,c,retry=false,{preview=false}={}){
     if(slot.dataset.loading==='1'||slot.dataset.mounted==='1')return;
     slot.dataset.loading='1';
     const isCustom=c.type==='custom';
@@ -298,7 +298,10 @@ class RotapfelDashboardManager extends HTMLElement {
         const helpers=await window.loadCardHelpers();
         if(!slot.isConnected||slot.dataset.externalCard!==c.id)return;
         const el=helpers.createCardElement(structuredClone(cfg));
-        el.hass=this._hass;
+        if(preview&&['hui-error-card','hui-warning'].includes(el.localName)){
+          throw Error(this.t("Home Assistant hat die Kartenkonfiguration abgelehnt.","Home Assistant rejected the card configuration."));
+        }
+        el.hass=preview?this.editorPreviewHass():this._hass;
         slot.replaceChildren(el);
         applyRotapfelNativeTransparency(el,c.custom_config,c.design);
         slot.dataset.mounted='1';
@@ -321,13 +324,14 @@ class RotapfelDashboardManager extends HTMLElement {
           const resourceHint=!customElements.get(tag)?' Der Kartentyp '+tag+this.t(" ist im Browser nicht registriert. Bitte die Kartenressource in Home Assistant prüfen."," is not registered in the browser. Check the card resource in Home Assistant."):'';
           throw Error(String(message)+resourceHint);
         }
-        el.hass=this._hass;
+        el.hass=preview?this.editorPreviewHass():this._hass;
         slot.replaceChildren(el);
         slot.dataset.mounted='1';
         if(slot.closest('.room-card-item'))requestAnimationFrame(()=>requestAnimationFrame(()=>this.fitRoomCardPreviews()));
         return;
       }
     }catch(err){
+      if(preview)throw err;
       if(slot.isConnected&&slot.dataset.externalCard===c.id){
         slot.textContent=`${this.t("Karte konnte nicht geladen werden:","Could not load card:")} ${String(err)}`;
         const button=document.createElement('button');
@@ -345,7 +349,7 @@ class RotapfelDashboardManager extends HTMLElement {
   mountExternalCards(){
     if(!this._hass||!this.layout)return;
     const cards=this.layout.flatMap(t=>(t.rooms||[]).flatMap(r=>r.cards||[]));
-    for(const slot of this.shadowRoot.querySelectorAll('[data-external-card]')){
+    for(const slot of this.shadowRoot.querySelectorAll('[data-external-card]:not([data-editor-preview-card])')){
       const c=cards.find(x=>x.id===slot.dataset.externalCard);
       if(c)this.mountExternalCard(slot,c);
     }
@@ -412,7 +416,7 @@ class RotapfelDashboardManager extends HTMLElement {
   updateExternalCards(){
     for(const slot of this.shadowRoot?.querySelectorAll('[data-external-card]')||[]){
       const el=slot.firstElementChild;
-      if(slot.dataset.mounted==='1'&&el&&this._hass)try{el.hass=this._hass;}catch{}
+      if(slot.dataset.mounted==='1'&&el&&this._hass)try{el.hass=slot.hasAttribute('data-editor-preview-card')?this.editorPreviewHass():this._hass;}catch{}
     }
   }
   design(c){const x=c.design||{};return {width:Math.min(4,Math.max(1,Number(x.width)||2)),height:Math.min(320,Math.max(76,Number(x.height)||110)),bg:/^#[0-9a-fA-F]{6}$/.test(x.bg||'')?x.bg:(this.theme==='dark'?'#293241':'#e5e7eb'),fg:/^#[0-9a-fA-F]{6}$/.test(x.fg||'')?x.fg:(this.theme==='dark'?'#f4f5f7':'#202124'),accent:/^#[0-9a-fA-F]{6}$/.test(x.accent||'')?x.accent:'#009ac4'};}
@@ -1386,6 +1390,13 @@ class RotapfelDashboardManager extends HTMLElement {
     @media(max-width:400px){.layout-action-set,.room-action-set{padding:9px;gap:6px}.layout-action-set button,.room-action-set button{font-size:12px;padding:8px 5px}}
 
 
+    .editor-card-preview-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:16px}
+    .editor-card-preview{min-width:0;padding:12px;border:1px solid var(--divider-color,#8885);border-radius:10px}
+    .editor-card-preview summary{cursor:pointer;font-weight:700}
+    .editor-card-preview-stage{position:relative;overflow:hidden}
+    .editor-card-preview-surface{position:relative;padding:0;border:0;overflow:hidden;transform-origin:top left}
+    .editor-card-preview-surface .position-tile{border:0;box-shadow:none}
+    @media(max-width:760px){.editor-card-preview-grid{grid-template-columns:minmax(0,1fr)}}
     .external-card-preview{display:block;overflow:visible;height:auto!important;padding:8px;box-sizing:border-box}
     .external-card-preview:not([data-wrapper="true"]){background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
     .external-card-slot{display:block;width:100%;min-width:0;min-height:100px;color:var(--primary-text-color,#333)}
@@ -4481,10 +4492,121 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       key,Object.hasOwn(previous,key)?this.preserveEditorFields(previous[key],value):value
     ]))};
   }
+  editorPreviewHass(){
+    const hass=this._hass;
+    if(!hass)return hass;
+    if(this._editorPreviewHassSource===hass)return this._editorPreviewHass;
+    // The preview reads live state, but interactive service and API calls
+    // must stay in the actual dashboard.
+    const readMethods=new Set([
+      'localize','formatEntityState','formatEntityAttributeValue',
+      'formatEntityAttributeName','formatEntityStateAttributeValue'
+    ]);
+    const snapshot=Object.fromEntries(Object.entries(hass).filter(([key,value])=>
+      !['auth','connection'].includes(key)&&(typeof value!=='function'||readMethods.has(key))
+    ));
+    for(const name of readMethods)if(typeof hass[name]==='function')snapshot[name]=hass[name].bind(hass);
+    const ignore=async()=>undefined;
+    Object.assign(snapshot,{callService:ignore,callWS:ignore,callApi:ignore,sendWS:ignore});
+    this._editorPreviewHassSource=hass;
+    this._editorPreviewHass=snapshot;
+    return snapshot;
+  }
+  addLiveEditorPreview(parent,readDraft,{before=null,inline=false}={}){
+    const details=document.createElement('details');
+    details.className='editor-card-preview';
+    details.open=window.matchMedia('(min-width: 761px)').matches;
+    details.innerHTML=`<summary>${this.t("Live-Vorschau","Live preview")}</summary>
+      <p class="muted">${this.t("Nur Vorschau. Die Karte kann hier nicht bedient werden.","Preview only. Card controls are inactive.")}</p>
+      <div class="editor-card-preview-stage" inert></div><p class="muted" role="status"></p>`;
+    if(inline){
+      parent.prepend(details);
+    }else{
+      const grid=document.createElement('div'),controls=document.createElement('div');
+      grid.className='editor-card-preview-grid';
+      const children=[...parent.children];
+      const fields=children.slice(0,children.indexOf(before));
+      grid.append(controls,details);
+      before.before(grid);
+      controls.append(...fields);
+    }
+    const stage=details.querySelector('.editor-card-preview-stage'),status=details.lastElementChild;
+    let timer,generation=0,pending=null,shown=null,fitShown;
+    let stageWidth=0;
+    const resize=new ResizeObserver(()=>{
+      if(!details.isConnected){resize.disconnect();return;}
+      if(stageWidth===stage.clientWidth)return;
+      stageWidth=stage.clientWidth;
+      fitShown?.();
+    });
+    resize.observe(stage);
+    const update=()=>{
+      const token=++generation;
+      clearTimeout(timer);
+      pending?.remove();
+      pending=null;
+      if(!details.open)return;
+      timer=setTimeout(async()=>{
+        const current=()=>token===generation&&details.isConnected&&details.open;
+        if(!current())return;
+        let frame;
+        try{
+          const draft=await readDraft();
+          if(!current())return;
+          const tab=this.layout?.find(item=>item.id===this.tabId);
+          const profile=this.effectiveCanvas(tab??{});
+          const viewport=Number(profile?.width)||1280;
+          const design=this.design(draft);
+          const width=Math.min(viewport,Math.max(76,Number(draft.position?.w)||Math.round(design.width*viewport/4)));
+          const height=Math.max(60,Number(draft.position?.h)||design.height);
+          frame=document.createElement('div');
+          const surface=document.createElement('div');
+          surface.innerHTML=this.renderCanvasTile(draft,{name:''},{x:0,y:0,w:width,h:height});
+          surface.className='editor-card-preview-surface';
+          Object.assign(surface.style,{width:width+'px',height:height+'px'});
+          Object.assign(frame.style,{position:'absolute',visibility:'hidden',inset:'0 auto auto 0'});
+          frame.append(surface);
+          stage.append(frame);
+          pending=frame;
+          const slot=frame.querySelector('[data-external-card]');
+          if(slot){
+            slot.setAttribute('data-editor-preview-card','');
+            await this.mountExternalCard(slot,draft,false,{preview:true});
+            if(!current())return;
+          }
+          // Keep the old valid card in place throughout parsing and mounting.
+          this.fitCanvasCards(surface);
+          shown?.remove();
+          shown=frame;
+          pending=null;
+          frame.style.cssText='';
+          const fit=()=>{
+            if(shown!==frame||!frame.isConnected||!details.open)return;
+            this.fitCanvasCards(surface);
+            const scale=Math.min(1,(stage.clientWidth||width)/width);
+            surface.style.transform=`scale(${scale})`;
+            frame.style.height=Math.ceil(height*scale)+'px';
+          };
+          fitShown=fit;
+          fit();
+          requestAnimationFrame(()=>requestAnimationFrame(fit));
+          if(slot?.firstElementChild?.updateComplete)Promise.resolve(slot.firstElementChild.updateComplete).then(fit,fit);
+          status.textContent='';
+        }catch(error){
+          if(frame&&frame!==shown)frame.remove();
+          if(pending===frame)pending=null;
+          if(current())status.textContent=this.t("Vorschau konnte nicht aktualisiert werden: ","Could not update the preview: ")+this.cardEditorErrorText(error);
+        }
+      },150);
+    };
+    details.addEventListener('toggle',update);
+    update();
+    return update;
+  }
   async configureNativeCard(card,change){
     const type=card.custom_config.type;
     const dialog=document.createElement('dialog');
-    dialog.style.cssText='width:min(760px,92vw);max-height:88vh;overflow:auto;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border:1px solid var(--divider-color,#aaa);border-radius:12px';
+    dialog.style.cssText='width:min(960px,92vw);max-height:88vh;overflow:auto;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border:1px solid var(--divider-color,#aaa);border-radius:12px';
     dialog.innerHTML=`<h2>${this.esc(this.nativeCardName(type))}</h2>
       <label>${this.t("Name im Layoutmanager","Name in layout manager")}<input data-title value="${this.esc(card.title)}"></label>
       <div data-editor></div>
@@ -4518,6 +4640,10 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       }catch(error){status.textContent=this.cardEditorErrorText(error);}
       finally{save.disabled=false;}
     };
+    const titleField=dialog.querySelector('[data-title]');
+    const updatePreview=this.addLiveEditorPreview(dialog,async()=>({...card,title:titleField.value.trim()||card.title,custom_config:await readConfig()}),{before:dialog.querySelector('.actions')});
+    field.addEventListener('input',updatePreview);
+    titleField.addEventListener('input',updatePreview);
     dialog.showModal();
     try{
       const [helpers,hass]=await Promise.all([
@@ -4537,7 +4663,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       if(!dialog.open)return;
       if(Object.keys(card.custom_config).length===1&&cardClass?.getStubConfig&&field.value===JSON.stringify(card.custom_config,null,2)){
         const stub=await cardClass.getStubConfig(this._hass,Object.keys(this._hass?.states||{}),[]);
-        if(dialog.open&&stub&&field.value===JSON.stringify(card.custom_config,null,2))field.value=JSON.stringify({...stub,type},null,2);
+        if(dialog.open&&stub&&field.value===JSON.stringify(card.custom_config,null,2)){field.value=JSON.stringify({...stub,type},null,2);updatePreview();}
       }
       if(!dialog.open)return;
       if(!editor?.setConfig){
@@ -4556,6 +4682,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         if(!event.detail?.config||typeof event.detail.config!=='object'||Array.isArray(event.detail.config))return;
         visualConfig={...this.preserveEditorFields(visualConfig,event.detail.config),type};
         field.value=JSON.stringify(visualConfig,null,2);
+        updatePreview();
       });
       dialog.querySelector('[data-editor]').append(editor);
       status.textContent=this.t("Nicht ausgegebene Felder bleiben erhalten. Entferne solche Felder bei Bedarf im YAML/JSON-Editor.","Fields omitted by the visual editor are preserved. Remove those fields in YAML/JSON if needed.");
@@ -4640,7 +4767,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     const knownTypes=[...new Set([...catalog,initialType].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
     const typeOptions=knownTypes.map(type=>`<option value="${esc(type)}">${esc(type.replace(/^custom:/,'').replace(/-/g,' '))}</option>`).join('');
     const initialText=stored?JSON.stringify(stored,null,2):'{}';
-    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(620px,96vw);max-height:90vh;overflow:auto"><h2>${this.t("Eigene Custom Card","Custom card")}</h2><p class="muted">${this.t("Kartentyp auswählen und Originaleditor oder YAML-/JSON-Konfiguration verwenden.","Select a card type and use its original editor or YAML/JSON configuration.")}</p><label>${this.t("Titel","Title")}<input id="custom-title" value="${esc(c.title)}" maxlength="80"></label><label>${this.t("Installierte Custom Cards","Installed custom cards")}<select id="custom-type-select" style="width:100%"><option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>${typeOptions}<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option></select></label><p id="custom-marketplace-status" class="muted" style="font-size:12px;margin:6px 0">${this.t("Kartenabgleich läuft automatisch im Hintergrund.","Card discovery runs in the background.")}</p><label>${this.t("Home-Assistant-Entität","Home Assistant entity")} <button class="secondary" type="button" id="custom-pick-entity">${this.t("Entität auswählen …","Select entity …")}</button> <span id="custom-entity-label" class="muted"></span></label><label>${this.t("Custom-Card-Typ","Custom card type")}<input id="custom-type" value="${esc(initialType)}" placeholder="custom:..."></label><label>${this.t("Konfiguration (YAML oder JSON, mit oder ohne type)","Configuration (YAML or JSON, with or without type)")}<textarea id="custom-config" rows="11" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(initialText)}</textarea></label><p id="custom-error" style="color:var(--error-color,#c33)" role="alert"></p><div class="actions"><button id="custom-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="custom-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
+    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;width:min(960px,92vw);max-height:90vh;overflow:auto"><h2>${this.t("Eigene Custom Card","Custom card")}</h2><p class="muted">${this.t("Kartentyp auswählen und Originaleditor oder YAML-/JSON-Konfiguration verwenden.","Select a card type and use its original editor or YAML/JSON configuration.")}</p><label>${this.t("Titel","Title")}<input id="custom-title" value="${esc(c.title)}" maxlength="80"></label><label>${this.t("Installierte Custom Cards","Installed custom cards")}<select id="custom-type-select" style="width:100%"><option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>${typeOptions}<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option></select></label><p id="custom-marketplace-status" class="muted" style="font-size:12px;margin:6px 0">${this.t("Kartenabgleich läuft automatisch im Hintergrund.","Card discovery runs in the background.")}</p><label>${this.t("Home-Assistant-Entität","Home Assistant entity")} <button class="secondary" type="button" id="custom-pick-entity">${this.t("Entität auswählen …","Select entity …")}</button> <span id="custom-entity-label" class="muted"></span></label><label>${this.t("Custom-Card-Typ","Custom card type")}<input id="custom-type" value="${esc(initialType)}" placeholder="custom:..."></label><label>${this.t("Konfiguration (YAML oder JSON, mit oder ohne type)","Configuration (YAML or JSON, with or without type)")}<textarea id="custom-config" rows="11" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(initialText)}</textarea></label><p id="custom-error" style="color:var(--error-color,#c33)" role="alert"></p><div class="actions"><button id="custom-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="custom-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
     this.shadowRoot.appendChild(overlay);
     const select=overlay.querySelector('#custom-type-select'),typeInput=overlay.querySelector('#custom-type');
     if(knownTypes.includes(initialType))select.value=initialType;
@@ -4697,14 +4824,14 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
           delete obj.entity;
         }else{obj.entity=selection;}
         configInput.value=JSON.stringify(obj,null,2);
-        entityLabel.textContent=Array.isArray(selection)?selection.join(', '):selection;detectType();
+        entityLabel.textContent=Array.isArray(selection)?selection.join(', '):selection;detectType();updatePreview();
        },{multiple:multi});
     };
     const multiButton=document.createElement('button');multiButton.type='button';multiButton.className='secondary';multiButton.textContent=this.t('Mehrere Entitäten auswählen','Select multiple entities');
     overlay.querySelector('#custom-pick-entity').after(multiButton);
     multiButton.onclick=async()=>{
       try{const raw=configInput.value.trim();let obj;try{obj=raw?JSON.parse(raw):{type:typeInput.value.trim()};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RotapfelCardValidationError(this.t('Ungültige Konfiguration','Invalid configuration'));
-        const old=Array.isArray(obj.entities)?obj.entities:[];this.pickEntity(old.map(x=>typeof x==='string'?x:x?.entity).filter(Boolean),ids=>{obj.entities=ids.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(old.some(x=>typeof x==='object')?{entity:id}:id));delete obj.entity;configInput.value=JSON.stringify(obj,null,2);entityLabel.textContent=ids.join(', ');detectType();},{multiple:true});
+        const old=Array.isArray(obj.entities)?obj.entities:[];this.pickEntity(old.map(x=>typeof x==='string'?x:x?.entity).filter(Boolean),ids=>{obj.entities=ids.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(old.some(x=>typeof x==='object')?{entity:id}:id));delete obj.entity;configInput.value=JSON.stringify(obj,null,2);entityLabel.textContent=ids.join(', ');detectType();updatePreview();},{multiple:true});
       }catch(err){overlay.querySelector('#custom-error').textContent=this.cardEditorErrorText(err);}
     };
 
@@ -4723,6 +4850,17 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       if(obj.type&&obj.type!==type)throw new RotapfelCardValidationError(this.t('Kartentyp stimmt nicht überein','Card type mismatch'));
       return {...obj,type};
     };
+    const updatePreview=this.addLiveEditorPreview(configInput.closest('label').parentElement,async()=>{
+      const type=typeInput.value.trim();
+      if(!/^custom:[a-z0-9_-]+$/i.test(type)||!this.allowedCustomTypes([type]).length){
+        throw new RotapfelCardValidationError(this.t("Wähle eine freigegebene Custom Card.","Select an approved custom card."));
+      }
+      return {...c,title:overlay.querySelector('#custom-title').value.trim()||c.title,custom_config:await readVisualConfig(type)};
+    },{before:overlay.querySelector('.actions')});
+    configInput.addEventListener('input',updatePreview);
+    overlay.querySelector('#custom-title').addEventListener('input',updatePreview);
+    select.addEventListener('change',updatePreview);
+    typeInput.addEventListener('input',updatePreview);
     const closeVisual=()=>{generation++;visual=null;visualType='';editorHost.replaceChildren();codeLabel.hidden=false;editorButton.disabled=false;editorButton.textContent=this.t('Grafischen Editor öffnen','Open visual editor');};
     const openVisual=async()=>{
       const type=typeInput.value.trim();if(!/^custom:[a-z0-9_-]+$/i.test(type))return;
@@ -4743,11 +4881,11 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         if(Object.keys(config).length===1&&cls.getStubConfig){try{const stub=await cls.getStubConfig(hass,Object.keys(hass?.states||{}),[]);if(stub&&typeof stub==='object')config={...stub,type};}catch{}}
         if(!overlay.isConnected||token!==generation||typeInput.value.trim()!==type)return;
         editor.hass=hass;editor.setConfig(structuredClone(config));
-        if(needsStub&&Object.keys(config).length>1)configInput.value=JSON.stringify(config,null,2);visual=editor;visualType=type;
+        if(needsStub&&Object.keys(config).length>1){configInput.value=JSON.stringify(config,null,2);updatePreview();}visual=editor;visualType=type;
         editor.addEventListener('config-changed',event=>{
           if(syncing||visual!==editor||!event.detail?.config||typeof event.detail.config!=='object'||Array.isArray(event.detail.config))return;
           config={...this.preserveEditorFields(config,event.detail.config),type};
-          configInput.value=JSON.stringify(config,null,2);detectType();entityLabel.textContent=getConfiguredEntity();
+          configInput.value=JSON.stringify(config,null,2);detectType();entityLabel.textContent=getConfiguredEntity();updatePreview();
         });
         editorHost.replaceChildren(editor);codeLabel.hidden=true;editorStatus.textContent=this.t("Nicht ausgegebene Felder bleiben erhalten und können in YAML/JSON entfernt werden.","Omitted fields are preserved and can be removed in YAML/JSON.");editorButton.textContent=this.t('Zu YAML / JSON wechseln','Switch to YAML / JSON');
       }catch(err){if(token===generation&&overlay.isConnected){closeVisual();editorStatus.textContent=this.cardEditorErrorText(err);}}
@@ -4816,7 +4954,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         <p class="muted">${this.t("Interne Einstellungen werden im Originaleditor bearbeitet. Hier kann der äußere Container gestaltet werden.","Internal settings are edited in the original editor. The outer container can be customized here.")}</p>
         <label>${this.t("Äußerer Kartencontainer","Outer card container")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Originalkarte ohne zusätzliche Rotapfel-Farben","Original card colors")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Äußeren Rahmen und Containerhintergrund gestalten","Customize outer border and container background")}</option></select></label>
       </div>`:''}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px">
+      <div class="editor-card-preview-grid">
       <div>
       <div id="d-wrapper-options" style="display:${external&&externalMode!=='wrapper'?'none':'block'}"><details open><summary><strong>${external?this.t("Äußerer Rahmen & Farben","Outer frame and colors"):this.t("Hintergrund & Farben","Background and colors")}</strong></summary>
         ${[['bg',external?this.t("Containerhintergrund","Container background"):this.t("Hintergrund","Background"),x.bg],['fg',this.t("Schrift","Text"),x.fg],['accent',this.t("Akzent","Accent"),x.accent],['border_color',this.t("Rahmenfarbe","Border color"),color(original.border_color,'#64748b')]].map(([key,label,val])=>`<label class="color-row"><span>${label}</span><input type="color" id="d-${key}" value="${val}"><span id="v-${key}">${val}</span></label>`).join('')}
@@ -4843,10 +4981,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         <label>${this.t("Höhe (px)","Height (px)")}<input id="d-height" type="number" min="76" max="320" value="${num(original.height,76,320,x.height)}"></label>
       </details>
       </div>
-      <div style="min-width:0">
-        <strong>${this.t("Live-Vorschau","Live preview")}</strong>
-        <div id="d-preview" style="margin-top:12px;padding:18px;border:1px dashed var(--divider-color,#888);border-radius:12px;min-height:140px;overflow:hidden"></div>
-        <p class="muted">${this.t("Die Vorschau verändert keine gespeicherten Einstellungen.","The preview does not change saved settings.")}</p>
+      <div id="d-preview" style="min-width:0">
         <button class="secondary" id="d-reset" type="button">${this.t("Auf Standard zurücksetzen","Reset to defaults")}</button>
         <div style="${external?'display:none;':''}margin-top:16px;border-top:1px solid #8885;padding-top:12px"><strong>${this.t("Designvorlagen","Design templates")}</strong>
           <label>${this.t("Vorlage","Template")}<select id="d-template"><option value="">${this.t("Vorlage auswählen …","Select template …")}</option></select></label>
@@ -4869,15 +5004,13 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       border_width:num(el('border_width').value,0,12,0),radius:num(el('radius').value,0,48,12),
       shadow:el('shadow').value,font_size:num(el('font_size').value,10,32,14),text_align:el('text_align').value
     });
+    const updatePreview=this.addLiveEditorPreview(el('preview'),()=>({
+      ...c,design:read(),display:{...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked}
+    }),{inline:true});
     const preview=()=>{
-      const d=read(),rgb=[1,3,5].map(i=>parseInt(d.bg.slice(i,i+2),16));
-      const shadow=d.shadow==='strong'?'0 12px 26px #0006':d.shadow==='soft'?'0 4px 12px #0003':'none';
-      const box=overlay.querySelector('#d-preview');
+      const d=read();
       el('background_transparency').disabled=!d.background_transparent;
-      const style=`background:rgba(${rgb.join(',')},${rotapfelBackgroundAlpha(d,d.opacity/100)});color:${d.fg};border:${d.border_width}px solid ${d.border_color};border-radius:${d.radius}px;box-shadow:${shadow};font-size:${d.font_size}px;text-align:${d.text_align};padding:16px;min-height:90px;box-sizing:border-box;`;
-      const name=el('show-name').checked?`<strong>${this.esc(c.title)}</strong>`:'';
-      const id=el('show-id').checked?`<small style="display:block">${this.esc(c.entity_id||this.t("Keine Entität","No entity"))}</small>`:'';
-      box.innerHTML=external&&el('external-mode').value!=='wrapper'?`<div style="padding:16px;border:1px dashed #888;border-radius:8px">${this.esc('Custom Card')} ${this.t("– Originaldarstellung wird von der Karte selbst erzeugt.","– The card controls its own appearance.")}<div class="muted">${this.t("Farbvorschau oben ist eine Browser-Näherung. Die echte Karte wird nach Übernehmen neu geladen.","The browser preview approximates the colors. The actual card reloads after you apply the changes.")}</div></div>`:`<div style="${style}">${name}${id}<div style="margin-top:12px;color:${d.fg}">${external?this.t("Äußerer Kartencontainer – Vorschau","Outer card container preview"):this.esc(c.title||c.name||'')}</div><span style="display:inline-block;margin-top:10px;background:${d.accent};color:white;padding:5px 12px;border-radius:8px">${this.t("Akzent","Accent")}</span></div>`;
+      updatePreview();
       for(const key of ['bg','fg','accent','border_color'])overlay.querySelector('#v-'+key).textContent=el(key).value;
       overlay.querySelector('#v-opacity').textContent=d.opacity+' %';
     };

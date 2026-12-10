@@ -1872,4 +1872,105 @@ try{
  assert.equal(repairedLayout.customWidth,repairedLayout.savedCustomWidth);
  console.log('Browser: bilingual YAML remedy, direct and room cards, responsive thermostat geometry, and separate native and custom backgrounds');
 
+ await page.setViewportSize({width:1440,height:1000});
+ await page.exposeFunction("useNarrowEditorViewport",()=>page.setViewportSize({width:390,height:844}));
+ const liveEditor=await page.evaluate(async()=>{
+   const Manager=customElements.get('rotapfel-dashboard-manager');
+   const manager=new Manager();
+   manager.attachShadow({mode:'open'});
+   manager.connectedCallback=()=>{};
+   manager._customCardAllowed=['custom:editor-preview-fixture'];
+   manager.refreshCustomCardCatalog=async()=>[];
+   let applies=0,actions=0;
+   manager._hass={selectedLanguage:'en',states:{'light.test':{state:'on'},'light.second':{state:'off'}},
+     callService:async()=>actions++,callWS:async()=>actions++,callApi:async()=>actions++,localize:()=> 'Light'};
+   manager.api=async(action,{yaml}={})=>{
+     if(action==='parse_card_yaml'&&yaml==='entity: light.second')return {config:{entity:'light.second'}};
+     if(action==='parse_card_yaml')throw Error('Invalid YAML');
+     return {};
+   };
+   class PreviewFixture extends HTMLElement{
+     setConfig(config){this.config=config;if(!config.entity)throw Error('Missing entity');}
+     set hass(hass){this.previewHass=hass;this.textContent=this.config.entity+':'+hass.states[this.config.entity]?.state;}
+     static getConfigElement(){const editor=document.createElement('div');editor.setConfig=()=>{};return editor;}
+   }
+   customElements.define('editor-preview-fixture',PreviewFixture);
+   customElements.define('hui-editor-preview-fixture-card',class extends PreviewFixture{});
+   const oldHelpers=window.loadCardHelpers;
+   window.loadCardHelpers=async()=>({createCardElement(config){
+     const el=document.createElement('hui-editor-preview-fixture-card');
+     if(config.entity)el.setConfig(config);
+     return el;
+   }});
+   const card={id:'editor-preview',type:'custom',title:'Test light',position:{x:0,y:0,w:226,h:120},
+     custom_config:{type:'custom:editor-preview-fixture',entity:'light.test'}};
+   const until=async(predicate)=>{
+     const end=performance.now()+3000;
+     while(!predicate()){
+       if(performance.now()>end)throw Error('Editor preview did not update: '+(manager.shadowRoot.querySelector('.editor-card-preview [role="status"]')?.textContent||'no preview error'));
+       await new Promise(resolve=>setTimeout(resolve,20));
+     }
+   };
+   const root=manager.shadowRoot;
+   const select=selector=>root.querySelector(selector);
+   const current=()=>select('.editor-card-preview-stage [data-editor-preview-card][data-mounted="1"]')?.firstElementChild;
+   const edit=(selector,value)=>{const field=select(selector);field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));};
+   document.body.append(manager);
+   try{
+     manager.configureCustomCard(card,()=>applies++);
+     await until(()=>current()?.textContent==='light.test:on');
+     const customStage=select('.editor-card-preview-stage');
+     await until(()=>select('#custom-config').closest('label').hidden);
+     select('#custom-config').closest('label').previousElementSibling.lastElementChild.firstElementChild.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{entity:'light.second'}}}));
+     await until(()=>current()?.textContent==='light.second:off');
+     select('#custom-config').closest('label').previousElementSibling.querySelector('button').click();
+     edit('#custom-config','invalid: [');
+     await until(()=>select('.editor-card-preview [role="status"]').textContent.includes('Invalid YAML'));
+     const retainsLast=current().textContent==='light.second:off';
+     edit('#custom-config','entity: light.second');
+     await until(()=>!select('.editor-card-preview [role="status"]').textContent);
+     manager._hass={...manager._hass,states:{...manager._hass.states,'light.second':{state:'on'}}};
+     manager.updateExternalCards();
+     const liveState=current().textContent==='light.second:on';
+     await current().previewHass.callService('light','turn_off');
+     await current().previewHass.callWS({type:'call_service'});
+     await current().previewHass.callApi('POST','services/light/turn_off');
+     select('#custom-cancel').click();
+     const cancelled=applies===0&&card.custom_config.entity==='light.test';
+     const native={...card,variant:'ha-native',custom_config:{type:'editor-preview-fixture',entity:'light.test'}};
+     await manager.configureNativeCard(native,()=>applies++);
+     await until(()=>current()?.textContent==='light.test:on');
+     edit('[data-config]','{ invalid JSON');
+     await until(()=>select('.editor-card-preview [role="status"]').textContent.includes('Invalid YAML'));
+     if(current()?.textContent!=='light.test:on')throw Error('Invalid JSON replaced the last valid card');
+     edit('[data-config]',JSON.stringify({entity:'light.second'}));
+     await until(()=>current()?.textContent==='light.second:on');
+     select('[data-save]').click();
+     await until(()=>applies===1);
+     const saved=native.custom_config.entity==='light.second';
+     manager.editDesign(card,()=>applies++);
+     await until(()=>current()?.textContent==='light.test:on');
+     edit('#d-external-mode','wrapper');
+     edit('#d-bg','#112233');
+     select('#d-background_transparent').checked=true;
+     edit('#d-background_transparency','50');
+     const expectedBackground=document.createElement('div').style;
+     expectedBackground.backgroundColor='color-mix(in srgb,#112233 50%,transparent)';
+     await until(()=>select('#d-preview .position-tile [data-wrapper="true"]')?.style.backgroundColor===expectedBackground.backgroundColor);
+     const size=[select('#d-preview .position-tile').style.width,select('#d-preview .position-tile').style.height];
+     select('#d-cancel').click();
+     await window.useNarrowEditorViewport();
+     manager.editDesign(card,()=>applies++);
+     const mobile=select('details.editor-card-preview');
+     const collapsed=!mobile.open;
+     mobile.querySelector('summary').click();
+     await until(()=>current()?.textContent==='light.test:on');
+     const visible=mobile.querySelector('.editor-card-preview-stage').getBoundingClientRect().width>0;
+     select('#d-cancel').click();
+     return {collapsed,visible,inert:customStage.inert,retainsLast,liveState,actions,cancelled,saved,size,designCancelled:!card.design&&applies===1};
+   }finally{manager.remove();window.loadCardHelpers=oldHelpers;}
+ });
+ assert.deepEqual(liveEditor,{collapsed:true,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
+ console.log('Browser: native, custom and design editor previews use unsaved changes without executing card actions');
+
 }finally{await browser?.close();server.close();}
