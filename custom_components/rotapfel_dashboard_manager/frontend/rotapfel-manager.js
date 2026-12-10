@@ -1,6 +1,6 @@
-import {rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.8';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.9';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -784,6 +784,8 @@ class RotapfelDashboardManager extends HTMLElement {
         }
         const p=c.deviceLayouts?.[profile]||pos;
         const geometry={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
+        const frameFit=rotapfelFrameFit(p.frameFit);
+        if(frameFit)geometry.frameFit=frameFit;
         elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:c.design||{},display:c.display||{}});
       }
       const areaScopes=this.areaScopes(tab);
@@ -2199,15 +2201,17 @@ class RotapfelDashboardManager extends HTMLElement {
       const host=slot.firstElementChild;
       if(!host)continue;
       const width=Math.max(1,tile.clientWidth-2),height=Math.max(1,tile.clientHeight-2);
-      const stagingWidth=rotapfelCardStageWidth(tile.clientWidth);
+      const frameFit=tile.dataset.frameFit?rotapfelFrameFit(JSON.parse(tile.dataset.frameFit)):null;
+      const stagingWidth=frameFit?.stageWidth??rotapfelCardStageWidth(tile.clientWidth);
       Object.assign(slot.style,{position:'absolute',left:'0',top:'0',width:stagingWidth+'px',minWidth:stagingWidth+'px',maxWidth:'none',height:'auto',maxHeight:'none',overflow:'visible',transformOrigin:'0 0'});
       const measured=measureRotapfelCard(host);
       const fit=measured&&calculateRotapfelFit(measured.width,measured.height,width,height);
       if(!fit){delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;continue;}
-      slot.style.transform=`scale(${fit.scale})`;
+      const scale=frameFit?.scale??fit.scale;
+      slot.style.transform=`scale(${scale})`;
       slot.dataset.fitWidth=String(measured.width);
       slot.dataset.fitHeight=String(measured.height);
-      slot.dataset.fitScale=String(fit.scale);
+      slot.dataset.fitScale=String(scale);
     }
   }
   queueInsertedCardFit(tab,room,card,relocate=false){
@@ -2360,7 +2364,7 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   // Move cards only when necessary, preserving the current order and positions.
   // The frame fit must never silently introduce an overlap.
-  autoFitExternalFrames(tab,overlay,positions,update,onlyCardId=null){
+  autoFitExternalFrames(tab,overlay,positions,update,onlyCardId=null,preserveVisible=false){
     const tiles=[...overlay.querySelectorAll('.position-tile[data-id]')];
     const all=(tab.rooms||[]).flatMap(r=>r.cards||[]);
     const width=Number(this.effectiveCanvas(tab).width)||1920;
@@ -2375,6 +2379,31 @@ class RotapfelDashboardManager extends HTMLElement {
       const slot=tile.querySelector('.external-card-slot');
       const measuredW=Number(slot?.dataset.fitWidth),measuredH=Number(slot?.dataset.fitHeight),scale=Number(slot?.dataset.fitScale);
       if(![measuredW,measuredH,scale].every(v=>Number.isFinite(v)&&v>0))continue;
+      if(preserveVisible){
+        const measured=measureRotapfelCard(slot.firstElementChild);
+        if(!measured)continue;
+        const frame=tile.getBoundingClientRect();
+        const stage=slot.getBoundingClientRect();
+        const surface=measured.surface.getBoundingClientRect();
+        const zoomX=frame.width/tile.offsetWidth,zoomY=frame.height/tile.offsetHeight;
+        if(!zoomX||!zoomY||!surface.width||!surface.height)continue;
+        const borderRight=tile.offsetWidth-tile.clientWidth-tile.clientLeft;
+        const borderBottom=tile.offsetHeight-tile.clientHeight-tile.clientTop;
+        // The layout uses whole CSS pixels. Ignore sub-pixel rounding noise.
+        const visibleW=this.minimumFrameWidth(Math.ceil((surface.right-frame.left)/zoomX+borderRight-.05));
+        const visibleH=this.minimumFrameHeight(Math.ceil((surface.bottom-frame.top)/zoomY+borderBottom-.05));
+        const w=old.w-visibleW>2?visibleW:old.w;
+        const h=old.h-visibleH>2?visibleH:old.h;
+        if(w===old.w&&h===old.h)continue;
+        const frameFit=rotapfelFrameFit({
+          stageWidth:parseFloat(slot.style.width),scale,
+          insetX:Math.max(0,(stage.left-frame.left)/zoomX),
+          insetY:Math.max(0,(stage.top-frame.top)/zoomY)
+        });
+        if(!frameFit)continue;
+        if(update(card,{...old,w,h,frameFit})!==false)count++;
+        continue;
+      }
       const desiredW=Math.max(76,Math.ceil(measuredW*scale)+2+Math.max(0,tile.offsetWidth-tile.clientWidth));
       const desiredH=this.minimumFrameHeight(Math.ceil(measuredH*scale)+2+Math.max(0,tile.offsetHeight-tile.clientHeight));
       const fittedH=this.editingProfiles()[this._deviceLayoutProfile||'fire_hd']?.fixed===false?desiredH:Math.min(height,desiredH);
@@ -2407,7 +2436,9 @@ class RotapfelDashboardManager extends HTMLElement {
     const e=v=>this.esc(v);
     const attrs=editing?`data-id="${e(c.id)}"`:`title="${e(room.name)} – ${e(c.title)}"`;
     const size=`height:${q.h}px;z-index:${Math.max(0,Math.round(Number(c.position?.z)||0))}`;
-    return `<div class="position-tile" ${attrs} style="left:${q.x}px;top:${q.y}px;width:${q.w}px;${size}">${this.renderPreview(c)}${editing?`<div class="position-drag-handle" title="${this.t("Karte einzeln ziehen","Drag individual card")}"></div><div class="position-resize-edge position-resize-right" data-resize-axis="x" title="${this.t("Nur Breite ändern","Resize width only")}"></div><div class="position-resize-edge position-resize-bottom" data-resize-axis="y" title="${this.t("Nur Höhe ändern","Resize height only")}"></div><div class="position-resize" data-resize-axis="xy" title="${this.t("Breite und Höhe ändern","Resize width and height")}"></div>`:''}</div>`;
+    const frameFit=q.w===c.position?.w&&q.h===c.position?.h?rotapfelFrameFit(c.position.frameFit):null;
+    const fitAttr=frameFit?`data-frame-fit="${e(JSON.stringify(frameFit))}"`:'';
+    return `<div class="position-tile" ${attrs} ${fitAttr} style="left:${q.x}px;top:${q.y}px;width:${q.w}px;${size}">${this.renderPreview(c)}${editing?`<div class="position-drag-handle" title="${this.t("Karte einzeln ziehen","Drag individual card")}"></div><div class="position-resize-edge position-resize-right" data-resize-axis="x" title="${this.t("Nur Breite ändern","Resize width only")}"></div><div class="position-resize-edge position-resize-bottom" data-resize-axis="y" title="${this.t("Nur Höhe ändern","Resize height only")}"></div><div class="position-resize" data-resize-axis="xy" title="${this.t("Breite und Höhe ändern","Resize width and height")}"></div>`:''}</div>`;
   }
   layoutMiniaturesKey(){
     return 'rotapfel-layout-miniatures:'+this.editing;
@@ -3172,13 +3203,14 @@ class RotapfelDashboardManager extends HTMLElement {
         const signature=[slot?.dataset.fitWidth,slot?.dataset.fitHeight,slot?.dataset.fitScale].join(':');
         if(!slot?.dataset.fitScale||signature===request.signature)continue;
         request.signature=signature;
-        this.autoFitExternalFrames(tab,overlay,positions,update,id);
+        const changed=this.autoFitExternalFrames(tab,overlay,positions,update,id,request.preserveVisible);
+        if(changed&&request.preserveVisible){pendingFrameFits.delete(id);continue;}
         request.position=positions.get(id);
       }
     };
     const queueFrameFits=()=>{if(!frameFitQueued){frameFitQueued=true;requestAnimationFrame(flushFrameFits);}};
-    const requestFrameFit=id=>{
-      const request={position:positions.get(id),signature:null};
+    const requestFrameFit=(id,preserveVisible=false)=>{
+      const request={position:positions.get(id),signature:null,preserveVisible};
       pendingFrameFits.set(id,request);
       queueFrameFits();
       setTimeout(()=>{if(pendingFrameFits.get(id)===request)pendingFrameFits.delete(id);},5000);
@@ -3231,7 +3263,10 @@ class RotapfelDashboardManager extends HTMLElement {
         positions.set(c.id,{...v.q});
         if(v.position===null)delete c.position;else c.position={...v.position};if(v.groupId)c.groupId=v.groupId;else delete c.groupId;
         const el=[...overlay.querySelectorAll('.position-tile[data-id]')].find(x=>x.dataset.id===c.id);
-        if(el){el.style.zIndex=String(layerOf(c));el.style.left=v.q.x+'px';el.style.top=v.q.y+'px';el.style.width=v.q.w+'px';el.style.height=v.q.h+'px';}
+        if(el){
+          if(c.position?.frameFit)el.dataset.frameFit=JSON.stringify(c.position.frameFit);
+          else delete el.dataset.frameFit;
+          el.style.zIndex=String(layerOf(c));el.style.left=v.q.x+'px';el.style.top=v.q.y+'px';el.style.width=v.q.w+'px';el.style.height=v.q.h+'px';}
       }
       areaFrames=structuredClone(snapshot.frames);storeFrames();refreshAreaFrames();
       this.dirty=editorEntryDirty||!sameSnapshot(initialPositions,capturePositions());
@@ -3385,12 +3420,19 @@ class RotapfelDashboardManager extends HTMLElement {
         w,h:finalH
       };
       if(!applyingLayoutBatch&&!clearsNavigation(v))return false;
+      const previous=positions.get(c.id);
       positions.set(c.id,v);
       updateSelectionFrame(c.id,v);
       c.position={...c.position,...v};
+      if(q.frameFit)c.position.frameFit=q.frameFit;
+      else if(previous?.w!==v.w||previous?.h!==v.h)delete c.position.frameFit;
       for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked','thermScale','therm_scale'])delete c.position[key];
       const el=tileFor(c.id);
-      if(el){el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';}
+      if(el){
+        if(c.position.frameFit)el.dataset.frameFit=JSON.stringify(c.position.frameFit);
+        else delete el.dataset.frameFit;
+        el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';
+      }
       this.dirty=true;
       if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}
       return true;
@@ -3419,7 +3461,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const manualFrameFit=ids=>{
       if(!ids.length)return;
       rememberChange();
-      for(const id of ids)requestFrameFit(id);
+      for(const id of ids)requestFrameFit(id,true);
     };
     overlay.querySelector('#auto-fit-frames').onclick=()=>manualFrameFit(cards.map(({c})=>c.id));
     overlay.querySelector('#fit-selected-frames').onclick=()=>manualFrameFit([...selectedIds]);

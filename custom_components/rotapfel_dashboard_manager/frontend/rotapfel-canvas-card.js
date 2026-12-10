@@ -20,6 +20,13 @@ export function rotapfelCardStageWidth(frameWidth){
   return Math.max(320,frameWidth||0);
 }
 
+// A fitted frame keeps the rendering stage that produced its visible card.
+export function rotapfelFrameFit(value){
+  if(!value||![value.stageWidth,value.scale,value.insetX,value.insetY].every(Number.isFinite)
+    ||value.stageWidth<1||value.scale<=0||value.insetX<0||value.insetY<0)return null;
+  return {stageWidth:value.stageWidth,scale:value.scale,insetX:value.insetX,insetY:value.insetY};
+}
+
 export function calculateRotapfelFit(width,height,targetWidth,targetHeight){
   if(![width,height,targetWidth,targetHeight].every(v=>Number.isFinite(v)&&v>0))return null;
   const scale=Math.min(targetWidth/width,targetHeight/height);
@@ -558,7 +565,15 @@ class RotapfelCanvasCard extends HTMLElement {
           let pending=false;
           const updateFit=()=>{
             pending=false;if(!host.isConnected)return;
-            host.style.width=rotapfelCardStageWidth(tile.clientWidth)+'px';
+            const geometry=item.device_layouts?.[profile]||item;
+            const frameFit=rotapfelFrameFit(geometry.frameFit);
+            host.style.width=(frameFit?.stageWidth??rotapfelCardStageWidth(tile.clientWidth))+'px';
+            if(frameFit){
+              host.style.left=frameFit.insetX+'px';
+              host.style.top=frameFit.insetY+'px';
+              host.style.transform=`scale(${frameFit.scale})`;
+              return;
+            }
             const measured=measureRotapfelCard(card);
             const fit=measured&&calculateRotapfelFit(measured.width,measured.height,tile.clientWidth,tile.clientHeight);
             host.style.transform=fit?`scale(${fit.scale})`:'';
