@@ -131,8 +131,21 @@ try{
    await page.mouse.up();
    const after=(await geometry()).stored[0];
    assert.ok(after[axis==='x'?'w':'h']>before[axis==='x'?'w':'h']);
+   assert.equal(after[axis==='x'?'h':'w'],before[axis==='x'?'h':'w']);
    await checkFrames({a:green,b:blue});
  }
+ const beforeNumeric=(await geometry()).stored[0];
+ await editor.locator('#pos-w').fill(String(beforeNumeric.w-12));
+ await editor.locator('#apply-pos').evaluate(button=>button.click());
+ const widthOnly=(await geometry()).stored[0];
+ assert.equal(widthOnly.w,beforeNumeric.w-12);
+ assert.equal(widthOnly.h,beforeNumeric.h);
+ await editor.locator('#pos-h').fill(String(widthOnly.h+12));
+ await editor.locator('#apply-pos').evaluate(button=>button.click());
+ assert.equal((await geometry()).stored[0].w,widthOnly.w);
+ assert.equal((await geometry()).stored[0].h,widthOnly.h+12);
+ await editor.locator('#undo-position').evaluate(button=>button.click());
+ await editor.locator('#undo-position').evaluate(button=>button.click());
  const beforeScale=(await geometry()).stored;
  await editor.locator('#bulk-scale-percent').fill('80');
  await editor.locator('#bulk-scale-apply').evaluate(button=>button.click());
@@ -1882,8 +1895,12 @@ try{
    manager._customCardAllowed=['custom:editor-preview-fixture'];
    manager.refreshCustomCardCatalog=async()=>[];
    let applies=0,actions=0;
-   manager._hass={selectedLanguage:'en',states:{'light.test':{state:'on'},'light.second':{state:'off'}},
-     callService:async()=>actions++,callWS:async()=>actions++,callApi:async()=>actions++,localize:()=> 'Light'};
+   manager._hass={selectedLanguage:'en',states:{'light.test':{entity_id:'light.test',state:'on'},'light.second':{entity_id:'light.second',state:'off'}},
+     callService:async()=>actions++,
+     callWS:async message=>message.type==='get_states'?['states fixture']:actions++,
+     callApi:async(method,path)=>method==='GET'&&path==='states/light.test'?'state fixture':actions++,
+     localize:()=> 'Light',
+     formatEntityName(entity){return this.states[entity.entity_id].entity_id;}};
    manager.api=async(action,{yaml}={})=>{
      if(action==='parse_card_yaml'&&yaml==='entity: light.second')return {config:{entity:'light.second'}};
      if(action==='parse_card_yaml')throw Error('Invalid YAML');
@@ -1891,7 +1908,11 @@ try{
    };
    class PreviewFixture extends HTMLElement{
      setConfig(config){this.config=config;if(!config.entity)throw Error('Missing entity');}
-     set hass(hass){this.previewHass=hass;this.textContent=this.config.entity+':'+hass.states[this.config.entity]?.state;}
+     set hass(hass){
+       this.previewHass=hass;
+       const entity=hass.states[this.config.entity];
+       this.textContent=hass.formatEntityName(entity)+':'+entity.state;
+     }
      static getConfigElement(){const editor=document.createElement('div');editor.setConfig=()=>{};return editor;}
    }
    customElements.define('editor-preview-fixture',PreviewFixture);
@@ -1917,6 +1938,7 @@ try{
    const edit=(selector,value)=>{const field=select(selector);field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));};
    document.body.append(manager);
    try{
+     manager._customCardAllowed=[];
      manager.configureCustomCard(card,()=>applies++);
      await until(()=>current()?.textContent==='light.test:on');
      const customStage=select('.editor-card-preview-stage');
@@ -1929,9 +1951,11 @@ try{
      const retainsLast=current().textContent==='light.second:off';
      edit('#custom-config','entity: light.second');
      await until(()=>!select('.editor-card-preview [role="status"]').textContent);
-     manager._hass={...manager._hass,states:{...manager._hass.states,'light.second':{state:'on'}}};
+     manager._hass={...manager._hass,states:{...manager._hass.states,'light.second':{entity_id:'light.second',state:'on'}}};
      manager.updateExternalCards();
      const liveState=current().textContent==='light.second:on';
+     const reads=[await current().previewHass.callWS({type:'get_states'}),await current().previewHass.callApi('GET','states/light.test')];
+     await current().previewHass.callApi('GET','states/../config');
      await current().previewHass.callService('light','turn_off');
      await current().previewHass.callWS({type:'call_service'});
      await current().previewHass.callApi('POST','services/light/turn_off');
@@ -1967,10 +1991,10 @@ try{
      await until(()=>current()?.textContent==='light.test:on');
      const visible=mobile.querySelector('.editor-card-preview-stage').getBoundingClientRect().width>0;
      select('#d-cancel').click();
-     return {collapsed,visible,inert:customStage.inert,retainsLast,liveState,actions,cancelled,saved,size,designCancelled:!card.design&&applies===1};
+     return {reads,collapsed,visible,inert:customStage.inert,retainsLast,liveState,actions,cancelled,saved,size,designCancelled:!card.design&&applies===1};
    }finally{manager.remove();window.loadCardHelpers=oldHelpers;}
  });
- assert.deepEqual(liveEditor,{collapsed:true,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
+ assert.deepEqual(liveEditor,{reads:[['states fixture'],'state fixture'],collapsed:true,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
  console.log('Browser: native, custom and design editor previews use unsaved changes without executing card actions');
 
  await page.setViewportSize({width:1440,height:1000});
@@ -2037,10 +2061,19 @@ try{
    manager.items=[{id:'fit',name:'Power',layoutProfile:'desktop'}];
    manager.editing='fit';manager.canvas=canvas;manager.layout=[tab];manager.tabId=tab.id;
    manager._deviceLayoutProfile='desktop';manager.deviceProfiles={desktop:{width:2000,height:1200,fixed:true}};
+   let resizeMounts=0;
+   manager.mountExternalCard=async(slot,card)=>{
+     resizeMounts++;
+     slot.replaceChildren(fixture(card.custom_config));
+     slot.dataset.mounted='1';
+   };
    manager.mountExternalCards=()=>{
      for(const slot of manager.shadowRoot.querySelectorAll('.external-card-slot[data-external-card]')){
        const card=manager.layout[0].rooms[0].cards.find(c=>c.id===slot.dataset.externalCard);
-       if(card&&!slot.firstElementChild)slot.replaceChildren(fixture(card.custom_config));
+       if(card&&!slot.firstElementChild){
+         slot.replaceChildren(fixture(card.custom_config));
+         slot.dataset.mounted='1';
+       }
      }
    };
    manager.updateExternalCards=()=>{};
@@ -2145,7 +2178,7 @@ try{
      await new Promise(resolve=>setTimeout(resolve,320));await tick();
      const finalCanvas=live.shadowRoot.querySelector('.canvas'),finalZoom=finalCanvas.getBoundingClientRect().width/finalCanvas.offsetWidth;
      const savedFitPublished=capture(finalCanvas.querySelector('.tile'),finalZoom,'.external-fit');
-     return {before,first,second,reopened,published,stored,drags,nativeResized,
+     return {before,first,second,reopened,published,stored,drags,nativeResized,resizeMounts,
        savedFitBeforeRedraw,savedFitAfterRedraw,savedFitPublished,savedFitPosition,
        screenshotBefore,screenshotReopened,screenshotAuto,screenshotAutoTwice,screenshotAutoReopened};
    }finally{
@@ -2167,6 +2200,7 @@ try{
    }
    for(const i of [1,2])assert.deepEqual(frameFit.first[i],frameFit.before[i]);
    assert.ok(frameFit.stored[0].frameFit);
+   assert.equal(frameFit.resizeMounts,2);
    const [larger,smaller]=frameFit.drags;
    assert.ok(larger.releasedFrame[0]>frameFit.first[0].frame[0]+100);
    assert.ok(smaller.releasedFrame[0]<larger.releasedFrame[0]-100);

@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers version 2.0.11. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers version 2.0.12. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -125,7 +125,7 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 
 The card editor and **Edit design** show a live preview. Changes in the visual editor, YAML or JSON, and design settings appear before you apply them. Invalid input keeps the last valid preview visible. **Apply** keeps the draft in the layout. **Cancel** discards it. On narrow screens, expand **Live preview** below the settings.
 
-Card controls are inactive in the preview. Rotapfel provides current entity states and blocks the preview card’s service, API, and WebSocket calls. Custom cards that use those calls to load additional data may appear incomplete.
+Card controls are inactive in the preview. Rotapfel provides current entity states and allows selected read requests for states, history, statistics, and calendars. Write requests and service calls from the preview card are blocked. Custom cards that need other data requests may appear incomplete.
 
 ## Placement, geometry and templates
 
