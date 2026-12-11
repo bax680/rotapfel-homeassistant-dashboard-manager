@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 2.0.11. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 2.0.12. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -125,7 +125,7 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 
 Der Karteneditor und **Design bearbeiten** zeigen eine Live-Vorschau. Änderungen im grafischen Editor, in YAML oder JSON und an den Designeinstellungen sind vor dem Übernehmen sichtbar. Bei ungültiger Eingabe bleibt die letzte gültige Vorschau stehen. **Übernehmen** übernimmt den Entwurf ins Layout. **Abbrechen** verwirft ihn. Auf schmalen Bildschirmen kannst du **Live-Vorschau** unter den Einstellungen aufklappen.
 
-Kartenbedienelemente sind in der Vorschau gesperrt. Rotapfel stellt aktuelle Entitätszustände bereit und blockiert die Dienst-, API- und WebSocket-Aufrufe der Vorschaukarte. Custom Cards, die darüber zusätzliche Daten laden, können deshalb unvollständig erscheinen.
+Kartenbedienelemente sind in der Vorschau gesperrt. Rotapfel stellt aktuelle Entitätszustände bereit und erlaubt ausgewählte Leseabfragen für Zustände, Verlauf, Statistik und Kalender. Schreibzugriffe und Dienstaufrufe der Vorschaukarte sind gesperrt. Custom Cards mit anderen Datenabfragen können unvollständig erscheinen.
 
 ## Positionierung, Geometrie und Vorlagen
 
