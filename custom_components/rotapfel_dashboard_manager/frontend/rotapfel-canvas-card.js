@@ -16,6 +16,14 @@ export function measureRotapfelCard(host){
   const height=Math.max(el.offsetHeight||0,el.scrollHeight||0,host.offsetHeight||0,host.scrollHeight||0);
   return width>=8&&height>=8?{width,height,surface:el}:null;
 }
+// A card can replace its measured surface without changing the host's size.
+export function observeRotapfelCardRedraw(observer,host,surface){
+  if(host.shadowRoot)observer.observe(host.shadowRoot,{childList:true,subtree:true});
+  for(let root=surface?.getRootNode();root instanceof ShadowRoot&&root!==host.shadowRoot;root=root.host.getRootNode()){
+    observer.observe(root,{childList:true,subtree:true});
+  }
+}
+
 export function rotapfelCardStageWidth(frameWidth){
   return Math.max(320,frameWidth||0);
 }
@@ -25,6 +33,21 @@ export function rotapfelFrameFit(value){
   if(!value||![value.stageWidth,value.scale,value.insetX,value.insetY].every(Number.isFinite)
     ||value.stageWidth<1||value.scale<=0||value.insetX<0||value.insetY<0)return null;
   return {stageWidth:value.stageWidth,scale:value.scale,insetX:value.insetX,insetY:value.insetY};
+}
+
+// Keep the saved layout width, but cap the scale at the currently visible bounds.
+export function fitStoredRotapfelScale(frameFit,stage,surface,width,height){
+  if(!surface)return frameFit.scale;
+  const stageRect=stage.getBoundingClientRect(),cardRect=surface.getBoundingClientRect();
+  const zoom=stageRect.width/stage.offsetWidth;
+  if(!zoom||!cardRect.width||!cardRect.height)return frameFit.scale;
+  const style=getComputedStyle(surface);
+  const right=(cardRect.right-stageRect.left)/zoom
+    +(style.overflowX==='visible'?Math.max(0,surface.scrollWidth-surface.offsetWidth):0);
+  const bottom=(cardRect.bottom-stageRect.top)/zoom
+    +(style.overflowY==='visible'?Math.max(0,surface.scrollHeight-surface.offsetHeight):0);
+  const fit=calculateRotapfelFit(right,bottom,width,height);
+  return fit?Math.min(frameFit.scale,fit.scale):frameFit.scale;
 }
 
 export function calculateRotapfelFit(width,height,targetWidth,targetHeight){
@@ -571,23 +594,27 @@ class RotapfelCanvasCard extends HTMLElement {
             if(frameFit){
               host.style.left=frameFit.insetX+'px';
               host.style.top=frameFit.insetY+'px';
-              host.style.transform=`scale(${frameFit.scale})`;
-              return;
             }
             const measured=measureRotapfelCard(card);
             const surface=measured?.surface===card?undefined:measured?.surface;
+            redrawObserver.disconnect();
+            observeRotapfelCardRedraw(redrawObserver,card,surface);
             if(surface!==observedSurface){
               if(observedSurface)observer.unobserve(observedSurface);
               if(surface)observer.observe(surface);
               observedSurface=surface;
             }
             const fit=measured&&calculateRotapfelFit(measured.width,measured.height,tile.clientWidth,tile.clientHeight);
-            host.style.transform=fit?`scale(${fit.scale})`:'';
+            const scale=frameFit
+              ?fitStoredRotapfelScale(frameFit,host,measured?.surface,tile.clientWidth-frameFit.insetX,tile.clientHeight-frameFit.insetY)
+              :fit?.scale;
+            host.style.transform=scale?`scale(${scale})`:'';
           };
           const schedule=()=>{if(!pending){pending=true;requestAnimationFrame(updateFit);}};
           const observer=new ResizeObserver(schedule);
           observer.observe(tile);observer.observe(card);
-          this._cardFitObservers.push(observer);
+          const redrawObserver=new MutationObserver(schedule);
+          this._cardFitObservers.push(observer,redrawObserver);
           requestAnimationFrame(()=>requestAnimationFrame(updateFit));
           this._cards.push(card);
         }catch(error){
