@@ -1998,18 +1998,27 @@ try{
    cards[0].design={width:columns===4?4:2};
    const tab={id:'power',name:'Power',rooms:[{id:'power-direct',name:'Direct',cards}]};
    const fixtureObservers=[];
-   let responsive=false;
+   let responsive=false,screenshotFrame=false,restoredOverflow=false;
    const fixture=config=>{
      const host=document.createElement('div');
      const pv=config.type==='custom:pv-responsive-fixture';
      host.style.cssText='display:block;width:100%;height:'+(pv?'400px':'180px');
-     host.attachShadow({mode:'open'}).innerHTML='<ha-card style="display:block;width:'+(pv?'75%':'100%')+';height:'+(pv?'220px':'180px')+';background:#3178ab"></ha-card>';
+     host.attachShadow({mode:'open'}).innerHTML='<ha-card style="display:block;width:'+(pv?'75%':'100%')+';height:'+(pv?'220px':'180px')+';background:#3178ab"><div style="width:100%;height:100%"></div></ha-card>';
      if(pv){
-       const surface=host.shadowRoot.querySelector('ha-card');
        const observer=new ResizeObserver(([entry])=>{
-         const height=responsive&&entry.contentRect.width>=700?650:220;
+         const height=restoredOverflow?1400:screenshotFrame?660:responsive&&entry.contentRect.width>=700?650:220;
          // Responsive cards can paint a new surface after the host has resized.
-         setTimeout(()=>{if(host.isConnected)surface.style.height=height+'px';},240);
+         setTimeout(()=>{
+           if(!host.isConnected)return;
+           const surface=host.shadowRoot.querySelector('ha-card');
+           const drawing=surface.firstElementChild.cloneNode();
+           drawing.style.height=height+'px';
+           if(screenshotFrame){
+             surface.style.width='100%';
+             surface.style.height=height+'px';
+           }
+           surface.replaceChildren(drawing);
+         },240);
        });
        observer.observe(host);
        fixtureObservers.push(observer);
@@ -2039,7 +2048,7 @@ try{
    const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const capture=(tile,zoom,selector)=>{
      const frame=tile.getBoundingClientRect();
-     const card=tile.querySelector(selector).firstElementChild.shadowRoot.querySelector('ha-card');
+     const card=tile.querySelector(selector).firstElementChild.shadowRoot.querySelector('ha-card > div');
      const surface=card.getBoundingClientRect();
      return {frame:[parseFloat(tile.style.width),parseFloat(tile.style.height)],
        card:[surface.width/zoom,surface.height/zoom],
@@ -2102,7 +2111,43 @@ try{
      await window.dragFittedCard({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'});
      await tick();
      const nativeResized=readEditor()[1];
-     return {before,first,second,reopened,published,stored,drags,nativeResized};
+     // Handle the reported dimensions separately from the drag sequence.
+     screenshotFrame=true;
+     manager._positionEditor.close();
+     const pv=manager.layout[0].rooms[0].cards[0];
+     pv.position={x:919,y:223,w:1037,h:977};
+     const reopen=async()=>{
+       manager.openPositionEditor(manager.layout[0]);manager.mountExternalCards();
+       await new Promise(resolve=>setTimeout(resolve,320));await tick();
+       return readEditor()[0];
+     };
+     const screenshotBefore=await reopen();
+     manager._positionEditor.close();
+     const screenshotReopened=await reopen();
+     fit();await tick();
+     const screenshotAuto=readEditor()[0];
+     fit();await tick();
+     const screenshotAutoTwice=readEditor()[0];
+     manager._positionEditor.close();
+     const screenshotAutoReopened=await reopen();
+     // Reopen a saved fit and let the custom card paint a much taller drawing.
+     manager._positionEditor.close();
+     restoredOverflow=true;
+     pv.position={x:919,y:223,w:492,h:555,
+       frameFit:{stageWidth:615,scale:0.7962356792144026,insetX:1,insetY:1}};
+     manager.openPositionEditor(manager.layout[0]);manager.mountExternalCards();await tick();
+     const savedFitBeforeRedraw=readEditor()[0];
+     await new Promise(resolve=>setTimeout(resolve,320));await tick();
+     const savedFitAfterRedraw=readEditor()[0];
+     const savedFitPosition=structuredClone(pv.position);
+     await manager.persistLayout();
+     live.setConfig(manager.exportDashboard({...saved,name:'Power'}).yaml.views[0].cards[0]);
+     await new Promise(resolve=>setTimeout(resolve,320));await tick();
+     const finalCanvas=live.shadowRoot.querySelector('.canvas'),finalZoom=finalCanvas.getBoundingClientRect().width/finalCanvas.offsetWidth;
+     const savedFitPublished=capture(finalCanvas.querySelector('.tile'),finalZoom,'.external-fit');
+     return {before,first,second,reopened,published,stored,drags,nativeResized,
+       savedFitBeforeRedraw,savedFitAfterRedraw,savedFitPublished,savedFitPosition,
+       screenshotBefore,screenshotReopened,screenshotAuto,screenshotAutoTwice,screenshotAutoReopened};
    }finally{
      for(const observer of fixtureObservers)observer.disconnect();
      manager._positionEditor?.close();manager.remove();live.remove();window.loadCardHelpers=oldHelpers;
@@ -2138,6 +2183,24 @@ try{
      closeGeometry(drag.resized.card,drag.savedAndReopened.card);
      closeGeometry(drag.resized.origin,drag.savedAndReopened.origin);
      for(const [i,value] of drag.resized.card.entries())assert.ok(Math.abs(value-drag.liveResized.card[i])<6);
+   }
+   assert.deepEqual(frameFit.screenshotBefore.frame,[1037,977]);
+   assert.deepEqual(frameFit.screenshotReopened,frameFit.screenshotBefore);
+   const adjusted=frameFit.screenshotAuto;
+   assert.ok(adjusted.frame[1]<frameFit.screenshotBefore.frame[1]-250);
+   closeGeometry(adjusted.card,frameFit.screenshotBefore.card);
+   closeGeometry(adjusted.origin,frameFit.screenshotBefore.origin);
+   assert.deepEqual(frameFit.screenshotAutoTwice,adjusted);
+   assert.deepEqual(frameFit.screenshotAutoReopened,adjusted);
+   const {savedFitBeforeRedraw,savedFitAfterRedraw,savedFitPublished,savedFitPosition}=frameFit;
+   assert.equal(savedFitBeforeRedraw.intrinsicHeight,220);
+   assert.ok(savedFitBeforeRedraw.card[1]>170);
+   assert.deepEqual([savedFitPosition.x,savedFitPosition.y,savedFitPosition.w,savedFitPosition.h],[919,223,492,555]);
+   assert.equal(savedFitPosition.frameFit.scale,0.7962356792144026);
+   for(const view of [savedFitAfterRedraw,savedFitPublished]){
+     assert.equal(view.intrinsicHeight,1400);
+     assert.deepEqual(view.frame,[492,555]);
+     assert.ok(view.gap.every(gap=>gap>=-0.1),`stored frame clips: ${view.gap}`);
    }
    columnResults.push(frameFit.drags.map(({releasedFrame,resized})=>[releasedFrame,resized.card]));
  }

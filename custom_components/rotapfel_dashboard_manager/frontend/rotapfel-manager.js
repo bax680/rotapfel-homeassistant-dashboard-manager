@@ -1,6 +1,6 @@
-import {rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.10';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.11';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -2208,7 +2208,7 @@ class RotapfelDashboardManager extends HTMLElement {
       observeSurface?.(slot,measured?.surface);
       const fit=measured&&calculateRotapfelFit(measured.width,measured.height,width,height);
       if(!fit){delete slot.dataset.fitWidth;delete slot.dataset.fitHeight;delete slot.dataset.fitScale;continue;}
-      const scale=frameFit?.scale??fit.scale;
+      const scale=frameFit?fitStoredRotapfelScale(frameFit,slot,measured.surface,tile.clientWidth,tile.clientHeight):fit.scale;
       slot.style.transform=`scale(${scale})`;
       slot.dataset.fitWidth=String(measured.width);
       slot.dataset.fitHeight=String(measured.height);
@@ -3221,10 +3221,15 @@ class RotapfelDashboardManager extends HTMLElement {
       if(pendingFrameFits.size)queueFrameFits();
     };
     const positionObserver=new ResizeObserver(onCardGeometry);
-    const observedHosts=new WeakMap(),observedSurfaces=new WeakMap();
-    // A responsive card can change its inner surface without resizing the host.
+    const observedHosts=new WeakMap(),observedSurfaces=new WeakMap(),redrawObservers=new Map();
     const observeCardSurface=(slot,surface)=>{
-      const next=surface===slot.firstElementChild?undefined:surface;
+      const host=slot.firstElementChild;
+      const redrawObserver=redrawObservers.get(slot);
+      if(redrawObserver&&host){
+        redrawObserver.disconnect();
+        observeRotapfelCardRedraw(redrawObserver,host,surface);
+      }
+      const next=surface===host?undefined:surface;
       const previous=observedSurfaces.get(slot);
       if(previous===next)return;
       if(previous)positionObserver.unobserve(previous);
@@ -3234,9 +3239,14 @@ class RotapfelDashboardManager extends HTMLElement {
     const observeCardHost=slot=>{
       const previous=observedHosts.get(slot),host=slot.firstElementChild;
       if(previous===host)return;
+      redrawObservers.get(slot)?.disconnect();
+      redrawObservers.delete(slot);
       observeCardSurface(slot,undefined);
       if(previous)positionObserver.unobserve(previous);
-      if(host)positionObserver.observe(host);
+      if(host){
+        positionObserver.observe(host);
+        redrawObservers.set(slot,new MutationObserver(onCardGeometry));
+      }
       observedHosts.set(slot,host);
     };
     const slotObserver=new MutationObserver(records=>{
@@ -4194,6 +4204,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       pendingFrameFits.clear();
       slotObserver.disconnect();
       positionObserver.disconnect();
+      for(const observer of redrawObservers.values())observer.disconnect();
       canvasResizeObserver.disconnect();
       overlay.remove();
     };
