@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 2.0.12. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Version 2.0.13. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
