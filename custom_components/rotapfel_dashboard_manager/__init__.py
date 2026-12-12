@@ -22,7 +22,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.13"
+VERSION = "2.0.14a1"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -342,6 +342,8 @@ class RotapfelView(HomeAssistantView):
             return en if english else de
 
         self._check_admin(request)
+        if action == "lovelace_import_sources":
+            return await self._lovelace_sources(message)
         if action in {"project_backup", "dashboard_backup"}:
             data = self._state()["data"]
             meta = {"schema_version": 1, "manager_version": VERSION,
@@ -703,6 +705,272 @@ class RotapfelView(HomeAssistantView):
             return
         raise ValueError(key)
 
+    async def _lovelace_source(self, path, message):
+        # Read the same configuration objects used by lovelace/config. Only the
+        # two native, explicitly configurable modes are supported.
+        from homeassistant.components.lovelace import LOVELACE_DATA
+        from homeassistant.components.lovelace.dashboard import LovelaceStorage, LovelaceYAML
+        from homeassistant.exceptions import HomeAssistantError
+
+        lovelace = self.hass.data.get(LOVELACE_DATA)
+        source = lovelace.dashboards.get(path) if lovelace else None
+        if type(source) not in (LovelaceStorage, LovelaceYAML) or not source.config:
+            raise web.HTTPBadRequest(text=message(
+                "Die Herkunft dieses Dashboards ist nicht eindeutig.",
+                "The origin of this dashboard cannot be verified."))
+        try:
+            config = await source.async_load(True)
+        except HomeAssistantError as exc:
+            raise web.HTTPBadRequest(text=message(
+                "Keine auslesbare, gespeicherte Konfiguration vorhanden.",
+                "No readable stored configuration is available.")) from exc
+        if (not isinstance(config, dict) or "strategy" in config
+                or config.get("mode") == "auto-gen" or "rotapfel_publication_id" in config
+                or any(isinstance(view, dict) and ("strategy" in view or view.get("type") == "strategy")
+                       for view in (config.get("views") if isinstance(config.get("views"), list) else []))
+                or not isinstance(config.get("views"), list) or not config["views"]):
+            raise web.HTTPBadRequest(text=message(
+                "Automatische, strategiegesteuerte oder Rotapfel-Dashboards sind keine Importquellen.",
+                "Generated, strategy-based and Rotapfel dashboards are ineligible sources."))
+        return config, source.config
+
+    async def _lovelace_sources(self, message):
+        from homeassistant.components.lovelace import LOVELACE_DATA
+
+        lovelace = self.hass.data.get(LOVELACE_DATA)
+        result = []
+        for path, source in list(lovelace.dashboards.items()) if lovelace else []:
+            title = (source.config or {}).get("title") or path or message("Standardansicht", "Default dashboard")
+            try:
+                await self._lovelace_source(path, message)
+            except web.HTTPBadRequest as exc:
+                result.append({"title": title, "reason": exc.text})
+            else:
+                result.append({"title": title, "path": path})
+        return self.json({"sources": result})
+
+    @staticmethod
+    def _import_yaml(text):
+        class ImportLoader(yaml.SafeLoader):
+            def construct_mapping(self, node, deep=False):
+                keys = set()
+                for key, _value in node.value:
+                    if key.tag != "tag:yaml.org,2002:str" or key.value in keys:
+                        raise ValueError("Invalid or duplicate mapping key")
+                    keys.add(key.value)
+                return super().construct_mapping(node, deep=deep)
+
+        if not isinstance(text, str) or not text or len(text) > 1024 * 1024:
+            raise ValueError("Invalid YAML size")
+        return yaml.load(text, Loader=ImportLoader)
+
+    @staticmethod
+    def _import_objects(config):
+        # Count expanded values as well as depth so aliases cannot create an
+        # unbounded JSON document and recursive aliases fail before serialization.
+        pending = [(config, 0)]
+        count = size = 0
+        while pending:
+            value, depth = pending.pop()
+            count += 1
+            if count > 100_000 or depth > 64:
+                raise ValueError("Dashboard configuration limits exceeded")
+            if isinstance(value, dict):
+                if not all(isinstance(key, str) for key in value):
+                    raise ValueError("Dashboard keys must be strings")
+                size += sum(len(key) for key in value)
+                pending.extend((child, depth + 1) for child in value.values())
+                yield value
+            elif isinstance(value, list):
+                pending.extend((child, depth + 1) for child in value)
+            elif isinstance(value, str):
+                size += len(value)
+            elif value is not None and type(value) not in (bool, float, int):
+                raise ValueError("Dashboard values must be JSON-compatible")
+            if size > 1024 * 1024:
+                raise ValueError("Dashboard configuration size exceeded")
+
+    def _import_layout(self, config, profile, source_path, admin_only, message):
+        errors, notes, tabs, view_paths = [], [], [], set()
+        if not isinstance(config, dict):
+            raise ValueError("Expected a mapping")
+        objects = list(self._import_objects(config))
+        if set(config) - {"title", "views"}:
+            errors.append(message("Nicht unterstützte Dashboard-Felder: ", "Unsupported dashboard fields: ")
+                          + ", ".join(sorted(set(config) - {"title", "views"})))
+        views = config.get("views")
+        if not isinstance(views, list) or not 1 <= len(views) <= 30:
+            return None, [message("Es werden 1 bis 30 explizite Ansichten benötigt.",
+                                  "The dashboard needs 1 to 30 explicit views.")], {}
+        width, height = {"iphone": (402, 874), "tablet": (1024, 768),
+                         "desktop": (1920, 1080), "fire_hd": (1920, 1080)}[profile]
+        fixed = profile != "iphone"
+        nav_height = 56 if len(views) > 1 else 0
+        layout = {"layoutProfile": profile, "theme": "light", "tabs": tabs,
+                  "canvas": {"mode": "fixed" if fixed else "responsive", "width": width,
+                             "height": height, "columns": 12, "gap": 8,
+                             "presentation": {"navigation": "buttons" if nav_height else "none",
+                                              "navigationPosition": "top", "showRoomTabs": False}},
+                  "deviceProfiles": {profile: {"name": {"iphone": "iPhone", "tablet": "Tablet",
+                                                       "desktop": "Desktop", "fire_hd": "Fire HD 10"}[profile],
+                                               "width": width, "height": height, "fixed": fixed}}}
+        for index, view in enumerate(views):
+            label = f"{message('Ansicht', 'View')} {index + 1}"
+            if not isinstance(view, dict):
+                errors.append(label + message(": Ungültige Ansicht.", ": Invalid view."))
+                continue
+            title, path = view.get("title", label), view.get("path", str(index))
+            if (not isinstance(title, str) or not 1 <= len(title.strip()) <= 80
+                    or not isinstance(path, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", path)
+                    or path in view_paths):
+                errors.append(label + message(": Titel oder Pfad ist ungültig oder doppelt.",
+                                              ": Invalid title or invalid or duplicate path."))
+                continue
+            label += f" ({title})"
+            view_paths.add(path)
+            kind = view.get("type", "panel" if view.get("panel") is True else "masonry")
+            if kind not in ("panel", "masonry") or "strategy" in view:
+                errors.append(label + message(": Ansichtstyp nicht unterstützt: ", ": Unsupported view type: ")
+                              + (str(kind) if "strategy" not in view else "strategy"))
+                continue
+            unsupported = set(view) - {"type", "panel", "title", "path", "cards", "visible", "badges"}
+            if view.get("badges") != [] and "badges" in view:
+                unsupported.add("badges")
+            if "panel" in view and (type(view["panel"]) is not bool or view["panel"] != (kind == "panel")):
+                unsupported.add("panel")
+            if unsupported:
+                errors.append(label + message(": Nicht unterstützte Felder: ", ": Unsupported fields: ")
+                              + ", ".join(sorted(unsupported)))
+            cards = view.get("cards")
+            if (not isinstance(cards, list) or len(cards) > 100
+                    or kind == "panel" and len(cards) != 1):
+                errors.append(label + message(": Ungültige Kartenliste.", ": Invalid card list."))
+                continue
+            columns = min(len(cards) or 1, max(1, width // 320))
+            rows = max(1, (len(cards) + columns - 1) // columns)
+            card_width = width if kind == "panel" else (width - 8 * (columns - 1)) // columns
+            card_height = height - nav_height if kind == "panel" else (height - nav_height - 8 * (rows - 1)) // rows
+            if card_height < 76:
+                errors.append(label + message(": Karten passen nicht auf die Zielfläche.",
+                                              ": Cards do not fit the target canvas."))
+                continue
+            if kind == "masonry":
+                notes.append(label + message(": Neue Rasteranordnung für das Zielprofil.",
+                                             ": New grid arrangement for the target profile."))
+            tab_id = f"import-view-{index}"
+            entries = []
+            for card_index, card in enumerate(cards):
+                card_type = card.get("type") if isinstance(card, dict) else None
+                if not isinstance(card_type, str) or not re.fullmatch(r"(?:[a-z][a-z0-9-]*|custom:[a-z0-9_-]+)", card_type):
+                    errors.append(f"{label} / {message('Karte', 'Card')} {card_index + 1}: "
+                                  + message("Kartentyp nicht unterstützt.", "Unsupported card type."))
+                    continue
+                custom = card_type.startswith("custom:")
+                entries.append({"id": f"{tab_id}-card-{card_index}", "type": "custom",
+                                "variant": "ha-native" if not custom else card_type,
+                                "title": card.get("title") if isinstance(card.get("title"), str) else card_type,
+                                "custom_config": card, "lovelaceImported": True, "position": {
+                                    "x": card_index % columns * (card_width + 8),
+                                    "y": nav_height + card_index // columns * (card_height + 8),
+                                    "w": card_width, "h": card_height}})
+            metadata = {"path": path, "source": source_path, "type": kind, "adminOnly": admin_only}
+            if "visible" in view:
+                metadata["visible"] = view["visible"]
+            tabs.append({"id": tab_id, "name": title, "lovelaceImport": metadata,
+                         "rooms": [{"id": tab_id + "-direct", "name": "Tab", "cards": entries}]})
+        known_entities = set(self.hass.states.async_entity_ids())
+        dependencies = self._backup_dependencies(config)["custom_card_types"]
+        entities = {entity for item in objects for key in ("entity", "entity_id", "entities")
+                    for entity in (item[key] if isinstance(item.get(key), list) else [item.get(key)])
+                    if isinstance(entity, str) and re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", entity)}
+        return (None if errors else layout), errors, {
+            "notes": notes, "missingEntities": sorted(entities - known_entities), "customTypes": dependencies}
+
+    @staticmethod
+    def _import_visibility_blocked(layout):
+        for tab in layout.get("tabs", []):
+            source = tab.get("lovelaceImport")
+            if isinstance(source, dict) and "visible" in source and source["visible"] is not None and source["visible"] is not True:
+                return True
+            for room in tab.get("rooms", []):
+                for card in room.get("cards", []):
+                    if source or card.get("lovelaceImported"):
+                        try:
+                            if any(item.get("visibility") or item.get("visibility") is False
+                                   for item in RotapfelView._import_objects(card.get("custom_config"))):
+                                return True
+                        except ValueError:
+                            return True
+        return False
+
+    async def _import_dashboard(self, action, body, message):
+        name, profile = body.get("name"), body.get("profile")
+        if (not isinstance(name, str) or not 1 <= len(name.strip()) <= 80
+                or not isinstance(profile, str) or profile not in LAYOUT_PROFILES):
+            raise web.HTTPBadRequest(text=message("Name und gültiges Zielprofil erforderlich.",
+                                                  "A name and a valid target profile are required."))
+        path = body.get("path")
+        admin_only = False
+        source_id = None
+        if body.get("method") == "direct":
+            if path is not None and not isinstance(path, str):
+                raise web.HTTPBadRequest()
+            config, metadata = await self._lovelace_source(path, message)
+            source_id = metadata.get("id")
+            admin_only = metadata.get("require_admin") is not False
+            path = path or "lovelace"
+        elif body.get("method") == "yaml":
+            if path not in (None, "") and (not isinstance(path, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", path)):
+                raise web.HTTPBadRequest(text=message("Ungültiger Quellpfad.", "Invalid source path."))
+            try:
+                config = await self.hass.async_add_executor_job(self._import_yaml, body.get("yaml"))
+            except (yaml.YAMLError, ValueError, RecursionError, OverflowError) as exc:
+                raise web.HTTPBadRequest(text=message(
+                    "Ungültiges YAML: Prüfe Größe, Schlüssel, YAML-Merges und nicht aufgelöste Tags.",
+                    "Invalid YAML: Check size, keys, YAML merges and unresolved tags.")) from exc
+        else:
+            raise web.HTTPBadRequest()
+        try:
+            layout, errors, diagnostics = self._import_layout(config, profile, path or None, admin_only, message)
+            if layout:
+                self._validated_layout(layout, message)
+            snapshot = json.dumps([config, body["method"], path, source_id, admin_only, name.strip(), profile],
+                                  allow_nan=False, sort_keys=True, ensure_ascii=True)
+            fingerprint = hashlib.sha256(snapshot.encode()).hexdigest()
+        except (ValueError, RecursionError, OverflowError) as exc:
+            raise web.HTTPBadRequest(text=message(
+                "Die Konfiguration überschreitet Importgrenzen oder enthält ungültige Werte.",
+                "The configuration exceeds import limits or contains invalid values.")) from exc
+        if action == "preview_lovelace_import":
+            return self.json({"layout": layout, "errors": errors, "diagnostics": diagnostics,
+                              "fingerprint": fingerprint, "visibilityBlocked": bool(layout and self._import_visibility_blocked(layout))})
+        if not layout or body.get("fingerprint") != fingerprint or body.get("confirm") is not True:
+            raise web.HTTPConflict(text=message("Quelle geändert oder Vorschau nicht bestätigt.",
+                                                "The source changed or the preview was not confirmed."))
+        state = self._state()
+        async with state["lock"]:
+            # Recheck the live source inside the same lock as the single write.
+            if body["method"] == "direct":
+                current, metadata = await self._lovelace_source(body.get("path"), message)
+                try:
+                    list(self._import_objects(current))
+                    current_snapshot = json.dumps(
+                        [current, body["method"], path, metadata.get("id"),
+                         metadata.get("require_admin") is not False, name.strip(), profile],
+                        allow_nan=False, sort_keys=True, ensure_ascii=True)
+                except (ValueError, RecursionError, OverflowError):
+                    current_snapshot = None
+                if current_snapshot != snapshot:
+                    raise web.HTTPConflict(text=message("Die Quelle wurde geändert.", "The source changed."))
+            data = copy.deepcopy(state["data"])
+            now = datetime.now(timezone.utc).isoformat()
+            ident = str(uuid.uuid4())
+            data["dashboards"].append({**layout, "id": ident, "name": name.strip(), "profile": profile,
+                                       "created_at": now, "updated_at": now, "cards": []})
+            await state["store"].async_save(data)
+            state["data"] = data
+            return self.json({"dashboards": data["dashboards"], "id": ident})
+
     async def post(self, request, action):
         self._check_admin(request)
         english = request.query.get("language") == "en"
@@ -710,7 +978,7 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication", "ensure_layout_resource"}:
+        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication", "ensure_layout_resource", "preview_lovelace_import", "commit_lovelace_import"}:
             raise web.HTTPNotFound()
         try:
             body = await request.json()
@@ -718,6 +986,8 @@ class RotapfelView(HomeAssistantView):
             raise web.HTTPBadRequest(text=message("Ungültiges JSON", "Invalid JSON"))
         if not isinstance(body, dict):
             raise web.HTTPBadRequest(text=message("Ein JSON-Objekt wird erwartet", "Expected a JSON object"))
+        if action in {"preview_lovelace_import", "commit_lovelace_import"}:
+            return await self._import_dashboard(action, body, message)
         if action == "ensure_layout_resource":
             async with self._state()["lock"]:
                 available = await register_layout_resource(self.hass)
@@ -796,6 +1066,10 @@ class RotapfelView(HomeAssistantView):
                     delete_only = body.get("delete_only") is True
                     if not delete_only:
                         self._single_profile(target, message)
+                        if self._import_visibility_blocked(target):
+                            raise web.HTTPConflict(text=message(
+                                "Sichtbarkeitsregeln der importierten Konfiguration verhindern die Veröffentlichung.",
+                                "Visibility rules in the imported configuration block publication."))
                     if active:
                         raise web.HTTPConflict(text=message(
                             "Eine andere Manager-Sitzung bearbeitet diese Veröffentlichung.",

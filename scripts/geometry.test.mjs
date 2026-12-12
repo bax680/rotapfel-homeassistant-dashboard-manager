@@ -922,3 +922,21 @@ test('native publishing mode changes require verified ownership and deliberate w
     }
   }
 });
+
+test('imported tab paths and nested navigation are preserved and mapped for publication',()=>{
+  const methods=source.slice(source.indexOf('  tabSlug('),source.indexOf('  backgroundFor('))
+    +source.slice(source.indexOf('  importedNavigation('),source.indexOf('  async openLovelaceImport('));
+  const manager=new (vm.runInNewContext(`(class Manager{${methods}})`))();
+  const tabs=[{id:'a',name:'Other'}, {id:'b',name:'Imported',lovelaceImport:{path:'other'}},
+    {id:'c',name:'Another',lovelaceImport:{path:'start'}}];
+  assert.deepEqual([...manager.tabRoutes(tabs).values()],['other-2','other','start']);
+  const config={cards:[{tap_action:{action:'navigate',navigation_path:'/source/other?mode=1#card'}},
+    {hold_action:{action:'navigate',navigation_path:'/source/unknown'}},
+    {tap_action:{action:'navigate',navigation_path:'/dashboard-outside/other'}}]};
+  const copy=structuredClone(config);
+  const review=manager.importedNavigation(copy,tabs,'source','rotapfel-copy');
+  assert.deepEqual(rect(review),{targets:['/source/other?mode=1#card'],unresolved:['/source/unknown']});
+  assert.equal(config.cards[0].tap_action.navigation_path,'/source/other?mode=1#card');
+  assert.equal(copy.cards[0].tap_action.navigation_path,'/rotapfel-copy/other?mode=1#card');
+  assert.equal(copy.cards[2].tap_action.navigation_path,'/dashboard-outside/other');
+});

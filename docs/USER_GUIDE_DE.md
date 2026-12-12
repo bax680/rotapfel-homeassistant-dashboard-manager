@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Version 2.0.13. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Vorabversion 2.0.14a1. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -120,6 +120,14 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 2. Lege Tabs und bei Bedarf Räume an. Wähle **+ Karte im Tab** für direkte Karten oder füge Karten im gewünschten Raum ein. Raumauswahl und Tabnavigation bestimmen den sichtbaren Inhalt. Mit Kopieren oder Verschieben kann eine Karte zwischen Räumen und Tabs übertragen werden.
 3. Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe Karten über HACS oder die vorgesehenen HA-Ressourcen. Kontrolliere **Einstellungen → Dashboards → Ressourcen** und aktiviere gewünschte Typen unter **Custom-Card-Ressourcen** im Manager. Das Abwählen eines Typs entfernt keine installierte Ressource, gespeicherte Karte oder Vorlage. Alte funktionale Rotapfel-Karten werden nicht angeboten. Beschriftungen und Platzhalter sind Layout-Hilfen.
 4. Öffne den grafischen Originaleditor, wenn er zur Verfügung steht. Andernfalls verwende YAML oder JSON. Die Textansicht zeigt die vollständige Konfiguration. Unbekannte verschachtelte Objektfelder, die ein grafischer Editor auslässt, bleiben erhalten. Entferne solche Felder bei Bedarf ausdrücklich in YAML/JSON. Formatierung und Kommentare werden beim strukturellen Roundtrip nicht zugesichert. Ungültige Eingaben korrigieren, bevor du übernimmst. Parserfehler nennen Zeile und Spalte, wenn sie verfügbar sind. Bei einem Fehler bleibt die zuletzt gültige Konfiguration erhalten.
+
+### Bestehendes Home-Assistant-Dashboard importieren
+
+1. Öffne in der Übersicht **HA-Dashboard importieren**. Wähle **Aus Home Assistant auswählen** oder **Dashboard-YAML einfügen**. Gib im YAML-Modus die vollständige Lovelace-Konfiguration ein. Den ursprünglichen Dashboard-Pfad kannst du für die Zuordnung interner Links ergänzen.
+2. Gib der Kopie einen Namen, wähle das Zielprofil und öffne **Importvorschau anzeigen**. Prüfe die Ausgangsanordnung und Hinweise zu fehlenden Entitäten oder noch nicht geladenen Kartenressourcen.
+3. Bestätige mit **Als neues Layout speichern**. Bearbeite die Kopie unter **Layout bearbeiten**. Das Quelldashboard bleibt erhalten. Wenn die Kopie als HA-Dashboard verfügbar sein soll, veröffentliche sie separat.
+
+Panel mit einer äußeren Karte und Masonry mit expliziter Kartenliste werden unterstützt. Stacks und Grids bleiben als Einheit bearbeitbar. Masonry-Karten erhalten ein neues Raster für das Zielprofil. Automatische und strategiegesteuerte Dashboards sind keine Direktquellen. Sections, Sidebar und andere nicht abbildbare Merkmale sperren den gesamten Import. Ungeklärte interne Links und nicht durchsetzbare Sichtbarkeitsregeln sperren die Veröffentlichung. Rotapfel-Sicherungen verwendest du über **Rotapfel-Sicherung importieren**.
 
 ### Live-Vorschau beim Bearbeiten
 
