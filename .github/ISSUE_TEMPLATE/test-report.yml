@@ -1,0 +1,27 @@
+name: Testbericht / Test report
+description: Teile Ergebnisse der Vorabversion. / Share prerelease test results.
+labels: [tester-feedback]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Rotapfel-Version / Rotapfel version
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Home-Assistant-Version / Home Assistant version
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Prüfergebnisse / Test results
+      description: Trage die Ergebnisse ein oder füge den kopierten Bericht ein. / Enter results or paste the copied report.
+    validations:
+      required: true
+  - type: textarea
+    id: remarks
+    attributes:
+      label: Bemerkungen / Remarks

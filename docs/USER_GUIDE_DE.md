@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Vorabversion 2.0.14a1. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Vorabversion 2.0.14a2. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -183,6 +183,13 @@ Die Projektsicherung ist auf 8 MiB begrenzt. Enthaltene Rotapfel-Bilder sind zus
 - **Import** stellt eine eigenständige Kopie wieder her. Ein Projektimport fügt unabhängige Dashboards hinzu. Abweichende vorhandene gemeinsame Einstellungen führen zu einem Konflikt. Verwende dafür eine leere isolierte Testinstanz statt vorhandene Bibliotheken zu überschreiben.
 - **Dashboard wiederherstellen** im Menü des Ziel-Dashboards ersetzt nach ausdrücklicher Bestätigung dessen Layout. Der bisherige Stand wird im Versionsverlauf gesichert. Verwaltete Identität und Veröffentlichung bleiben bis zur gesonderten Aktualisierung erhalten.
 - Im **Versionsverlauf** werden bestehende automatische und manuelle Sicherungspunkte angezeigt. Prüfe den Zielstand, stelle ihn wieder her und veröffentliche erst nach Kontrolle erneut. Fehlerhafte oder inkompatible Sicherungen behalten ihren Originalstand. Bei alten Formaten Originaldatei und HA-Systembackup behalten und nur bestätigte aktuelle Layoutdaten manuell neu aufbauen. Bei einer nötigen vollständigen Rückkehr das zuvor erstellte HA-Backup nach HA-Verfahren verwenden.
+
+## Tester-Feedback melden
+
+- In Vorabversionen öffnest du **Änderungen testen** in der Dashboard-Übersicht. Bewerte die Prüfpunkte, ergänze bei Bedarf Bemerkungen und klicke auf **Testbericht auf GitHub öffnen**. Wenn Angaben in GitHub fehlen, verwende **Bericht kopieren** und füge ihn dort ein. Die Prüfliste bleibt lokal gespeichert.
+- In Stable öffnest du **Fehler melden** und dann das separate Fehlerformular. Prüfe die vorbelegten Versionen und ergänze Schritte sowie erwartetes und tatsächliches Verhalten.
+
+Beide Meldungen werden mit einem GitHub-Konto direkt auf GitHub abgesendet und sind anschließend öffentlich.
 
 ## Fehlerbehebung
 

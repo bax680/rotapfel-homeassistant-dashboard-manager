@@ -2246,4 +2246,68 @@ try{
  assert.deepEqual(columnResults[0],columnResults[1]);
  console.log('Browser: automatic fit and responsive manual resizing at 12 and 4 columns, including save, reopen and publication');
 
+ await page.evaluate(async()=>{
+   const Manager=customElements.get('rotapfel-dashboard-manager');
+   const manager=new Manager();
+   manager._hass={user:{id:'feedback-test',is_admin:true},config:{version:'2026.11.3'},selectedLanguage:'en'};
+   manager.items=[];
+   manager._installedVersion='2.0.14a2';
+   manager.connectedCallback=()=>{};
+   manager.refreshUpdateInfo=()=>{};
+   manager.api=async()=>{throw Error('Feedback must not call the server');};
+   document.body.append(manager);
+   const find=selector=>manager.shadowRoot.querySelector(selector);
+   const check=(condition,detail)=>{if(!condition)throw Error(detail);};
+   const key='rotapfel-checklist:2.0.14a2:feedback-test';
+   localStorage.removeItem(key);
+   const urls=[],open=window.open;
+   window.open=target=>urls.push(new URL(target));
+   const clipboard=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('unavailable');}}});
+   const close=async()=>{
+     find('#feedback-title').closest('dialog').close();
+     await new Promise(resolve=>setTimeout(resolve,30));
+   };
+   try{
+     manager.render();
+     find('#project-feedback').click();
+     check(find('#feedback-title').textContent==='Test changes','Missing prerelease checklist');
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===6,'Incomplete checklist');
+     find('[name=fut05-direct]').value='passed';
+     find('[name=fut05-direct-remark]').value='Independent layout';
+     find('#feedback-submit').click();
+     const report=urls.at(-1);
+     check(report.searchParams.get('template')==='test-report.yml','Wrong test template');
+     check(report.searchParams.get('version')==='2.0.14a2'&&report.searchParams.get('environment')==='2026.11.3','Wrong test versions');
+     check(report.searchParams.get('results').includes('Passed')&&report.searchParams.get('remarks').includes('Independent layout'),'Missing report fields');
+     await close();
+     find('#project-feedback').click();
+     check(find('[name=fut05-direct]').value==='passed','Checklist not retained');
+     for(const area of manager.shadowRoot.querySelectorAll('[data-check] textarea'))area.value='ä'.repeat(600);
+     find('#feedback-submit').click();
+     check(!urls.at(-1).searchParams.has('results'),'Oversized report must use manual copy');
+     find('#feedback-copy').click();
+     await new Promise(resolve=>setTimeout(resolve,30));
+     check(!find('#feedback-copy-text').hidden&&find('#feedback-copy-text').value.includes('ä'.repeat(600)),'Missing manual copy text');
+     await close();
+     manager._installedVersion='2.0.14';
+     manager.render();
+     find('#project-feedback').click();
+     check(find('#feedback-title').textContent==='Report a bug'&&!find('[data-check=fut05-direct]'),'Wrong Stable entry');
+     find('#feedback-submit').click();
+     const bug=urls.at(-1);
+     check(bug.pathname==='/bax680/rotapfel-homeassistant-dashboard-manager/issues/new','Wrong repository');
+     check(bug.searchParams.get('template')==='tester-feedback.yml'&&bug.searchParams.get('version')==='2.0.14'
+       &&bug.searchParams.get('environment')==='2026.11.3','Wrong bug template or versions');
+     await close();
+   }finally{
+     if(clipboard)Object.defineProperty(navigator,'clipboard',clipboard);
+     else delete navigator.clipboard;
+     window.open=open;
+     localStorage.removeItem(key);
+     manager.remove();
+   }
+ });
+ console.log('Browser: separate GitHub issue forms, local checklist persistence and complete long-report fallback');
+
 }finally{await browser?.close();server.close();}

@@ -27,6 +27,10 @@ def main():
     alpha = re.search(r"const ROTAPFEL_FRONTEND_ALPHA\s*=\s*['\"]([^'\"]+)['\"]", frontend)
     if "a" in version and (not alpha or version.split("a", 1)[1] != alpha.group(1).replace(".", "")):
         raise SystemExit("Alpha label does not match integration version")
+    if re.search(r"(?:a|b|rc)\d+$", version):
+        checklist = re.search(r"^const ROTAPFEL_CHECKLIST_VERSIONS = (\[[^\n]+\]);$", frontend, re.MULTILINE)
+        if not checklist or version not in ast.literal_eval(checklist.group(1)):
+            raise SystemExit(f"No version-specific test checklist for {version}")
     print(f"Version consistency OK: {version}")
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a1';
-const ROTAPFEL_FRONTEND_ALPHA = '1';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a2';
+const ROTAPFEL_FRONTEND_ALPHA = '2';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -756,6 +757,153 @@ class RotapfelDashboardManager extends HTMLElement {
       navigationMode?.focus({preventScroll:true});
       get('presentation-navigation-start')?.scrollIntoView({block:'start'});
     }
+  }
+  feedbackKind(){
+    const version=this._installedVersion;
+    if(/^\d+\.\d+\.\d+(?:(?:a|b|rc)\d+|[-.](?:alpha|beta|rc)[.-]?\d+)$/i.test(version||''))return 'checklist';
+    if(/^\d+\.\d+\.\d+$/.test(version||''))return 'issue';
+    return null;
+  }
+  releaseChecklist(){
+    // Add an explicit entry for each subsequent prerelease and its changes.
+    if(!ROTAPFEL_CHECKLIST_VERSIONS.includes(this._installedVersion))return [];
+    return [
+      ['fut05-direct',
+        this.t('Direktimport','Direct import'),
+        this.t('Wähle ein manuell erstelltes Panel- oder Masonry-Dashboard in „HA-Dashboard importieren“. Wähle ein Profil, prüfe die Vorschau und speichere.',
+          'Select a manually created Panel or Masonry dashboard in “Import HA dashboard”. Choose a profile, review the preview and save.'),
+        this.t('Eine eigenständige Kopie entsteht. Das Original bleibt erhalten.','An independent copy is created. The original is preserved.')],
+      ['fut05-yaml',
+        this.t('YAML-Import','YAML import'),
+        this.t('Füge die vollständige Lovelace-YAML desselben Dashboards ein und wähle dasselbe Zielprofil.',
+          'Paste the complete Lovelace YAML of the same dashboard and select the same target profile.'),
+        this.t('Ansichten, Karten und Ausgangsmaße stimmen mit dem Direktimport überein.',
+          'Views, cards and starting dimensions match the direct import.')],
+      ['fut05-exclusions',
+        this.t('Nicht unterstützte Quellen','Unsupported sources'),
+        this.t('Prüfe die Quellauswahl und importiere Dashboard-YAML mit Sections oder Sidebar.',
+          'Check the source picker and try importing dashboard YAML with Sections or Sidebar.'),
+        this.t('Automatische und Strategie-Dashboards sind nicht auswählbar. Bei Sections oder Sidebar erklärt die Vorschau die Sperre.',
+          'Generated and strategy dashboards are unavailable. For Sections or Sidebar the preview explains why import is blocked.')],
+      ['fut05-publish',
+        this.t('Kopie bearbeiten und veröffentlichen','Edit and publish the copy'),
+        this.t('Verschiebe und skaliere Karten. Speichere, öffne erneut und veröffentliche ein separates Testdashboard. Prüfe auch eine Kopie mit Sichtbarkeitsregeln.',
+          'Move and resize cards. Save, reopen and publish a separate test dashboard. Also try a copy with visibility rules.'),
+        this.t('Geometrie und Karten bleiben erhalten. Interne Navigation öffnet die Kopie. Nicht durchsetzbare Regeln sperren die Veröffentlichung.',
+          'Geometry and cards are preserved. Internal navigation opens the copy. Rules that cannot be enforced block publication.')],
+      ['energy-cockpit',
+        this.t('Energy Cockpit in Apple Safari','Energy Cockpit in Apple Safari'),
+        this.t('Ziehe den Auswahlrahmen in der Positionierungsfläche horizontal, vertikal und an beiden Achsen.',
+          'Drag the selection outline in the positioning canvas horizontally, vertically and on both axes.'),
+        this.t('Der Rahmen folgt der fertig gerenderten Karte im geöffneten Editor. Die Karte behält ihre Skalierung.',
+          'The outline follows the fully rendered card in the open editor. The card retains its scale.')],
+      ['feedback',
+        this.t('Öffentliches Issue und Dev-Kopie','Public issue and Dev copy'),
+        this.t('Öffne den Testbericht auf GitHub, prüfe die Angaben und sende ihn ab. Lass den Import auch nach dem Schließen der Dev-Kopie erneut laufen.',
+          'Open the test report on GitHub, review it and submit it. Run the import again after closing the Dev copy.'),
+        this.t('Nach manuellem Absenden entsteht ein öffentliches Issue mit tester-feedback und der Dev-Import übernimmt es einmal. Die Prüfliste bleibt lokal erhalten.',
+          'Manual submission creates one public issue labeled tester-feedback, which the Dev workflow imports once. The checklist remains saved locally.')]
+    ];
+  }
+  openProjectFeedback(kind){
+    if(kind!==this.feedbackKind())return;
+    const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
+    const checklist=kind==='checklist',version=this._installedVersion;
+    const haVersion=this._hass?.config?.version||t('Unbekannt','Unknown');
+    const steps=checklist?this.releaseChecklist():[];
+    const statuses={unchecked:t('Nicht geprüft','Not tested'),passed:t('Bestanden','Passed'),failed:t('Fehlgeschlagen','Failed')};
+    const destination='https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues';
+    const dialog=document.createElement('dialog');
+    dialog.innerHTML=`<form method="dialog" aria-labelledby="feedback-title">
+      <h2 id="feedback-title">${checklist?t('Änderungen testen','Test changes'):t('Fehler melden','Report a bug')}</h2>
+      <p>Rotapfel ${e(version)} · Home Assistant ${e(haVersion)}</p>
+      <p>${t('Die Meldung ist nach dem Absenden öffentlich. Prüfe die Angaben und sende sie selbst auf GitHub ab.',
+        'Your issue becomes public after submission. Review the details and submit it yourself on GitHub.')}</p>
+      ${checklist?steps.map(([id,title,action,expected])=>`<fieldset data-check="${id}">
+        <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
+        <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
+        <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" maxlength="600" rows="2"></textarea></label>
+      </fieldset>`).join(''):''}
+      <p role="status" id="feedback-status"></p>
+      <textarea id="feedback-copy-text" aria-label="${t('Bericht zum Kopieren','Report text to copy')}" readonly hidden rows="8"></textarea>
+      <div class="actions">
+        <button type="submit" id="feedback-submit">${checklist?t('Testbericht auf GitHub öffnen','Open test report on GitHub'):
+          t('Fehlerformular auf GitHub öffnen','Open bug form on GitHub')}</button>
+        ${checklist?`<button type="button" class="secondary" id="feedback-copy">${t('Bericht kopieren','Copy report')}</button>`:''}
+        <button value="close" class="secondary" formnovalidate>${t('Schließen','Close')}</button>
+      </div>
+    </form>`;
+    this.shadowRoot.append(dialog);
+    const form=dialog.querySelector('form'),submit=dialog.querySelector('#feedback-submit');
+    const status=dialog.querySelector('#feedback-status'),inputs=name=>form.elements.namedItem(name);
+    const copy=dialog.querySelector('#feedback-copy'),copyText=dialog.querySelector('#feedback-copy-text');
+    const storageKey='rotapfel-checklist:'+version+':'+(this._hass?.user?.id||'');
+    const values=()=>steps.map(([id])=>({id,status:inputs(id).value,remark:inputs(id+'-remark').value}));
+    const report=()=>{
+      const results=values();
+      const checks=steps.map(([,title,action,expected],index)=>
+        `## ${title}\n${action}\n\n${t('Erwartet','Expected')}: ${expected}\n${t('Bewertung','Result')}: ${statuses[results[index].status]}`).join('\n\n');
+      const remarks=steps.flatMap(([,title],index)=>results[index].remark?
+        [`- ${title}: ${results[index].remark}`]:[]).join('\n');
+      return {checks,remarks};
+    };
+    const persist=()=>{
+      try{localStorage.setItem(storageKey,JSON.stringify({version,results:values()}));}
+      catch{status.textContent=t('Lokales Speichern fehlgeschlagen. Kopiere den Bericht vor dem Schließen.',
+        'Local saving failed. Copy the report before closing.');}
+    };
+    if(checklist&&steps.length){
+      try{
+        const saved=JSON.parse(localStorage.getItem(storageKey));
+        for(const item of Array.isArray(saved?.results)?saved.results:[]){
+          if(!steps.some(([id])=>id===item.id)||!Object.hasOwn(statuses,item.status))continue;
+          inputs(item.id).value=item.status;
+          inputs(item.id+'-remark').value=item.remark;
+        }
+      }catch{}
+      form.addEventListener('input',persist);
+      copy.onclick=async()=>{
+        persist();
+        const {checks,remarks}=report();
+        copyText.value=`Rotapfel: ${version}\nHome Assistant: ${haVersion}\n\n${checks}\n\n${t('Bemerkungen','Remarks')}:\n${remarks}`;
+        try{
+          await navigator.clipboard.writeText(copyText.value);
+          status.textContent=t('Bericht kopiert.','Report copied.');
+        }catch{
+          copyText.hidden=false;
+          copyText.select();
+        }
+      };
+    }else if(checklist){
+      submit.disabled=copy.disabled=true;
+      status.textContent=t('Für diese Version ist keine Prüfliste hinterlegt.','This version has no checklist.');
+    }
+    form.onsubmit=event=>{
+      if(event.submitter?.value==='close')return;
+      event.preventDefault();
+      if(checklist&&!steps.length)return;
+      const url=new URL(destination+'/new');
+      const params=new URLSearchParams({template:checklist?'test-report.yml':'tester-feedback.yml',
+        version,environment:haVersion});
+      if(checklist){
+        persist();
+        const {checks,remarks}=report();
+        params.set('title','Rotapfel '+version+' · Test report');
+        params.set('results',checks);
+        params.set('remarks',remarks);
+        url.search=params;
+        if(url.href.length>6000){
+          params.delete('results');
+          params.delete('remarks');
+          status.textContent=t('Der Bericht ist zu lang für die Vorbelegung. Kopiere ihn und füge ihn auf GitHub ein.',
+            'The report is too long to prefill. Copy it and paste it into GitHub.');
+        }
+      }
+      url.search=params;
+      window.open(url.href,'_blank','noopener,noreferrer');
+    };
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.showModal();
   }
   importedNavigation(value,tabs,source,destination){
     const paths=new Map(tabs.filter(tab=>tab.lovelaceImport).map(tab=>[tab.lovelaceImport.path,tab]));
@@ -1697,7 +1845,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ${this.layout?.length?this.renderTab():`<p class="muted">${this.t("Noch keine Tabs. Lege den ersten Tab an.","No tabs yet. Add a tab to get started.")}</p>`}`:
     `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Control Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")}</div></div></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION} · Alpha ${ROTAPFEL_FRONTEND_ALPHA}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
       <option value="auto">${this.t('Automatisch','Automatic')}</option><option value="de">${this.t("Deutsch","German")}</option><option value="en">English</option>
-    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button><button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-lovelace">${this.t("HA-Dashboard importieren","Import HA dashboard")}</button><button class="secondary" id="import-dashboard-backup">${this.t("Rotapfel-Sicherung importieren","Import Rotapfel backup")}</button><input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
+    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button>${this.feedbackKind()? `<button class="secondary" id="project-feedback">${this.feedbackKind()==='checklist'?this.t("Änderungen testen","Test changes"):this.t("Fehler melden","Report a bug")}</button>`:''}<button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-lovelace">${this.t("HA-Dashboard importieren","Import HA dashboard")}</button><button class="secondary" id="import-dashboard-backup">${this.t("Rotapfel-Sicherung importieren","Import Rotapfel backup")}</button><input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
     <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>
     <div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
@@ -1752,6 +1900,7 @@ class RotapfelDashboardManager extends HTMLElement {
     root.querySelector('#frontend-reload')?.addEventListener('click',()=>window.location.reload());
     root.querySelector('#resource-manager')?.addEventListener('click',()=>this.resourceManager());
     const backupFile=root.querySelector('#dashboard-backup-file');
+    root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     root.querySelector('#backup-project')?.addEventListener('click',()=>this.downloadDashboardBackup());
     root.querySelector('#import-lovelace')?.addEventListener('click',()=>this.openLovelaceImport());
     root.querySelector('#import-dashboard-backup')?.addEventListener('click',()=>{this._restoreBackupTarget=null;backupFile.click();});

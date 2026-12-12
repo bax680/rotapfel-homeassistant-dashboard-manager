@@ -1,4 +1,4 @@
-name: Tester-Formular / Tester feedback form
+name: Fehlermeldung / Bug report
 description: Melde einen Fehler aus einem Test. / Report a problem found during testing.
 labels: [tester-feedback]
 body:
@@ -12,7 +12,7 @@ body:
   - type: textarea
     id: environment
     attributes:
-      label: Umgebung / Environment
+      label: Home-Assistant-Version und Umgebung / Home Assistant version and environment
       description: Home Assistant Core, Gerät, Betriebssystem und Browser oder App. / Home Assistant Core, device, operating system and browser or app.
     validations:
       required: true
