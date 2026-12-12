@@ -939,4 +939,41 @@ test('imported tab paths and nested navigation are preserved and mapped for publ
   assert.equal(config.cards[0].tap_action.navigation_path,'/source/other?mode=1#card');
   assert.equal(copy.cards[0].tap_action.navigation_path,'/rotapfel-copy/other?mode=1#card');
   assert.equal(copy.cards[2].tap_action.navigation_path,'/dashboard-outside/other');
+  const markdown={type:'markdown',content:'[Open](/source/start?mode=1#card) ![Image](/source/other) [Outside](/other/site)'};
+  assert.deepEqual(rect(manager.importedNavigation(markdown,tabs,'source','rotapfel-copy')),
+    {targets:['/source/start?mode=1#card'],unresolved:[]});
+  assert.equal(markdown.content,'[Open](/rotapfel-copy/start?mode=1#card) ![Image](/source/other) [Outside](/other/site)');
+
+});
+
+test('imported badges and headers publish in a native Sections shell and subview back paths target the copy',()=>{
+  const methods=source.slice(source.indexOf('  tabSlug('),source.indexOf('  presentationDialog('))
+    +source.slice(source.indexOf('  importedNavigation('),source.indexOf('  async openLovelaceImport('))
+    +source.slice(source.indexOf('  exportDashboard('),source.indexOf('  async compareDashboardVersions('));
+  const manager=new (vm.runInNewContext(`(class Manager{${methods}})`,{
+    structuredClone,rotapfelNavigationRooms:rooms=>rooms,rotapfelFrameFit:()=>null,
+  }))();
+  manager.supportsLayout=()=>true;
+  manager.profilesForLayout=()=>({});
+  manager.areaScopes=()=>[];
+  manager.design=()=>({width:1,height:120});
+  const badge={type:'entity',entity:'sensor.test',tap_action:{action:'navigate',navigation_path:'/source/detail'}};
+  const sourceCard={type:'custom:button-card',nested:{unknown:[false,1]}};
+  const layout={name:'Imported',layoutProfile:'desktop',tabs:[
+    {id:'a',name:'Home',lovelaceImport:{path:'home',source:'source',options:{
+      icon:'mdi:home',badges:[badge],header:{card:{type:'markdown',content:'Header'}}}},
+    rooms:[{id:'tab',cards:[{type:'custom',custom_config:sourceCard,position:{x:5,y:20,w:200,h:100}}]}]},
+    {id:'b',name:'Detail',lovelaceImport:{path:'detail',source:'source',options:{subview:true,back_path:'/source/home'}}},
+  ]};
+  const [home,detail]=manager.exportDashboard(layout,'rotapfel-copy').yaml.views;
+  assert.equal(home.type,'sections');
+  assert.equal(home.icon,'mdi:home');
+  assert.equal(home.badges[0].tap_action.navigation_path,'/rotapfel-copy/detail');
+  assert.equal(home.header.card.content,'Header');
+  assert.deepEqual(rect(home.sections[0].cards[0].elements[0].card),sourceCard);
+  assert.equal(detail.subview,true);
+  assert.equal(detail.cards[0].presentation.backPath,'home');
+  assert.deepEqual(rect(detail.cards[0].presentation.tabs.map(tab=>tab.path)),['home']);
+  assert.equal(detail.back_path,'/rotapfel-copy/home');
+  assert.equal(badge.tap_action.navigation_path,'/source/detail');
 });

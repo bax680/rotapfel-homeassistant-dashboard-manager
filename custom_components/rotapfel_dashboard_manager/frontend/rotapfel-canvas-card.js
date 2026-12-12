@@ -329,25 +329,30 @@ export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,sh
     else menu.onclick=onMenu;
     nav.append(menu);
   }
-  const tabs=Array.isArray(cfg.tabs)?cfg.tabs:[];
-  if(nav.dataset.mode!=='none'){
-    for(const tab of tabs){
-      if(typeof tab?.path!=='string'||!/^[a-z0-9_-]+$/i.test(tab.path))continue;
-      const link=document.createElement(preview?'span':'a');
-      link.className='rotapfel-tab-item';
-      const target=new URL(url);
-      target.searchParams.delete('raum');
-      if(cfg.shared&&cfg.sharedPath){
-        target.pathname='/'+cfg.sharedPath+'/'+encodeURIComponent(tab.path);
-        target.searchParams.delete('rotapfel_tab');
-      }else if(cfg.shared)target.searchParams.set('rotapfel_tab',tab.path);
-      else target.pathname='/'+url.pathname.split('/')[1]+'/'+encodeURIComponent(tab.path);
-      if(!preview)link.href=target.pathname+target.search+target.hash;
-      link.textContent=typeof tab.label==='string'&&tab.label.trim()?tab.label:tab.path;
-      if(tab.path===cfg.path)link.setAttribute('aria-current','page');
-      nav.append(link);
+  const appendTab=tab=>{
+    if(typeof tab?.path!=='string'||!/^[a-z0-9_-]+$/i.test(tab.path))return;
+    const link=document.createElement(preview?'span':'a');
+    link.className='rotapfel-tab-item';
+    const target=new URL(url);
+    target.searchParams.delete('raum');
+    if(cfg.shared&&cfg.sharedPath){
+      target.pathname='/'+cfg.sharedPath+'/'+encodeURIComponent(tab.path);
+      target.searchParams.delete('rotapfel_tab');
+    }else if(cfg.shared)target.searchParams.set('rotapfel_tab',tab.path);
+    else target.pathname='/'+url.pathname.split('/')[1]+'/'+encodeURIComponent(tab.path);
+    if(!preview)link.href=target.pathname+target.search+target.hash;
+    link.textContent=typeof tab.label==='string'&&tab.label.trim()?tab.label:tab.path;
+    if(typeof tab.icon==='string'&&tab.icon){
+      const icon=document.createElement('ha-icon');
+      icon.setAttribute('icon',tab.icon);
+      icon.setAttribute('aria-hidden','true');
+      link.prepend(icon);
     }
-  }
+    if(tab.path===cfg.path)link.setAttribute('aria-current','page');
+    nav.append(link);
+  };
+  if(cfg.backPath)appendTab({path:cfg.backPath,label:german?'Zurück':'Back',icon:'mdi:arrow-left'});
+  if(nav.dataset.mode!=='none'&&Array.isArray(cfg.tabs))cfg.tabs.forEach(appendTab);
   if(nav.childElementCount)return nav;
 }
 
