@@ -977,3 +977,14 @@ test('imported badges and headers publish in a native Sections shell and subview
   assert.equal(detail.back_path,'/rotapfel-copy/home');
   assert.equal(badge.tap_action.navigation_path,'/source/detail');
 });
+
+test('imported display rules deny unmatched users and unknown states',()=>{
+  const start=canvasSource.indexOf('function rotapfelCardVisible(');
+  const visible=vm.runInNewContext('('+canvasSource.slice(start).trim()+')');
+  const rules=[{condition:'user',users:['admin']},{condition:'state',entity:'light.source',state:'on'}];
+  assert.equal(visible(rules,{user:{id:'admin'},states:{'light.source':{state:'on'}}}),true);
+  assert.equal(visible(rules,{user:{id:'viewer'},states:{'light.source':{state:'on'}}}),false);
+  assert.equal(visible(rules,{user:{id:'admin'},states:{'light.source':{state:'off'}}}),false);
+  assert.equal(visible(rules,{user:{id:'admin'},states:{}}),false);
+  assert.equal(visible([{condition:'unsupported'}],{}),false);
+});

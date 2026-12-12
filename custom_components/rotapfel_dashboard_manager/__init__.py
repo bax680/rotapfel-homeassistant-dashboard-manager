@@ -22,7 +22,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.14a3"
+VERSION = "2.0.14a4"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -181,21 +181,26 @@ def migrate_individual_publications(data):
     return changed
 
 
-async def ensure_layout_resource(resources, storage_mode):
+async def ensure_layout_resource(resources, storage_mode, url=LAYOUT_RESOURCE_URL):
     """Reuse the Lovelace resource or register it through its storage collection."""
     await resources.async_get_info()
     matches = [
         item for item in resources.async_items()
         if item.get("url", "").split("?", 1)[0].split("#", 1)[0] == LAYOUT_RESOURCE_URL
     ]
-    if any(item.get("type") == "module" for item in matches):
-        return True
+    module = next((item for item in matches if item.get("type") == "module"), None)
     if not storage_mode:
-        return False
-    if matches:
-        await resources.async_update_item(matches[0]["id"], {"res_type": "module"})
+        return module is not None
+    if module:
+        if module["url"] != url and url != LAYOUT_RESOURCE_URL:
+            await resources.async_update_item(module["id"], {"url": url})
+    elif matches:
+        data = {"res_type": "module"}
+        if url != LAYOUT_RESOURCE_URL:
+            data["url"] = url
+        await resources.async_update_item(matches[0]["id"], data)
     else:
-        await resources.async_create_item({"url": LAYOUT_RESOURCE_URL, "res_type": "module"})
+        await resources.async_create_item({"url": url, "res_type": "module"})
     return True
 
 
@@ -203,7 +208,8 @@ async def register_layout_resource(hass):
     from homeassistant.components.lovelace import LOVELACE_DATA
 
     lovelace = hass.data[LOVELACE_DATA]
-    return await ensure_layout_resource(lovelace.resources, lovelace.resource_mode == "storage")
+    return await ensure_layout_resource(
+        lovelace.resources, lovelace.resource_mode == "storage", f"{LAYOUT_RESOURCE_URL}?v={VERSION}")
 
 
 async def async_setup(hass, config):
@@ -322,7 +328,7 @@ class RotapfelView(HomeAssistantView):
     @staticmethod
     def _snapshot(target, reason, message):
         # Keep at most 15 independent, server-side snapshots per dashboard.
-        keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
+        keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards", "publicationVisibility")
         snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
         RotapfelView._history_entries(target, message)
         history = target.setdefault("history", [])
@@ -389,7 +395,7 @@ class RotapfelView(HomeAssistantView):
                 raise web.HTTPNotFound(text=message("Dashboard nicht gefunden", "Dashboard not found"))
             version_id = request.query.get("version_id")
             if version_id == "current":
-                keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
+                keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards", "publicationVisibility")
                 snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
                 return self.json({"snapshot": snapshot})
             version = next((v for v in self._history_entries(target, message) if v.get("id") == version_id), None)
@@ -581,6 +587,8 @@ class RotapfelView(HomeAssistantView):
                             raise web.HTTPBadRequest(text=message("Ungültige Kartengeometrie", "Invalid card geometry"))
         layout_profile = self._single_profile(dashboard, message)
         # Older single-profile iPhone exports used smartphone as the descriptive field.
+        if "publicationVisibility" in dashboard:
+            layout["publicationVisibility"] = self._visibility_mode(dashboard["publicationVisibility"], message)
         return {"name": name.strip(), "profile": layout_profile, "layoutProfile": layout_profile, **layout}
 
     @staticmethod
@@ -634,6 +642,8 @@ class RotapfelView(HomeAssistantView):
             ("deviceProfiles", {}), ("tabs", []),
         )}
         exported["layoutProfile"] = dashboard["layoutProfile"]
+        if "publicationVisibility" in dashboard:
+            exported["publicationVisibility"] = RotapfelView._visibility_mode(dashboard["publicationVisibility"], message)
         return exported
 
     def _validate_backup_collection(self, key, entries, message, existing=()):
@@ -1012,34 +1022,91 @@ class RotapfelView(HomeAssistantView):
                  "w": w, "h": max(h, 76)} for index in range(len(cards))]
 
     @staticmethod
-    def _import_visibility_blocked(layout):
+    def _visibility_report(layout):
+        rules = {}
+        details = []
+
+        def supported(rule):
+            if not isinstance(rule, dict):
+                return False
+            if rule.get("condition") == "user":
+                return (set(rule) == {"condition", "users"} and isinstance(rule["users"], list)
+                        and bool(rule["users"]) and all(isinstance(user, str) and user for user in rule["users"]))
+            if rule.get("condition") != "state" or not isinstance(rule.get("entity"), str):
+                return False
+            values = set(rule) - {"condition", "entity"}
+            return (bool(values) and values <= {"state", "state_not"}
+                    and all(isinstance(rule[key], str) for key in values))
+
+        def add(value, label, scope, capable, output=None):
+            if value is None or scope == "view" and value is True or scope != "view" and value == []:
+                return
+            conditions = value if isinstance(value, list) and value else [value]
+            for condition in conditions:
+                valid = capable and supported(condition)
+                kind = str(condition.get("condition", "user" if "user" in condition else "visibility")) if isinstance(condition, dict) else "visibility"
+                details.append({"label": label, "scope": scope, "condition": kind, "supported": valid})
+                if valid and output is not None:
+                    output.append(condition)
+
+        def nested(value, label, scope, include_root=True):
+            try:
+                for index, item in enumerate(RotapfelView._import_objects(value)):
+                    if index or include_root:
+                        add(item.get("visibility"), label, scope, False)
+            except ValueError:
+                add(False, label, scope, False)
+
+        identifiers = set()
         for tab in layout.get("tabs", []):
             source = tab.get("lovelaceImport")
-            if isinstance(source, dict) and "visible" in source and source["visible"] is not None and source["visible"] is not True:
-                return True
             if isinstance(source, dict):
-                try:
-                    if any(item.get("visibility") or item.get("visibility") is False
-                           for item in RotapfelView._import_objects([
-                               source.get("sections"), source.get("options"), source.get("sidebar")])):
-                        return True
-                except ValueError:
-                    return True
+                add(source.get("visible"), tab["name"], "view", False)
+                if source.get("adminOnly"):
+                    details.append({"label": tab["name"], "scope": "view", "condition": "require_admin", "supported": True})
+                for key in ("sections", "sidebar"):
+                    group = source.get(key)
+                    groups = group if isinstance(group, list) else group.get("sections", []) if isinstance(group, dict) else []
+                    if isinstance(group, dict):
+                        add(group.get("visibility"), tab["name"], key, True)
+                    for section in groups if isinstance(groups, list) else []:
+                        if isinstance(section, dict):
+                            add(section.get("visibility"), section.get("title") or tab["name"], key, True)
+                nested(source.get("options"), tab["name"], "view")
             for room in tab.get("rooms", []):
                 for card in room.get("cards", []):
-                    if source or card.get("lovelaceImported"):
-                        rules = card.get("lovelaceVisibility")
-                        if isinstance(rules, dict) and (
-                                rules.get("view") is not None and rules["view"] is not True
-                                or any(rules.get(key) or rules.get(key) is False for key in ("section", "sidebar"))):
-                            return True
-                        try:
-                            if any(item.get("visibility") or item.get("visibility") is False
-                                   for item in RotapfelView._import_objects(card.get("custom_config"))):
-                                return True
-                        except ValueError:
-                            return True
-        return False
+                    if not (source or card.get("lovelaceImported")):
+                        continue
+                    label = f"{tab['name']} / {card.get('title', card['id'])}"
+                    conditions = []
+                    inherited = card.get("lovelaceVisibility")
+                    if isinstance(inherited, dict):
+                        add(inherited.get("view"), label, "view", False)
+                        for key in ("section", "sidebar"):
+                            add(inherited.get(key), label, key, True, conditions)
+                    config = card.get("custom_config")
+                    if isinstance(config, dict):
+                        add(config.get("visibility"), label, "card", True, conditions)
+                        nested(config, label, "nested", include_root=False)
+                    if card["id"] in identifiers:
+                        add(False, label, "card", False)
+                    identifiers.add(card["id"])
+                    if conditions:
+                        rules[card["id"]] = conditions
+        return {"rules": rules, "details": details, "blocked": any(not item["supported"] for item in details)}
+
+    @staticmethod
+    def _visibility_mode(mode, message):
+        if mode not in ("original", "users", "admin"):
+            raise web.HTTPBadRequest(text=message("Ungültige Veröffentlichungssichtbarkeit.", "Invalid publication visibility."))
+        return mode
+
+    @staticmethod
+    def _imported_layout(layout):
+        return ("publicationVisibility" in layout or any(
+            tab.get("lovelaceImport") or any(card.get("lovelaceImported") for room in tab.get("rooms", [])
+                                            for card in room.get("cards", []))
+            for tab in layout.get("tabs", [])))
 
     async def _import_dashboard(self, action, body, message):
         name, profile = body.get("name"), body.get("profile")
@@ -1068,23 +1135,27 @@ class RotapfelView(HomeAssistantView):
                     "Invalid YAML: Check size, keys, YAML merges and unresolved tags.")) from exc
         else:
             raise web.HTTPBadRequest()
+        mode = self._visibility_mode(body.get("visibility_mode", "original"), message)
         try:
             layout, errors, diagnostics = self._import_layout(config, profile, path or None, admin_only, message)
             if layout:
                 self._validated_layout(layout, message)
-            snapshot = json.dumps([config, body["method"], path, source_id, admin_only, name.strip(), profile],
+            snapshot = json.dumps([config, body["method"], path, source_id, admin_only, name.strip(), profile, mode],
                                   allow_nan=False, sort_keys=True, ensure_ascii=True)
             fingerprint = hashlib.sha256(snapshot.encode()).hexdigest()
         except (ValueError, RecursionError, OverflowError) as exc:
             raise web.HTTPBadRequest(text=message(
                 "Die Konfiguration überschreitet Importgrenzen oder enthält ungültige Werte.",
                 "The configuration exceeds import limits or contains invalid values.")) from exc
+        report = self._visibility_report(layout) if layout else {"blocked": False, "details": []}
         if action == "preview_lovelace_import":
             return self.json({"layout": layout, "errors": errors, "diagnostics": diagnostics,
-                              "fingerprint": fingerprint, "visibilityBlocked": bool(layout and self._import_visibility_blocked(layout))})
+                              "fingerprint": fingerprint, "visibilityBlocked": mode == "original" and report["blocked"], "visibilityDetails": report["details"]})
         if not layout or body.get("fingerprint") != fingerprint or body.get("confirm") is not True:
             raise web.HTTPConflict(text=message("Quelle geändert oder Vorschau nicht bestätigt.",
                                                 "The source changed or the preview was not confirmed."))
+        if mode != "original" and body.get("confirm_visibility") is not True:
+            raise web.HTTPConflict(text=message("Sichtbarkeitsänderung bestätigen.", "Confirm the visibility change."))
         state = self._state()
         async with state["lock"]:
             # Recheck the live source inside the same lock as the single write.
@@ -1094,7 +1165,7 @@ class RotapfelView(HomeAssistantView):
                     list(self._import_objects(current))
                     current_snapshot = json.dumps(
                         [current, body["method"], path, metadata.get("id"),
-                         metadata.get("require_admin") is not False, name.strip(), profile],
+                         metadata.get("require_admin") is not False, name.strip(), profile, mode],
                         allow_nan=False, sort_keys=True, ensure_ascii=True)
                 except (ValueError, RecursionError, OverflowError):
                     current_snapshot = None
@@ -1104,7 +1175,7 @@ class RotapfelView(HomeAssistantView):
             now = datetime.now(timezone.utc).isoformat()
             ident = str(uuid.uuid4())
             data["dashboards"].append({**layout, "id": ident, "name": name.strip(), "profile": profile,
-                                       "created_at": now, "updated_at": now, "cards": []})
+                                       "created_at": now, "updated_at": now, "cards": [], "publicationVisibility": mode})
             await state["store"].async_save(data)
             state["data"] = data
             return self.json({"dashboards": data["dashboards"], "id": ident})
@@ -1116,7 +1187,7 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication", "ensure_layout_resource", "preview_lovelace_import", "commit_lovelace_import"}:
+        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication", "ensure_layout_resource", "preview_lovelace_import", "commit_lovelace_import", "publication_visibility"}:
             raise web.HTTPNotFound()
         try:
             body = await request.json()
@@ -1126,6 +1197,11 @@ class RotapfelView(HomeAssistantView):
             raise web.HTTPBadRequest(text=message("Ein JSON-Objekt wird erwartet", "Expected a JSON object"))
         if action in {"preview_lovelace_import", "commit_lovelace_import"}:
             return await self._import_dashboard(action, body, message)
+        if action == "publication_visibility":
+            target = next((d for d in self._state()["data"]["dashboards"] if d["id"] == body.get("id")), None)
+            if target is None:
+                raise web.HTTPNotFound()
+            return self.json(self._visibility_report(target)["details"])
         if action == "ensure_layout_resource":
             async with self._state()["lock"]:
                 available = await register_layout_resource(self.hass)
@@ -1204,10 +1280,21 @@ class RotapfelView(HomeAssistantView):
                     delete_only = body.get("delete_only") is True
                     if not delete_only:
                         self._single_profile(target, message)
-                        if self._import_visibility_blocked(target):
+                        mode = self._visibility_mode(
+                            body.get("visibility_mode", target.get("publicationVisibility", "original")), message)
+                        report = self._visibility_report(target)
+                        if ((report["details"] or "publicationVisibility" in target)
+                                and body.get("frontend_version") != VERSION):
+                            raise web.HTTPConflict(text=message(
+                                "Frontend vor Veröffentlichung des Imports neu laden.",
+                                "Reload the frontend before publishing this import."))
+                        if mode == "original" and report["blocked"]:
                             raise web.HTTPConflict(text=message(
                                 "Sichtbarkeitsregeln der importierten Konfiguration verhindern die Veröffentlichung.",
                                 "Visibility rules in the imported configuration block publication."))
+                        if (self._imported_layout(target) and mode != "original"
+                                and mode != target.get("publicationVisibility") and body.get("confirm_visibility") is not True):
+                            raise web.HTTPConflict(text=message("Sichtbarkeitsänderung bestätigen.", "Confirm the visibility change."))
                     if active:
                         raise web.HTTPConflict(text=message(
                             "Eine andere Manager-Sitzung bearbeitet diese Veröffentlichung.",
@@ -1218,8 +1305,8 @@ class RotapfelView(HomeAssistantView):
                             "Dashboard oder Veröffentlichung wurde geändert. Bitte neu laden.",
                             "The dashboard or publication changed. Reload first."))
                     token = uuid.uuid4().hex
-                    leases[ident] = (user_id, token, now + 300, delete_only)
-                    return self.json({"lease": token})
+                    leases[ident] = (user_id, token, now + 300, delete_only, None if delete_only else mode)
+                    return self.json({"lease": token, "visibilityRules": {} if delete_only or mode != "original" else report["rules"]})
                 if not active or active[:2] != (user_id, body.get("lease")):
                     raise web.HTTPConflict(text=message(
                         "Veröffentlichungsfreigabe ist abgelaufen oder ungültig. Bitte neu laden.",
@@ -1227,11 +1314,12 @@ class RotapfelView(HomeAssistantView):
                 if action == "end_publication":
                     del leases[ident]
                 else:
-                    leases[ident] = (*active[:2], now + 300, active[3])
+                    leases[ident] = (*active[:2], now + 300, *active[3:])
                 return self.json({"ok": True})
             if action in {"publication", "delete", "update", "save_layout",
                           "restore_backup", "restore_version"} and (active or body.get("lease")):
-                if not active or active[:2] != (self._active_user(request).id, body.get("lease")) or (active[3] and action != "delete"):
+                if not active or active[:2] != (self._active_user(request).id, body.get("lease")) or (active[3] and action != "delete"
+                        and not (action == "publication" and "publication" in body and body["publication"] is None)):
                     raise web.HTTPConflict(text=message(
                         "Diese Veröffentlichung wird bearbeitet oder die Freigabe ist abgelaufen.",
                         "The publication is busy or the lease expired."))
@@ -1293,6 +1381,8 @@ class RotapfelView(HomeAssistantView):
                             raise web.HTTPConflict(text=message("Dieser Veröffentlichungspfad ist bereits zugeordnet", "Publication path already owned"))
                         if other is not target and (other.get("publication") or {}).get("dashboard_id") == publication["dashboard_id"]:
                             raise web.HTTPConflict(text=message("Dieses Lovelace-Dashboard ist bereits zugeordnet", "This Lovelace dashboard is already assigned"))
+                    if active and self._imported_layout(target):
+                        target["publicationVisibility"] = active[4]
                     target["publication"] = publication
                     target.pop("needs_native_publication", None)
                 else:
@@ -1397,7 +1487,7 @@ class RotapfelView(HomeAssistantView):
                 label = body.get("label")
                 if not isinstance(label, str) or not 1 <= len(label.strip()) <= 80:
                     raise web.HTTPBadRequest(text=message("Sicherungspunkt-Name muss 1 bis 80 Zeichen enthalten", "Restore point name must contain 1 to 80 characters"))
-                keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards")
+                keys = ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards", "publicationVisibility")
                 snapshot = {k: copy.deepcopy(target[k]) for k in keys if k in target}
                 self._history_entries(target, message)
                 target.setdefault("manual_history", []).append({
@@ -1437,7 +1527,7 @@ class RotapfelView(HomeAssistantView):
                     restored["cards"] = copy.deepcopy(snapshot["cards"])
                 self._snapshot(target, "before_version_restore", message)
                 # Keep dashboard identity and publication ownership unchanged.
-                for key in ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards"):
+                for key in ("name", "profile", "layoutProfile", "theme", "canvas", "deviceProfiles", "tabs", "cards", "publicationVisibility"):
                     if key in restored:
                         target[key] = restored[key]
                     else:

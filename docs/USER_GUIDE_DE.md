@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – Benutzeranleitung
 
-Diese Anleitung beschreibt Vorabversion 2.0.14a3. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
+Diese Anleitung beschreibt Vorabversion 2.0.14a4. Installiere ausschließlich freigegebene Versionen aus dem öffentlichen HACS-Repository. [English guide](USER_GUIDE_EN.md)
 
 ## Installation und Einrichtung
 
@@ -127,7 +127,11 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 2. Gib der Kopie einen Namen, wähle das Zielprofil und öffne **Importvorschau anzeigen**. Prüfe die Ausgangsanordnung und Hinweise zu fehlenden Entitäten oder noch nicht geladenen Kartenressourcen.
 3. Bestätige mit **Als neues Layout speichern**. Bearbeite die Kopie unter **Layout bearbeiten**. Das Quelldashboard bleibt erhalten. Wenn die Kopie als HA-Dashboard verfügbar sein soll, veröffentliche sie separat.
 
-Importierbar sind explizite Panel-, Masonry-, Sections- und Sidebar-Ansichten, auch gemischt und mit Unteransichten. Stacks und Grids bleiben als Einheit bearbeitbar. Bei Masonry, Sections und Sidebar berechnet die Vorschau ein Raster für das Zielprofil. Prüfe die Abschnittsgrenzen, die Spalten und die Hinweise zu Ansichtsmerkmalen anhand der Vorschau. Die ursprüngliche automatische Anordnung von Home Assistant kann je nach Bildschirmbreite abweichen. Fehlende Entitäten und nicht verfügbare oder noch nicht geladene Custom Cards werden an der betroffenen Karte angezeigt. Automatisch erzeugte und strategiegesteuerte Quellen werden abgewiesen. Ungeklärte interne Links und nicht durchsetzbare Sichtbarkeitsregeln sperren die Veröffentlichung. Rotapfel-Sicherungen verwendest du über **Rotapfel-Sicherung importieren**.
+Importierbar sind explizite Panel-, Masonry-, Sections- und Sidebar-Ansichten, auch gemischt und mit Unteransichten. Stacks und Grids bleiben als Einheit bearbeitbar. Bei Masonry, Sections und Sidebar berechnet die Vorschau ein Raster für das Zielprofil. Prüfe die Abschnittsgrenzen, die Spalten und die Hinweise zu Ansichtsmerkmalen anhand der Vorschau. Die ursprüngliche automatische Anordnung von Home Assistant kann je nach Bildschirmbreite abweichen. Fehlende Entitäten und nicht verfügbare oder noch nicht geladene Custom Cards werden an der betroffenen Karte angezeigt. Automatisch erzeugte und strategiegesteuerte Quellen werden abgewiesen. Ungeklärte interne Links sperren die Veröffentlichung. Rotapfel-Sicherungen verwendest du über **Rotapfel-Sicherung importieren**.
+
+Wähle beim Import unter **Sichtbarkeit bei Veröffentlichung** zwischen **Originale Sichtbarkeitsregeln übernehmen**, **Rotapfel – Alle Benutzer** und **Rotapfel – Nur Administratoren**. Die Auswahl ist auch beim Veröffentlichen, Aktualisieren und Ändern des Veröffentlichungsmodus verfügbar. Vor einer Rotapfel-Freigabe siehst du die betroffenen Regeln und bestätigst die mögliche Erweiterung der Sichtbarkeit. Die Originalregeln bleiben in der Kopie gespeichert. Benutzerregeln und einfache Statusregeln an Karten oder Abschnitten sind im Originalmodus verfügbar. Nicht zuverlässig darstellbare Regeln, etwa Regeln einer ganzen Ansicht oder einer verschachtelten Karte, werden einzeln aufgeführt und sperren diesen Modus. Home Assistant steuert die Zugriffsrechte. Auch im Administratormodus kann die Dashboard-Konfiguration für angemeldete Benutzer abrufbar bleiben.
+
+Zeigt Rotapfel nach einem Update verschiedene Frontend- und Backend-Versionen, speichere offene Layoutänderungen und wähle **Frontend neu laden**. In der Übersicht erscheint anschließend die Prüfliste zur laufenden Vorabversion.
 
 ### Live-Vorschau beim Bearbeiten
 

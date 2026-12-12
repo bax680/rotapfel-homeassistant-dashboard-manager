@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers pre-release 2.0.14a3. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers pre-release 2.0.14a4. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -127,7 +127,11 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 2. Name the copy, select the target profile and choose **Preview import**. Review the starting arrangement and any notices about missing entities or card resources that have not loaded.
 3. Choose **Save as new layout**, then open the copy with **Edit layout**. The source dashboard is preserved. To make the copy available as a Home Assistant dashboard, publish it separately.
 
-Explicit Panel, Masonry, Sections and Sidebar views can be imported, including mixed dashboards and subviews. Stacks and grids remain editable as units. For Masonry, Sections and Sidebar, the preview computes an arrangement for the target device profile. Review section boundaries, columns and any notes about view properties in the preview. Home Assistant’s original automatic arrangement may vary by screen width. Missing entities and custom cards that are unavailable or have yet to load are identified per card. Generated and strategy-based sources are rejected. Unresolved internal links and visibility rules Rotapfel cannot enforce block publication. Use **Import Rotapfel backup** for Rotapfel backups.
+Explicit Panel, Masonry, Sections and Sidebar views can be imported, including mixed dashboards and subviews. Stacks and grids remain editable as units. For Masonry, Sections and Sidebar, the preview computes an arrangement for the target device profile. Review section boundaries, columns and any notes about view properties in the preview. Home Assistant’s original automatic arrangement may vary by screen width. Missing entities and custom cards that are unavailable or have yet to load are identified per card. Generated and strategy-based sources are rejected. Unresolved internal links block publication. Use **Import Rotapfel backup** for Rotapfel backups.
+
+In the import dialog, choose **Visibility on publication** from **Keep original visibility rules**, **Rotapfel – All users**, and **Rotapfel – Administrators only**. You can also choose a mode when publishing, updating, or changing the publication mode. Before applying a Rotapfel mode, review the affected rules and confirm the possible expansion of visibility. The copy keeps the original rules. Original mode supports user conditions and simple state conditions on cards or sections. Rules that cannot be reliably applied, such as rules on a whole view or nested card, are listed individually and block this mode. Home Assistant controls access. Signed-in users may still be able to retrieve the dashboard configuration in administrators-only mode.
+
+If Rotapfel shows different frontend and backend versions after updating, save pending layout edits and choose **Reload frontend**. The overview then shows the checklist for the running pre-release.
 
 ### Live preview while editing
 

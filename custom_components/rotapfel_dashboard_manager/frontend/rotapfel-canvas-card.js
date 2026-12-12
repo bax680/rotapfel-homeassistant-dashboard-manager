@@ -384,6 +384,7 @@ class RotapfelCanvasCard extends HTMLElement {
     if(this._config&&this._language!==rotapfelCardLanguage(hass))this._render();
     if(kioskChanged)this._applyChrome();
     this._syncSidebarMenu?.();
+    for(const tile of this._visibilityTiles||[])tile.hidden=!rotapfelCardVisible(tile._rotapfelItem.visibility,hass);
     for(const card of this._cards||[])card.hass=hass;
   }
   getCardSize(){return 8;}
@@ -573,6 +574,7 @@ class RotapfelCanvasCard extends HTMLElement {
     this._windowResizeHandler=()=>fit();window.addEventListener('resize',this._windowResizeHandler);
     requestAnimationFrame(fit);
     this._cards=[];
+    this._visibilityTiles=[];
     const renderCards=async()=>{
       let helpers;
       try{helpers=await window.loadCardHelpers();}
@@ -583,6 +585,10 @@ class RotapfelCanvasCard extends HTMLElement {
         for(const [key,value] of Object.entries({left:item.x,top:item.y,width:item.w,height:item.h}))tile.style[key]=rotapfelNumber(value,0,10000,0)+'px';
         const d=item.design||{};
         tile.style.cssText+=rotapfelWrapperStyle(d);
+        if(Object.hasOwn(item,'visibility')){
+          tile.hidden=!rotapfelCardVisible(item.visibility,this._hass);
+          this._visibilityTiles.push(tile);
+        }
         canvas.append(tile);
         try{
           const card=helpers.createCardElement(item.card);
@@ -640,3 +646,16 @@ class RotapfelCanvasCard extends HTMLElement {
     if(this._windowResizeHandler)window.removeEventListener('resize',this._windowResizeHandler);this._resizeObserver?.disconnect();this._cardFitObservers?.forEach(observer=>observer.disconnect());}
 }
 if(!customElements.get('rotapfel-canvas-card'))customElements.define('rotapfel-canvas-card',RotapfelCanvasCard);
+
+export function rotapfelCardVisible(rules,hass){
+  if(rules===undefined)return true;
+  if(!Array.isArray(rules))return false;
+  return rules.every(rule=>{
+    if(rule?.condition==='user')return typeof hass?.user?.id==='string'&&
+      Array.isArray(rule.users)&&rule.users.includes(hass.user.id);
+    if(rule?.condition!=='state')return false;
+    const state=hass?.states?.[rule.entity]?.state;
+    return typeof state==='string'&&(Object.hasOwn(rule,'state')||Object.hasOwn(rule,'state_not'))&&
+      (!Object.hasOwn(rule,'state')||state===rule.state)&&(!Object.hasOwn(rule,'state_not')||state!==rule.state_not);
+  });
+}
