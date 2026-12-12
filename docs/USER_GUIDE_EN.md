@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers pre-release 2.0.14a2. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers pre-release 2.0.14a3. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -127,7 +127,7 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 2. Name the copy, select the target profile and choose **Preview import**. Review the starting arrangement and any notices about missing entities or card resources that have not loaded.
 3. Choose **Save as new layout**, then open the copy with **Edit layout**. The source dashboard is preserved. To make the copy available as a Home Assistant dashboard, publish it separately.
 
-Panel views with one outer card and Masonry views with an explicit card list are supported. Stacks and grids remain editable as units. Masonry cards receive a new grid for the target profile. Automatically generated and strategy-based dashboards are ineligible for direct import. Sections, Sidebar and unsupported features block the full import. Unresolved internal links and visibility rules Rotapfel cannot enforce block publication. Use **Import Rotapfel backup** for Rotapfel backups.
+Explicit Panel, Masonry, Sections and Sidebar views can be imported, including mixed dashboards and subviews. Stacks and grids remain editable as units. For Masonry, Sections and Sidebar, the preview computes an arrangement for the target device profile. Review section boundaries, columns and any notes about view properties in the preview. Home Assistant’s original automatic arrangement may vary by screen width. Missing entities and custom cards that are unavailable or have yet to load are identified per card. Generated and strategy-based sources are rejected. Unresolved internal links and visibility rules Rotapfel cannot enforce block publication. Use **Import Rotapfel backup** for Rotapfel backups.
 
 ### Live preview while editing
 

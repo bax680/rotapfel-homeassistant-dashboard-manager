@@ -22,7 +22,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.14a2"
+VERSION = "2.0.14a3"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -714,7 +714,8 @@ class RotapfelView(HomeAssistantView):
 
         lovelace = self.hass.data.get(LOVELACE_DATA)
         source = lovelace.dashboards.get(path) if lovelace else None
-        if type(source) not in (LovelaceStorage, LovelaceYAML) or not source.config:
+        default_storage = path is None and type(source) is LovelaceStorage
+        if type(source) not in (LovelaceStorage, LovelaceYAML) or not (source.config or default_storage):
             raise web.HTTPBadRequest(text=message(
                 "Die Herkunft dieses Dashboards ist nicht eindeutig.",
                 "The origin of this dashboard cannot be verified."))
@@ -724,15 +725,36 @@ class RotapfelView(HomeAssistantView):
             raise web.HTTPBadRequest(text=message(
                 "Keine auslesbare, gespeicherte Konfiguration vorhanden.",
                 "No readable stored configuration is available.")) from exc
-        if (not isinstance(config, dict) or "strategy" in config
-                or config.get("mode") == "auto-gen" or "rotapfel_publication_id" in config
-                or any(isinstance(view, dict) and ("strategy" in view or view.get("type") == "strategy")
-                       for view in (config.get("views") if isinstance(config.get("views"), list) else []))
-                or not isinstance(config.get("views"), list) or not config["views"]):
-            raise web.HTTPBadRequest(text=message(
-                "Automatische, strategiegesteuerte oder Rotapfel-Dashboards sind keine Importquellen.",
-                "Generated, strategy-based and Rotapfel dashboards are ineligible sources."))
-        return config, source.config
+        if reason := self._lovelace_source_rejection(config, message):
+            raise web.HTTPBadRequest(text=reason)
+        # The default native storage dashboard has no separate dashboard record.
+        # Its saved configuration distinguishes an edited Overview from auto-gen.
+        return config, source.config or {"require_admin": False}
+
+    @staticmethod
+    def _lovelace_source_rejection(config, message):
+        if not isinstance(config, dict):
+            return message("Keine explizite Dashboard-Konfiguration.", "No explicit dashboard configuration.")
+        views = config.get("views")
+        if "strategy" in config or config.get("type") == "strategy":
+            return message("Das Dashboard verwendet eine Strategie.", "The dashboard uses a strategy.")
+        if config.get("mode") == "auto-gen":
+            return message("Dieses Dashboard wird automatisch erzeugt.", "This dashboard is generated automatically.")
+        if "rotapfel_publication_id" in config:
+            return message("Das Dashboard ist eine Rotapfel-Veröffentlichung.", "The dashboard is a Rotapfel publication.")
+        if not isinstance(views, list) or not views:
+            return message("Keine expliziten Ansichten vorhanden.", "No explicit views are available.")
+        for index, view in enumerate(views, start=1):
+            if isinstance(view, dict) and ("strategy" in view or view.get("type") == "strategy"):
+                return f"{index}: " + message("Die Ansicht verwendet eine Strategie.", "The view uses a strategy.")
+            sections = view.get("sections") if isinstance(view, dict) else None
+            sidebar = view.get("sidebar") if isinstance(view, dict) else None
+            sidebar_sections = sidebar.get("sections") if isinstance(sidebar, dict) else None
+            groups = (sections if isinstance(sections, list) else []) + (
+                sidebar_sections if isinstance(sidebar_sections, list) else [])
+            if any(isinstance(section, dict) and "strategy" in section for section in groups):
+                return f"{index}: " + message("Ein Abschnitt verwendet eine Strategie.", "A section uses a strategy.")
+        return None
 
     async def _lovelace_sources(self, message):
         from homeassistant.components.lovelace import LOVELACE_DATA
@@ -795,9 +817,11 @@ class RotapfelView(HomeAssistantView):
         if not isinstance(config, dict):
             raise ValueError("Expected a mapping")
         objects = list(self._import_objects(config))
-        if set(config) - {"title", "views"}:
+        if reason := self._lovelace_source_rejection(config, message):
+            return None, [reason], {}
+        if set(config) - {"title", "views", "theme", "background"}:
             errors.append(message("Nicht unterstützte Dashboard-Felder: ", "Unsupported dashboard fields: ")
-                          + ", ".join(sorted(set(config) - {"title", "views"})))
+                          + ", ".join(sorted(set(config) - {"title", "views", "theme", "background"})))
         views = config.get("views")
         if not isinstance(views, list) or not 1 <= len(views) <= 30:
             return None, [message("Es werden 1 bis 30 explizite Ansichten benötigt.",
@@ -814,6 +838,10 @@ class RotapfelView(HomeAssistantView):
                   "deviceProfiles": {profile: {"name": {"iphone": "iPhone", "tablet": "Tablet",
                                                        "desktop": "Desktop", "fire_hd": "Fire HD 10"}[profile],
                                                "width": width, "height": height, "fixed": fixed}}}
+        known_entities = set(self.hass.states.async_entity_ids())
+        card_diagnostics = []
+        dashboard_appearance = {key: config[key] for key in ("theme", "background") if key in config}
+        target_height = height
         for index, view in enumerate(views):
             label = f"{message('Ansicht', 'View')} {index + 1}"
             if not isinstance(view, dict):
@@ -829,62 +857,159 @@ class RotapfelView(HomeAssistantView):
             label += f" ({title})"
             view_paths.add(path)
             kind = view.get("type", "panel" if view.get("panel") is True else "masonry")
-            if kind not in ("panel", "masonry") or "strategy" in view:
-                errors.append(label + message(": Ansichtstyp nicht unterstützt: ", ": Unsupported view type: ")
-                              + (str(kind) if "strategy" not in view else "strategy"))
+            if kind not in ("panel", "masonry", "sections", "sidebar"):
+                errors.append(label + message(": Ansichtstyp nicht unterstützt: ", ": Unsupported view type: ") + str(kind))
                 continue
-            unsupported = set(view) - {"type", "panel", "title", "path", "cards", "visible", "badges"}
-            if view.get("badges") != [] and "badges" in view:
-                unsupported.add("badges")
-            if "panel" in view and (type(view["panel"]) is not bool or view["panel"] != (kind == "panel")):
-                unsupported.add("panel")
-            if unsupported:
-                errors.append(label + message(": Nicht unterstützte Felder: ", ": Unsupported fields: ")
-                              + ", ".join(sorted(unsupported)))
-            cards = view.get("cards")
-            if (not isinstance(cards, list) or len(cards) > 100
-                    or kind == "panel" and len(cards) != 1):
-                errors.append(label + message(": Ungültige Kartenliste.", ": Invalid card list."))
+            cards = view.get("cards", [] if kind in ("sections", "sidebar") else None)
+            sections = view.get("sections", [])
+            badges = view.get("badges", [])
+            sidebar = view.get("sidebar", {})
+            sidebar_sections = sidebar.get("sections", []) if isinstance(sidebar, dict) else None
+            if (not isinstance(cards, list) or kind == "panel" and len(cards) != 1
+                    or "panel" in view and (type(view["panel"]) is not bool or view["panel"] != (kind == "panel"))
+                    or not isinstance(badges, list) or not isinstance(sections, list)
+                    or not isinstance(sidebar_sections, list)
+                    or "sidebar" in view and kind not in ("sidebar", "sections")
+                    or "sections" in view and kind != "sections"
+                    or any(not isinstance(section, dict) or section.get("type", "grid") != "grid"
+                           or "strategy" in section or not isinstance(section.get("cards", []), list)
+                           for section in sections + sidebar_sections)):
+                errors.append(label + message(": Ungültige Kartenliste oder Abschnittsstruktur.",
+                                              ": Invalid card list or section structure."))
                 continue
-            columns = min(len(cards) or 1, max(1, width // 320))
-            rows = max(1, (len(cards) + columns - 1) // columns)
-            card_width = width if kind == "panel" else (width - 8 * (columns - 1)) // columns
-            card_height = height - nav_height if kind == "panel" else (height - nav_height - 8 * (rows - 1)) // rows
-            if card_height < 76:
-                errors.append(label + message(": Karten passen nicht auf die Zielfläche.",
-                                              ": Cards do not fit the target canvas."))
+
+            groups = [(section_index, section, False, section.get("cards", []))
+                      for section_index, section in enumerate(sections)]
+            if cards or not groups:
+                groups.append((None, {}, False, cards))
+            groups.extend((section_index, section, True, section.get("cards", []))
+                          for section_index, section in enumerate(sidebar_sections))
+            if sum(len(group) for _, _, _, group in groups) > 100:
+                errors.append(label + message(": Höchstens 100 Karten pro Ansicht.", ": At most 100 cards per view."))
                 continue
-            if kind == "masonry":
+            if kind != "panel":
                 notes.append(label + message(": Neue Rasteranordnung für das Zielprofil.",
                                              ": New grid arrangement for the target profile."))
             tab_id = f"import-view-{index}"
             entries = []
-            for card_index, card in enumerate(cards):
-                card_type = card.get("type") if isinstance(card, dict) else None
-                if not isinstance(card_type, str) or not re.fullmatch(r"(?:[a-z][a-z0-9-]*|custom:[a-z0-9_-]+)", card_type):
-                    errors.append(f"{label} / {message('Karte', 'Card')} {card_index + 1}: "
-                                  + message("Kartentyp nicht unterstützt.", "Unsupported card type."))
-                    continue
-                custom = card_type.startswith("custom:")
-                entries.append({"id": f"{tab_id}-card-{card_index}", "type": "custom",
-                                "variant": "ha-native" if not custom else card_type,
-                                "title": card.get("title") if isinstance(card.get("title"), str) else card_type,
-                                "custom_config": card, "lovelaceImported": True, "position": {
-                                    "x": card_index % columns * (card_width + 8),
-                                    "y": nav_height + card_index // columns * (card_height + 8),
-                                    "w": card_width, "h": card_height}})
-            metadata = {"path": path, "source": source_path, "type": kind, "adminOnly": admin_only}
+            remaining_height = height - nav_height
+            y = nav_height
+            row_height = max(76, min(160, (remaining_height - 8 * (len(groups) - 1)) // len(groups)))
+            for section_index, section, sidebar_group, group in groups:
+                section_title = section.get("title")
+                if isinstance(section_title, str) and section_title and not any(
+                        isinstance(card, dict) and card.get("type") == "heading" for card in group):
+                    group = [{"type": "heading", "heading": section_title}, *group]
+                positions = self._lovelace_positions(
+                    "sidebar" if sidebar_group else kind, group, width, height, y, row_height, sidebar_group)
+                restrictions = {"view": view.get("visible"), "section": section.get("visibility"),
+                                "sidebar": sidebar.get("visibility") if sidebar_group else None}
+                if positions:
+                    y = max(pos["y"] + pos["h"] for pos in positions) + 8
+                for card, position in zip(group, positions):
+                    card_type = card.get("type") if isinstance(card, dict) else None
+                    if not isinstance(card_type, str) or not re.fullmatch(r"(?:[a-z][a-z0-9-]*|custom:[a-z0-9_-]+)", card_type):
+                        errors.append(label + message(": Kartentyp nicht unterstützt.", ": Unsupported card type."))
+                        continue
+                    card_index = len(entries)
+                    title_or_type = card.get("title", card.get("heading", card_type))
+                    card_title = title_or_type if isinstance(title_or_type, str) else card_type
+                    entries.append({"id": f"{tab_id}-card-{card_index}", "type": "custom",
+                                    "variant": card_type if card_type.startswith("custom:") else "ha-native",
+                                    "title": card_title, "custom_config": card, "lovelaceImported": True,
+                                    "lovelaceSection": section_index, "lovelaceSidebar": sidebar_group,
+                                    "lovelaceVisibility": restrictions, "position": position})
+                    card_diagnostics.append(self._lovelace_dependencies(
+                        card, known_entities, f"{label} / {card_index + 1} · {card_title}"))
+            target_height = max(target_height, y - 8)
+            if len(entries) > 100 or target_height > 4320:
+                errors.append(label + message(": Karten überschreiten die Größen- oder Anzahlgrenze der Zielfläche.",
+                                              ": Cards exceed the target canvas size or count limit."))
+            metadata = {"path": path, "source": source_path, "type": kind, "adminOnly": admin_only,
+                        "options": {**dashboard_appearance,
+                                    **{key: value for key, value in view.items()
+                                       if key not in {"path", "title", "cards", "sections", "type", "panel", "visible", "sidebar"}}},
+                        "sidebar": {**{key: value for key, value in sidebar.items() if key != "sections"},
+                                    "sections": [{key: value for key, value in section.items() if key != "cards"}
+                                                 for section in sidebar_sections]},
+                        "sections": [{key: value for key, value in section.items() if key != "cards"}
+                                     for section in sections]}
             if "visible" in view:
                 metadata["visible"] = view["visible"]
+            for badge_index, badge in enumerate(badges, start=1):
+                card_diagnostics.append(self._lovelace_dependencies(
+                    {"entity": badge} if isinstance(badge, str) else badge, known_entities, f"{label} / Badge {badge_index}"))
+            for field in ("header", "footer"):
+                if field in view:
+                    card_diagnostics.append(self._lovelace_dependencies(view[field], known_entities, f"{label} / {field}"))
+            metadata_only = set(metadata["options"]) - {
+                "icon", "show_icon_and_title", "subview", "back_path", "theme", "background",
+                "badges", "header", "footer", "top_margin",
+            }
+            if metadata_only:
+                notes.append(label + message(": Als Quelleigenschaften gespeichert: ", ": Stored as source properties: ")
+                             + ", ".join(sorted(metadata_only)))
             tabs.append({"id": tab_id, "name": title, "lovelaceImport": metadata,
                          "rooms": [{"id": tab_id + "-direct", "name": "Tab", "cards": entries}]})
-        known_entities = set(self.hass.states.async_entity_ids())
+        layout["canvas"]["height"] = target_height
+        layout["deviceProfiles"][profile]["height"] = target_height
         dependencies = self._backup_dependencies(config)["custom_card_types"]
         entities = {entity for item in objects for key in ("entity", "entity_id", "entities")
                     for entity in (item[key] if isinstance(item.get(key), list) else [item.get(key)])
                     if isinstance(entity, str) and re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", entity)}
         return (None if errors else layout), errors, {
-            "notes": notes, "missingEntities": sorted(entities - known_entities), "customTypes": dependencies}
+            "notes": notes, "missingEntities": sorted(entities - known_entities), "customTypes": dependencies,
+            "cards": card_diagnostics}
+
+    def _lovelace_dependencies(self, card, known, label):
+        entities = {entity for item in self._import_objects(card) for key in ("entity", "entity_id", "entities")
+                    for entity in (item[key] if isinstance(item.get(key), list) else [item.get(key)])
+                    if isinstance(entity, str) and re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", entity)}
+        return {"label": label, "missingEntities": sorted(entities - known),
+                "customTypes": self._backup_dependencies(card)["custom_card_types"]}
+
+    @staticmethod
+    def _lovelace_positions(kind, cards, width, height, start_y, row_height, sidebar_group=False):
+        gap = 8
+        if kind == "sections":
+            # Use HA grid spans as starting proportions. Rotapfel owns the
+            # coordinates so the imported cards can subsequently move freely.
+            result = []
+            column = 0
+            y = start_y
+            line_height = 0
+            for card in cards:
+                options = card.get("grid_options") if isinstance(card, dict) else None
+                options = options if isinstance(options, dict) else {}
+                span, rows = options.get("columns"), options.get("rows")
+                span = min(12, max(1, span)) if type(span) is int else 12
+                rows = max(1, rows) if type(rows) is int else 1
+                tile_height = min(height, rows * 76 + (rows - 1) * gap)
+                if column + span > 12:
+                    column, y, line_height = 0, y + line_height + gap, 0
+                x = column * (width + gap) // 12
+                right = (column + span) * (width + gap) // 12 - gap
+                result.append({"x": x, "y": y, "w": max(1, right - x), "h": tile_height})
+                column += span
+                line_height = max(line_height, tile_height)
+            return result
+        if kind == "sidebar":
+            split = (width - gap) * 2 // 3
+            slots = [start_y, start_y]
+            result = []
+            for card in cards:
+                options = card.get("view_layout") if isinstance(card, dict) else None
+                side = sidebar_group or isinstance(options, dict) and options.get("position") == "sidebar"
+                result.append({"x": split + gap if side else 0, "y": slots[side],
+                               "w": width - split - gap if side else split, "h": row_height})
+                slots[side] += row_height + gap
+            return result
+        columns = min(len(cards) or 1, max(1, width // 320))
+        rows = max(1, (len(cards) + columns - 1) // columns)
+        w = width if kind == "panel" else (width - gap * (columns - 1)) // columns
+        h = (height - start_y - gap * (rows - 1)) // rows
+        return [{"x": index % columns * (w + gap), "y": start_y + index // columns * (max(h, 76) + gap),
+                 "w": w, "h": max(h, 76)} for index in range(len(cards))]
 
     @staticmethod
     def _import_visibility_blocked(layout):
@@ -892,9 +1017,22 @@ class RotapfelView(HomeAssistantView):
             source = tab.get("lovelaceImport")
             if isinstance(source, dict) and "visible" in source and source["visible"] is not None and source["visible"] is not True:
                 return True
+            if isinstance(source, dict):
+                try:
+                    if any(item.get("visibility") or item.get("visibility") is False
+                           for item in RotapfelView._import_objects([
+                               source.get("sections"), source.get("options"), source.get("sidebar")])):
+                        return True
+                except ValueError:
+                    return True
             for room in tab.get("rooms", []):
                 for card in room.get("cards", []):
                     if source or card.get("lovelaceImported"):
+                        rules = card.get("lovelaceVisibility")
+                        if isinstance(rules, dict) and (
+                                rules.get("view") is not None and rules["view"] is not True
+                                or any(rules.get(key) or rules.get(key) is False for key in ("section", "sidebar"))):
+                            return True
                         try:
                             if any(item.get("visibility") or item.get("visibility") is False
                                    for item in RotapfelView._import_objects(card.get("custom_config"))):

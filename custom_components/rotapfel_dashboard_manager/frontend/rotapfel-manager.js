@@ -1,8 +1,8 @@
 import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a2';
-const ROTAPFEL_FRONTEND_ALPHA = '2';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a3';
+const ROTAPFEL_FRONTEND_ALPHA = '3';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -508,13 +508,23 @@ class RotapfelDashboardManager extends HTMLElement {
     return tab?.background??canvas?.background??{};
   }
   presentationFor(d,tab,routes=this.tabRoutes(d.tabs||[])){
+    const tabs=(d.tabs||[]).filter(item=>routes.has(item.id)&&item.lovelaceImport?.options?.subview!==true);
+    const imported=tab.lovelaceImport;
+    let backPath;
+    if(imported?.options?.subview===true){
+      const target=String(imported.options.back_path||'').split(/[?#]/,1)[0].replace(/\/$/,'');
+      const sourcePrefix=imported.source?'/'+imported.source+'/':'';
+      const original=sourcePrefix&&target.startsWith(sourcePrefix)?target.slice(sourcePrefix.length):target.replace(/^\.\//,'');
+      const previous=(d.tabs||[]).find(item=>item!==tab&&item.lovelaceImport?.path===original);
+      backPath=routes.get(previous?.id)??routes.get(tabs[0]?.id);
+    }
     return {...d.canvas?.presentation,
       background:this.backgroundFor(d.canvas,tab),
       dashboardBackground:{color:d.canvas?.background?.color},
-      tabs:(d.tabs||[]).filter(item=>routes.has(item.id)).map(item=>({
-        path:routes.get(item.id),label:item.navigationLabel?.trim()||item.name||this.t('Tab','Tab')
-      })),
-      path:routes.get(tab.id)
+      tabs:tabs.map(item=>({path:routes.get(item.id),label:item.navigationLabel?.trim()||item.name||this.t('Tab','Tab'),
+        icon:item.lovelaceImport?.options?.icon})),
+      path:routes.get(tab.id),
+      ...(backPath?{backPath}:{})
     };
   }
   presentationDialog(tab,{navigation=false}={}){
@@ -766,6 +776,32 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.14a3')return [
+      ['fut05-sections',
+        this.t('Sections-Dashboard aus Testbericht #42','Sections dashboard from test report #42'),
+        this.t('Importiere ein manuell erstelltes Sections-Dashboard. Prüfe Überschriften, Abschnittsfolge und Kartenraster.',
+          'Import a manually created Sections dashboard. Check headings, section order and card grid.'),
+        this.t('Alle Karten erscheinen in der Vorschau und lassen sich im Ziellayout bearbeiten.',
+          'All cards appear in the preview and can be edited in the target layout.')],
+      ['fut05-mixed',
+        this.t('Gemischtes Dashboard über beide Wege','Mixed dashboard through both import paths'),
+        this.t('Importiere dieselbe Quelle mit Sections, Sidebar, Masonry, Panel und Unteransichten direkt und über YAML. Wähle dasselbe Zielprofil.',
+          'Import the same source with Sections, Sidebar, Masonry, Panel and subviews directly and from YAML. Select the same target profile.'),
+        this.t('Ansichten, Karten, Reihenfolge und Ausgangsmaße stimmen überein. Das Original bleibt erhalten.',
+          'Views, cards, order and starting dimensions match. The source remains intact.')],
+      ['fut05-generated',
+        this.t('Automatische Quellen ausschließen','Exclude generated sources'),
+        this.t('Prüfe die automatische Overview, Simon42 und eine manuell erstellte Gegenprobe namens Overview.',
+          'Check the generated Overview, Simon42 and a manually created dashboard named Overview.'),
+        this.t('Die automatisch erzeugten Quellen sind gesperrt. Die manuell gepflegte Overview lässt sich importieren.',
+          'Generated sources are blocked. The manually configured Overview can be imported.')],
+      ['fut05-publication',
+        this.t('Navigation und Sichtbarkeit','Navigation and visibility'),
+        this.t('Prüfe im Testdashboard einen Link zur Unteransicht und den Rückweg. Vergleiche mit zwei Benutzern und prüfe eine Quelle mit Sichtbarkeitsregeln.',
+          'In a test dashboard, follow a link to a subview and back. Compare two users and try a source with visibility rules.'),
+        this.t('Interne Links bleiben in der Kopie. Regeln, die Rotapfel nicht sicher durchsetzt, sperren die Veröffentlichung.',
+          'Internal links stay in the copy. Rules Rotapfel cannot reliably enforce block publication.')]
+    ];
     if(!ROTAPFEL_CHECKLIST_VERSIONS.includes(this._installedVersion))return [];
     return [
       ['fut05-direct',
@@ -908,26 +944,40 @@ class RotapfelDashboardManager extends HTMLElement {
   importedNavigation(value,tabs,source,destination){
     const paths=new Map(tabs.filter(tab=>tab.lovelaceImport).map(tab=>[tab.lovelaceImport.path,tab]));
     const targets=[],unresolved=[];
+    const resolve=original=>{
+      const match=/^([^?#]*)([?#].*)?$/.exec(original);
+      if(!match){unresolved.push(original);return original;}
+      const [,path,suffix='']=match;
+      const base=source&&'/'+source;
+      const internal=base&&(path===base||path.startsWith(base+'/'));
+      const relative=/^(?:\.\/)?[a-zA-Z0-9_-]+\/?$/.test(path);
+      const key=internal?(path.slice(base.length).replace(/^\/|\/$/g,'')||paths.keys().next().value):
+        relative?path.replace(/^\.\/|\/$/g,''):null;
+      if(key!==null){
+        const target=paths.get(key);
+        if(target){
+          targets.push(original);
+          if(destination)return '/'+destination+'/'+this.tabRoutes(tabs).get(target.id)+suffix;
+        }else unresolved.push(original);
+      }else if(!source&&/^\/[^/]+\//.test(path)&&paths.has(path.split('/').filter(Boolean).at(-1))){
+        unresolved.push(original);
+      }
+      return original;
+    };
     const visit=item=>{
       if(!item||typeof item!=='object')return;
       if(item.action==='navigate'&&typeof item.navigation_path==='string'){
-        const original=item.navigation_path;
-        const match=/^([^?#]*)([?#].*)?$/.exec(original);
-        const [,path,suffix='']=match;
-        const base=source&&'/'+source;
-        const internal=base&&(path===base||path.startsWith(base+'/'));
-        const relative=/^(?:\.\/)?[a-zA-Z0-9_-]+\/?$/.test(path);
-        const key=internal?(path.slice(base.length).replace(/^\/|\/$/g,'')||paths.keys().next().value):
-          relative?path.replace(/^\.\/|\/$/g,''):null;
-        if(key!==null){
-          const target=paths.get(key);
-          if(target){
-            targets.push(original);
-            if(destination)item.navigation_path='/'+destination+'/'+key+suffix;
-          }else unresolved.push(original);
-        }else if(!source&&/^\/[^/]+\//.test(path)&&paths.has(path.split('/').filter(Boolean).at(-1))){
-          unresolved.push(original);
-        }
+        const target=resolve(item.navigation_path);
+        if(destination)item.navigation_path=target;
+      }
+      if(item.type==='markdown'&&typeof item.content==='string'){
+        const content=item.content.replace(/(\]\(<?)(\/?[a-z0-9_./-]+(?:[?#][^\s)>]*)?)(?=>?[\s)])/gi,
+          (match,opening,link,offset,text)=>{
+            if(text[text.lastIndexOf('[',offset)-1]==='!')return match;
+            if(!link.startsWith('/')&&!link.startsWith('./')&&!paths.has(link))return match;
+            return opening+resolve(link);
+          });
+        if(destination)item.content=content;
       }
       Object.values(item).forEach(visit);
     };
@@ -1024,16 +1074,26 @@ class RotapfelDashboardManager extends HTMLElement {
         const notes=[...diagnostics.notes];
         if(diagnostics.missingEntities.length)notes.push(t('Fehlende Entitäten: ','Missing entities: ')+diagnostics.missingEntities.join(', '));
         if(missing.length)notes.push(t('Custom-Card-Ressourcen fehlen oder sind noch nicht geladen: ','Custom card resources are missing or not yet loaded: ')+missing.join(', '));
+        for(const dependency of diagnostics.cards||[]){
+          const cardMissing=dependency.customTypes.filter(type=>!customElements.get(type.slice(7)));
+          if(dependency.missingEntities.length||cardMissing.length)
+            notes.push(dependency.label+' · '+[...dependency.missingEntities,...cardMissing].join(', '));
+        }
         if(data.visibilityBlocked)notes.push(t('Sichtbarkeitsregeln verhindern die Veröffentlichung.','Visibility rules block publication.'));
         for(const tab of layout.tabs){
-          const navigation=this.importedNavigation(tab.rooms,layout.tabs,tab.lovelaceImport.source);
+          const options=tab.lovelaceImport.options;
+          const links=[tab.rooms,options];
+          if(options?.back_path)links.push({action:'navigate',navigation_path:options.back_path});
+          const navigation=this.importedNavigation(links,layout.tabs,tab.lovelaceImport.source);
           if(navigation.targets.length)notes.push(tab.name+' · '+t('Links zur Kopie: ','Links to the copy: ')+navigation.targets.join(', '));
           if(navigation.unresolved.length)notes.push(tab.name+' · '+t('Ungeklärte Links blockieren die Veröffentlichung: ','Unresolved links block publication: ')+navigation.unresolved.join(', '));
         }
         result.innerHTML=`<h3>${t('Ausgangsanordnung','Starting arrangement')} · ${width} × ${height} CSS-px</h3>
           ${layout.tabs.map(tab=>{
             const cards=tab.rooms[0].cards;
-            return `<section><h4>${e(tab.name)} · /${e(tab.lovelaceImport.path)}</h4>
+            return `<section><h4>${e(tab.name)} · /${e(tab.lovelaceImport.path)} · ${e(tab.lovelaceImport.type)}</h4>
+              ${tab.lovelaceImport.sections?.length?`<ol>${tab.lovelaceImport.sections.map((section,index)=>
+                `<li>${e(section.title||section.heading||this.t('Abschnitt','Section'))} · ${cards.filter(card=>card.lovelaceSection===index).length}</li>`).join('')}</ol>`:''}
               <div style="position:relative;max-width:100%;aspect-ratio:${width}/${height};border:1px solid var(--divider-color)">
               ${cards.map(card=>`<div title="${e(card.title)}" style="position:absolute;box-sizing:border-box;overflow:hidden;padding:4px;border:1px solid var(--primary-color);left:${card.position.x/width*100}%;top:${card.position.y/height*100}%;width:${card.position.w/width*100}%;height:${card.position.h/height*100}%">${e(card.title)}</div>`).join('')}</div></section>`;
           }).join('')}
@@ -1113,12 +1173,32 @@ class RotapfelDashboardManager extends HTMLElement {
       const frames=areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})));
       const presentation=this.presentationFor(d,tab);
       const path=presentation.path;
-      const visibility=tab.lovelaceImport?.visible;
-      views.push({title:tab.name||'Tab',path,type:'panel',...(visibility===undefined?{}:{visible:visibility}),cards:[{
+      const source=tab.lovelaceImport;
+      const view={title:tab.name||'Tab',path,type:'panel'};
+      const options=structuredClone(source?.options||{});
+      const nativeFields=['icon','show_icon_and_title','subview','back_path','theme','background','badges','header','footer','top_margin'];
+      for(const field of nativeFields)if(Object.hasOwn(options,field))view[field]=options[field];
+      if(source?.visible!==undefined)view.visible=source.visible;
+      if(destination&&source){
+        const back=view.back_path?{action:'navigate',navigation_path:view.back_path}:null;
+        const navigation=this.importedNavigation([view.badges,view.header,view.footer,back],d.tabs||[],source.source,destination);
+        if(navigation.unresolved.length)throw Error(this.t(
+          'Ungeklärte Navigationsziele: ','Unresolved navigation targets: ')+navigation.unresolved.join(', '));
+        if(back)view.back_path=back.navigation_path;
+      }
+      const card={
         type:'custom:rotapfel-canvas-card',canvas_width:canvas.width,canvas_height:canvas.height,
         device_profiles:profiles,layout_profile:d.layoutProfile,presentation,
         rooms:rotapfelNavigationRooms(tab.rooms||[]).map(r=>({id:r.id,name:r.name})),elements,...(frames.length?{area_frames:{[profile]:frames}}:{})
-      }]});
+      };
+      if(view.header||view.footer||view.badges?.length){
+        // Native Sections supplies the original header and badges. The
+        // full-width section contains just the editable Rotapfel canvas.
+        view.type='sections';
+        view.max_columns=4;
+        view.sections=[{type:'grid',column_span:4,cards:[{...card,grid_options:{columns:'full',rows:'auto'}}]}];
+      }else view.cards=[card];
+      views.push(view);
     }
     return {yaml:{title:d.name,views},warnings};
   }
@@ -1606,10 +1686,13 @@ class RotapfelDashboardManager extends HTMLElement {
       const publishedRoutes=new Map([...tabs].map(([path,tab])=>[tab.id,path]));
       const views=config.views.map(view=>{
         const tab=tabs.get(view.path);
-        const card=view.cards?.[0];
-        if(!tab||card?.type!=='custom:rotapfel-canvas-card')return view;
-        const presentation=this.presentationFor(d,tab,publishedRoutes);
-        return {...view,cards:[{...card,presentation},...view.cards.slice(1)]};
+        if(!tab)return view;
+        const update=card=>card?.type==='custom:rotapfel-canvas-card'?
+          {...card,presentation:this.presentationFor(d,tab,publishedRoutes)}:card;
+        if(Array.isArray(view.cards))return {...view,cards:view.cards.map(update)};
+        if(Array.isArray(view.sections))return {...view,sections:view.sections.map(section=>
+          Array.isArray(section.cards)?{...section,cards:section.cards.map(update)}:section)};
+        return view;
       });
       await checkpoint();
       const current=await this.verifyPublication(publication,await this.findPublication(publication.url_path));
