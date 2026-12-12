@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers pre-release 2.0.14a1. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers pre-release 2.0.14a2. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -183,6 +183,13 @@ A project archive is limited to 8 MiB. Its Rotapfel backgrounds are limited to 4
 - **Import** creates an independent copy. Project import adds independent dashboards. If shared settings already exist and differ, the import reports a conflict. Use an empty isolated test instance to avoid replacing existing collections.
 - **Restore dashboard** in the target dashboard menu replaces that layout after explicit confirmation. The previous state is recorded in version history. The managed identity and publication remain until an explicit publication update.
 - Use **Version history** to inspect existing automatic and manual restore points. Confirm the intended version before restoring and review the result before publishing again. Invalid or incompatible backups leave the stored data in place. Retain original files and the HA system backup for older formats and rebuild only supported layouts manually. For a full rollback, use the HA recovery procedure and the HA backup created before updating.
+
+## Report tester feedback
+
+- In prereleases, open **Test changes** from the dashboard overview. Choose results, add optional remarks and select **Preview issue**. **Save and publish test results** confirms the public report. When GitHub access is configured, the issue link appears after confirmation. The report stays saved locally until delivery is confirmed.
+- In Stable, open **Report a bug**. Enter a summary, reproduction steps, expected behavior and actual behavior, then review the preview. Open the GitHub form and confirm public posting there.
+
+Both paths pass the displayed information and the Rotapfel and Home Assistant versions to the public project repository. Test reports include the checks, expected results, ratings and remarks. Dashboard YAML, entity IDs and logs are never attached automatically.
 
 ## Troubleshooting
 

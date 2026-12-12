@@ -22,7 +22,8 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.14a1"
+VERSION = "2.0.14a2"
+CHECKLIST_VERSIONS = {"2.0.14a1", "2.0.14a2"}
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -404,6 +405,10 @@ class RotapfelView(HomeAssistantView):
             return self.json({"templates": self._state()["data"].get("layout_templates", [])})
         if action == "design_templates":
             return self.json({"templates": self._state()["data"].get("design_templates", [])})
+        if action == "feedback_status":
+            from homeassistant.const import __version__ as ha_version
+
+            return self.json({"available": bool(os.environ.get("ROTAPFEL_GITHUB_ISSUES_TOKEN")), "homeAssistantVersion": ha_version})
         if action != "dashboards":
             raise web.HTTPNotFound()
         return self.json({"dashboards": self._state()["data"]["dashboards"], "version": VERSION, "country": getattr(self.hass.config, "country", None)})
@@ -971,6 +976,109 @@ class RotapfelView(HomeAssistantView):
             state["data"] = data
             return self.json({"dashboards": data["dashboards"], "id": ident})
 
+    async def _send_checklist(self, body, message):
+        from aiohttp import ClientError, ClientTimeout
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        token = os.environ.get("ROTAPFEL_GITHUB_ISSUES_TOKEN")
+        if not token:
+            raise web.HTTPServiceUnavailable(text=message(
+                "Der GitHub-Zugang für öffentliche Prüfberichte ist nicht eingerichtet.",
+                "GitHub access for public test reports is not configured."))
+        submission, content = body.get("submissionId"), body.get("issueBody")
+        if (VERSION not in CHECKLIST_VERSIONS or body.get("version") != VERSION
+                or not isinstance(submission, str) or not re.fullmatch(r"[a-f0-9]{32}", submission)
+                or not isinstance(content, str) or not 1 <= len(content) <= 16000
+                or body.get("confirmed") is not True):
+            raise web.HTTPBadRequest(text=message("Ungültige Prüfmeldung.", "Invalid checklist submission."))
+
+        repo = "bax680/rotapfel-homeassistant-dashboard-manager"
+        endpoint = f"https://api.github.com/repos/{repo}/issues"
+        title = f"Rotapfel {VERSION} · Test report"
+        marker = f"<!-- rotapfel-checklist:{submission} -->"
+        if not content.startswith(marker + "\n\n"):
+            raise web.HTTPBadRequest(text=message("Ungültige Versandkennung.", "Invalid submission identifier."))
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                   "X-GitHub-Api-Version": "2022-11-28"}
+        options = {"headers": headers, "timeout": ClientTimeout(total=15), "allow_redirects": False}
+        digest = hashlib.sha256(content.encode()).hexdigest()
+        state = self._state()
+        session = async_get_clientsession(self.hass)
+
+        def issue_number(issue):
+            number = issue.get("number")
+            if (type(number) is int and number > 0 and "pull_request" not in issue
+                    and issue.get("html_url") == f"https://github.com/{repo}/issues/{number}"
+                    and (issue.get("body") or "").partition("\n")[0] == marker
+                    and any(item.get("name") == "tester-feedback" for item in issue.get("labels", []))):
+                return number
+            return None
+
+        def receipt(number):
+            return self.json({"accepted": True, "submissionId": submission,
+                              "issueUrl": f"https://github.com/{repo}/issues/{number}"})
+
+        async with state["lock"]:
+            journal = state["data"].get("checklist_issues", {})
+            entry = journal.get(submission)
+            if entry and entry["digest"] != digest:
+                raise web.HTTPConflict(text=message("Diese Versandkennung gehört zu einem anderen Bericht.",
+                                                    "This submission identifier belongs to another report."))
+            if entry and entry.get("number"):
+                return receipt(entry["number"])
+
+            async def save_entry(value):
+                data = copy.deepcopy(state["data"])
+                entries = data.setdefault("checklist_issues", {})
+                if value is None:
+                    entries.pop(submission, None)
+                else:
+                    entries[submission] = value
+                await state["store"].async_save(data)
+                state["data"] = data
+
+            try:
+                if entry:
+                    # An interrupted POST may already have created an issue.
+                    # Reconcile against the issues collection and never issue
+                    # another POST while the original outcome is uncertain.
+                    page = 1
+                    while True:
+                        async with session.get(endpoint, params={
+                            "state": "all", "labels": "tester-feedback", "per_page": 100, "page": page,
+                        }, **options) as response:
+                            if response.status != 200:
+                                raise ValueError("Issue lookup failed")
+                            batch = await response.json()
+                        if not isinstance(batch, list):
+                            raise ValueError("Invalid issue listing")
+                        found = next((number for issue in batch if (number := issue_number(issue))), None)
+                        if found:
+                            await save_entry({"digest": digest, "number": found})
+                            return receipt(found)
+                        if len(batch) < 100:
+                            break
+                        page += 1
+                    raise ValueError("Previous issue creation is unconfirmed")
+
+                # Commit the attempt before sending so a restart or timeout
+                # cannot lead to a second issue for the same submission.
+                await save_entry({"digest": digest})
+                async with session.post(endpoint, json={
+                    "title": title, "body": content, "labels": ["tester-feedback"],
+                }, **options) as response:
+                    if response.status in (400, 401, 403, 404, 422, 429):
+                        await save_entry(None)
+                        raise ValueError("GitHub rejected the issue")
+                    if response.status != 201 or not (number := issue_number(await response.json())):
+                        raise ValueError("GitHub issue creation is unconfirmed")
+                await save_entry({"digest": digest, "number": number})
+                return receipt(number)
+            except (ClientError, TimeoutError, ValueError, OSError) as exc:
+                raise web.HTTPBadGateway(text=message(
+                    "GitHub hat das Issue nicht bestätigt. Der Bericht bleibt gespeichert. Wiederholen prüft einen unklaren Versand auf ein bereits erstelltes Issue.",
+                    "GitHub did not confirm the issue. The report remains saved. Retrying an uncertain submission checks for an existing issue.")) from exc
+
     async def post(self, request, action):
         self._check_admin(request)
         english = request.query.get("language") == "en"
@@ -978,7 +1086,7 @@ class RotapfelView(HomeAssistantView):
         def message(de, en):
             return en if english else de
 
-        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication", "ensure_layout_resource", "preview_lovelace_import", "commit_lovelace_import"}:
+        if action not in {"create", "update", "duplicate", "delete", "save_layout", "save_design_templates", "save_layout_templates", "publication", "restore_version", "create_manual_version", "delete_manual_version", "parse_card_yaml", "parse_dashboard_yaml", "save_card_library", "upload_background", "save_custom_card_policy", "restore_backup", "begin_publication", "check_publication", "end_publication", "ensure_layout_resource", "preview_lovelace_import", "commit_lovelace_import", "send_checklist"}:
             raise web.HTTPNotFound()
         try:
             body = await request.json()
@@ -986,6 +1094,8 @@ class RotapfelView(HomeAssistantView):
             raise web.HTTPBadRequest(text=message("Ungültiges JSON", "Invalid JSON"))
         if not isinstance(body, dict):
             raise web.HTTPBadRequest(text=message("Ein JSON-Objekt wird erwartet", "Expected a JSON object"))
+        if action == "send_checklist":
+            return await self._send_checklist(body, message)
         if action in {"preview_lovelace_import", "commit_lovelace_import"}:
             return await self._import_dashboard(action, body, message)
         if action == "ensure_layout_resource":

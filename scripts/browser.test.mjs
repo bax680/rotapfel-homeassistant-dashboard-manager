@@ -2246,4 +2246,86 @@ try{
  assert.deepEqual(columnResults[0],columnResults[1]);
  console.log('Browser: automatic fit and responsive manual resizing at 12 and 4 columns, including save, reopen and publication');
 
+ await page.evaluate(async()=>{
+   const Manager=customElements.get('rotapfel-dashboard-manager');
+   const manager=new Manager();
+   manager._hass={user:{id:'feedback-test',is_admin:true},config:{version:'2026.11.3'},selectedLanguage:'en'};
+   manager.items=[];
+   manager._installedVersion='2.0.14a2';
+   manager.connectedCallback=()=>{};
+   manager.refreshUpdateInfo=()=>{};
+   const key='rotapfel-checklist:2.0.14a2:feedback-test';
+   localStorage.removeItem(key);
+   const attempts=[],receipts=new Set();
+   let available=false;
+   manager.api=async(action,body)=>{
+     if(action==='feedback_status')return {available,homeAssistantVersion:'2026.11.3'};
+     if(action!=='send_checklist')throw Error(action);
+     attempts.push(structuredClone(body));
+     receipts.add(body.submissionId);
+     if(attempts.length===1)throw Error('response lost after receipt');
+     return {accepted:true,submissionId:body.submissionId,issueUrl:'https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/14'};
+   };
+   document.body.append(manager);
+   manager.render();
+   const find=selector=>manager.shadowRoot.querySelector(selector);
+   const check=(condition,detail)=>{if(!condition)throw Error(detail);};
+   const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
+   find('#project-feedback').click();
+   await tick();
+   check(find('#feedback-title').textContent==='Test changes','Missing prerelease checklist');
+   check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===6,'Incomplete checklist');
+   find('[name=fut05-direct]').value='passed';
+   find('[name=fut05-direct-remark]').value='Independent layout';
+   find('#feedback-submit').click();
+   check(find('#feedback-review pre').textContent.includes('Independent layout'),'Missing exact issue preview');
+   find('#feedback-submit').click();
+   await tick();
+   check(attempts.length===0&&JSON.parse(localStorage.getItem(key)).results[0].status==='passed','Unavailable destination must save locally');
+   find('#feedback-close').click();
+   await tick();
+   available=true;
+   find('#project-feedback').click();
+   await tick();
+   find('#feedback-submit').click();
+   find('#feedback-submit').click();
+   await tick();
+   check(find('#feedback-status').textContent.includes('could not be confirmed'),'Missing failure state');
+   find('#feedback-close').click();
+   await tick();
+   find('#project-feedback').click();
+   await tick();
+   check(find('[data-check=fut05-direct]').disabled,'Submitted payload should stay unchanged on retry');
+   find('#feedback-submit').click();
+   await tick();
+   check(JSON.stringify(attempts[0])===JSON.stringify(attempts[1])&&receipts.size===1,'Retry must retain the same identifier and data');
+   check(!find('#feedback-issue').hidden&&find('#feedback-submit').disabled,'Missing confirmed delivery state');
+   check(Object.keys(attempts[0]).sort().join() === 'confirmed,issueBody,submissionId,version','Unexpected data in transmission');
+   find('#feedback-close').click();
+   await tick();
+
+   manager._installedVersion='2.0.14';
+   manager.render();
+   find('#project-feedback').click();
+   check(find('#feedback-title').textContent==='Report a bug','Missing stable issue reporter');
+   check(!find('[data-check=fut05-direct]'),'Stable must hide checklist');
+   for(const name of ['summary','steps','expected','observed'])find('[name='+name+']').value='example '+name;
+   find('#feedback-submit').click();
+   check(find('#feedback-review pre').textContent.includes('example observed'),'Missing stable issue preview');
+   let url;
+   const open=window.open;
+   try{window.open=target=>{url=new URL(target);};find('#feedback-submit').click();}
+   finally{window.open=open;}
+   check(url?.pathname==='/bax680/rotapfel-homeassistant-dashboard-manager/issues/new','Wrong repository');
+   check(url.searchParams.get('template')==='tester-feedback.yml'&&url.searchParams.get('version')==='2.0.14'
+     &&url.searchParams.get('environment')==='Home Assistant 2026.11.3','Wrong template or versions');
+   for(const name of ['steps','expected','observed'])check(url.searchParams.get(name)==='example '+name,'Missing issue field');
+   check(url.searchParams.get('title')==='example summary','Missing issue summary');
+   check(attempts.length===2,'Stable form must use the visible GitHub handoff');
+   find('#feedback-close').click();
+   localStorage.removeItem(key);
+   manager.remove();
+ });
+ console.log('Browser: overview switches feedback by installed version, saves offline, retries a rejected receipt and prepares the public issue');
+
 }finally{await browser?.close();server.close();}
