@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers version 2.0.13. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+This guide covers pre-release 2.0.14a1. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -120,6 +120,14 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 2. Create tabs and optional rooms. Use **+ Card in tab** for direct tab cards or insert into the selected room. Navigation determines which content is visible. Copy or move cards between tabs and rooms.
 3. Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Rotapfel cards are excluded. Labels and placeholders are layout aids.
 4. Open the original visual editor when available or use YAML/JSON. The code field exposes the full configuration. Unknown nested object fields omitted by a visual editor are retained. Explicitly remove them in YAML/JSON when needed. Formatting and comments are not guaranteed to round-trip. Fix invalid input before applying. Parser errors include line and column when available. An error leaves the last valid configuration intact.
+
+### Import an existing Home Assistant dashboard
+
+1. In the overview, open **Import HA dashboard**. Choose **Select from Home Assistant** or **Paste dashboard YAML**. Paste the complete Lovelace configuration when using YAML. You can enter the original dashboard path to help resolve internal links.
+2. Name the copy, select the target profile and choose **Preview import**. Review the starting arrangement and any notices about missing entities or card resources that have not loaded.
+3. Choose **Save as new layout**, then open the copy with **Edit layout**. The source dashboard is preserved. To make the copy available as a Home Assistant dashboard, publish it separately.
+
+Panel views with one outer card and Masonry views with an explicit card list are supported. Stacks and grids remain editable as units. Masonry cards receive a new grid for the target profile. Automatically generated and strategy-based dashboards are ineligible for direct import. Sections, Sidebar and unsupported features block the full import. Unresolved internal links and visibility rules Rotapfel cannot enforce block publication. Use **Import Rotapfel backup** for Rotapfel backups.
 
 ### Live preview while editing
 

@@ -2127,6 +2127,10 @@ try{
        await new Promise(resolve=>setTimeout(resolve,320));
        await tick();
        const resized=readEditor()[0];
+       const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
+       const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
+       const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
+       const outlineDelta=['left','top','right','bottom'].map(key=>outline[key]-surface[key]);
        const manualFitCleared=!manager.layout[0].rooms[0].cards[0].position.frameFit;
        manager._positionEditor.close();
        await manager.persistLayout();
@@ -2138,7 +2142,7 @@ try{
        await new Promise(resolve=>setTimeout(resolve,320));await tick();
        const rendered=live.shadowRoot.querySelector('.canvas'),scale=rendered.getBoundingClientRect().width/rendered.offsetWidth;
        const liveResized=capture(rendered.querySelector('.tile'),scale,'.external-fit');
-       drags.push({releasedFrame,released,resized,savedAndReopened,liveResized,manualFitCleared});
+       drags.push({releasedFrame,released,resized,savedAndReopened,liveResized,manualFitCleared,outlineDelta});
      }
      const nativeHandle=manager.shadowRoot.querySelector('[data-id="native"] .position-resize-right').getBoundingClientRect();
      await window.dragFittedCard({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'});
@@ -2210,6 +2214,7 @@ try{
    assert.ok(frameFit.nativeResized.gap.every(gap=>gap>=-0.1));
    for(const drag of frameFit.drags){
      assert.ok(drag.manualFitCleared);
+     assert.ok(drag.outlineDelta.every(delta=>Math.abs(delta)<1),`selection outline after redraw: ${drag.outlineDelta}`);
      for(const current of [drag.released,drag.resized,drag.savedAndReopened,drag.liveResized]){
        assert.deepEqual(current.frame,drag.releasedFrame);
        assert.ok(current.gap.every(gap=>gap>=-0.1),`columns ${columns}, clipped card: ${current.gap}`);

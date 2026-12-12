@@ -63,6 +63,7 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 
 ### Weitere Funktionen
 
+- **Bestehendes HA-Dashboard übernehmen:** Wähle **HA-Dashboard importieren**, um Panel oder Masonry aus Home Assistant auszuwählen oder vollständige Lovelace-YAML einzufügen. Prüfe die Anordnung für das Zielprofil und speichere eine eigenständige Kopie.
 - **Weiteres Gerät:** Dupliziere das Layout mit einem Zielprofil, etwa **iPhone**. Prüfe gemeldete Überstände und ordne die Kopie bei Bedarf neu an.
 - **Farben übernehmen:** Wähle im Ziellayout **Farbeinstellungen aus anderem Profil übernehmen**. Dashboard- und Navigationsfarben sowie die Farben eindeutig zugeordneter Tabs und Rahmen werden einmalig übernommen. Kartenpositionen und Karteneinstellungen bleiben erhalten.
 - **Sichern und wiederherstellen:** Verwende **Projekt sichern** oder die Sicherung im Dashboard-Menü. Frühere Entwürfe findest du im Versionsverlauf.
@@ -129,6 +130,7 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 
 ### More options
 
+- **Import an existing HA dashboard:** Choose **Import HA dashboard** to select a Panel or Masonry dashboard from Home Assistant or paste its full Lovelace YAML. Review the arrangement for the target profile and save an independent copy.
 - **Another device:** Duplicate the layout and choose a target profile such as **iPhone**. Review any reported overflow and rearrange the copy as needed.
 - **Copy colors:** In the destination layout, choose **Import colors from another profile**. This copies dashboard and navigation colors and colors for uniquely matched tabs and frames. Card positions and settings stay intact.
 - **Back up and restore:** Use **Back up project** or the backup option in the dashboard menu. Use version history to access earlier drafts.

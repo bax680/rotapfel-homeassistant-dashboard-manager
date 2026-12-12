@@ -1,6 +1,7 @@
 import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.13';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a1';
+const ROTAPFEL_FRONTEND_ALPHA = '1';
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -489,11 +490,14 @@ class RotapfelDashboardManager extends HTMLElement {
     return this.tabSlug(tab)+'-'+String(tab.id||'').slice(0,6);
   }
   tabRoutes(tabs){
+    const importedPath=tab=>/^[a-zA-Z0-9_-]+$/.test(tab.lovelaceImport?.path||'')?tab.lovelaceImport.path:null;
+    const reserved=new Set(tabs.map(importedPath).filter(Boolean));
     const used=new Set(),routes=new Map();
     for(const tab of tabs){
-      const base=this.tabSlug(tab);
+      const imported=importedPath(tab);
+      const base=imported||this.tabSlug(tab);
       let path=base;
-      for(let suffix=2;used.has(path);suffix++)path=base+'-'+suffix;
+      for(let suffix=2;used.has(path)||(!imported&&reserved.has(path));suffix++)path=base+'-'+suffix;
       used.add(path);
       routes.set(tab.id,path);
     }
@@ -753,7 +757,170 @@ class RotapfelDashboardManager extends HTMLElement {
       get('presentation-navigation-start')?.scrollIntoView({block:'start'});
     }
   }
-  exportDashboard(d){
+  importedNavigation(value,tabs,source,destination){
+    const paths=new Map(tabs.filter(tab=>tab.lovelaceImport).map(tab=>[tab.lovelaceImport.path,tab]));
+    const targets=[],unresolved=[];
+    const visit=item=>{
+      if(!item||typeof item!=='object')return;
+      if(item.action==='navigate'&&typeof item.navigation_path==='string'){
+        const original=item.navigation_path;
+        const match=/^([^?#]*)([?#].*)?$/.exec(original);
+        const [,path,suffix='']=match;
+        const base=source&&'/'+source;
+        const internal=base&&(path===base||path.startsWith(base+'/'));
+        const relative=/^(?:\.\/)?[a-zA-Z0-9_-]+\/?$/.test(path);
+        const key=internal?(path.slice(base.length).replace(/^\/|\/$/g,'')||paths.keys().next().value):
+          relative?path.replace(/^\.\/|\/$/g,''):null;
+        if(key!==null){
+          const target=paths.get(key);
+          if(target){
+            targets.push(original);
+            if(destination)item.navigation_path='/'+destination+'/'+key+suffix;
+          }else unresolved.push(original);
+        }else if(!source&&/^\/[^/]+\//.test(path)&&paths.has(path.split('/').filter(Boolean).at(-1))){
+          unresolved.push(original);
+        }
+      }
+      Object.values(item).forEach(visit);
+    };
+    visit(value);
+    return {targets,unresolved};
+  }
+  async openLovelaceImport(){
+    const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
+    const dialog=document.createElement('dialog');
+    dialog.innerHTML=`<form method="dialog" id="lovelace-import-form">
+      <h2>${t('Home-Assistant-Dashboard importieren','Import Home Assistant dashboard')}</h2>
+      <label>${t('Quelle','Source')}<select id="lovelace-import-method">
+        <option value="direct">${t('Aus Home Assistant auswählen','Select from Home Assistant')}</option>
+        <option value="yaml">${t('Dashboard-YAML einfügen','Paste dashboard YAML')}</option>
+      </select></label>
+      <div id="lovelace-import-direct">
+        <label>${t('Dashboard','Dashboard')}<select id="lovelace-import-source" required></select></label>
+        <ul id="lovelace-import-ineligible"></ul>
+      </div>
+      <div id="lovelace-import-paste" hidden>
+        <label>${t('Vollständige Lovelace-YAML','Complete Lovelace YAML')}<textarea id="lovelace-import-yaml" rows="10" maxlength="1048576"></textarea></label>
+        <label>${t('Quellpfad für interne Links (optional)','Source dashboard path for internal links (optional)')}
+          <input id="lovelace-import-path" placeholder="lovelace" pattern="[a-zA-Z0-9_-]+"></label>
+      </div>
+      <label>${t('Name der Kopie','Name of the copy')}<input id="lovelace-import-name" maxlength="80" required></label>
+      <label>${t('Zielprofil','Target device profile')}<select id="lovelace-import-profile">
+        <option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option>
+        <option value="tablet">Tablet</option><option value="desktop">Desktop</option>
+      </select></label>
+      <p class="error" id="lovelace-import-error" role="alert"></p>
+      <div id="lovelace-import-result" aria-live="polite"></div>
+      <div class="actions">
+        <button type="submit">${t('Importvorschau anzeigen','Preview import')}</button>
+        <button type="button" id="lovelace-import-commit" hidden>${t('Als neues Layout speichern','Save as new layout')}</button>
+        <button type="button" class="secondary" id="lovelace-import-cancel">${t('Abbrechen','Cancel')}</button>
+      </div>
+    </form>`;
+    this.shadowRoot.append(dialog);
+    const field=id=>dialog.querySelector('#lovelace-import-'+id);
+    const method=field('method'),source=field('source'),form=field('form');
+    const result=field('result'),error=field('error'),commit=field('commit'),cancel=field('cancel');
+    const previewButton=form.querySelector('button[type="submit"]');
+    let sources=[],review,busy=false,revision=0;
+    const setBusy=value=>{
+      busy=value;
+      previewButton.disabled=commit.disabled=cancel.disabled=value;
+    };
+    const reset=()=>{
+      revision++;
+      review=null;
+      commit.hidden=true;
+      result.replaceChildren();
+      error.textContent='';
+    };
+    const setMethod=()=>{
+      const direct=method.value==='direct';
+      field('direct').hidden=!direct;
+      field('paste').hidden=direct;
+      source.required=direct;
+      field('yaml').required=!direct;
+    };
+    form.addEventListener('input',reset);
+    method.onchange=setMethod;
+    source.onchange=()=>{
+      if(!field('name').value)field('name').value=sources[Number(source.value)]?.title||'';
+    };
+    dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    cancel.onclick=()=>dialog.close();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(busy)return;
+      reset();
+      const request={name:field('name').value,profile:field('profile').value,method:method.value};
+      if(request.method==='direct'){
+        if(!source.value)return;
+        request.path=sources[Number(source.value)].path;
+      }else{
+        request.yaml=field('yaml').value;
+        request.path=field('path').value;
+      }
+      const requestedRevision=revision;
+      setBusy(true);
+      try{
+        const data=await this.api('preview_lovelace_import',request);
+        if(revision!==requestedRevision)return;
+        if(data.errors.length){
+          result.innerHTML='<ul>'+data.errors.map(item=>'<li>'+e(item)+'</li>').join('')+'</ul>';
+          return;
+        }
+        const {layout,diagnostics}=data;
+        const {width,height}=layout.deviceProfiles[request.profile];
+        const missing=diagnostics.customTypes.filter(type=>!customElements.get(type.slice(7)));
+        const notes=[...diagnostics.notes];
+        if(diagnostics.missingEntities.length)notes.push(t('Fehlende Entitäten: ','Missing entities: ')+diagnostics.missingEntities.join(', '));
+        if(missing.length)notes.push(t('Custom-Card-Ressourcen fehlen oder sind noch nicht geladen: ','Custom card resources are missing or not yet loaded: ')+missing.join(', '));
+        if(data.visibilityBlocked)notes.push(t('Sichtbarkeitsregeln verhindern die Veröffentlichung.','Visibility rules block publication.'));
+        for(const tab of layout.tabs){
+          const navigation=this.importedNavigation(tab.rooms,layout.tabs,tab.lovelaceImport.source);
+          if(navigation.targets.length)notes.push(tab.name+' · '+t('Links zur Kopie: ','Links to the copy: ')+navigation.targets.join(', '));
+          if(navigation.unresolved.length)notes.push(tab.name+' · '+t('Ungeklärte Links blockieren die Veröffentlichung: ','Unresolved links block publication: ')+navigation.unresolved.join(', '));
+        }
+        result.innerHTML=`<h3>${t('Ausgangsanordnung','Starting arrangement')} · ${width} × ${height} CSS-px</h3>
+          ${layout.tabs.map(tab=>{
+            const cards=tab.rooms[0].cards;
+            return `<section><h4>${e(tab.name)} · /${e(tab.lovelaceImport.path)}</h4>
+              <div style="position:relative;max-width:100%;aspect-ratio:${width}/${height};border:1px solid var(--divider-color)">
+              ${cards.map(card=>`<div title="${e(card.title)}" style="position:absolute;box-sizing:border-box;overflow:hidden;padding:4px;border:1px solid var(--primary-color);left:${card.position.x/width*100}%;top:${card.position.y/height*100}%;width:${card.position.w/width*100}%;height:${card.position.h/height*100}%">${e(card.title)}</div>`).join('')}</div></section>`;
+          }).join('')}
+          <ul>${notes.map(item=>'<li>'+e(item)+'</li>').join('')}</ul>`;
+        review={...request,fingerprint:data.fingerprint,confirm:true};
+        commit.hidden=false;
+      }catch(err){
+        error.textContent=this.managerErrorText(err);
+      }finally{setBusy(false);}
+    };
+    commit.onclick=async()=>{
+      if(busy||!review)return;
+      setBusy(true);
+      try{
+        const response=await this.api('commit_lovelace_import',review);
+        this.items=response.dashboards;
+        dialog.close();
+        this.render();
+      }catch(err){
+        reset();
+        error.textContent=this.managerErrorText(err);
+      }finally{setBusy(false);}
+    };
+    setMethod();
+    dialog.showModal();
+    try{
+      sources=(await this.api('lovelace_import_sources')).sources;
+      source.innerHTML='<option value="">'+t('Dashboard auswählen','Choose a dashboard')+'</option>'+
+        sources.map((item,index)=>item.reason?'':`<option value="${index}">${e(item.title)}</option>`).join('');
+      field('ineligible').innerHTML=sources.filter(item=>item.reason).map(item=>`<li>${e(item.title)} · ${e(item.reason)}</li>`).join('');
+    }catch(err){
+      if(method.value==='direct')error.textContent=this.managerErrorText(err);
+    }
+  }
+  exportDashboard(d,destination){
     // JSON is a YAML 1.2 subset and is accepted by Home Assistant's YAML loader.
     // Keep the exported document entirely independent from manager storage.
     if(!this.supportsLayout(d))throw Error(this.unsupportedLayoutMessage());
@@ -773,6 +940,12 @@ class RotapfelDashboardManager extends HTMLElement {
         let card;
         if(c.type==='custom'&&c.custom_config&&typeof c.custom_config==='object'){
           card=structuredClone(c.custom_config);
+          if(destination&&(tab.lovelaceImport||c.lovelaceImported)){
+            const source=tab.lovelaceImport?.source??(d.tabs||[]).find(item=>item.lovelaceImport)?.lovelaceImport.source;
+            const navigation=this.importedNavigation(card,d.tabs||[],source,destination);
+            if(navigation.unresolved.length)throw Error(this.t(
+              'Ungeklärte Navigationsziele: ','Unresolved navigation targets: ')+navigation.unresolved.join(', '));
+          }
         }else if(c.type==='label'){
           card={type:'custom:rotapfel-label-card',text:c.title,vertical:c.variant==='label-vertical',design:{...c.design,...this.design(c)}};
         }else{
@@ -792,7 +965,8 @@ class RotapfelDashboardManager extends HTMLElement {
       const frames=areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})));
       const presentation=this.presentationFor(d,tab);
       const path=presentation.path;
-      views.push({title:tab.name||'Tab',path,type:'panel',cards:[{
+      const visibility=tab.lovelaceImport?.visible;
+      views.push({title:tab.name||'Tab',path,type:'panel',...(visibility===undefined?{}:{visible:visibility}),cards:[{
         type:'custom:rotapfel-canvas-card',canvas_width:canvas.width,canvas_height:canvas.height,
         device_profiles:profiles,layout_profile:d.layoutProfile,presentation,
         rooms:rotapfelNavigationRooms(tab.rooms||[]).map(r=>({id:r.id,name:r.name})),elements,...(frames.length?{area_frames:{[profile]:frames}}:{})
@@ -1093,6 +1267,7 @@ class RotapfelDashboardManager extends HTMLElement {
     }
   }
   choosePublicationAccess(d, current){
+    const restricted=(d.tabs||[]).some(tab=>tab.lovelaceImport?.adminOnly);
     const dialog=document.createElement('dialog');
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     dialog.innerHTML=`<form method="dialog"><h2>${current?t('Veröffentlichungsmodus ändern','Change publishing mode'):t('Dashboard veröffentlichen','Publish dashboard')}</h2>
@@ -1100,8 +1275,8 @@ class RotapfelDashboardManager extends HTMLElement {
       ${d.needs_native_publication?`<p>${t('Die individuelle Benutzerfreigabe entfällt. Dein Dashboard und seine Konfiguration bleiben erhalten. Wähle einen neuen Veröffentlichungsmodus.','Individual user sharing is no longer supported. Your dashboard and its configuration have been preserved. Select a new publishing mode.')}</p>`:''}
       <label>${t('Zugriff','Access')}<select name="access" aria-describedby="publication-admin-note" required>
         <option value="" disabled ${current?'':'selected'}>${t('Veröffentlichungsmodus auswählen','Select a publishing mode')}</option>
-        <option value="users" ${current?.require_admin===false?'selected':''}>${t('Alle angemeldeten Benutzer','All signed-in users')}</option>
-        <option value="admin" ${current?.require_admin===true?'selected':''}>${t('Nur Administratoren (Seitenleistensichtbarkeit)','Administrators only (sidebar visibility)')}</option>
+        <option value="users" ${restricted?'disabled':''} ${current?.require_admin===false&&!restricted?'selected':''}>${t('Alle angemeldeten Benutzer','All signed-in users')}</option>
+        <option value="admin" ${current?.require_admin===true||restricted?'selected':''}>${t('Nur Administratoren (Seitenleistensichtbarkeit)','Administrators only (sidebar visibility)')}</option>
       </select></label>
       <p id="publication-admin-note" role="status" hidden>${t("Home Assistant blendet das Dashboard für Standardbenutzer in der Seitenleiste aus. Angemeldete Benutzer können die Konfiguration weiterhin abrufen. Das Dashboard eignet sich daher nicht für vertrauliche Inhalte. Berechtigungen für Entitäten, Dienste und administrative Aktionen gelten weiterhin.","Home Assistant hides the dashboard from standard users in the sidebar. Signed-in users can still retrieve its configuration. Keep confidential content out of this dashboard. Permissions for entities, services and administrative actions still apply.")}</p>
       <div class="actions"><button value="publish">${current?t('Übernehmen','Apply'):t('Veröffentlichen','Publish')}</button><button formnovalidate class="secondary" value="cancel">${t('Abbrechen','Cancel')}</button></div>
@@ -1172,7 +1347,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(!await this.deletePublishedDashboard(stored,checkpoint))throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
         this.items=(await mutate('publication',{publication:null})).dashboards;
       }else{
-        const {yaml,warnings}=this.exportDashboard(d);
+        const {yaml,warnings}=this.exportDashboard(d,path);
         if(!yaml.views.length)throw Error(this.t('Dashboard hat noch keine Tabs.','This dashboard has no tabs yet.'));
         if(action==='update'){
           if(!stored||!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
@@ -1520,9 +1695,9 @@ class RotapfelDashboardManager extends HTMLElement {
     <div class="tabs">${(this.layout||[]).map(t=>`<button class="${t.id===this.tabId?'active':'secondary'}" data-tab="${e(t.id)}">${e(t.name)}</button>`).join('')}</div>
     </section>
     ${this.layout?.length?this.renderTab():`<p class="muted">${this.t("Noch keine Tabs. Lege den ersten Tab an.","No tabs yet. Add a tab to get started.")}</p>`}`:
-    `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Control Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")}</div></div></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
+    `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Control Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")}</div></div></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION} · Alpha ${ROTAPFEL_FRONTEND_ALPHA}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
       <option value="auto">${this.t('Automatisch','Automatic')}</option><option value="de">${this.t("Deutsch","German")}</option><option value="en">English</option>
-    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button><button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-dashboard-backup">${this.t("YAML / JSON importieren","Import YAML / JSON")}</button><input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
+    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button><button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-lovelace">${this.t("HA-Dashboard importieren","Import HA dashboard")}</button><button class="secondary" id="import-dashboard-backup">${this.t("Rotapfel-Sicherung importieren","Import Rotapfel backup")}</button><input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
     <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>
     <div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
@@ -1578,6 +1753,7 @@ class RotapfelDashboardManager extends HTMLElement {
     root.querySelector('#resource-manager')?.addEventListener('click',()=>this.resourceManager());
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#backup-project')?.addEventListener('click',()=>this.downloadDashboardBackup());
+    root.querySelector('#import-lovelace')?.addEventListener('click',()=>this.openLovelaceImport());
     root.querySelector('#import-dashboard-backup')?.addEventListener('click',()=>{this._restoreBackupTarget=null;backupFile.click();});
     backupFile?.addEventListener('change',async ev=>{
       const file=ev.target.files?.[0],target=this._restoreBackupTarget;
@@ -2883,11 +3059,34 @@ class RotapfelDashboardManager extends HTMLElement {
     selectionLayer.setAttribute('aria-hidden','true');
     canvasWorkspace.append(cardLayer,selectionLayer);
     const selectionFrames=new Map();
+    const draggedCardFrames=new Map();
     const updateSelectionFrame=(id,position)=>{
       const frame=selectionFrames.get(id);
-      if(frame)Object.assign(frame.style,{
-        left:position.x+'px',top:position.y+'px',width:position.w+'px',height:position.h+'px'
-      });
+      if(!frame||!position)return;
+      let {x,y,w,h}=position;
+      if(draggedCardFrames.get(id)===position){
+        const tile=tileFor(id);
+        const slot=tile?.querySelector('.external-card-slot[data-mounted="1"]');
+        const surface=slot&&observedSurfaces.get(slot);
+        if(surface?.isConnected){
+          const bounds=tile.getBoundingClientRect();
+          const visible=surface.getBoundingClientRect();
+          const scale=bounds.width/w;
+          if(scale>0){
+            const left=Math.max(0,(visible.left-bounds.left)/scale);
+            const top=Math.max(0,(visible.top-bounds.top)/scale);
+            const right=Math.min(w,(visible.right-bounds.left)/scale);
+            const bottom=Math.min(h,(visible.bottom-bounds.top)/scale);
+            const visibleWidth=right-left,visibleHeight=bottom-top;
+            // Keep the layout outline for ordinary fits that fill an axis.
+            // After a drag, only follow a surface inset on both axes.
+            if(visibleWidth>0&&visibleHeight>0&&w-right>6&&h-bottom>6){
+              x+=left;y+=top;w=visibleWidth;h=visibleHeight;
+            }
+          }
+        }
+      }
+      Object.assign(frame.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
     };
     const heightLabel=overlay.querySelector('#position-height-label');
     const presentation=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
@@ -3186,6 +3385,10 @@ class RotapfelDashboardManager extends HTMLElement {
         this.fitInsertedCard(slot,{width:Number(slot.dataset.fitWidth),height:Number(slot.dataset.fitHeight)},update);
       }
       refreshCollisions();
+      for(const [id,draggedPosition] of draggedCardFrames){
+        if(positions.get(id)===draggedPosition)updateSelectionFrame(id,draggedPosition);
+        else draggedCardFrames.delete(id);
+      }
     };
     let fitQueued=false;
     const scheduleFit=()=>{if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;if(overlay.isConnected)fitPositionCards();});};
@@ -4180,6 +4383,13 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
           if(ev.type!=='pointerup')return;
           if(!finished.historyCaptured&&!finished.resizeAxis){if(!selectedIds.has(finished.c.id))selectCard(finished.c.id);return;}
           if(!finished.historyCaptured)return;
+          if(finished.resizeAxis){
+            const {c,q}=finished;
+            const after=positions.get(c.id);
+            if(after&&(q.w!==after.w||q.h!==after.h)&&String(c.custom_config?.type||'').startsWith('custom:')){
+              draggedCardFrames.set(c.id,after);
+            }
+          }
           scheduleFit();
           if(finished.resizeAxis)refreshResizedCard(finished.c,finished.q);
         };
