@@ -1,8 +1,8 @@
 import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a3';
-const ROTAPFEL_FRONTEND_ALPHA = '3';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a4';
+const ROTAPFEL_FRONTEND_ALPHA = '4';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -482,6 +482,15 @@ class RotapfelDashboardManager extends HTMLElement {
       .find(value=>typeof value==='string'&&!/[\r\n]/.test(value)&&diagnostic.test(value));
     return detail||this.t("Kartenkonfiguration konnte nicht verarbeitet werden.","The card configuration could not be processed.");
   }
+  reloadVersionedFrontend(){
+    if(this.dirty||this._savingLayout){
+      alert(this.t('Speichere zuerst deine Änderungen.','Save your changes first.'));
+      return;
+    }
+    const url=new URL(location.href);
+    url.searchParams.set('rotapfel_reload',String(Date.now()));
+    location.replace(url.href);
+  }
   async load(){try{const result=await this.api('dashboards');this.items=result.dashboards;this._installedVersion=result.version;this._country=result.country;this.error='';}catch(e){this.error=this.managerErrorText(e);}this.render();this.refreshCustomCardCatalog();}
   async act(action,data){try{this.items=(await this.api(action,data)).dashboards;this.error='';return true;}catch(e){this.error=this.managerErrorText(e);this.render();return false;}}
   tabSlug(tab){
@@ -776,6 +785,28 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.14a4')return [
+      ['visibility-original',this.t('Originale Regeln','Original rules'),
+        this.t('Importiere ein Dashboard mit Benutzer- und Statusregeln an Karten oder Abschnitten. Veröffentliche im Originalmodus und prüfe mit zwei Konten.',
+          'Import a dashboard with user and state rules on cards or sections. Publish in original mode and test with two accounts.'),
+        this.t('Karten folgen den unterstützten Regeln. Nicht unterstützte Regeln werden angezeigt und sperren diesen Modus.',
+          'Cards follow supported rules. Unsupported rules are listed and block this mode.')],
+      ['visibility-switch',this.t('Sichtbarkeit ändern','Change visibility'),
+        this.t('Öffne eine ältere Importkopie. Veröffentliche als Alle Benutzer, wechsle zu Nur Administratoren und zurück zu den Originalregeln.',
+          'Open an older imported copy. Publish for all users, switch to administrators only, then restore the original rules.'),
+        this.t('Die Bestätigung nennt die betroffenen Regeln. Der Administratormodus ändert die Seitenleiste. Prüfe auch die direkte URL.',
+          'Confirmation lists the affected rules. Administrator mode changes the sidebar. Also check the direct URL.')],
+      ['frontend-version',this.t('Frontend nach Update','Frontend after updating'),
+        this.t('Öffne Rotapfel nach dem Update. Lade das Frontend bei abweichender Versionsanzeige neu. Speichere vorher offene Änderungen.',
+          'Open Rotapfel after updating. Reload the frontend if the versions differ. Save pending changes first.'),
+        this.t('Frontend und Backend zeigen 2.0.14a4. Diese Prüfliste erscheint in der Übersicht.',
+          'Frontend and backend show 2.0.14a4. This checklist appears in the overview.')],
+      ['issue-import',this.t('Rückmeldungen übernehmen','Import feedback'),
+        this.t('Sende je ein markiertes Test- und Fehlerformular. Prüfe den nächsten und den erneuten Importlauf.',
+          'Submit one labeled test report and one labeled bug report. Check the next import run and a repeated run.'),
+        this.t('Für jedes öffentliche Issue entsteht genau eine private Kopie.',
+          'Each public issue produces exactly one private copy.')]
+    ];
     if(this._installedVersion==='2.0.14a3')return [
       ['fut05-sections',
         this.t('Sections-Dashboard aus Testbericht #42','Sections dashboard from test report #42'),
@@ -984,6 +1015,52 @@ class RotapfelDashboardManager extends HTMLElement {
     visit(value);
     return {targets,unresolved};
   }
+  importVisibilityOptions(){
+    return [
+      ['original',this.t('Originale Sichtbarkeitsregeln übernehmen','Keep original visibility rules')],
+      ['users',this.t('Rotapfel – Alle Benutzer','Rotapfel – All users')],
+      ['admin',this.t('Rotapfel – Nur Administratoren','Rotapfel – Administrators only')]
+    ];
+  }
+  visibilityRuleList(details){
+    const labels={
+      view:this.t('Ansicht oder Unteransicht','View or subview'),
+      section:this.t('Abschnitt','Section'),
+      sidebar:this.t('Seitenleiste','Sidebar'),
+      card:this.t('Karte','Card'),
+      nested:this.t('Verschachtelte Karte','Nested card')
+    };
+    return details.map(rule=>`${rule.label} · ${labels[rule.scope]} · ${rule.condition}${
+      rule.supported?'':' · '+this.t('im Originalmodus nicht unterstützt','unsupported in original mode')}`);
+  }
+  confirmVisibilityOverride(){
+    return confirm(this.t(
+      'Die aufgelisteten Originalregeln werden nur für die Veröffentlichung ersetzt. Dadurch können weitere Benutzer Karten sehen. Die Home-Assistant-Berechtigungen gelten weiterhin. Fortfahren?',
+      'The listed original rules are replaced in the publication. More users may be able to see cards. Home Assistant permissions still apply. Continue?'));
+  }
+  async chooseImportedVisibility(d){
+    const details=await this.api('publication_visibility',{id:d.id});
+    const options=this.importVisibilityOptions(),e=value=>this.esc(value);
+    const dialog=document.createElement('dialog');
+    dialog.innerHTML=`<form method="dialog"><h2>${this.t('Sichtbarkeit bei Veröffentlichung','Visibility on publication')}</h2>
+      <label>${this.t('Sichtbarkeit bei Veröffentlichung','Visibility on publication')}<select name="mode">
+        ${options.map(([value,label])=>`<option value="${value}" ${value===(d.publicationVisibility||'original')?'selected':''}>${e(label)}</option>`).join('')}
+      </select></label>
+      <ul>${this.visibilityRuleList(details).map(item=>`<li>${e(item)}</li>`).join('')}</ul>
+      <p>${this.t('Home Assistant steuert die Sichtbarkeit in der Seitenleiste und den direkten Aufruf. Angemeldete Benutzer können die Dashboard-Konfiguration weiterhin abrufen. Verwende den Modus nicht für vertrauliche Inhalte.','Home Assistant controls sidebar visibility and direct navigation. Signed-in users can still retrieve the dashboard configuration. Keep confidential content out of this mode.')}</p>
+      <div class="actions"><button value="apply">${this.t('Übernehmen','Apply')}</button><button value="cancel">${this.t('Abbrechen','Cancel')}</button></div>
+    </form>`;
+    this.shadowRoot.append(dialog);
+    return new Promise(resolve=>{
+      dialog.addEventListener('close',()=>{
+        const mode=dialog.querySelector('select').value;
+        const apply=dialog.returnValue==='apply';
+        dialog.remove();
+        resolve(apply&&(mode==='original'||this.confirmVisibilityOverride())?mode:null);
+      },{once:true});
+      dialog.showModal();
+    });
+  }
   async openLovelaceImport(){
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const dialog=document.createElement('dialog');
@@ -1006,6 +1083,9 @@ class RotapfelDashboardManager extends HTMLElement {
       <label>${t('Zielprofil','Target device profile')}<select id="lovelace-import-profile">
         <option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option>
         <option value="tablet">Tablet</option><option value="desktop">Desktop</option>
+      </select></label>
+      <label>${t('Sichtbarkeit bei Veröffentlichung','Visibility on publication')}<select id="lovelace-import-visibility">
+        ${this.importVisibilityOptions().map(([value,label])=>`<option value="${value}">${e(label)}</option>`).join('')}
       </select></label>
       <p class="error" id="lovelace-import-error" role="alert"></p>
       <div id="lovelace-import-result" aria-live="polite"></div>
@@ -1051,7 +1131,7 @@ class RotapfelDashboardManager extends HTMLElement {
       event.preventDefault();
       if(busy)return;
       reset();
-      const request={name:field('name').value,profile:field('profile').value,method:method.value};
+      const request={name:field('name').value,profile:field('profile').value,method:method.value,visibility_mode:field('visibility').value};
       if(request.method==='direct'){
         if(!source.value)return;
         request.path=sources[Number(source.value)].path;
@@ -1072,6 +1152,7 @@ class RotapfelDashboardManager extends HTMLElement {
         const {width,height}=layout.deviceProfiles[request.profile];
         const missing=diagnostics.customTypes.filter(type=>!customElements.get(type.slice(7)));
         const notes=[...diagnostics.notes];
+        notes.push(...this.visibilityRuleList(data.visibilityDetails||[]));
         if(diagnostics.missingEntities.length)notes.push(t('Fehlende Entitäten: ','Missing entities: ')+diagnostics.missingEntities.join(', '));
         if(missing.length)notes.push(t('Custom-Card-Ressourcen fehlen oder sind noch nicht geladen: ','Custom card resources are missing or not yet loaded: ')+missing.join(', '));
         for(const dependency of diagnostics.cards||[]){
@@ -1098,7 +1179,7 @@ class RotapfelDashboardManager extends HTMLElement {
               ${cards.map(card=>`<div title="${e(card.title)}" style="position:absolute;box-sizing:border-box;overflow:hidden;padding:4px;border:1px solid var(--primary-color);left:${card.position.x/width*100}%;top:${card.position.y/height*100}%;width:${card.position.w/width*100}%;height:${card.position.h/height*100}%">${e(card.title)}</div>`).join('')}</div></section>`;
           }).join('')}
           <ul>${notes.map(item=>'<li>'+e(item)+'</li>').join('')}</ul>`;
-        review={...request,fingerprint:data.fingerprint,confirm:true};
+        review={...request,fingerprint:data.fingerprint,confirm:true,confirm_visibility:true};
         commit.hidden=false;
       }catch(err){
         error.textContent=this.managerErrorText(err);
@@ -1106,6 +1187,7 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     commit.onclick=async()=>{
       if(busy||!review)return;
+      if(review.visibility_mode!=='original'&&!this.confirmVisibilityOverride())return;
       setBusy(true);
       try{
         const response=await this.api('commit_lovelace_import',review);
@@ -1128,7 +1210,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(method.value==='direct')error.textContent=this.managerErrorText(err);
     }
   }
-  exportDashboard(d,destination){
+  exportDashboard(d,destination,visibilityMode=d.publicationVisibility||'original',visibilityRules={}){
     // JSON is a YAML 1.2 subset and is accepted by Home Assistant's YAML loader.
     // Keep the exported document entirely independent from manager storage.
     if(!this.supportsLayout(d))throw Error(this.unsupportedLayoutMessage());
@@ -1148,6 +1230,15 @@ class RotapfelDashboardManager extends HTMLElement {
         let card;
         if(c.type==='custom'&&c.custom_config&&typeof c.custom_config==='object'){
           card=structuredClone(c.custom_config);
+          if(destination&&visibilityMode!=='original'&&(tab.lovelaceImport||c.lovelaceImported)){
+            const strip=value=>{
+              if(value&&typeof value==='object'){
+                if(typeof value.type==='string')delete value.visibility;
+                Object.values(value).forEach(strip);
+              }
+            };
+            strip(card);
+          }
           if(destination&&(tab.lovelaceImport||c.lovelaceImported)){
             const source=tab.lovelaceImport?.source??(d.tabs||[]).find(item=>item.lovelaceImport)?.lovelaceImport.source;
             const navigation=this.importedNavigation(card,d.tabs||[],source,destination);
@@ -1163,11 +1254,17 @@ class RotapfelDashboardManager extends HTMLElement {
           warnings.push(this.t("Karte ","Card ")+c.title+this.t(" hat keine gültige Konfiguration."," has no valid configuration."));
           continue;
         }
+        const rules=Object.hasOwn(visibilityRules,c.id)?visibilityRules[c.id]:null;
+        if(rules?.length){
+          delete card.visibility;
+          // Native conditional card also gates older cached Rotapfel canvases.
+          card={type:'conditional',conditions:rules,card};
+        }
         const p=c.deviceLayouts?.[profile]||pos;
         const geometry={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
         const frameFit=rotapfelFrameFit(p.frameFit);
         if(frameFit)geometry.frameFit=frameFit;
-        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:c.design||{},display:c.display||{}});
+        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:c.design||{},display:c.display||{},...(Object.hasOwn(visibilityRules,c.id)?{visibility:visibilityRules[c.id]}:{})});
       }
       const areaScopes=this.areaScopes(tab);
       const frames=areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})));
@@ -1176,9 +1273,18 @@ class RotapfelDashboardManager extends HTMLElement {
       const source=tab.lovelaceImport;
       const view={title:tab.name||'Tab',path,type:'panel'};
       const options=structuredClone(source?.options||{});
+      if(destination&&visibilityMode!=='original'){
+        const strip=value=>{
+          if(value&&typeof value==='object'){
+            delete value.visibility;
+            Object.values(value).forEach(strip);
+          }
+        };
+        strip(options);
+      }
       const nativeFields=['icon','show_icon_and_title','subview','back_path','theme','background','badges','header','footer','top_margin'];
       for(const field of nativeFields)if(Object.hasOwn(options,field))view[field]=options[field];
-      if(source?.visible!==undefined)view.visible=source.visible;
+      if(visibilityMode==='original'&&source?.visible!==undefined)view.visible=source.visible;
       if(destination&&source){
         const back=view.back_path?{action:'navigate',navigation_path:view.back_path}:null;
         const navigation=this.importedNavigation([view.badges,view.header,view.footer,back],d.tabs||[],source.source,destination);
@@ -1427,15 +1533,16 @@ class RotapfelDashboardManager extends HTMLElement {
     }
     return config;
   }
-  async withPublicationLease(d, operation, deleteOnly=false){
+  async withPublicationLease(d, operation, deleteOnly=false, visibilityMode){
     if(this._publicationPending)return;
     this._publicationPending=true;
     let lease;
     const id=d.id;
     try{
-      ({lease}=await this.api('begin_publication',{id,expected_revision:d.publication_revision??null,expected_updated_at:d.updated_at??null,...(deleteOnly?{delete_only:true}:{})}));
+      const details=await this.api('begin_publication',{id,frontend_version:ROTAPFEL_FRONTEND_VERSION,expected_revision:d.publication_revision??null,expected_updated_at:d.updated_at??null,...(deleteOnly?{delete_only:true}:visibilityMode?{visibility_mode:visibilityMode,confirm_visibility:true}:{})});
+      lease=details.lease;
       const mutate=(action,data={})=>this.api(action,{...data,id,lease});
-      await operation(mutate,()=>mutate('check_publication'));
+      await operation(mutate,()=>mutate('check_publication'),details.visibilityRules||{});
     }finally{
       if(lease){
         try{await this.api('end_publication',{id,lease});}
@@ -1545,7 +1652,13 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   async runPublicationAction(d,action,path,stored){
     let reload=false;
-    await this.withPublicationLease(d,async(mutate,checkpoint)=>{
+    const imported=Boolean(d.publicationVisibility||(d.tabs||[]).some(tab=>tab.lovelaceImport||
+      (tab.rooms||[]).some(room=>(room.cards||[]).some(card=>card.lovelaceImported))));
+    const mode=imported&&action!=='remove'?await this.chooseImportedVisibility(d):undefined;
+    if(mode===null)return false;
+    const requiresAdmin=mode==='admin'||mode==='original'&&(d.tabs||[]).some(tab=>tab.lovelaceImport?.adminOnly);
+
+    await this.withPublicationLease(d,async(mutate,checkpoint,rules)=>{
       const target=await this.findPublication(path);
       if(stored&&(stored.url_path!==path||!stored.owner_key)){
         if(action==='remove'&&confirm(this.t("Nur die alte Rotapfel-Verknüpfung lösen? Das Home-Assistant-Dashboard bleibt bestehen.","Remove the old Rotapfel link? The Home Assistant dashboard is preserved."))){
@@ -1555,7 +1668,7 @@ class RotapfelDashboardManager extends HTMLElement {
         }
         throw Error(this.t("Alte Veröffentlichung ohne geprüfte Kennung. Über „Veröffentlichung entfernen“ kannst du die alte Verknüpfung lösen.","This older publication has no verified identifier. Choose “Remove publication” to unlink it."));
       }
-      if(action==='access'){
+      if(action==='access'&&!imported){
         if(!stored||!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
         const config=await this.verifyPublication(stored,target);
         const mode=await this.choosePublicationAccess(d,target);
@@ -1575,25 +1688,29 @@ class RotapfelDashboardManager extends HTMLElement {
         if(!await this.deletePublishedDashboard(stored,checkpoint))throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
         this.items=(await mutate('publication',{publication:null})).dashboards;
       }else{
-        const {yaml,warnings}=this.exportDashboard(d,path);
+        const {yaml,warnings}=this.exportDashboard(d,path,mode,rules);
         if(!yaml.views.length)throw Error(this.t('Dashboard hat noch keine Tabs.','This dashboard has no tabs yet.'));
-        if(action==='update'){
+        if(action==='update'||action==='access'){
           if(!stored||!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
           await this.verifyPublication(stored,target);
           if(!confirm(this.t(`Veröffentlichtes Dashboard „${d.name}“ aktualisieren?`,`Update published dashboard “${d.name}”?`)))return;
           await this.ensureLayoutResource();
           await checkpoint();
           await this.verifyPublication(stored,await this.findPublication(path));
+          if(imported&&requiresAdmin&&!target.require_admin){
+            await this._hass.callWS({type:'lovelace/dashboards/update',dashboard_id:target.id,require_admin:true});
+          }
           await this._hass.callWS({type:'lovelace/config/save',url_path:path,
             config:{...yaml,rotapfel_publication_id:stored.owner_key}});
-          if(target.title!==d.name){
+          if(target.title!==d.name||imported&&!requiresAdmin&&target.require_admin){
             await checkpoint();
             await this.verifyPublication(stored,await this.findPublication(path));
-            await this._hass.callWS({type:'lovelace/dashboards/update',dashboard_id:target.id,title:d.name});
+            await this._hass.callWS({type:'lovelace/dashboards/update',dashboard_id:target.id,title:d.name,...(imported?{require_admin:Boolean(requiresAdmin)}:{})});
           }
+          if(imported)this.items=(await mutate('publication',{publication:stored})).dashboards;
         }else{
           if(target)throw Error(this.t("Der Dashboard-Pfad ist bereits vergeben.","The dashboard path is already in use."));
-          const access=await this.choosePublicationAccess(d);
+          const access=imported?(requiresAdmin?'admin':'users'):await this.choosePublicationAccess(d);
           if(access===null)return;
           if(stored)throw Error(this.t('Entferne zuerst die bestehende Veröffentlichung.','Remove the existing publication first.'));
           await this.ensureLayoutResource();
@@ -1616,7 +1733,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(warnings.length)alert(this.t("Exporthinweise:\n","Export notes:\n")+warnings.join('\n'));
       }
       reload=true;
-    });
+    },action==='remove'&&imported,mode);
     return reload;
   }
   async closeLayoutEditor(){
@@ -1928,7 +2045,8 @@ class RotapfelDashboardManager extends HTMLElement {
     ${this.layout?.length?this.renderTab():`<p class="muted">${this.t("Noch keine Tabs. Lege den ersten Tab an.","No tabs yet. Add a tab to get started.")}</p>`}`:
     `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Control Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")}</div></div></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION} · Alpha ${ROTAPFEL_FRONTEND_ALPHA}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
       <option value="auto">${this.t('Automatisch','Automatic')}</option><option value="de">${this.t("Deutsch","German")}</option><option value="en">English</option>
-    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button>${this.feedbackKind()? `<button class="secondary" id="project-feedback">${this.feedbackKind()==='checklist'?this.t("Änderungen testen","Test changes"):this.t("Fehler melden","Report a bug")}</button>`:''}<button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-lovelace">${this.t("HA-Dashboard importieren","Import HA dashboard")}</button><button class="secondary" id="import-dashboard-backup">${this.t("Rotapfel-Sicherung importieren","Import Rotapfel backup")}</button><input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
+    </select></label><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button>${this._installedVersion&&this._installedVersion!==ROTAPFEL_FRONTEND_VERSION?
+      `<span role="status">${this.t('Frontend und Backend verwenden unterschiedliche Versionen. Lade das Frontend neu.','Frontend and backend versions differ. Reload the frontend.')}</span>`:''}<button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button>${this.feedbackKind()? `<button class="secondary" id="project-feedback">${this.feedbackKind()==='checklist'?this.t("Änderungen testen","Test changes"):this.t("Fehler melden","Report a bug")}</button>`:''}<button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-lovelace">${this.t("HA-Dashboard importieren","Import HA dashboard")}</button><button class="secondary" id="import-dashboard-backup">${this.t("Rotapfel-Sicherung importieren","Import Rotapfel backup")}</button><input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div></div>
     <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>
     <div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
@@ -1980,7 +2098,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.render();
       };
     }
-    root.querySelector('#frontend-reload')?.addEventListener('click',()=>window.location.reload());
+    root.querySelector('#frontend-reload')?.addEventListener('click',()=>this.reloadVersionedFrontend());
     root.querySelector('#resource-manager')?.addEventListener('click',()=>this.resourceManager());
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
