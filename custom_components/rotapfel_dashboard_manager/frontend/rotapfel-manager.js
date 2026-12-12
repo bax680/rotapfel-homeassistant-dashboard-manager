@@ -1,8 +1,8 @@
 import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a4';
-const ROTAPFEL_FRONTEND_ALPHA = '4';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a5';
+const ROTAPFEL_FRONTEND_ALPHA = '5';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -516,7 +516,7 @@ class RotapfelDashboardManager extends HTMLElement {
   backgroundFor(canvas,tab){
     return tab?.background??canvas?.background??{};
   }
-  presentationFor(d,tab,routes=this.tabRoutes(d.tabs||[])){
+  presentationFor(d,tab,routes=this.tabRoutes(d.tabs||[]),mode=d.publicationVisibility||'original'){
     const tabs=(d.tabs||[]).filter(item=>routes.has(item.id)&&item.lovelaceImport?.options?.subview!==true);
     const imported=tab.lovelaceImport;
     let backPath;
@@ -531,7 +531,8 @@ class RotapfelDashboardManager extends HTMLElement {
       background:this.backgroundFor(d.canvas,tab),
       dashboardBackground:{color:d.canvas?.background?.color},
       tabs:tabs.map(item=>({path:routes.get(item.id),label:item.navigationLabel?.trim()||item.name||this.t('Tab','Tab'),
-        icon:item.lovelaceImport?.options?.icon})),
+        icon:item.lovelaceImport?.options?.icon,
+        ...(mode==='original'&&item.lovelaceImport?.visible!=null?{visible:item.lovelaceImport.visible}:{})})),
       path:routes.get(tab.id),
       ...(backPath?{backPath}:{})
     };
@@ -785,6 +786,28 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.14a5')return [
+      ['original',this.t('Originale Regeln veröffentlichen','Publish original rules'),
+        this.t('Aktualisiere Schalter Import im Originalmodus. Prüfe mit zwei Konten, ändere einen Entitätszustand und variiere die Fensterbreite.',
+          'Update the imported switch dashboard in original mode. Use two accounts, change an entity state and resize the window.'),
+        this.t('Tabnavigation, Abschnitte und Karten folgen den geprüften Regeln ohne Neuladen.',
+          'Tab navigation, sections and cards follow the tested rules without reloading.')],
+      ['users',this.t('Alle Benutzer','All users'),
+        this.t('Wähle Alle Benutzer, prüfe die Regelliste und bestätige. Öffne das Dashboard als Standardbenutzer.',
+          'Select All users, review the rule list and confirm. Open the dashboard as a standard user.'),
+        this.t('Die ersetzten Regeln bleiben in der Importkopie gespeichert.',
+          'The imported copy retains the rules replaced in the publication.')],
+      ['admin',this.t('Nur Administratoren','Administrators only'),
+        this.t('Wechsle zu Nur Administratoren. Prüfe Seitenleiste und direkten Aufruf mit zwei Konten.',
+          'Switch to Administrators only. Check the sidebar and direct navigation using two accounts.'),
+        this.t('Home Assistant steuert die native Anzeige gemäß dem gewählten Modus.',
+          'Home Assistant controls the native display according to the selected mode.')],
+      ['conflict',this.t('Konflikt prüfen','Review a conflict'),
+        this.t('Öffne eine Importkopie mit einem unbekannten Bedingungstyp. Prüfe Bereich und Element, bearbeite die Regel und prüfe erneut.',
+          'Open an imported copy with an unknown condition. Review its location and element, edit the rule and recheck.'),
+        this.t('Der Originalmodus bleibt bis zur Korrektur gesperrt. Abbrechen erhält die Regeln.',
+          'Original mode stays blocked until the conflict is resolved. Cancel preserves the rules.')]
+    ];
     if(this._installedVersion==='2.0.14a4')return [
       ['visibility-original',this.t('Originale Regeln','Original rules'),
         this.t('Importiere ein Dashboard mit Benutzer- und Statusregeln an Karten oder Abschnitten. Veröffentliche im Originalmodus und prüfe mit zwei Konten.',
@@ -890,6 +913,8 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" maxlength="600" rows="2"></textarea></label>
+        ${version==='2.0.14a5'?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+          <textarea name="${id}-failure" maxlength="600" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):''}
       <p role="status" id="feedback-status"></p>
       <textarea id="feedback-copy-text" aria-label="${t('Bericht zum Kopieren','Report text to copy')}" readonly hidden rows="8"></textarea>
@@ -905,13 +930,15 @@ class RotapfelDashboardManager extends HTMLElement {
     const status=dialog.querySelector('#feedback-status'),inputs=name=>form.elements.namedItem(name);
     const copy=dialog.querySelector('#feedback-copy'),copyText=dialog.querySelector('#feedback-copy-text');
     const storageKey='rotapfel-checklist:'+version+':'+(this._hass?.user?.id||'');
-    const values=()=>steps.map(([id])=>({id,status:inputs(id).value,remark:inputs(id+'-remark').value}));
+    const values=()=>steps.map(([id])=>({id,status:inputs(id).value,remark:inputs(id+'-remark').value,failure:inputs(id+'-failure')?.value||''}));
     const report=()=>{
       const results=values();
       const checks=steps.map(([,title,action,expected],index)=>
         `## ${title}\n${action}\n\n${t('Erwartet','Expected')}: ${expected}\n${t('Bewertung','Result')}: ${statuses[results[index].status]}`).join('\n\n');
-      const remarks=steps.flatMap(([,title],index)=>results[index].remark?
-        [`- ${title}: ${results[index].remark}`]:[]).join('\n');
+      const remarks=steps.flatMap(([,title],index)=>{
+        const {remark,failure}=results[index];
+        return remark||failure?[`- ${title}: ${[remark,failure].filter(Boolean).join(' — ')}`]:[];
+      }).join('\n');
       return {checks,remarks};
     };
     const persist=()=>{
@@ -926,9 +953,17 @@ class RotapfelDashboardManager extends HTMLElement {
           if(!steps.some(([id])=>id===item.id)||!Object.hasOwn(statuses,item.status))continue;
           inputs(item.id).value=item.status;
           inputs(item.id+'-remark').value=item.remark;
+          if(inputs(item.id+'-failure'))inputs(item.id+'-failure').value=item.failure||'';
         }
       }catch{}
-      form.addEventListener('input',persist);
+      const showFailures=()=>{
+        for(const [id] of steps){
+          const failure=inputs(id+'-failure');
+          if(failure)failure.closest('label').hidden=inputs(id).value!=='failed'&&!failure.value;
+        }
+      };
+      showFailures();
+      form.addEventListener('input',()=>{showFailures();persist();});
       copy.onclick=async()=>{
         persist();
         const {checks,remarks}=report();
@@ -954,6 +989,12 @@ class RotapfelDashboardManager extends HTMLElement {
         version,environment:haVersion});
       if(checklist){
         persist();
+        if(version==='2.0.14a5'){
+          const suspect=values().filter(item=>item.status==='passed'&&(item.failure.trim()||
+            /\b(fehler|fehlgeschlagen|scheitert|error|failed|failure)\b/i.test(item.remark)));
+          if(suspect.length&&!confirm(t('Ein bestandener Prüfpunkt enthält einen Fehlerhinweis. Trotzdem an GitHub übergeben?','A passed check also reports an error. Continue to GitHub anyway?')+
+            '\n'+suspect.map(item=>steps.find(step=>step[0]===item.id)[1]).join('\n')))return;
+        }
         const {checks,remarks}=report();
         params.set('title','Rotapfel '+version+' · Test report');
         params.set('results',checks);
@@ -1030,8 +1071,14 @@ class RotapfelDashboardManager extends HTMLElement {
       card:this.t('Karte','Card'),
       nested:this.t('Verschachtelte Karte','Nested card')
     };
-    return details.map(rule=>`${rule.label} · ${labels[rule.scope]} · ${rule.condition}${
-      rule.supported?'':' · '+this.t('im Originalmodus nicht unterstützt','unsupported in original mode')}`);
+    const causes={
+      scope:this.t('Dieser Bereich unterstützt die Regel nicht','This location does not support the rule'),
+      invalid:this.t('Ungültige Bedingung','Invalid condition'),
+      unsupported:this.t('Nicht unterstützter Bedingungstyp','Unsupported condition type'),
+      duplicate:this.t('Mehrdeutige Karten-ID','Ambiguous card ID')
+    };
+    return details.map(rule=>`${rule.tab||rule.label} · ${labels[rule.scope]} · ${rule.label} · ${rule.condition}${
+      rule.supported?'':' · '+(causes[rule.reason]||this.t('im Originalmodus nicht unterstützt','unsupported in original mode'))}`);
   }
   confirmVisibilityOverride(){
     return confirm(this.t(
@@ -1039,24 +1086,93 @@ class RotapfelDashboardManager extends HTMLElement {
       'The listed original rules are replaced in the publication. More users may be able to see cards. Home Assistant permissions still apply. Continue?'));
   }
   async chooseImportedVisibility(d){
-    const details=await this.api('publication_visibility',{id:d.id});
-    const options=this.importVisibilityOptions(),e=value=>this.esc(value);
+    let details=await this.api('publication_visibility',{id:d.id});
+    const options=this.importVisibilityOptions(),e=value=>this.esc(value),t=(de,en)=>this.t(de,en);
     const dialog=document.createElement('dialog');
-    dialog.innerHTML=`<form method="dialog"><h2>${this.t('Sichtbarkeit bei Veröffentlichung','Visibility on publication')}</h2>
-      <label>${this.t('Sichtbarkeit bei Veröffentlichung','Visibility on publication')}<select name="mode">
+    dialog.innerHTML=`<form method="dialog"><h2>${t('Sichtbarkeit bei Veröffentlichung','Visibility on publication')}</h2>
+      <label>${t('Sichtbarkeit bei Veröffentlichung','Visibility on publication')}<select name="mode">
         ${options.map(([value,label])=>`<option value="${value}" ${value===(d.publicationVisibility||'original')?'selected':''}>${e(label)}</option>`).join('')}
       </select></label>
-      <ul>${this.visibilityRuleList(details).map(item=>`<li>${e(item)}</li>`).join('')}</ul>
-      <p>${this.t('Home Assistant steuert die Sichtbarkeit in der Seitenleiste und den direkten Aufruf. Angemeldete Benutzer können die Dashboard-Konfiguration weiterhin abrufen. Verwende den Modus nicht für vertrauliche Inhalte.','Home Assistant controls sidebar visibility and direct navigation. Signed-in users can still retrieve the dashboard configuration. Keep confidential content out of this mode.')}</p>
-      <div class="actions"><button value="apply">${this.t('Übernehmen','Apply')}</button><button value="cancel">${this.t('Abbrechen','Cancel')}</button></div>
+      <ul data-rules></ul>
+      <div role="status" data-review-status></div>
+      <p>${t('Home Assistant steuert die Sichtbarkeit in der Seitenleiste und den direkten Aufruf. Angemeldete Benutzer können die Dashboard-Konfiguration weiterhin abrufen. Verwende den Modus nicht für vertrauliche Inhalte.','Home Assistant controls sidebar visibility and direct navigation. Signed-in users can still retrieve the dashboard configuration. Keep confidential content out of this mode.')}</p>
+      <div class="actions">
+        <button type="button" data-recheck>${t('Veröffentlichung erneut prüfen','Recheck publication')}</button>
+        <button value="apply">${t('Übernehmen','Apply')}</button>
+        <button value="cancel">${t('Abbrechen','Cancel')}</button>
+      </div>
     </form>`;
     this.shadowRoot.append(dialog);
+    const select=dialog.querySelector('select');
+    const status=dialog.querySelector('[data-review-status]');
+    const list=dialog.querySelector('[data-rules]');
+    const apply=dialog.querySelector('[value="apply"]');
+    let busy=false;
+    const render=()=>{
+      apply.disabled=busy||select.value==='original'&&details.some(rule=>!rule.supported);
+      dialog.querySelector('[value="cancel"]').disabled=busy;
+      list.innerHTML=this.visibilityRuleList(details).map((text,index)=>{
+        const rule=details[index];
+        return `<li>${e(text)}
+          ${!rule.supported&&rule.path?`<button type="button" data-rule-edit="${index}">${t('Regel bearbeiten','Edit rule')}</button>`:''}
+          ${!rule.supported&&rule.cardId?`<button type="button" data-rule-open="${index}">${t('Betroffene Karte öffnen','Open affected card')}</button>`:''}
+        </li>`;
+      }).join('');
+    };
+    const refresh=async operation=>{
+      if(busy)return;
+      busy=true;render();
+      try{
+        await operation();
+        status.textContent=t('Sichtbarkeit erneut geprüft.','Visibility checked again.');
+      }catch(error){status.textContent=this.managerErrorText(error);}
+      finally{busy=false;render();}
+    };
+    list.onclick=event=>{
+      const button=event.target.closest('button');
+      if(!button||busy)return;
+      if(button.hasAttribute('data-rule-open')){
+        const rule=details[Number(button.dataset.ruleOpen)];
+        dialog.close('cancel');
+        const open=[...this.shadowRoot.querySelectorAll('[data-action="layout"]')].find(item=>item.closest('article').dataset.id===d.id);
+        open?.click();
+        const tab=this.layout?.find(item=>item.id===rule.tabId);
+        const room=tab?.rooms.find(item=>item.id===rule.roomId);
+        const card=room?.cards.find(item=>item.id===rule.cardId);
+        if(!card)return;
+        this.tabId=tab.id;
+        this._activeRoomByTab={...this._activeRoomByTab,[tab.id]:room.id};
+        this._selectedCards={...this._selectedCards,[room.id]:card.id};
+        this.render();
+        if(card.custom_config)this.configureCustomCard(card,()=>{this.dirty=true;this.render();});
+        return;
+      }
+      const rule=details[Number(button.dataset.ruleEdit)];
+      const input=prompt(t('Sichtbarkeitswert als JSON bearbeiten','Edit visibility value as JSON'),JSON.stringify(rule.value));
+      if(input===null)return;
+      let value;
+      try{value=JSON.parse(input);}
+      catch{status.textContent=t('Ungültiges JSON. Die Regel bleibt erhalten.','Invalid JSON. The rule is preserved.');return;}
+      if(!confirm(t('Diese Regel in der Importkopie ersetzen?','Replace this rule in the imported copy?')))return;
+      void refresh(async()=>{
+        const result=await this.api('publication_visibility',{id:d.id,path:rule.path,value,confirm:true,expected_updated_at:d.updated_at});
+        this.items=result.dashboards;
+        Object.assign(d,this.items.find(item=>item.id===d.id));
+        details=result.details;
+      });
+    };
+    dialog.querySelector('[data-recheck]').onclick=()=>refresh(async()=>{
+      details=await this.api('publication_visibility',{id:d.id});
+    });
+    select.onchange=render;
+    dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+    render();
     return new Promise(resolve=>{
       dialog.addEventListener('close',()=>{
-        const mode=dialog.querySelector('select').value;
-        const apply=dialog.returnValue==='apply';
+        const mode=select.value;
+        const applySelection=dialog.returnValue==='apply'&&!apply.disabled;
         dialog.remove();
-        resolve(apply&&(mode==='original'||this.confirmVisibilityOverride())?mode:null);
+        resolve(applySelection&&(mode==='original'||this.confirmVisibilityOverride())?mode:null);
       },{once:true});
       dialog.showModal();
     });
@@ -1210,7 +1326,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(method.value==='direct')error.textContent=this.managerErrorText(err);
     }
   }
-  exportDashboard(d,destination,visibilityMode=d.publicationVisibility||'original',visibilityRules={}){
+  exportDashboard(d,destination,visibilityMode=d.publicationVisibility||'original',visibilityRules={},visibilityCards={}){
     // JSON is a YAML 1.2 subset and is accepted by Home Assistant's YAML loader.
     // Keep the exported document entirely independent from manager storage.
     if(!this.supportsLayout(d))throw Error(this.unsupportedLayoutMessage());
@@ -1229,7 +1345,7 @@ class RotapfelDashboardManager extends HTMLElement {
         const x=Math.max(0,Number(pos.x)||0),y=Math.max(0,Number(pos.y)||0);
         let card;
         if(c.type==='custom'&&c.custom_config&&typeof c.custom_config==='object'){
-          card=structuredClone(c.custom_config);
+          card=structuredClone(Object.hasOwn(visibilityCards,c.id)?visibilityCards[c.id]:c.custom_config);
           if(destination&&visibilityMode!=='original'&&(tab.lovelaceImport||c.lovelaceImported)){
             const strip=value=>{
               if(value&&typeof value==='object'){
@@ -1264,11 +1380,11 @@ class RotapfelDashboardManager extends HTMLElement {
         const geometry={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
         const frameFit=rotapfelFrameFit(p.frameFit);
         if(frameFit)geometry.frameFit=frameFit;
-        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:c.design||{},display:c.display||{},...(Object.hasOwn(visibilityRules,c.id)?{visibility:visibilityRules[c.id]}:{})});
+        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:c.design||{},display:c.display||{},...(rules?.length?{native_visibility:true}:{})});
       }
       const areaScopes=this.areaScopes(tab);
       const frames=areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})));
-      const presentation=this.presentationFor(d,tab);
+      const presentation=this.presentationFor(d,tab,undefined,visibilityMode);
       const path=presentation.path;
       const source=tab.lovelaceImport;
       const view={title:tab.name||'Tab',path,type:'panel'};
@@ -1542,7 +1658,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const details=await this.api('begin_publication',{id,frontend_version:ROTAPFEL_FRONTEND_VERSION,expected_revision:d.publication_revision??null,expected_updated_at:d.updated_at??null,...(deleteOnly?{delete_only:true}:visibilityMode?{visibility_mode:visibilityMode,confirm_visibility:true}:{})});
       lease=details.lease;
       const mutate=(action,data={})=>this.api(action,{...data,id,lease});
-      await operation(mutate,()=>mutate('check_publication'),details.visibilityRules||{});
+      await operation(mutate,()=>mutate('check_publication'),details.visibilityRules||{},details.visibilityCards||{});
     }finally{
       if(lease){
         try{await this.api('end_publication',{id,lease});}
@@ -1658,7 +1774,7 @@ class RotapfelDashboardManager extends HTMLElement {
     if(mode===null)return false;
     const requiresAdmin=mode==='admin'||mode==='original'&&(d.tabs||[]).some(tab=>tab.lovelaceImport?.adminOnly);
 
-    await this.withPublicationLease(d,async(mutate,checkpoint,rules)=>{
+    await this.withPublicationLease(d,async(mutate,checkpoint,rules,cards)=>{
       const target=await this.findPublication(path);
       if(stored&&(stored.url_path!==path||!stored.owner_key)){
         if(action==='remove'&&confirm(this.t("Nur die alte Rotapfel-Verknüpfung lösen? Das Home-Assistant-Dashboard bleibt bestehen.","Remove the old Rotapfel link? The Home Assistant dashboard is preserved."))){
@@ -1688,7 +1804,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(!await this.deletePublishedDashboard(stored,checkpoint))throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
         this.items=(await mutate('publication',{publication:null})).dashboards;
       }else{
-        const {yaml,warnings}=this.exportDashboard(d,path,mode,rules);
+        const {yaml,warnings}=this.exportDashboard(d,path,mode,rules,cards);
         if(!yaml.views.length)throw Error(this.t('Dashboard hat noch keine Tabs.','This dashboard has no tabs yet.'));
         if(action==='update'||action==='access'){
           if(!stored||!target)throw Error(this.t('Veröffentlichung fehlt.','Publication not found.'));
