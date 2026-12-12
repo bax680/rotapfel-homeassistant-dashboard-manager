@@ -1,8 +1,8 @@
 import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a5';
-const ROTAPFEL_FRONTEND_ALPHA = '5';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a6';
+const ROTAPFEL_FRONTEND_ALPHA = '6';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -786,6 +786,28 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.14a6')return [
+      ['energy-cockpit-axes',this.t('Energy Cockpit in Apple Safari ziehen','Resize Energy Cockpit in Apple Safari'),
+        this.t('Ziehe nacheinander am rechten, unteren und diagonalen Griff. Vergrößere und verkleinere die Karte bei vier und zwölf Spalten.',
+          'Drag the right, bottom and corner handles in turn. Enlarge and shrink the card with four and twelve columns.'),
+        this.t('Umrandung und Ziehgriffe folgen der sichtbaren Karte. Beim einachsigen Ziehen bleibt das andere gespeicherte Maß erhalten.',
+          'The outline and resize handles follow the visible card. A single-axis drag preserves the other stored dimension.')],
+      ['energy-cockpit-publish',this.t('Energy Cockpit speichern und veröffentlichen','Save and publish Energy Cockpit'),
+        this.t('Platziere Energy Cockpit als einzelne Tabkarte im festen und variablen Profil. Speichere, öffne erneut und veröffentliche ein Testdashboard mit Navigation.',
+          'Place Energy Cockpit as the only tab card in fixed and responsive profiles. Save, reopen and publish a test dashboard with navigation.'),
+        this.t('Die gespeicherten Maße bleiben erhalten. Die Karte ist vollständig sichtbar und bedienbar.',
+          'The saved dimensions remain intact. The entire card is visible and usable.')],
+      ['comparison-cards',this.t('Weitere Karten prüfen','Check other cards'),
+        this.t('Ziehe die Griffe einer nativen Karte und einer weiteren Custom Card. Prüfe Einrasten und benachbarte Karten.',
+          'Drag the handles of a native card and another custom card. Check snapping and neighbouring cards.'),
+        this.t('Die Karten bleiben wie gewohnt bedienbar. Die gespeicherten Rechtecke bestimmen Abstände und Kollisionen.',
+          'The cards remain usable. The stored rectangles determine spacing and collisions.')],
+      ['original-visibility',this.t('Ursprüngliche Sichtbarkeit prüfen','Check original visibility'),
+        this.t('Aktualisiere eine importierte Dashboard-Kopie mit Originalregeln und öffne sie mit den vorgesehenen Konten.',
+          'Update an imported dashboard copy using original rules and open it with the intended user accounts.'),
+        this.t('Die Veröffentlichung gelingt und die Regeln werden angewendet.',
+          'Publication succeeds and the original rules are applied.')]
+    ];
     if(this._installedVersion==='2.0.14a5')return [
       ['original',this.t('Originale Regeln veröffentlichen','Publish original rules'),
         this.t('Aktualisiere Schalter Import im Originalmodus. Prüfe mit zwei Konten, ändere einen Entitätszustand und variiere die Fensterbreite.',
@@ -3530,8 +3552,9 @@ class RotapfelDashboardManager extends HTMLElement {
       const frame=selectionFrames.get(id);
       if(!frame||!position)return;
       let {x,y,w,h}=position;
-      if(draggedCardFrames.get(id)===position){
-        const tile=tileFor(id);
+      const drag=draggedCardFrames.get(id);
+      const tile=tileFor(id);
+      if(drag?.position===position){
         const slot=tile?.querySelector('.external-card-slot[data-mounted="1"]');
         const surface=slot&&observedSurfaces.get(slot);
         if(surface?.isConnected){
@@ -3544,12 +3567,28 @@ class RotapfelDashboardManager extends HTMLElement {
             const right=Math.min(w,(visible.right-bounds.left)/scale);
             const bottom=Math.min(h,(visible.bottom-bounds.top)/scale);
             const visibleWidth=right-left,visibleHeight=bottom-top;
-            // Keep the layout outline for ordinary fits that fill an axis.
-            // After a drag, only follow a surface inset on both axes.
-            if(visibleWidth>0&&visibleHeight>0&&w-right>6&&h-bottom>6){
+            const horizontalGap=w-right>6,verticalGap=h-bottom>6;
+            // Energy Cockpit can leave slack on just one axis.
+            const inset=horizontalGap&&verticalGap||
+              (drag.energyCockpit&&drag.axis!=='xy'&&(horizontalGap||verticalGap));
+            if(visibleWidth>0&&visibleHeight>0&&inset){
               x+=left;y+=top;w=visibleWidth;h=visibleHeight;
             }
           }
+        }
+      }
+      if(tile){
+        const inset=drag?.energyCockpit&&(x!==position.x||y!==position.y||w!==position.w||h!==position.h);
+        const left=x-position.x,top=y-position.y;
+        const right=position.w-left-w,bottom=position.h-top-h;
+        const handles=[
+          ['x',{right,top:top+h*0.12,height:h*0.76}],
+          ['y',{bottom,left:left+w*0.12,width:w*0.76}],
+          ['xy',{right,bottom}]
+        ];
+        for(const [axis,styles] of handles){
+          const handle=tile.querySelector(`[data-resize-axis="${axis}"]`);
+          if(handle)for(const [property,value] of Object.entries(styles))handle.style[property]=inset?value+'px':'';
         }
       }
       Object.assign(frame.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
@@ -3851,8 +3890,8 @@ class RotapfelDashboardManager extends HTMLElement {
         this.fitInsertedCard(slot,{width:Number(slot.dataset.fitWidth),height:Number(slot.dataset.fitHeight)},update);
       }
       refreshCollisions();
-      for(const [id,draggedPosition] of draggedCardFrames){
-        if(positions.get(id)===draggedPosition)updateSelectionFrame(id,draggedPosition);
+      for(const [id,{position}] of draggedCardFrames){
+        if(positions.get(id)===position)updateSelectionFrame(id,position);
         else draggedCardFrames.delete(id);
       }
     };
@@ -4853,7 +4892,8 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
             const {c,q}=finished;
             const after=positions.get(c.id);
             if(after&&(q.w!==after.w||q.h!==after.h)&&String(c.custom_config?.type||'').startsWith('custom:')){
-              draggedCardFrames.set(c.id,after);
+              draggedCardFrames.set(c.id,{position:after,axis:finished.resizeAxis,
+                energyCockpit:c.custom_config?.type==='custom:energy-cockpit-flow-card'});
             }
           }
           scheduleFit();
