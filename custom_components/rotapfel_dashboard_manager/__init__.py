@@ -22,7 +22,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.14a4"
+VERSION = "2.0.14a5"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -1022,78 +1022,165 @@ class RotapfelView(HomeAssistantView):
                  "w": w, "h": max(h, 76)} for index in range(len(cards))]
 
     @staticmethod
+    def _native_visibility(rule, depth=0):
+        """Compile only conditions that the Lovelace conditional card can evaluate."""
+        if depth > 12 or not isinstance(rule, dict):
+            raise ValueError("invalid")
+        if "enabled" in rule and type(rule["enabled"]) is not bool:
+            raise ValueError("invalid")
+        if rule.get("enabled") is False:
+            return None
+        result = {key: value for key, value in rule.items() if key != "enabled"}
+        kind = result.get("condition") or ("state" if "entity" in result else None)
+        result["condition"] = kind
+        if kind in ("and", "or", "not"):
+            children = result.get("conditions")
+            if isinstance(children, dict):
+                children = [children]
+            if set(result) != {"condition", "conditions"} or not isinstance(children, list):
+                raise ValueError("invalid")
+            result["conditions"] = [compiled for child in children
+                                    if (compiled := RotapfelView._native_visibility(child, depth + 1)) is not None]
+        elif kind == "user":
+            users = result.get("users")
+            if set(result) != {"condition", "users"} or not isinstance(users, list) or not all(
+                    isinstance(user, str) and user for user in users):
+                raise ValueError("invalid")
+        elif kind == "screen":
+            query = result.get("media_query")
+            if set(result) != {"condition", "media_query"} or not isinstance(query, str) or not query.strip():
+                raise ValueError("invalid")
+        elif kind in ("state", "numeric_state"):
+            native_core = "entity_id" in result
+            entity_key = "entity_id" if native_core else "entity"
+            entity = result.get(entity_key)
+            entities = entity if native_core and isinstance(entity, list) else [entity]
+            fields = {"state", "state_not"} if kind == "state" else {"above", "below"}
+            extra = {"match"} if native_core and kind == "state" else set()
+            keys = result.keys() - {"condition", entity_key, "attribute"} - extra
+            if (not entities or not all(isinstance(item, str) and re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", item)
+                                        for item in entities) or not keys or keys - fields
+                    or "match" in result and result["match"] not in ("all", "any")):
+                raise ValueError("invalid")
+            if "attribute" in result and not isinstance(result["attribute"], str):
+                raise ValueError("invalid")
+            for key in keys:
+                value = result[key]
+                if kind == "state":
+                    if not (isinstance(value, str) or isinstance(value, list) and all(isinstance(item, str) for item in value)):
+                        raise ValueError("invalid")
+                elif not (type(value) in (float, int) and float("-inf") < value < float("inf")
+                          or isinstance(value, str) and (re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", value)
+                                                        or re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", value))):
+                    raise ValueError("invalid")
+        else:
+            raise ValueError("unsupported")
+        return result
+
+    @staticmethod
     def _visibility_report(layout):
-        rules = {}
-        details = []
+        rules, cards, details = {}, {}, []
+        location = {}
 
-        def supported(rule):
-            if not isinstance(rule, dict):
-                return False
-            if rule.get("condition") == "user":
-                return (set(rule) == {"condition", "users"} and isinstance(rule["users"], list)
-                        and bool(rule["users"]) and all(isinstance(user, str) and user for user in rule["users"]))
-            if rule.get("condition") != "state" or not isinstance(rule.get("entity"), str):
-                return False
-            values = set(rule) - {"condition", "entity"}
-            return (bool(values) and values <= {"state", "state_not"}
-                    and all(isinstance(rule[key], str) for key in values))
-
-        def add(value, label, scope, capable, output=None):
-            if value is None or scope == "view" and value is True or scope != "view" and value == []:
+        def record(value, label, scope, path, capable, output=None):
+            if value is None or value is True or value == []:
                 return
-            conditions = value if isinstance(value, list) and value else [value]
+            conditions = value if isinstance(value, list) else [value]
             for condition in conditions:
-                valid = capable and supported(condition)
-                kind = str(condition.get("condition", "user" if "user" in condition else "visibility")) if isinstance(condition, dict) else "visibility"
-                details.append({"label": label, "scope": scope, "condition": kind, "supported": valid})
-                if valid and output is not None:
-                    output.append(condition)
+                if isinstance(condition, dict) and condition.get("enabled") is False:
+                    continue
+                try:
+                    if not capable:
+                        raise ValueError("scope")
+                    compiled = RotapfelView._native_visibility(condition)
+                except ValueError as exc:
+                    reason = str(exc)
+                else:
+                    reason = ""
+                    if output is not None and compiled is not None:
+                        output.append(compiled)
+                kind = str(condition.get("condition", "state" if "entity" in condition else "visibility")) if isinstance(condition, dict) else "visibility"
+                details.append({**location, "label": label, "scope": scope, "condition": kind,
+                                "supported": not reason, "reason": reason, "path": path, "value": value})
 
-        def nested(value, label, scope, include_root=True):
-            try:
-                for index, item in enumerate(RotapfelView._import_objects(value)):
-                    if index or include_root:
-                        add(item.get("visibility"), label, scope, False)
-            except ValueError:
-                add(False, label, scope, False)
+        def view_visibility(value, label, path):
+            if value is None or type(value) is bool or (isinstance(value, list) and all(
+                    isinstance(item, dict) and set(item) == {"user"} and isinstance(item["user"], str)
+                    for item in value)):
+                return
+            record(value, label, "view", path, False)
+
+        def nested(value, label, path, native_container=False, root=False):
+            if isinstance(value, list):
+                return [nested(item, label, path + [index], native_container)
+                        for index, item in enumerate(value)]
+            if not isinstance(value, dict):
+                return value
+            conditions = []
+            if not root:
+                record(value.get("visibility"), label, "nested", path + ["visibility"], native_container, conditions)
+            kind = value.get("type")
+            result = {}
+            for key, child in value.items():
+                if key == "visibility" and (root or native_container):
+                    continue
+                is_cards = key == "cards" and kind in ("grid", "vertical-stack", "horizontal-stack")
+                is_card = key == "card" and kind == "conditional"
+                result[key] = nested(child, value.get("title") or label, path + [key], is_cards or is_card)
+            if conditions:
+                return {"type": "conditional", "conditions": conditions, "card": result}
+            return result
 
         identifiers = set()
-        for tab in layout.get("tabs", []):
+        for ti, tab in enumerate(layout.get("tabs", [])):
+            location = {"tab": tab["name"], "tabId": tab["id"]}
+            base = ["tabs", ti]
             source = tab.get("lovelaceImport")
             if isinstance(source, dict):
-                add(source.get("visible"), tab["name"], "view", False)
+                origin = base + ["lovelaceImport"]
+                view_visibility(source.get("visible"), tab["name"], origin + ["visible"])
                 if source.get("adminOnly"):
-                    details.append({"label": tab["name"], "scope": "view", "condition": "require_admin", "supported": True})
+                    details.append({**location, "label": tab["name"], "scope": "view", "condition": "require_admin", "supported": True})
                 for key in ("sections", "sidebar"):
                     group = source.get(key)
                     groups = group if isinstance(group, list) else group.get("sections", []) if isinstance(group, dict) else []
+                    group_path = origin + [key]
                     if isinstance(group, dict):
-                        add(group.get("visibility"), tab["name"], key, True)
-                    for section in groups if isinstance(groups, list) else []:
+                        record(group.get("visibility"), tab["name"], key, group_path + ["visibility"], True)
+                        group_path += ["sections"]
+                    for index, section in enumerate(groups if isinstance(groups, list) else []):
                         if isinstance(section, dict):
-                            add(section.get("visibility"), section.get("title") or tab["name"], key, True)
-                nested(source.get("options"), tab["name"], "view")
-            for room in tab.get("rooms", []):
-                for card in room.get("cards", []):
+                            record(section.get("visibility"), section.get("title") or tab["name"], key,
+                                   group_path + [index, "visibility"], True)
+                nested(source.get("options"), tab["name"], origin + ["options"])
+            for ri, room in enumerate(tab.get("rooms", [])):
+                for ci, card in enumerate(room.get("cards", [])):
                     if not (source or card.get("lovelaceImported")):
                         continue
-                    label = f"{tab['name']} / {card.get('title', card['id'])}"
+                    label = card.get("title", card["id"])
+                    location = {"tab": tab["name"], "tabId": tab["id"], "roomId": room["id"], "cardId": card["id"]}
+                    path = base + ["rooms", ri, "cards", ci]
                     conditions = []
                     inherited = card.get("lovelaceVisibility")
                     if isinstance(inherited, dict):
-                        add(inherited.get("view"), label, "view", False)
+                        inherited_path = path + ["lovelaceVisibility"]
+                        view_visibility(inherited.get("view"), label, inherited_path + ["view"])
                         for key in ("section", "sidebar"):
-                            add(inherited.get(key), label, key, True, conditions)
+                            record(inherited.get(key), label, key, inherited_path + [key], True, conditions)
                     config = card.get("custom_config")
                     if isinstance(config, dict):
-                        add(config.get("visibility"), label, "card", True, conditions)
-                        nested(config, label, "nested", include_root=False)
+                        config_path = path + ["custom_config"]
+                        record(config.get("visibility"), label, "card", config_path + ["visibility"], True, conditions)
+                        compiled = nested(config, label, config_path, root=True)
+                        if compiled != config:
+                            cards[card["id"]] = compiled
                     if card["id"] in identifiers:
-                        add(False, label, "card", False)
+                        details.append({**location, "label": label, "scope": "card", "condition": "id",
+                                        "supported": False, "reason": "duplicate"})
                     identifiers.add(card["id"])
                     if conditions:
                         rules[card["id"]] = conditions
-        return {"rules": rules, "details": details, "blocked": any(not item["supported"] for item in details)}
+        return {"rules": rules, "cards": cards, "details": details, "blocked": any(not item["supported"] for item in details)}
 
     @staticmethod
     def _visibility_mode(mode, message):
@@ -1198,10 +1285,52 @@ class RotapfelView(HomeAssistantView):
         if action in {"preview_lovelace_import", "commit_lovelace_import"}:
             return await self._import_dashboard(action, body, message)
         if action == "publication_visibility":
-            target = next((d for d in self._state()["data"]["dashboards"] if d["id"] == body.get("id")), None)
-            if target is None:
-                raise web.HTTPNotFound()
-            return self.json(self._visibility_report(target)["details"])
+            state = self._state()
+            async with state["lock"]:
+                target = next((d for d in state["data"]["dashboards"] if d["id"] == body.get("id")), None)
+                if target is None:
+                    raise web.HTTPNotFound()
+                if "path" not in body:
+                    return self.json(self._visibility_report(target)["details"])
+                path = body["path"]
+                value = body.get("value")
+                lease = state.get("publication_leases", {}).get(target["id"])
+                if (body.get("confirm") is not True or body.get("expected_updated_at") != target.get("updated_at")
+                        or lease and lease[2] > asyncio.get_running_loop().time()):
+                    raise web.HTTPConflict(text=message("Das Layout wurde geändert oder ist in Bearbeitung.",
+                                                        "The layout changed or is being edited."))
+                if not any(item.get("path") == path for item in self._visibility_report(target)["details"]):
+                    raise web.HTTPBadRequest(text=message("Sichtbarkeitsregel nicht gefunden.", "Visibility rule not found."))
+                try:
+                    list(self._import_objects(value))
+                except (ValueError, RecursionError, OverflowError) as exc:
+                    raise web.HTTPBadRequest() from exc
+                data = copy.deepcopy(state["data"])
+                updated = next(d for d in data["dashboards"] if d["id"] == target["id"])
+                self._snapshot(updated, "before_layout_save", message)
+                field = updated
+                for segment in path[:-1]:
+                    field = field[segment]
+                field[path[-1]] = value
+                if path[2] == "lovelaceImport":
+                    tab = updated["tabs"][path[1]]
+                    for room in tab["rooms"]:
+                        for card in room["cards"]:
+                            inherited = card.get("lovelaceVisibility")
+                            if not isinstance(inherited, dict):
+                                continue
+                            if path[3:] == ["visible"]:
+                                inherited["view"] = value
+                            elif path[3:] == ["sidebar", "visibility"] and card.get("lovelaceSidebar"):
+                                inherited["sidebar"] = value
+                            elif path[3:4] == ["sections"] and len(path) == 6 and not card.get("lovelaceSidebar") and card.get("lovelaceSection") == path[4]:
+                                inherited["section"] = value
+                            elif path[3:5] == ["sidebar", "sections"] and len(path) == 7 and card.get("lovelaceSidebar") and card.get("lovelaceSection") == path[5]:
+                                inherited["section"] = value
+                updated["updated_at"] = datetime.now(timezone.utc).isoformat()
+                await state["store"].async_save(data)
+                state["data"] = data
+                return self.json({"dashboards": data["dashboards"], "details": self._visibility_report(updated)["details"]})
         if action == "ensure_layout_resource":
             async with self._state()["lock"]:
                 available = await register_layout_resource(self.hass)
@@ -1306,7 +1435,8 @@ class RotapfelView(HomeAssistantView):
                             "The dashboard or publication changed. Reload first."))
                     token = uuid.uuid4().hex
                     leases[ident] = (user_id, token, now + 300, delete_only, None if delete_only else mode)
-                    return self.json({"lease": token, "visibilityRules": {} if delete_only or mode != "original" else report["rules"]})
+                    return self.json({"lease": token, "visibilityRules": {} if delete_only or mode != "original" else report["rules"],
+                                      "visibilityCards": {} if delete_only or mode != "original" else report["cards"]})
                 if not active or active[:2] != (user_id, body.get("lease")):
                     raise web.HTTPConflict(text=message(
                         "Veröffentlichungsfreigabe ist abgelaufen oder ungültig. Bitte neu laden.",

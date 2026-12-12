@@ -305,7 +305,7 @@ export function measureRotapfelNavigationObstacles(canvas,controls){
   });
 }
 
-export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,showSidebar=true,onMenu}={}){
+export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,showSidebar=true,onMenu,userId}={}){
   if(!cfg)return;
   const url=new URL(location.href);
   const kiosk=cfg.kiosk===true&&!url.searchParams.has('rotapfel_exit_kiosk');
@@ -330,6 +330,7 @@ export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,sh
     nav.append(menu);
   }
   const appendTab=tab=>{
+    if(!preview&&(tab.visible===false||Array.isArray(tab.visible)&&!tab.visible.some(item=>item.user===userId)))return;
     if(typeof tab?.path!=='string'||!/^[a-z0-9_-]+$/i.test(tab.path))return;
     const link=document.createElement(preview?'span':'a');
     link.className='rotapfel-tab-item';
@@ -378,10 +379,11 @@ class RotapfelCanvasCard extends HTMLElement {
   }
   set hass(hass){
     const firstHass=!this._hass;
+    const userChanged=this._hass?.user?.id!==hass?.user?.id;
     const kioskChanged=this._hass?.kioskMode!==hass?.kioskMode;
     this._hass=hass;
     if(firstHass&&this._backgroundLayer)this._setBackground(this._backgroundLayer,this._config?.presentation?.background);
-    if(this._config&&this._language!==rotapfelCardLanguage(hass))this._render();
+    if(this._config&&(this._language!==rotapfelCardLanguage(hass)||userChanged&&this._config.presentation?.tabs?.some(tab=>Array.isArray(tab.visible))))this._render();
     if(kioskChanged)this._applyChrome();
     this._syncSidebarMenu?.();
     for(const tile of this._visibilityTiles||[])tile.hidden=!rotapfelCardVisible(tile._rotapfelItem.visibility,hass);
@@ -457,9 +459,10 @@ class RotapfelCanvasCard extends HTMLElement {
       ${rotapfelNavigationCss}
       .rotapfel-background{position:absolute;inset:0;pointer-events:none;z-index:-1}
       .viewport{isolation:isolate}
+      .tile[data-native-visibility]:has(.external-fit>hui-conditional-card[hidden]){display:none}
     `;
     const navigation=renderRotapfelNavigation(this._config.presentation,{
-      german,wide:window.innerWidth>=870,
+      german,wide:window.innerWidth>=870,userId:this._hass?.user?.id,
       onMenu:()=>{
         if(!canShowRotapfelSidebar(this._hass,this._config.presentation,location.search))return;
         this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
@@ -585,6 +588,7 @@ class RotapfelCanvasCard extends HTMLElement {
         for(const [key,value] of Object.entries({left:item.x,top:item.y,width:item.w,height:item.h}))tile.style[key]=rotapfelNumber(value,0,10000,0)+'px';
         const d=item.design||{};
         tile.style.cssText+=rotapfelWrapperStyle(d);
+        if(item.native_visibility===true)tile.dataset.nativeVisibility='';
         if(Object.hasOwn(item,'visibility')){
           tile.hidden=!rotapfelCardVisible(item.visibility,this._hass);
           this._visibilityTiles.push(tile);
