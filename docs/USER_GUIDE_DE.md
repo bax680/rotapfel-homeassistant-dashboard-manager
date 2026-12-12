@@ -186,10 +186,10 @@ Die Projektsicherung ist auf 8 MiB begrenzt. Enthaltene Rotapfel-Bilder sind zus
 
 ## Tester-Feedback melden
 
-- In Vorabversionen öffnest du in der Dashboard-Übersicht **Änderungen testen**. Bewerte die Prüfpunkte, ergänze bei Bedarf Bemerkungen und öffne **Issue-Vorschau anzeigen**. **Prüfergebnisse speichern und veröffentlichen** bestätigt den öffentlichen Bericht. Bei eingerichtetem GitHub-Zugang erscheint danach der Issue-Link. Bis zur Bestätigung bleibt der Bericht lokal gespeichert.
-- In Stable öffnest du **Fehler melden**. Fülle Kurzbeschreibung, Schritte, erwartetes und tatsächliches Verhalten aus und prüfe die Vorschau. Öffne das GitHub-Formular und bestätige die öffentliche Veröffentlichung dort.
+- In Vorabversionen öffnest du **Änderungen testen** in der Dashboard-Übersicht. Bewerte die Prüfpunkte, ergänze bei Bedarf Bemerkungen und klicke auf **Testbericht auf GitHub öffnen**. Wenn Angaben in GitHub fehlen, verwende **Bericht kopieren** und füge ihn dort ein. Die Prüfliste bleibt lokal gespeichert.
+- In Stable öffnest du **Fehler melden** und dann das separate Fehlerformular. Prüfe die vorbelegten Versionen und ergänze Schritte sowie erwartetes und tatsächliches Verhalten.
 
-Beide Wege übermitteln die gezeigten Angaben samt Rotapfel- und Home-Assistant-Version an das öffentliche Projekt-Repository. Prüfergebnisse enthalten die Prüfpunkte, Soll-Ergebnisse, Bewertungen und Bemerkungen. Dashboard-YAML, Entitäts-IDs und Logs werden nicht automatisch angehängt.
+Beide Meldungen werden mit einem GitHub-Konto direkt auf GitHub abgesendet und sind anschließend öffentlich.
 
 ## Fehlerbehebung
 

@@ -29,11 +29,7 @@ def main():
         raise SystemExit("Alpha label does not match integration version")
     if re.search(r"(?:a|b|rc)\d+$", version):
         checklist = re.search(r"^const ROTAPFEL_CHECKLIST_VERSIONS = (\[[^\n]+\]);$", frontend, re.MULTILINE)
-        server_versions = next((ast.literal_eval(node.value) for node in backend.body
-                                if isinstance(node, ast.Assign)
-                                and any(isinstance(target, ast.Name) and target.id == "CHECKLIST_VERSIONS"
-                                        for target in node.targets)), set())
-        if not checklist or version not in ast.literal_eval(checklist.group(1)) or version not in server_versions:
+        if not checklist or version not in ast.literal_eval(checklist.group(1)):
             raise SystemExit(f"No version-specific test checklist for {version}")
     print(f"Version consistency OK: {version}")
 

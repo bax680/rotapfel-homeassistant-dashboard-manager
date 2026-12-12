@@ -186,10 +186,10 @@ A project archive is limited to 8 MiB. Its Rotapfel backgrounds are limited to 4
 
 ## Report tester feedback
 
-- In prereleases, open **Test changes** from the dashboard overview. Choose results, add optional remarks and select **Preview issue**. **Save and publish test results** confirms the public report. When GitHub access is configured, the issue link appears after confirmation. The report stays saved locally until delivery is confirmed.
-- In Stable, open **Report a bug**. Enter a summary, reproduction steps, expected behavior and actual behavior, then review the preview. Open the GitHub form and confirm public posting there.
+- In prereleases, open **Test changes** from the dashboard overview. Choose results, add optional remarks and select **Open test report on GitHub**. If GitHub is missing any details, use **Copy report** and paste it into the form. The checklist is saved locally.
+- In Stable, choose **Report a bug** and open the separate bug form. Check the prefilled versions and add the steps, expected behavior and actual behavior.
 
-Both paths pass the displayed information and the Rotapfel and Home Assistant versions to the public project repository. Test reports include the checks, expected results, ratings and remarks. Dashboard YAML, entity IDs and logs are never attached automatically.
+Submit either form yourself using a GitHub account. The resulting issue is public.
 
 ## Troubleshooting
 

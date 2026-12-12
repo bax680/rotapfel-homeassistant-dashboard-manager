@@ -799,165 +799,110 @@ class RotapfelDashboardManager extends HTMLElement {
           'The outline follows the fully rendered card in the open editor. The card retains its scale.')],
       ['feedback',
         this.t('Öffentliches Issue und Dev-Kopie','Public issue and Dev copy'),
-        this.t('Prüfe den vollständigen Bericht, bestätige die Veröffentlichung und öffne den angezeigten Issue-Link. Lass den Import zweimal laufen, beim zweiten Mal nach dem Schließen der Dev-Kopie.',
-          'Review the full report, confirm publication and open the issue link. Run the import twice, closing the Dev copy before the second run.'),
-        this.t('Genau ein öffentliches Issue mit tester-feedback und genau eine private Kopie mit Nummer, Inhalt und Originallink. Ohne Bestätigung bleibt der Bericht lokal erhalten.',
-          'There is one public issue labeled tester-feedback and one private copy with its number, content and original link. Without confirmation the report remains saved locally.')]
+        this.t('Öffne den Testbericht auf GitHub, prüfe die Angaben und sende ihn ab. Lass den Import auch nach dem Schließen der Dev-Kopie erneut laufen.',
+          'Open the test report on GitHub, review it and submit it. Run the import again after closing the Dev copy.'),
+        this.t('Nach manuellem Absenden entsteht ein öffentliches Issue mit tester-feedback und der Dev-Import übernimmt es einmal. Die Prüfliste bleibt lokal erhalten.',
+          'Manual submission creates one public issue labeled tester-feedback, which the Dev workflow imports once. The checklist remains saved locally.')]
     ];
   }
   openProjectFeedback(kind){
     if(kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
-    let haVersion=this._hass?.config?.version||t('Unbekannt','Unknown');
+    const haVersion=this._hass?.config?.version||t('Unbekannt','Unknown');
     const steps=checklist?this.releaseChecklist():[];
-    const labels={summary:t('Kurzbeschreibung','Summary'),steps:t('Schritte zum Nachstellen','Steps to reproduce'),
-      expected:t('Erwartetes Verhalten','Expected behavior'),observed:t('Tatsächliches Verhalten','Actual behavior')};
     const statuses={unchecked:t('Nicht geprüft','Not tested'),passed:t('Bestanden','Passed'),failed:t('Fehlgeschlagen','Failed')};
+    const destination='https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues';
     const dialog=document.createElement('dialog');
     dialog.innerHTML=`<form method="dialog" aria-labelledby="feedback-title">
       <h2 id="feedback-title">${checklist?t('Änderungen testen','Test changes'):t('Fehler melden','Report a bug')}</h2>
-      <p>Rotapfel ${e(version)} · Home Assistant <span id="feedback-ha-version">${e(haVersion)}</span></p>
-      <p>${t('Öffentliches Ziel','Public destination')} · <a href="https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues" target="_blank" rel="noopener noreferrer">bax680/rotapfel-homeassistant-dashboard-manager</a></p>
-      <p>${t('Gib nur Informationen ein, die du bewusst teilen möchtest. Dashboard-YAML, Entitäts-IDs, Logs und Screenshots werden nicht automatisch erfasst.',
-        'Enter only information you intend to share. Dashboard YAML, entity IDs, logs and screenshots are never collected automatically.')}</p>
+      <p>Rotapfel ${e(version)} · Home Assistant ${e(haVersion)}</p>
+      <p>${t('Die Meldung ist nach dem Absenden öffentlich. Prüfe die Angaben und sende sie selbst auf GitHub ab.',
+        'Your issue becomes public after submission. Review the details and submit it yourself on GitHub.')}</p>
       ${checklist?steps.map(([id,title,action,expected])=>`<fieldset data-check="${id}">
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" maxlength="600" rows="2"></textarea></label>
-      </fieldset>`).join(''):Object.entries(labels).map(([id,label])=>`<label>${e(label)}<textarea name="${id}" maxlength="${id==='summary'?120:600}" rows="${id==='summary'?1:3}" required></textarea></label>`).join('')}
-      <section id="feedback-review" hidden><h3>${t('Geplanter Issue-Inhalt','Proposed issue content')}</h3>
-        <pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></section>
-      <p role="status" id="feedback-status"></p><p><a id="feedback-issue" hidden target="_blank" rel="noopener noreferrer">${t('Öffentliches Issue öffnen','Open public issue')}</a></p>
-      <div class="actions"><button type="submit" id="feedback-submit">${t('Issue-Vorschau anzeigen','Preview issue')}</button>
-      <button value="close" type="button" class="secondary" id="feedback-close">${t('Schließen','Close')}</button></div>
+      </fieldset>`).join(''):''}
+      <p role="status" id="feedback-status"></p>
+      <textarea id="feedback-copy-text" aria-label="${t('Bericht zum Kopieren','Report text to copy')}" readonly hidden rows="8"></textarea>
+      <div class="actions">
+        <button type="submit" id="feedback-submit">${checklist?t('Testbericht auf GitHub öffnen','Open test report on GitHub'):
+          t('Fehlerformular auf GitHub öffnen','Open bug form on GitHub')}</button>
+        ${checklist?`<button type="button" class="secondary" id="feedback-copy">${t('Bericht kopieren','Copy report')}</button>`:''}
+        <button value="close" class="secondary" formnovalidate>${t('Schließen','Close')}</button>
+      </div>
     </form>`;
     this.shadowRoot.append(dialog);
     const form=dialog.querySelector('form'),submit=dialog.querySelector('#feedback-submit');
     const status=dialog.querySelector('#feedback-status'),inputs=name=>form.elements.namedItem(name);
-    const close=dialog.querySelector('#feedback-close');
+    const copy=dialog.querySelector('#feedback-copy'),copyText=dialog.querySelector('#feedback-copy-text');
     const storageKey='rotapfel-checklist:'+version+':'+(this._hass?.user?.id||'');
-    let saved,review,available=false,busy=false;
-    const panel=dialog.querySelector('#feedback-review'),preview=panel.querySelector('pre');
-    const issueLink=dialog.querySelector('#feedback-issue');
-    const nextLabel=()=>checklist?(available?t('Prüfergebnisse speichern und veröffentlichen','Save and publish test results'):
-      t('Prüfergebnisse lokal speichern','Save test results locally')):
-      t('Öffentliches GitHub-Formular öffnen','Open public GitHub form');
-    const showReview=(title,body)=>{
-      preview.textContent=title+'\n\n'+body;
-      panel.hidden=false;
-      submit.textContent=nextLabel();
+    const values=()=>steps.map(([id])=>({id,status:inputs(id).value,remark:inputs(id+'-remark').value}));
+    const report=()=>{
+      const results=values();
+      const checks=steps.map(([,title,action,expected],index)=>
+        `## ${title}\n${action}\n\n${t('Erwartet','Expected')}: ${expected}\n${t('Bewertung','Result')}: ${statuses[results[index].status]}`).join('\n\n');
+      const remarks=steps.flatMap(([,title],index)=>results[index].remark?
+        [`- ${title}: ${results[index].remark}`]:[]).join('\n');
+      return {checks,remarks};
     };
-    const acceptedUrl=url=>typeof url==='string'&&/^https:\/\/github\.com\/bax680\/rotapfel-homeassistant-dashboard-manager\/issues\/[1-9]\d*$/.test(url);
-    const showIssue=url=>{
-      issueLink.href=url;
-      issueLink.hidden=false;
-      status.textContent=t('Öffentliches Issue erstellt.','Public issue created.');
+    const persist=()=>{
+      try{localStorage.setItem(storageKey,JSON.stringify({version,results:values()}));}
+      catch{status.textContent=t('Lokales Speichern fehlgeschlagen. Kopiere den Bericht vor dem Schließen.',
+        'Local saving failed. Copy the report before closing.');}
     };
-    form.addEventListener('input',()=>{
-      review=null;
-      panel.hidden=true;
-      submit.textContent=t('Issue-Vorschau anzeigen','Preview issue');
-    });
-    const locked=value=>{for(const element of form.querySelectorAll('fieldset'))element.disabled=value;};
-    const localOnly=()=>status.textContent=t('GitHub-Zugang nicht eingerichtet oder nicht erreichbar. Lokales Speichern ist möglich.',
-      'GitHub access is unconfigured or unavailable. You can save locally.');
     if(checklist&&steps.length){
       try{
-        saved=JSON.parse(localStorage.getItem(storageKey));
-        if(saved?.version!==version||!Array.isArray(saved.results))saved=null;
-        if(saved?.attempted&&!saved.issueBody)saved=null;
-        for(const item of saved?.results||[]){
+        const saved=JSON.parse(localStorage.getItem(storageKey));
+        for(const item of Array.isArray(saved?.results)?saved.results:[]){
           if(!steps.some(([id])=>id===item.id)||!Object.hasOwn(statuses,item.status))continue;
           inputs(item.id).value=item.status;
           inputs(item.id+'-remark').value=item.remark;
         }
-      }catch{saved=null;}
-      locked(!!saved?.attempted);
-      submit.disabled=true;
-      this.api('feedback_status').then(result=>{
-        available=result.available===true&&typeof result.homeAssistantVersion==='string';
-        if(available){
-          haVersion=result.homeAssistantVersion;
-          dialog.querySelector('#feedback-ha-version').textContent=haVersion;
+      }catch{}
+      form.addEventListener('input',persist);
+      copy.onclick=async()=>{
+        persist();
+        const {checks,remarks}=report();
+        copyText.value=`Rotapfel: ${version}\nHome Assistant: ${haVersion}\n\n${checks}\n\n${t('Bemerkungen','Remarks')}:\n${remarks}`;
+        try{
+          await navigator.clipboard.writeText(copyText.value);
+          status.textContent=t('Bericht kopiert.','Report copied.');
+        }catch{
+          copyText.hidden=false;
+          copyText.select();
         }
-        if(!available)localOnly();
-      }).catch(localOnly).finally(()=>{
-        if(saved?.attempted){
-          review=saved;
-          showReview('Rotapfel '+version+' · Test report',saved.issueBody);
-        }
-        if(acceptedUrl(saved?.issueUrl))showIssue(saved.issueUrl);
-        submit.disabled=acceptedUrl(saved?.issueUrl);
-      });
+      };
     }else if(checklist){
-      submit.disabled=true;
+      submit.disabled=copy.disabled=true;
       status.textContent=t('Für diese Version ist keine Prüfliste hinterlegt.','This version has no checklist.');
     }
-    close.onclick=()=>dialog.close();
-    dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    form.onsubmit=async event=>{
+    form.onsubmit=event=>{
+      if(event.submitter?.value==='close')return;
       event.preventDefault();
-      if(busy)return;
-      if(!checklist){
-        const values=Object.fromEntries(Object.keys(labels).map(key=>[key,inputs(key).value.trim()]));
-        if(Object.values(values).some(value=>!value)){
-          status.textContent=t('Fülle alle Pflichtfelder aus.','Complete all required fields.');
-          return;
+      if(checklist&&!steps.length)return;
+      const url=new URL(destination+'/new');
+      const params=new URLSearchParams({template:checklist?'test-report.yml':'tester-feedback.yml',
+        version,environment:haVersion});
+      if(checklist){
+        persist();
+        const {checks,remarks}=report();
+        params.set('title','Rotapfel '+version+' · Test report');
+        params.set('results',checks);
+        params.set('remarks',remarks);
+        url.search=params;
+        if(url.href.length>6000){
+          params.delete('results');
+          params.delete('remarks');
+          status.textContent=t('Der Bericht ist zu lang für die Vorbelegung. Kopiere ihn und füge ihn auf GitHub ein.',
+            'The report is too long to prefill. Copy it and paste it into GitHub.');
         }
-        if(!review){
-          review=values;
-          showReview(values.summary,`Rotapfel: ${version}\nHome Assistant: ${haVersion}\n\n`+
-            ['steps','expected','observed'].map(key=>'## '+labels[key]+'\n'+values[key]).join('\n\n'));
-          return;
-        }
-        const url=new URL('https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new');
-        url.search=new URLSearchParams({template:'tester-feedback.yml',title:values.summary,version,
-          environment:'Home Assistant '+haVersion,steps:values.steps,expected:values.expected,observed:values.observed});
-        window.open(url.href,'_blank','noopener,noreferrer');
-        return;
       }
-      if(acceptedUrl(saved?.issueUrl)||!steps.length)return;
-      if(!review){
-        const submissionId=saved?.submissionId||Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
-        const results=steps.map(([id])=>({id,status:inputs(id).value,remark:inputs(id+'-remark').value}));
-        const body=steps.map(([id,title,action,expected],index)=>{
-          const {status:rating,remark}=results[index];
-          return `## ${title}\n\n${action}\n\n**${t('Erwartet','Expected')}**: ${expected}\n\n**${t('Bewertung','Result')}**: ${statuses[rating]}`+
-            (remark?`\n\n**${t('Bemerkung','Remark')}**: ${remark}`:'');
-        }).join('\n\n');
-        review={version,submissionId,results,issueBody:`<!-- rotapfel-checklist:${submissionId} -->\n\nRotapfel: ${version}\nHome Assistant: ${haVersion}\n\n`+body};
-        showReview('Rotapfel '+version+' · Test report',review.issueBody);
-        return;
-      }
-      busy=true;
-      submit.disabled=close.disabled=true;
-      try{
-        saved={...review,attempted:available||review.attempted===true};
-        localStorage.setItem(storageKey,JSON.stringify(saved));
-        if(!available){
-          status.textContent=t('Lokal gespeichert. Die öffentliche GitHub-Veröffentlichung ist derzeit nicht verfügbar.',
-            'Saved locally. Public GitHub publication is currently unavailable.');
-          return;
-        }
-        review=saved;
-        locked(true);
-        const {submissionId,issueBody}=saved;
-        const receipt=await this.api('send_checklist',{version,submissionId,issueBody,confirmed:true});
-        if(receipt.accepted!==true||receipt.submissionId!==submissionId||!acceptedUrl(receipt.issueUrl))throw Error();
-        saved={...saved,issueUrl:receipt.issueUrl};
-        localStorage.setItem(storageKey,JSON.stringify(saved));
-        showIssue(receipt.issueUrl);
-      }catch{
-        status.textContent=t('Speichern oder Versand konnte nicht bestätigt werden. Versuche es erneut.',
-          'Saving or delivery could not be confirmed. Try again.');
-      }finally{
-        busy=false;
-        close.disabled=false;
-        submit.disabled=acceptedUrl(saved?.issueUrl);
-      }
+      url.search=params;
+      window.open(url.href,'_blank','noopener,noreferrer');
     };
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     dialog.showModal();
   }
   importedNavigation(value,tabs,source,destination){
