@@ -13,6 +13,44 @@ try{
  page.on('pageerror',e=>console.error('Page error:',e));
  page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url());});
  await page.goto('http://127.0.0.1:'+server.address().port);
+ const backgroundPath='/rotapfel_dashboard_manager/backgrounds/'+'a'.repeat(64)+'.png';
+ const backgroundRequests=[];
+ const backgroundRoute=async route=>{
+   const signature=new URL(route.request().url()).searchParams.get('authSig');
+   backgroundRequests.push(signature);
+   if(signature==='expired')return route.fulfill({status:401});
+   return route.fulfill({contentType:'image/png',body:await readFile(base+'red-apple-logo.png')});
+ };
+ await page.route('**'+backgroundPath+'?*',backgroundRoute);
+ const background=await page.evaluate(async path=>{
+   await import('/rotapfel-canvas-card.js');
+   const canvas=document.createElement('rotapfel-canvas-card');
+   canvas.connectedCallback=()=>{};
+   document.body.append(canvas);
+   const layer=document.createElement('div');
+   canvas.attachShadow({mode:'open'}).append(layer);
+   const requests=[];
+   await canvas._setBackground(layer,{image:path});
+   const before=layer.style.backgroundImage;
+   canvas._hass={user:{is_admin:false},callWS:async request=>{
+     requests.push(request);
+     return {path:path+'?authSig='+(requests.length===1?'expired':'valid')};
+   }};
+   await canvas._setBackground(layer,{image:path});
+   const displayed=layer.style.backgroundImage;
+   const objectUrl=canvas._backgroundObjectUrl;
+   const renderable=(await fetch(objectUrl)).ok;
+   canvas.remove();
+   const revoked=await fetch(objectUrl).then(()=>false,()=>true);
+   return {before,displayed,requests,renderable,revoked};
+ },backgroundPath);
+ assert.equal(background.before,'');
+ assert.match(background.displayed,/^url\("blob:/);
+ assert.ok(background.renderable&&background.revoked);
+ assert.deepEqual(background.requests,Array(2).fill({type:'auth/sign_path',path:backgroundPath}));
+ assert.deepEqual(backgroundRequests,['expired','valid']);
+ await page.unroute('**'+backgroundPath+'?*',backgroundRoute);
+ console.log('Browser: managed background signs, retries once, paints and releases its object URL');
  const result=await page.evaluate(async()=>{
   await import('/rotapfel-manager.js');
   const C=customElements.get('rotapfel-dashboard-manager');
@@ -763,8 +801,8 @@ try{
  console.log('Browser: DE/EN backup, miniature and spacing controls switch language without changing saved card geometry');
 
  const uploadLanguages=[
-   ['de','Hinweis zu Hintergrundbildern','ohne Anmeldung oder Dashboard-Freigabe'],
-   ['en','Background image notice','without signing in or having dashboard access'],
+   ['de','Hinweis zu Hintergrundbildern','kurzzeitig signierten Link'],
+   ['en','Background image notice','short-lived signed link'],
  ];
  const uploadDialog=page.locator('rotapfel-dashboard-manager dialog').filter({
    has:page.locator('#bg-upload'),

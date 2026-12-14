@@ -67,7 +67,7 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 - **Weiteres Gerät:** Dupliziere das Layout mit einem Zielprofil, etwa **iPhone**. Prüfe gemeldete Überstände und ordne die Kopie bei Bedarf neu an.
 - **Farben übernehmen:** Wähle im Ziellayout **Farbeinstellungen aus anderem Profil übernehmen**. Dashboard- und Navigationsfarben sowie die Farben eindeutig zugeordneter Tabs und Rahmen werden einmalig übernommen. Kartenpositionen und Karteneinstellungen bleiben erhalten.
 - **Sichern und wiederherstellen:** Verwende **Projekt sichern** oder die Sicherung im Dashboard-Menü. Frühere Entwürfe findest du im Versionsverlauf.
-- **Zugriff:** Die Administrator-Option steuert die Sichtbarkeit in der Home-Assistant-Seitenleiste. Die native Dashboard-Konfiguration kann für andere angemeldete Benutzer weiterhin abrufbar sein. Entitätsberechtigungen gelten separat. Verwende als statische Hintergrundbilder nur unkritische Inhalte.
+- **Zugriff:** Die Administrator-Option steuert die Sichtbarkeit in der Home-Assistant-Seitenleiste. Die native Dashboard-Konfiguration kann für andere angemeldete Benutzer weiterhin abrufbar sein. Entitätsberechtigungen gelten separat. Rotapfel-Uploads verwenden angemeldeten Zugriff oder kurzzeitig signierte Links. Verwende für Hintergrundbilder nur unkritische Inhalte.
 
 [Tester-Feedback melden](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
 
@@ -134,7 +134,7 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 - **Another device:** Duplicate the layout and choose a target profile such as **iPhone**. Review any reported overflow and rearrange the copy as needed.
 - **Copy colors:** In the destination layout, choose **Import colors from another profile**. This copies dashboard and navigation colors and colors for uniquely matched tabs and frames. Card positions and settings stay intact.
 - **Back up and restore:** Use **Back up project** or the backup option in the dashboard menu. Use version history to access earlier drafts.
-- **Access:** The administrator option controls Home Assistant sidebar visibility. Other signed-in users may still be able to read the native dashboard configuration. Entity permissions apply separately. Use only non-sensitive content in static background images.
+- **Access:** The administrator option controls Home Assistant sidebar visibility. Other signed-in users may still be able to read the native dashboard configuration. Entity permissions apply separately. Rotapfel uploads use signed-in access or short-lived signed links. Use only non-sensitive content in background images.
 
 [Report tester feedback](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues/new?template=tester-feedback.yml)
 
