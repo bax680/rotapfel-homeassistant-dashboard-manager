@@ -19,10 +19,13 @@ from aiohttp import web
 from PIL import Image
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.components import frontend, panel_custom
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
-VERSION = "2.0.14a6"
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+VERSION = "2.0.14a7"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -78,7 +81,13 @@ def checked_background_type(image):
     return extension
 
 
+def background_directory(hass):
+    return Path(hass.config.path(".storage", "rotapfel-backgrounds"))
+
+
 def read_background(directory, filename):
+    if not re.fullmatch(r"[a-f0-9]{64}\.(?:png|jpg|webp)", filename):
+        raise ValueError("Invalid managed background filename")
     directory_fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fd = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
@@ -212,29 +221,28 @@ async def register_layout_resource(hass):
         lovelace.resources, lovelace.resource_mode == "storage", f"{LAYOUT_RESOURCE_URL}?v={VERSION}")
 
 
-async def async_setup(hass, config):
-    return True
+class BackgroundSignatureLogFilter(logging.Filter):
+    # Core's failed-login log includes the request query for expired signatures.
+    _signed_background = re.compile(
+        rf"(?P<path>/{DOMAIN}/backgrounds/[a-f0-9]{{64}}\.(?:png|jpg|webp))\?[^\s'\"]*"
+    )
 
-async def async_setup_entry(hass, entry):
-    store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-    data = await store.async_load() or {"dashboards": []}
-    changed = migrate_individual_publications(data)
-    # Alpha clean start: discard all pre-AP12 template collections once.
-    if data.get("template_generation") != "ap12-current":
-        for key in ("card_library", "layout_templates", "design_templates"):
-            data.pop(key, None)
-        data["template_generation"] = "ap12-current"
-        changed = True
-    if changed:
-        await store.async_save(data)
-    lock = asyncio.Lock()
-    state = {"store": store, "data": data, "lock": lock}
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = state
-    hass.http.register_view(RotapfelView(hass, entry.entry_id))
-    backgrounds = Path(hass.config.path(".storage", "rotapfel-backgrounds"))
-    await hass.async_add_executor_job(lambda: backgrounds.mkdir(parents=True, exist_ok=True))
+    def filter(self, record):
+        message = record.getMessage()
+        redacted = self._signed_background.sub(r"\g<path>", message)
+        if redacted != message:
+            record.msg = redacted
+            record.args = ()
+        return True
+
+
+async def async_setup(hass, config):
+    signature_filter = BackgroundSignatureLogFilter()
+    logging.getLogger("homeassistant.components.http.ban").addFilter(signature_filter)
+    logging.getLogger("aiohttp.access").addFilter(signature_filter)
+    hass.http.register_view(RotapfelView(hass))
+    hass.http.register_view(RotapfelBackgroundView(hass))
     await hass.http.async_register_static_paths([
-        StaticPathConfig(f"/{DOMAIN}/backgrounds", str(backgrounds), cache_headers=False),
         # The manager and its relative imports load from the same release.
         *(StaticPathConfig(
             f"{FRONTEND_PATH}/{filename}",
@@ -257,6 +265,25 @@ async def async_setup_entry(hass, entry):
             cache_headers=False,
         ),
     ])
+    return True
+
+
+async def async_setup_entry(hass, entry):
+    store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+    data = await store.async_load() or {"dashboards": []}
+    changed = migrate_individual_publications(data)
+    # Alpha clean start: discard all pre-AP12 template collections once.
+    if data.get("template_generation") != "ap12-current":
+        for key in ("card_library", "layout_templates", "design_templates"):
+            data.pop(key, None)
+        data["template_generation"] = "ap12-current"
+        changed = True
+    if changed:
+        await store.async_save(data)
+    lock = asyncio.Lock()
+    state = {"store": store, "data": data, "lock": lock}
+    await hass.async_add_executor_job(
+        background_directory(hass).mkdir, 0o700, True, True)
     try:
         async with lock:
             await register_layout_resource(hass)
@@ -272,6 +299,7 @@ async def async_setup_entry(hass, entry):
         require_admin=True,
         config={},
     )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = state
     return True
 
 async def async_unload_entry(hass, entry):
@@ -279,17 +307,39 @@ async def async_unload_entry(hass, entry):
     hass.data[DOMAIN].pop(entry.entry_id, None)
     return True
 
+class RotapfelBackgroundView(HomeAssistantView):
+    url = f"/{DOMAIN}/backgrounds/{{filename}}"
+    name = f"api:{DOMAIN}:background"
+    requires_auth = True
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request, filename):
+        RotapfelView._active_user(request)
+        try:
+            image = await self.hass.async_add_executor_job(
+                read_background, background_directory(self.hass), filename)
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+            raise web.HTTPNotFound() from exc
+        extension = filename.rsplit(".", 1)[-1]
+        return web.Response(body=image, content_type=f"image/{'jpeg' if extension == 'jpg' else extension}",
+                            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
 class RotapfelView(HomeAssistantView):
     url = f"/api/{DOMAIN}/{{action}}"
     name = f"api:{DOMAIN}"
     requires_auth = True
 
-    def __init__(self, hass, entry_id):
+    def __init__(self, hass):
         self.hass = hass
-        self.entry_id = entry_id
 
     def _state(self):
-        return self.hass.data[DOMAIN][self.entry_id]
+        state = next(iter(self.hass.data.get(DOMAIN, {}).values()), None)
+        if state is None:
+            raise web.HTTPServiceUnavailable()
+        return state
 
     @staticmethod
     def _active_user(request):
@@ -339,7 +389,7 @@ class RotapfelView(HomeAssistantView):
         del history[:-15]
 
     def _background_directory(self):
-        return Path(self.hass.config.path(".storage", "rotapfel-backgrounds"))
+        return background_directory(self.hass)
 
     async def get(self, request, action):
         english = request.query.get("language") == "en"
@@ -348,6 +398,7 @@ class RotapfelView(HomeAssistantView):
             return en if english else de
 
         self._check_admin(request)
+        self._state()
         if action == "lovelace_import_sources":
             return await self._lovelace_sources(message)
         if action in {"project_backup", "dashboard_backup"}:
@@ -1267,8 +1318,44 @@ class RotapfelView(HomeAssistantView):
             state["data"] = data
             return self.json({"dashboards": data["dashboards"], "id": ident})
 
+    def _parse_yaml_response(self, source, message):
+        try:
+            parsed = yaml.safe_load(source)
+        except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as exc:
+            mark = getattr(exc, "problem_mark", None)
+            detail = (message(f" (Zeile {mark.line + 1}, Spalte {mark.column + 1})",
+                              f" (line {mark.line + 1}, column {mark.column + 1})") if mark else "")
+            raise web.HTTPBadRequest(text=message("Ungültiges YAML", "Invalid YAML") + detail) from exc
+        if not isinstance(parsed, dict):
+            raise web.HTTPBadRequest(text=message(
+                "Die Konfiguration muss ein YAML-Objekt sein", "Configuration must be a YAML object"))
+        try:
+            # Reject cycles, non-JSON scalar types and non-finite numbers.
+            json.dumps(parsed, allow_nan=False)
+        except (ValueError, TypeError, OverflowError, RecursionError) as exc:
+            raise web.HTTPBadRequest(text=message(
+                "YAML enthält Werte, die sich nicht als JSON speichern lassen.",
+                "YAML contains values that cannot be stored as JSON.")) from exc
+        pending = [parsed]
+        seen = set()
+        while pending:
+            value = pending.pop()
+            if isinstance(value, (dict, list)):
+                if id(value) in seen:
+                    continue
+                seen.add(id(value))
+            if isinstance(value, dict):
+                if any(not isinstance(key, str) for key in value):
+                    raise web.HTTPBadRequest(text=message(
+                        "Alle YAML-Schlüssel müssen Text sein", "All YAML keys must be strings"))
+                pending.extend(value.values())
+            elif isinstance(value, list):
+                pending.extend(value)
+        return self.json({"config": parsed})
+
     async def post(self, request, action):
         self._check_admin(request)
+        state = self._state()
         english = request.query.get("language") == "en"
 
         def message(de, en):
@@ -1358,40 +1445,7 @@ class RotapfelView(HomeAssistantView):
             source = body.get("yaml")
             if not isinstance(source, str) or len(source) > (8 * 1024 * 1024 if action == "parse_dashboard_yaml" else 100_000):
                 raise web.HTTPBadRequest(text=message("YAML-Konfiguration fehlt oder ist zu lang", "YAML configuration is missing or too long"))
-            try:
-                parsed = yaml.safe_load(source)
-            except yaml.YAMLError as exc:
-                mark = getattr(exc, "problem_mark", None)
-                detail = (message(f" (Zeile {mark.line + 1}, Spalte {mark.column + 1})",
-                                  f" (line {mark.line + 1}, column {mark.column + 1})") if mark else "")
-                raise web.HTTPBadRequest(text=message("Ungültiges YAML", "Invalid YAML") + detail) from exc
-            if not isinstance(parsed, dict):
-                raise web.HTTPBadRequest(text=message(
-                    "Die Konfiguration muss ein YAML-Objekt sein", "Configuration must be a YAML object"))
-            try:
-                # Reject cycles, non-JSON scalar types and non-finite numbers.
-                json.dumps(parsed, allow_nan=False)
-            except (ValueError, TypeError, OverflowError, RecursionError) as exc:
-                raise web.HTTPBadRequest(text=message(
-                    "YAML enthält Werte, die sich nicht als JSON speichern lassen.",
-                    "YAML contains values that cannot be stored as JSON.")) from exc
-            pending = [parsed]
-            seen = set()
-            while pending:
-                value = pending.pop()
-                if isinstance(value, (dict, list)):
-                    if id(value) in seen:
-                        continue
-                    seen.add(id(value))
-                if isinstance(value, dict):
-                    if any(not isinstance(key, str) for key in value):
-                        raise web.HTTPBadRequest(text=message(
-                            "Alle YAML-Schlüssel müssen Text sein", "All YAML keys must be strings"))
-                    pending.extend(value.values())
-                elif isinstance(value, list):
-                    pending.extend(value)
-            return self.json({"config": parsed})
-        state = self._state()
+            return await self.hass.async_add_executor_job(self._parse_yaml_response, source, message)
         async with state["lock"]:
             ident = body.get("id")
             leases = state.setdefault("publication_leases", {})

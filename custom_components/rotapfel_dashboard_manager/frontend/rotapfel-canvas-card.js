@@ -1,5 +1,7 @@
 // Rotapfel Lovelace renderer — does not modify existing dashboards.
 
+const managedBackgroundPath=/^\/rotapfel_dashboard_manager\/backgrounds\/[a-f0-9]{64}\.(?:png|jpg|webp)$/;
+
 // Shared untransformed surface measurement and proportional fit (AP12).
 export function measureRotapfelCard(host){
   if(!host)return null;
@@ -382,8 +384,11 @@ class RotapfelCanvasCard extends HTMLElement {
     const userChanged=this._hass?.user?.id!==hass?.user?.id;
     const kioskChanged=this._hass?.kioskMode!==hass?.kioskMode;
     this._hass=hass;
-    if(firstHass&&this._backgroundLayer)this._setBackground(this._backgroundLayer,this._config?.presentation?.background);
-    if(this._config&&(this._language!==rotapfelCardLanguage(hass)||userChanged&&this._config.presentation?.tabs?.some(tab=>Array.isArray(tab.visible))))this._render();
+    const presentation=this._config?.presentation;
+    const userSensitive=userChanged&&(managedBackgroundPath.test(presentation?.background?.image||'')||
+      presentation?.tabs?.some(tab=>Array.isArray(tab.visible)));
+    if(this._config&&(this._language!==rotapfelCardLanguage(hass)||userSensitive))this._render();
+    else if(firstHass&&this._backgroundLayer)this._setBackground(this._backgroundLayer,this._config?.presentation?.background);
     if(kioskChanged)this._applyChrome();
     this._syncSidebarMenu?.();
     for(const tile of this._visibilityTiles||[])tile.hidden=!rotapfelCardVisible(tile._rotapfelItem.visibility,hass);
@@ -432,13 +437,39 @@ class RotapfelCanvasCard extends HTMLElement {
         if(!this._hass)return;
         const resource=await this._hass.callWS({type:'media_source/resolve_media',media_content_id:path});
         path=resource.url;
-      }else if(!/^\/(?:local\/|api\/image\/serve\/|rotapfel_dashboard_manager\/backgrounds\/)/.test(path))return;
+      }else if(managedBackgroundPath.test(path)){
+        if(!this._hass)return;
+        // A fresh signature on a retry handles expiry between signing and fetching.
+        for(let attempt=0;attempt<2;attempt++){
+          const signed=await this._hass.callWS({type:'auth/sign_path',path});
+          if(!layer.isConnected||!this.shadowRoot?.contains(layer))return;
+          const url=new URL(signed.path,location.origin);
+          if(url.origin!==location.origin||url.pathname!==path||!url.searchParams.has('authSig'))return;
+          const response=await fetch(url,{cache:'no-store',redirect:'error'});
+          if(response.ok){
+            const image=await response.blob();
+            if(!layer.isConnected||!this.shadowRoot?.contains(layer))return;
+            this._clearBackgroundObjectUrl();
+            this._backgroundObjectUrl=URL.createObjectURL(image);
+            layer.style.backgroundImage='url('+JSON.stringify(this._backgroundObjectUrl)+')';
+            return;
+          }
+          if(response.status!==401&&response.status!==403)return;
+        }
+        return;
+      }else if(!/^\/(?:local\/|api\/image\/serve\/)/.test(path))return;
       const url=new URL(path,location.origin);
       if(url.origin!==location.origin||!this.shadowRoot?.contains(layer))return;
       layer.style.backgroundImage='url('+JSON.stringify(url.href)+')';
-    }catch(error){console.warn('Rotapfel: Background unavailable',error);}
+    }catch{console.warn('Rotapfel: Background unavailable');}
+  }
+  _clearBackgroundObjectUrl(){
+    if(!this._backgroundObjectUrl)return;
+    URL.revokeObjectURL(this._backgroundObjectUrl);
+    this._backgroundObjectUrl=null;
   }
   _render(){
+    this._clearBackgroundObjectUrl();
     if(this._windowResizeHandler)window.removeEventListener('resize',this._windowResizeHandler);
     this._resizeObserver?.disconnect();
     this._cardFitObservers?.forEach(observer=>observer.disconnect());
@@ -641,6 +672,7 @@ class RotapfelCanvasCard extends HTMLElement {
     renderCards();requestAnimationFrame(fit);
   }
   disconnectedCallback(){
+    this._clearBackgroundObjectUrl();
     window.removeEventListener('location-changed',this._onRoute);
     window.removeEventListener('popstate',this._onRoute);
     this._sidebarObserver?.disconnect();

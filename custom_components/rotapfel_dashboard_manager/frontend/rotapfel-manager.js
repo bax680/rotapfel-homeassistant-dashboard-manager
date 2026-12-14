@@ -1,8 +1,8 @@
 import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a6';
-const ROTAPFEL_FRONTEND_ALPHA = '6';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a7';
+const ROTAPFEL_FRONTEND_ALPHA = '7';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -613,7 +613,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <button type="button" id="bg-media" class="secondary">${t('Home-Assistant-Medien durchsuchen','Browse Home Assistant media')}</button>
         <div id="bg-media-list" hidden style="max-height:180px;overflow:auto" aria-live="polite"></div>
         <label>${t('Bild hochladen','Upload image')}<input type="file" id="bg-upload" accept="image/png,image/jpeg,image/webp" aria-describedby="bg-upload-notice"></label>
-        <p id="bg-upload-notice" class="muted"><strong>${t('Hinweis zu Hintergrundbildern','Background image notice')}</strong><br>${t('Wer die Bild-URL kennt und deinen Home-Assistant-Server erreichen kann, kann das Bild auch ohne Anmeldung oder Dashboard-Freigabe abrufen. Verwende keine vertraulichen Bilder.','Anyone who knows the image URL and can reach your Home Assistant server may access the image without signing in or having dashboard access. Do not use confidential images.')}</p>
+        <p id="bg-upload-notice" class="muted"><strong>${t('Hinweis zu Hintergrundbildern','Background image notice')}</strong><br>${t('Rotapfel-Uploads erfordern eine Home-Assistant-Anmeldung oder einen kurzzeitig signierten Link. Angemeldete Benutzer können das Bild unabhängig von der Dashboard-Freigabe abrufen. Verwende keine vertraulichen Bilder.','Rotapfel uploads require a Home Assistant sign-in or a short-lived signed link. Signed-in users can access the image regardless of dashboard access. Do not use confidential images.')}</p>
         <label>${t('Bildfüllung','Image fit')}<select id="bg-size">${options([
           ['cover',t('Ausfüllen','Cover')],['contain',t('Einpassen','Contain')],['stretch',t('Strecken','Stretch')],['auto',t('Originalgröße','Original size')]
         ],original.size||'cover')}</select></label>
@@ -786,6 +786,33 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.14a7')return [
+      ['background-access',this.t('Bildzugriff prüfen','Check image access'),
+        this.t('Öffne ein veröffentlichtes Dashboard mit hochgeladenem Bild als normaler Benutzer. Öffne anschließend nur den Bildpfad ohne Fragezeichen und Signatur in einem privaten Fenster ohne Anmeldung.',
+          'Open a published dashboard with an uploaded background as a regular user. Then open the image URL without its query string in a signed-out private window.'),
+        this.t('Im Dashboard erscheint das Bild. Ohne Anmeldung wird der Zugriff verweigert.',
+          'The dashboard displays the image. Signed-out access is denied.')],
+      ['background-restore',this.t('Bild wiederherstellen','Restore a background'),
+        this.t('Sichere ein Testdashboard mit Hintergrundbild als JSON und stelle es als Kopie wieder her.',
+          'Back up a test dashboard with a background as JSON and restore a copy.'),
+        this.t('Das Bild erscheint auch nach erneutem Öffnen der Kopie.',
+          'The image is still visible after reopening the copy.')],
+      ['yaml-import',this.t('YAML prüfen','Check YAML'),
+        this.t('Teste eine große Dashboard-YAML und fehlerhafte Karten-YAML. Öffne währenddessen eine zweite Home-Assistant-Ansicht.',
+          'Try a large dashboard YAML file and invalid card YAML. Open another Home Assistant view during import.'),
+        this.t('Die zweite Ansicht reagiert. Gültige Daten erscheinen in der Vorschau, fehlerhafte Eingaben ergeben eine verständliche Meldung.',
+          'The other view responds. Valid data appears in the preview and invalid input produces a clear error.')],
+      ['entry-reload',this.t('Neueinrichtung im Testsystem','Set up again on a test system'),
+        this.t('Entferne nur im Testsystem den Integrationseintrag und füge ihn ohne Neustart wieder hinzu. Öffne den Manager.',
+          'On a test system only, remove the integration entry and add it again without restarting. Open the manager.'),
+        this.t('Der Manager öffnet sich einmal in der Seitenleiste und die gespeicherten Dashboards sind vorhanden.',
+          'The sidebar lists the manager once and saved dashboards are available.')],
+      ['duplicate-entry',this.t('Doppelte Einrichtung prüfen','Check duplicate setup'),
+        this.t('Versuche bei vorhandener Integration, Rotapfel Control erneut hinzuzufügen.',
+          'With the integration installed, try adding Rotapfel Control again.'),
+        this.t('Eine Meldung in der gewählten Sprache erklärt, dass die Integration bereits eingerichtet ist.',
+          'A translated message explains that the integration is already configured.')]
+    ];
     if(this._installedVersion==='2.0.14a6')return [
       ['energy-cockpit-axes',this.t('Energy Cockpit in Apple Safari ziehen','Resize Energy Cockpit in Apple Safari'),
         this.t('Ziehe nacheinander am rechten, unteren und diagonalen Griff. Vergrößere und verkleinere die Karte bei vier und zwölf Spalten.',
