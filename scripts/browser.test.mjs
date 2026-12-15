@@ -49,6 +49,31 @@ try{
  assert.ok(background.renderable&&background.revoked);
  assert.deepEqual(background.requests,Array(2).fill({type:'auth/sign_path',path:backgroundPath}));
  assert.deepEqual(backgroundRequests,['expired','valid']);
+ const editorBackground=await page.evaluate(async path=>{
+   await import('/rotapfel-manager.js');
+   const manager=document.createElement('rotapfel-dashboard-manager');
+   manager._loaded=true;manager.items=[];manager.refreshCustomCardCatalog=async()=>[];
+   const calls=[];
+   manager._hass={states:{},selectedLanguage:'en',callWS:async request=>{
+     calls.push(request.type);
+     return {path:path+'?authSig=valid'};
+   }};
+   document.body.append(manager);
+   const result=[];
+   for(const key of ['_editorImage','_positionImage']){
+     const container=document.createElement('div');
+     manager.shadowRoot.append(container);
+     manager.editorBackground(container,{background:{image:path,opacity:65,size:'contain'}},key);
+     const layer=container.firstElementChild;
+     for(let i=0;i<80&&!layer.style.backgroundImage;i++)await new Promise(r=>setTimeout(r,25));
+     result.push([layer.style.backgroundImage.includes('blob:'),layer.style.opacity,layer.style.backgroundSize]);
+     manager[key]();
+     if(container.children.length)throw Error('Stale editor background');
+   }
+   manager.remove();
+   return {result,signatures:calls.filter(type=>type==='auth/sign_path').length};
+ },backgroundPath);
+ assert.deepEqual(editorBackground,{result:[[true,'0.65','contain'],[true,'0.65','contain']],signatures:2});
  await page.unroute('**'+backgroundPath+'?*',backgroundRoute);
  console.log('Browser: managed background signs, retries once, paints and releases its object URL');
  const result=await page.evaluate(async()=>{
@@ -1503,6 +1528,16 @@ try{
    let legacyNotice;
    try{window.alert=message=>{legacyNotice=message;};action('legacy','layout');}finally{window.alert=oldAlert;}
    const legacyUnchanged=JSON.stringify(manager.items[0])===JSON.stringify({id:'legacy',name:'Legacy',tabs:[]})&&!manager.editing;
+   for(const name of ['', 'Discard this dashboard']){
+     click('#create');
+     const draft=root.querySelector('dialog[open]');
+     if(draft.querySelector('[name=name]').value!==''||
+         draft.querySelector('[name=profile]').value!=='fire_hd')throw Error('Dashboard creation reused a cancelled draft');
+     draft.querySelector('[name=name]').value=name;
+     draft.querySelector('[name=profile]').value='tablet';
+     draft.querySelector('button[formnovalidate]').click();
+     if(draft.open||root.querySelector('dialog[open]')||manager.items.length!==1)throw Error('Dashboard creation was not cancelled');
+   }
    click('#create');root.querySelector('[name=name]').value='Example';root.querySelector('[name=profile]').value='desktop';
    click('#save');await new Promise(requestAnimationFrame);
    action('source','layout');
@@ -1940,6 +1975,7 @@ try{
      localize:()=> 'Light',
      formatEntityName(entity){return this.states[entity.entity_id].entity_id;}};
    manager.api=async(action,{yaml}={})=>{
+     if(action==='parse_card_yaml'&&yaml==='type: entities\nentities: [light.test]')return {config:{type:'entities',entities:['light.test']}};
      if(action==='parse_card_yaml'&&yaml==='entity: light.second')return {config:{entity:'light.second'}};
      if(action==='parse_card_yaml')throw Error('Invalid YAML');
      return {};
@@ -1958,7 +1994,8 @@ try{
    const oldHelpers=window.loadCardHelpers;
    window.loadCardHelpers=async()=>({createCardElement(config){
      const el=document.createElement('hui-editor-preview-fixture-card');
-     if(config.entity)el.setConfig(config);
+     if(config.type==='entities')el.setConfig({...config,entity:config.entities[0]});
+     else if(config.entity)el.setConfig(config);
      return el;
    }});
    const card={id:'editor-preview',type:'custom',title:'Test light',position:{x:0,y:0,w:226,h:120},
@@ -1977,9 +2014,24 @@ try{
    document.body.append(manager);
    try{
      manager._customCardAllowed=[];
+     manager.configureCustomCard({...card,custom_config:undefined},()=>applies++);
+     edit('#custom-config','type: entities\nentities: [light.test]');
+     await until(()=>current()?.config?.type==='entities'&&current()?.textContent==='light.test:on');
+     select('#custom-cancel').click();
      manager.configureCustomCard(card,()=>applies++);
      await until(()=>current()?.textContent==='light.test:on');
      const customStage=select('.editor-card-preview-stage');
+     const image=document.createElement('canvas');
+     image.width=800;image.height=500;
+     const ctx=image.getContext('2d'),noise=ctx.createImageData(800,500);
+     for(let i=0;i<noise.data.length;i++)noise.data[i]=Math.random()*256;
+     ctx.putImageData(noise,0,0);
+     const original=await new Promise(resolve=>image.toBlob(resolve,'image/png'));
+     const optimized=await manager.prepareBackground(original,{width:800,height:500});
+     if(original.size<=640*1024||optimized.size>640*1024)throw Error('Background size limit failed');
+     const bitmap=await createImageBitmap(optimized);
+     if(Math.abs(bitmap.width/bitmap.height-1.6)>.01)throw Error('Image ratio changed');
+     bitmap.close();
      await until(()=>select('#custom-config').closest('label').hidden);
      select('#custom-config').closest('label').previousElementSibling.lastElementChild.firstElementChild.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{entity:'light.second'}}}));
      await until(()=>current()?.textContent==='light.second:off');
@@ -1996,6 +2048,26 @@ try{
      await current().previewHass.callApi('GET','states/../config');
      await current().previewHass.callService('light','turn_off');
      await current().previewHass.callWS({type:'call_service'});
+     const access=[];
+     manager._hass={...manager._hass,formatEntityStateToParts:()=>['formatted'],
+       formatEntityAttributeValueToParts:()=>['attribute'],connection:{
+       haVersion:'2026.11.3',
+       subscribeMessage:async(_,msg)=>{access.push(msg.type);return ()=>{};},
+       sendMessagePromise:async msg=>access.push(msg.type)
+     }};
+     const previewHass=manager.editorPreviewHass();
+     const connection=previewHass.connection;
+     if(connection.haVersion!=='2026.11.3'||previewHass.formatEntityStateToParts()[0]!=='formatted'||
+       previewHass.formatEntityAttributeValueToParts()[0]!=='attribute')throw Error('Missing read-only card metadata');
+     await connection.subscribeMessage(()=>{},{type:'weather/subscribe_forecast'});
+     await connection.subscribeMessage(()=>{},{type:'call_service'});
+     await connection.sendMessagePromise({type:'recorder/get_statistics_metadata'});
+     await connection.sendMessagePromise({type:'recorder/statistic_during_period'});
+     await connection.sendMessagePromise({type:'recorder/import_statistics'});
+     await connection.sendMessagePromise({type:'call_service'});
+     if(access.join()!=='weather/subscribe_forecast,recorder/get_statistics_metadata,recorder/statistic_during_period'){
+       throw Error('Incorrect preview connection access');
+     }
      await current().previewHass.callApi('POST','services/light/turn_off');
      select('#custom-cancel').click();
      const cancelled=applies===0&&card.custom_config.entity==='light.test';
@@ -2025,14 +2097,14 @@ try{
      manager.editDesign(card,()=>applies++);
      const mobile=select('details.editor-card-preview');
      const collapsed=!mobile.open;
-     mobile.querySelector('summary').click();
+     if(collapsed)throw Error('Mobile preview is hidden');
      await until(()=>current()?.textContent==='light.test:on');
      const visible=mobile.querySelector('.editor-card-preview-stage').getBoundingClientRect().width>0;
      select('#d-cancel').click();
      return {reads,collapsed,visible,inert:customStage.inert,retainsLast,liveState,actions,cancelled,saved,size,designCancelled:!card.design&&applies===1};
    }finally{manager.remove();window.loadCardHelpers=oldHelpers;}
  });
- assert.deepEqual(liveEditor,{reads:[['states fixture'],'state fixture'],collapsed:true,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
+ assert.deepEqual(liveEditor,{reads:[['states fixture'],'state fixture'],collapsed:false,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
  console.log('Browser: native, custom and design editor previews use unsaved changes without executing card actions');
 
  await page.setViewportSize({width:1440,height:1000});

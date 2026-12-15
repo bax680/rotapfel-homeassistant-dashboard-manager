@@ -25,7 +25,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.0.14a7"
+VERSION = "2.0.14a8"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -873,6 +873,41 @@ class RotapfelView(HomeAssistantView):
             if size > 1024 * 1024:
                 raise ValueError("Dashboard configuration size exceeded")
 
+    @staticmethod
+    def _copy_name(name, dashboards, message):
+        def normalize(value):
+            return " ".join(value.split()).casefold()
+
+        taken = {normalize(item["name"]) for item in dashboards}
+        name = name.strip()[:80].strip()
+        if normalize(name) not in taken:
+            return name
+        base = re.sub(r"\s*\((?:Kopie|Copy)(?: \d+)?\)$", "", name, flags=re.I)
+        for index in range(1, len(taken) + 2):
+            suffix = " (" + message("Kopie", "Copy") + (f" {index}" if index > 1 else "") + ")"
+            candidate = base[:80 - len(suffix)].rstrip() + suffix
+            if normalize(candidate) not in taken:
+                return candidate
+
+    @staticmethod
+    def _source_candidates(objects, paths):
+        matches = {}
+        for item in objects:
+            links = [item.get("back_path")]
+            if item.get("action") == "navigate":
+                links.append(item.get("navigation_path"))
+            if item.get("type") == "markdown" and isinstance(item.get("content"), str):
+                links.extend(re.findall(r"(?<!!)\[[^]]*\]\(<?(/[^\s)>]+)", item["content"]))
+            for link in links:
+                if not isinstance(link, str):
+                    continue
+                match = re.fullmatch(r"/([\w-]+)/([\w-]+)/?(?:[?#].*)?", link, re.ASCII)
+                if match and match[2] in paths and match[1] not in {
+                        "config", "developer-tools", "api", "local", "auth", "hacs", "profile",
+                        "history", "logbook", "media-browser", "energy", "map", "todo"}:
+                    matches.setdefault(match[1], set()).add(match[2])
+        return matches
+
     def _import_layout(self, config, profile, source_path, admin_only, message):
         errors, notes, tabs, view_paths = [], [], [], set()
         if not isinstance(config, dict):
@@ -880,9 +915,13 @@ class RotapfelView(HomeAssistantView):
         objects = list(self._import_objects(config))
         if reason := self._lovelace_source_rejection(config, message):
             return None, [reason], {}
-        if set(config) - {"title", "views", "theme", "background"}:
+        extensions = {key: config[key] for key in ("kiosk_mode", "swipe_nav") if key in config}
+        if any(not isinstance(value, dict) for value in extensions.values()):
+            errors.append(message("Erweiterungen müssen Objekte sein.", "Extensions must be objects."))
+        unsupported = set(config) - {"title", "views", "theme", "background"} - extensions.keys()
+        if unsupported:
             errors.append(message("Nicht unterstützte Dashboard-Felder: ", "Unsupported dashboard fields: ")
-                          + ", ".join(sorted(set(config) - {"title", "views", "theme", "background"})))
+                          + ", ".join(sorted(unsupported)))
         views = config.get("views")
         if not isinstance(views, list) or not 1 <= len(views) <= 30:
             return None, [message("Es werden 1 bis 30 explizite Ansichten benötigt.",
@@ -986,7 +1025,7 @@ class RotapfelView(HomeAssistantView):
             if len(entries) > 100 or target_height > 4320:
                 errors.append(label + message(": Karten überschreiten die Größen- oder Anzahlgrenze der Zielfläche.",
                                               ": Cards exceed the target canvas size or count limit."))
-            metadata = {"path": path, "source": source_path, "type": kind, "adminOnly": admin_only,
+            metadata = {"extensions": extensions, "path": path, "source": source_path, "type": kind, "adminOnly": admin_only,
                         "options": {**dashboard_appearance,
                                     **{key: value for key, value in view.items()
                                        if key not in {"path", "title", "cards", "sections", "type", "panel", "visible", "sidebar"}}},
@@ -1012,6 +1051,14 @@ class RotapfelView(HomeAssistantView):
                              + ", ".join(sorted(metadata_only)))
             tabs.append({"id": tab_id, "name": title, "lovelaceImport": metadata,
                          "rooms": [{"id": tab_id + "-direct", "name": "Tab", "cards": entries}]})
+        candidates = self._source_candidates(objects, view_paths)
+        # Only suggest a complete, multi-view match. The preview must be confirmed.
+        if not source_path and len(candidates) == 1 and len(view_paths) > 1:
+            candidate, targets = next(iter(candidates.items()))
+            if targets == view_paths:
+                source_path = candidate
+                for tab in tabs:
+                    tab["lovelaceImport"]["source"] = candidate
         layout["canvas"]["height"] = target_height
         layout["deviceProfiles"][profile]["height"] = target_height
         dependencies = self._backup_dependencies(config)["custom_card_types"]
@@ -1019,7 +1066,7 @@ class RotapfelView(HomeAssistantView):
                     for entity in (item[key] if isinstance(item.get(key), list) else [item.get(key)])
                     if isinstance(entity, str) and re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", entity)}
         return (None if errors else layout), errors, {
-            "notes": notes, "missingEntities": sorted(entities - known_entities), "customTypes": dependencies,
+            "notes": notes, "sourceCandidates": sorted(candidates), "missingEntities": sorted(entities - known_entities), "customTypes": dependencies,
             "cards": card_diagnostics}
 
     def _lovelace_dependencies(self, card, known, label):
@@ -1605,6 +1652,7 @@ class RotapfelView(HomeAssistantView):
                         self._snapshot(target, "before_backup_restore", message)
                         target.update(restored, updated_at=now)
                     else:
+                        restored["name"] = self._copy_name(restored["name"], dashboards, message)
                         dashboards.append({**restored, "id": str(uuid.uuid4()), "created_at": now, "updated_at": now, "cards": []})
                 elif payload.get("format") == "rotapfel-project-backup" and "id" not in body:
                     incoming = payload.get("dashboards")
@@ -1621,8 +1669,10 @@ class RotapfelView(HomeAssistantView):
                         self._validate_backup_collection(key, entries, message)
                         if not data.get(key):
                             data[key] = entries
-                    dashboards.extend({**item, "id": str(uuid.uuid4()), "created_at": now,
-                                       "updated_at": now, "cards": []} for item in restored)
+                    for item in restored:
+                        name = self._copy_name(item["name"], dashboards, message)
+                        dashboards.append({**item, "name": name, "id": str(uuid.uuid4()),
+                                           "created_at": now, "updated_at": now, "cards": []})
                 else:
                     raise web.HTTPBadRequest(text=message("Ungültiger Sicherungsumfang", "Invalid backup scope"))
                 configuration = restored if payload["format"] == "rotapfel-dashboard-backup" else {
@@ -1757,7 +1807,10 @@ class RotapfelView(HomeAssistantView):
                 target.update(self._validated_layout(body, message), profile=layout_profile, layoutProfile=layout_profile)
                 target.pop("manual_history", None)
                 target["id"] = str(uuid.uuid4())
-                target["name"] = (target["name"] + message(" (Kopie)", " (Copy)"))[:80]
+                requested = body.get("copy_name", target["name"])
+                if not isinstance(requested, str) or not requested.strip():
+                    raise web.HTTPBadRequest(text=message("Name fehlt.", "Name required."))
+                target["name"] = self._copy_name(requested, dashboards, message)
                 target["created_at"] = target["updated_at"] = datetime.now(timezone.utc).isoformat()
                 dashboards.append(target)
             else:
