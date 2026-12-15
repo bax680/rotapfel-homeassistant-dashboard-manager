@@ -1,8 +1,8 @@
-import {fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a7';
-const ROTAPFEL_FRONTEND_ALPHA = '7';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a8';
+const ROTAPFEL_FRONTEND_ALPHA = '8';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -105,6 +105,7 @@ class RotapfelDashboardManager extends HTMLElement {
     if(canShowRotapfelSidebar(this._hass,null,location.search))this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
   }
   disconnectedCallback(){
+    this._editorImage?.();this._positionImage?.();
     this._positionEditor?.close();
     this._previewResizeObserver?.disconnect();
     this._canvasCardObserver?.disconnect();
@@ -299,7 +300,8 @@ class RotapfelDashboardManager extends HTMLElement {
       if(c.variant==='ha-native'&&isCustom){
         const helpers=await window.loadCardHelpers();
         if(!slot.isConnected||slot.dataset.externalCard!==c.id)return;
-        const el=helpers.createCardElement(structuredClone(cfg));
+        const el=await helpers.createCardElement(structuredClone(cfg));
+        if(!slot.isConnected)return;
         if(preview&&['hui-error-card','hui-warning'].includes(el.localName)){
           throw Error(this.t("Home Assistant hat die Kartenkonfiguration abgelehnt.","Home Assistant rejected the card configuration."));
         }
@@ -513,6 +515,49 @@ class RotapfelDashboardManager extends HTMLElement {
     }
     return routes;
   }
+  editorBackground(container,tab,key){
+    this[key]?.();
+    const background=this.backgroundFor(this.canvas,tab);
+    if(!background.image&&!background.color)return;
+    const layer=document.createElement('div');
+    layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:-1';
+    container.style.isolation='isolate';
+    if(/^#[a-f0-9]{6}$/i.test(background.color||''))container.style.backgroundColor=background.color;
+    styleRotapfelBackground(layer,background);
+    container.prepend(layer);
+    let blob;
+    this[key]=()=>{
+      layer.remove();
+      if(blob)URL.revokeObjectURL(blob);
+      this[key]=null;
+    };
+    void loadRotapfelBackground(layer,background,this._hass,this.shadowRoot,url=>{blob=url;});
+  }
+  async prepareBackground(file,profile){
+    const limit=640*1024;
+    if(file.size>10*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))
+      throw Error(this.t('PNG, JPEG oder WebP bis 10 MiB auswählen.','Choose PNG, JPEG or WebP up to 10 MiB.'));
+    const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
+    try{
+      const pixels=bitmap.width*bitmap.height;
+      if(pixels>48000000)throw Error(this.t('Zu viele Bildpunkte.','Image dimensions are too large.'));
+      if(file.size<=limit&&pixels<=8000000)return file;
+      const canvas=document.createElement('canvas');
+      const ctx=canvas.getContext('2d');
+      let scale=Math.min(1,Math.sqrt(8000000/pixels),
+        Math.max((profile.width||1920)/bitmap.width,(profile.height||1080)/bitmap.height));
+      for(let pass=0;pass<12;pass++,scale*=0.78){
+        canvas.width=Math.max(1,Math.floor(bitmap.width*scale));
+        canvas.height=Math.max(1,Math.floor(bitmap.height*scale));
+        ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        for(const quality of [.91,.78,.65]){
+          const blob=await new Promise(resolve=>canvas.toBlob(resolve,file.type==='image/jpeg'?'image/jpeg':'image/webp',quality));
+          if(blob&&blob.size>0&&blob.size<=limit)return blob;
+        }
+      }
+      throw Error(this.t('Bild konnte nicht verkleinert werden.','Unable to reduce the image size.'));
+    }finally{bitmap.close();}
+  }
   backgroundFor(canvas,tab){
     return tab?.background??canvas?.background??{};
   }
@@ -609,10 +654,11 @@ class RotapfelDashboardManager extends HTMLElement {
         <label>${t('Hintergrundfarbe','Background color')} <input type="color" id="bg-color" value="${/^#[a-f0-9]{6}$/i.test(original.color||'')?original.color:themeColor('background','background','plain')}"></label>
         <label><input type="checkbox" style="width:auto" id="bg-color-default" ${original.color?'':'checked'}> ${t('Theme-Farbe verwenden','Use theme color')}</label>
         <label>${t('Bild aus Home Assistant','Image from Home Assistant')}<input type="text" id="bg-image" value="${e(original.image||'')}" placeholder="/local/wallpaper.jpg"></label>
-        <small>${t('Pfad aus /local/ oder eine media-source://-Bild-ID eingeben. Bei Uploads PNG, JPEG oder WebP bis 640 KiB wählen.','Enter a /local/ path or a media-source:// image ID. Uploads accept PNG, JPEG or WebP up to 640 KiB.')}</small>
+        <small>${t('Pfad aus /local/ oder eine media-source://-Bild-ID eingeben. Bei Uploads PNG, JPEG oder WebP bis 10 MiB wählen. Größere Dateien werden auf höchstens 640 KiB verkleinert.','Enter a /local/ path or a media-source:// image ID. Uploads accept PNG, JPEG or WebP up to 10 MiB. Larger files are reduced to at most 640 KiB.')}</small>
         <button type="button" id="bg-media" class="secondary">${t('Home-Assistant-Medien durchsuchen','Browse Home Assistant media')}</button>
         <div id="bg-media-list" hidden style="max-height:180px;overflow:auto" aria-live="polite"></div>
         <label>${t('Bild hochladen','Upload image')}<input type="file" id="bg-upload" accept="image/png,image/jpeg,image/webp" aria-describedby="bg-upload-notice"></label>
+        <output id="bg-info" aria-live="polite"></output><img hidden id="bg-thumb" alt="" style="max-width:100%;max-height:160px">
         <p id="bg-upload-notice" class="muted"><strong>${t('Hinweis zu Hintergrundbildern','Background image notice')}</strong><br>${t('Rotapfel-Uploads erfordern eine Home-Assistant-Anmeldung oder einen kurzzeitig signierten Link. Angemeldete Benutzer können das Bild unabhängig von der Dashboard-Freigabe abrufen. Verwende keine vertraulichen Bilder.','Rotapfel uploads require a Home Assistant sign-in or a short-lived signed link. Signed-in users can access the image regardless of dashboard access. Do not use confidential images.')}</p>
         <label>${t('Bildfüllung','Image fit')}<select id="bg-size">${options([
           ['cover',t('Ausfüllen','Cover')],['contain',t('Einpassen','Contain')],['stretch',t('Strecken','Stretch')],['auto',t('Originalgröße','Original size')]
@@ -645,6 +691,30 @@ class RotapfelDashboardManager extends HTMLElement {
     </form>`;
     this.shadowRoot.append(dialog);
     const get=id=>dialog.querySelector('#'+id);
+    const upload=get('bg-upload'),thumb=get('bg-thumb'),info=get('bg-info');
+    let prepared,selected,previewUrl;
+    const clearImage=()=>{
+      if(previewUrl)URL.revokeObjectURL(previewUrl);
+      previewUrl=prepared=selected=null;
+      thumb.hidden=true;info.textContent='';
+    };
+    dialog.addEventListener('close',clearImage,{once:true});
+    upload.onchange=async()=>{
+      clearImage();
+      const file=upload.files[0];
+      if(!file)return;
+      selected=file;
+      try{
+        const blob=await this.prepareBackground(file,this.effectiveCanvas(tab||{}));
+        if(selected!==file||!dialog.open)return;
+        prepared=blob;
+        previewUrl=URL.createObjectURL(blob);
+        thumb.src=previewUrl;thumb.hidden=false;
+        info.textContent=Math.ceil(file.size/1024)+' KiB → '+Math.ceil(blob.size/1024)+' KiB';
+      }catch(error){
+        if(selected===file)info.textContent=t('Bild nicht verwendbar. ','Cannot use image. ')+error.message;
+      }
+    };
     const readTabStyle=id=>{
       const values={variant:get(id+'-variant').value};
       for(const [key] of tabStyleFields){
@@ -710,7 +780,7 @@ class RotapfelDashboardManager extends HTMLElement {
           if(child.can_expand)add('▸ '+child.title,()=>browse(child.media_content_id,id));
           else if(image)add(child.title,()=>{
             get('bg-image').value=child.media_content_id;
-            get('bg-upload').value='';
+            get('bg-upload').value='';clearImage();
             mediaList.hidden=true;
           });
         }
@@ -732,8 +802,8 @@ class RotapfelDashboardManager extends HTMLElement {
           let image=get('bg-image').value.trim();
           const file=get('bg-upload').files[0];
           if(file){
-            if(file.size>640*1024)throw Error(t('Bilddatei überschreitet 640 KiB.','Image exceeds 640 KiB.'));
-            const bytes=new Uint8Array(await file.arrayBuffer());
+            if(!prepared||file!==selected)throw Error(t('Warte auf die Bildvorschau oder prüfe die Datei.','Wait for the image preview or check the file.'));
+            const bytes=new Uint8Array(await prepared.arrayBuffer());
             let binary='';
             for(let index=0;index<bytes.length;index+=8192)binary+=String.fromCharCode(...bytes.subarray(index,index+8192));
             image=(await this.api('upload_background',{image:btoa(binary)})).url;
@@ -786,6 +856,59 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.14a8')return [
+      ['cancel',this.t("Erstellung abbrechen","Cancel creation"),
+        this.t("Lasse den Namen leer und klicke auf Abbrechen. Wiederhole es mit Namen.","Leave the name blank and cancel. Repeat with a name."),
+        this.t("Der Dialog schließt sich ohne neuen Eintrag.","The dialog closes without creating a dashboard.")],
+      ['editor-bg',this.t("Hintergrund im Editor","Editor background"),
+        this.t("Öffne einen Tab mit eigenem Bild und seine Positionierungsfläche.","Open a tab with an uploaded image and its positioning canvas."),
+        this.t("Beide zeigen das Bild mit derselben Ausrichtung.","Both show the image with the same alignment.")],
+      ['optimize',this.t("Großes Bild hochladen","Upload a large image"),
+        this.t("Wähle ein JPEG zwischen 1 und 10 MiB. Prüfe die Vorschau.","Choose a JPEG between 1 and 10 MiB and check the preview."),
+        this.t("Die Zielgröße liegt bei höchstens 640 KiB. Das Bild bleibt proportional.","The result is at most 640 KiB and keeps its proportions.")],
+      ['published-bg',this.t("Bild veröffentlichen","Publish a background"),
+        this.t("Speichere das Layout, veröffentliche es und lade das Dashboard neu.","Save the layout, publish it and reload the dashboard."),
+        this.t("Das Bild bleibt sichtbar. Der unsignierte Bildpfad ist abgemeldet gesperrt.","The image remains visible. Signed-out access to the unsigned path is denied.")],
+      ['duplicate',this.t("Kopien benennen","Name copies"),
+        this.t("Importiere dieselbe JSON-Sicherung zweimal als neues Dashboard.","Restore the same JSON backup twice as new dashboards."),
+        this.t("Die Vorschläge unterscheiden sich und lassen sich ändern. Das Original bleibt erhalten.","The suggested names differ and can be edited. The original remains intact.")],
+      ['entities',this.t("Entitäten über YAML","Entities from YAML"),
+        this.t("Füge eine Entities-Karte mit gültiger Entität ein. Ändere die YAML vor dem Speichern.","Add an entities card with a valid entity. Edit its YAML before saving."),
+        this.t("Die Vorschau übernimmt die Änderung.","The preview updates.")],
+      ['entity-sensor-preview',this.t("Entity- und Sensor-Karte prüfen","Check entity and sensor cards"),
+        this.t("Öffne eine Entity-Karte und eine Sensor-Karte mit gültigen Entitäten jeweils im Karten- und Designeditor. Wechsle im Karteneditor die Entität und ändere im Designeditor den Rahmen.",
+          "Open an entity card and a sensor card with valid entities in both editors. Change the entity in the card editor and the border in the design editor."),
+        this.t("Die Vorschau zeigt Zustand und Einheit der gewählten Entität. Der Rahmen reagiert sofort.","The preview shows the selected entity’s state and unit. The border updates immediately.")],
+      ['template-preview',this.t("Mushroom-Vorlage prüfen","Check a Mushroom template"),
+        this.t("Öffne mit installiertem Mushroom eine Template Card in beiden Editoren. Ändere den Titel im Karteneditor. Gib anschließend kurz ungültiges YAML ein und korrigiere es.",
+          "With Mushroom installed, open a Template Card in both editors. Change the title in the card editor, enter invalid YAML, then correct it."),
+        this.t("Die Vorschau zeigt den neuen Titel. Nach der YAML-Korrektur verschwindet die Fehlermeldung. Gerätesteuerung bleibt gesperrt.",
+          "The preview shows the new title. The error clears after correcting the YAML. Device controls remain inactive.")],
+      ['custom',this.t("Custom Card prüfen","Check a custom card"),
+        this.t("Öffne eine installierte Custom Card und ändere einen sichtbaren Wert.","Open an installed custom card and edit a visible setting."),
+        this.t("Die Vorschau ändert sich vor dem Speichern.","The preview changes before saving.")],
+      ['design',this.t("Design testen","Test card design"),
+        this.t("Ändere Rahmen und Transparenz. Brich anschließend ab.","Change border and transparency, then cancel."),
+        this.t("Die Vorschau reagiert und die gespeicherte Karte bleibt unverändert.","The preview responds and the saved card stays unchanged.")],
+      ['kiosk',this.t("Kiosk-Modus","Kiosk mode"),
+        this.t("Importiere ein Dashboard mit kiosk_mode und prüfe den YAML-Export.","Import a dashboard with kiosk_mode and inspect the YAML export."),
+        this.t("Benutzeroptionen bleiben auf Dashboard-Ebene erhalten.","User options remain at dashboard level.")],
+      ['swipe',this.t("Wischgesten","Swipe navigation"),
+        this.t("Importiere swipe_nav und öffne die Veröffentlichung mit installierter Erweiterung.","Import swipe_nav and open the published dashboard with the extension installed."),
+        this.t("Die konfigurierten Wischgesten wechseln die Ansicht.","Configured swipes switch views.")],
+      ['origin',this.t("Quellpfad prüfen","Check source path"),
+        this.t("Importiere dasselbe Dashboard mit internen Links einmal direkt aus Home Assistant und einmal per YAML. Prüfe den Quellpfad und veröffentliche die Kopie.","Import the same dashboard with internal links directly from Home Assistant and again from YAML. Check the source path and publish the copy."),
+        this.t("Die Veröffentlichung gelingt ohne ungeklärte interne Ziele.","Publication succeeds with no unresolved internal destinations.")],
+      ['routes',this.t("Links der Kopie","Links in the copy"),
+        this.t("Öffne von jeder Ansicht alle internen Ziele und einen externen Link.","Follow every internal destination from each view and test an external link."),
+        this.t("Interne Links bleiben in der Kopie. Externe Links bleiben unverändert.","Internal links stay in the copy. External links remain unchanged.")],
+      ['energy',this.t("Energy Cockpit skalieren","Resize Energy Cockpit"),
+        this.t("Ziehe den rechten, unteren und diagonalen Griff in Safari und Edge.","Drag the right, bottom and corner handles in Safari and Edge."),
+        this.t("Auswahlrahmen und Karte passen sofort zusammen.","The outline matches the card immediately.")],
+      ['restore',this.t("Kopie veröffentlichen","Publish a restored copy"),
+        this.t("Sichere die Kopie als JSON, stelle sie separat wieder her und veröffentliche sie erneut.","Back up the copy as JSON, restore separately and republish."),
+        this.t("Bild, Erweiterungen und interne Navigation bleiben funktionsfähig.","The image, extensions and internal navigation still work.")]
+    ];
     if(this._installedVersion==='2.0.14a7')return [
       ['background-access',this.t('Bildzugriff prüfen','Check image access'),
         this.t('Öffne ein veröffentlichtes Dashboard mit hochgeladenem Bild als normaler Benutzer. Öffne anschließend nur den Bildpfad ohne Fragezeichen und Signatur in einem privaten Fenster ohne Anmeldung.',
@@ -1066,6 +1189,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const paths=new Map(tabs.filter(tab=>tab.lovelaceImport).map(tab=>[tab.lovelaceImport.path,tab]));
     const targets=[],unresolved=[];
     const resolve=original=>{
+      if(/\[\[\[|\{\{|\{%/.test(original))return original;
       const match=/^([^?#]*)([?#].*)?$/.exec(original);
       if(!match){unresolved.push(original);return original;}
       const [,path,suffix='']=match;
@@ -1080,7 +1204,7 @@ class RotapfelDashboardManager extends HTMLElement {
           targets.push(original);
           if(destination)return '/'+destination+'/'+this.tabRoutes(tabs).get(target.id)+suffix;
         }else unresolved.push(original);
-      }else if(!source&&/^\/[^/]+\//.test(path)&&paths.has(path.split('/').filter(Boolean).at(-1))){
+      }else if(!source&&!/^\/(?:config|developer-tools|api|local|auth|hacs|profile|history|logbook|media-browser|energy|map|todo)\//.test(path)&&/^\/[^/]+\//.test(path)&&paths.has(path.split('/').filter(Boolean).at(-1))){
         unresolved.push(original);
       }
       return original;
@@ -1239,10 +1363,11 @@ class RotapfelDashboardManager extends HTMLElement {
         <label>${t('Dashboard','Dashboard')}<select id="lovelace-import-source" required></select></label>
         <ul id="lovelace-import-ineligible"></ul>
       </div>
+      <datalist id="source-candidates"></datalist>
       <div id="lovelace-import-paste" hidden>
         <label>${t('Vollständige Lovelace-YAML','Complete Lovelace YAML')}<textarea id="lovelace-import-yaml" rows="10" maxlength="1048576"></textarea></label>
         <label>${t('Quellpfad für interne Links (optional)','Source dashboard path for internal links (optional)')}
-          <input id="lovelace-import-path" placeholder="lovelace" pattern="[a-zA-Z0-9_-]+"></label>
+          <input id="lovelace-import-path" placeholder="lovelace" list="source-candidates" pattern="[a-zA-Z0-9_-]+"></label>
       </div>
       <label>${t('Name der Kopie','Name of the copy')}<input id="lovelace-import-name" maxlength="80" required></label>
       <label>${t('Zielprofil','Target device profile')}<select id="lovelace-import-profile">
@@ -1317,6 +1442,18 @@ class RotapfelDashboardManager extends HTMLElement {
         const {width,height}=layout.deviceProfiles[request.profile];
         const missing=diagnostics.customTypes.filter(type=>!customElements.get(type.slice(7)));
         const notes=[...diagnostics.notes];
+        const candidates=diagnostics.sourceCandidates||[];
+        const origin=layout.tabs[0]?.lovelaceImport?.source;
+        if(request.method==='yaml'){
+          dialog.querySelector('#source-candidates').replaceChildren(...candidates.map(path=>new Option(path,path)));
+          if(origin)notes.push(t('Quellpfad für interne Links bestätigen oder vor dem Import ändern: ','Confirm or change the source path before importing: ')+origin);
+          else if(candidates.length){
+            error.textContent=t('Quellpfad auswählen und Vorschau erneut öffnen: ','Choose a source path and preview again: ')+candidates.join(', ');
+            return;
+          }
+        }
+        const plugins=Object.keys(layout.tabs[0]?.lovelaceImport?.extensions||{});
+        if(plugins.length)notes.push(t('Erweiterungen in Home Assistant separat prüfen: ','Verify these extensions separately in Home Assistant: ')+plugins.join(', '));
         notes.push(...this.visibilityRuleList(data.visibilityDetails||[]));
         if(diagnostics.missingEntities.length)notes.push(t('Fehlende Entitäten: ','Missing entities: ')+diagnostics.missingEntities.join(', '));
         if(missing.length)notes.push(t('Custom-Card-Ressourcen fehlen oder sind noch nicht geladen: ','Custom card resources are missing or not yet loaded: ')+missing.join(', '));
@@ -1471,7 +1608,12 @@ class RotapfelDashboardManager extends HTMLElement {
       }else view.cards=[card];
       views.push(view);
     }
-    return {yaml:{title:d.name,views},warnings};
+    const yaml={title:d.name,views};
+    for(const key of ['kiosk_mode','swipe_nav']){
+      const value=d.tabs.find(tab=>tab.lovelaceImport?.extensions?.[key])?.lovelaceImport.extensions[key];
+      if(value)yaml[key]=structuredClone(value);
+    }
+    return {yaml,warnings};
   }
   async compareDashboardVersions(d,leftId,rightId){
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1618,6 +1760,18 @@ class RotapfelDashboardManager extends HTMLElement {
     if(payload?.rotapfel_project?.schema_version===1)return payload.rotapfel_project.dashboard;
     throw Error(this.t("Nur aktuelle Rotapfel-Projektexporte werden unterstützt.","Only current Rotapfel project exports are supported."));
   }
+  copyName(value){
+    const key=name=>name.trim().replace(/\s+/g,' ').toLowerCase();
+    const taken=new Set((this.items||[]).map(item=>key(item.name||'')));
+    const name=value.trim().slice(0,80);
+    if(!taken.has(key(name)))return name;
+    const base=name.replace(/\s*\((?:Kopie|Copy)(?: \d+)?\)$/i,'');
+    for(let i=1;;i++){
+      const suffix=' ('+this.t('Kopie','Copy')+(i>1?' '+i:'')+')';
+      const candidate=base.slice(0,80-suffix.length).trimEnd()+suffix;
+      if(!taken.has(key(candidate)))return candidate;
+    }
+  }
   async importDashboardBackup(file,target=null){
     if(!file)return;
     if(file.size>8*1024*1024){alert(this.t("Die Datei ist zu groß (maximal 8 MB).","The file is too large (maximum 8 MB)."));return;}
@@ -1643,8 +1797,11 @@ class RotapfelDashboardManager extends HTMLElement {
     if(target){
       if(!confirm(this.t("Dashboard überschreiben und vorher sichern? ","Replace this dashboard and save a restore point first? ")+target.name))return;
       Object.assign(options,{id:target.id,expected_updated_at:target.updated_at,confirm_overwrite:true});
-    }else if(!confirm(d?this.t("Dashboard als unabhängige Kopie wiederherstellen? ","Restore dashboard as an independent copy? ")+d.name:
-      this.t("Projekt als unabhängige Dashboards wiederherstellen? Bestehende Dashboards bleiben erhalten.","Restore the project as independent dashboards? Existing dashboards are preserved.")))return;
+    }else if(d){
+      const name=prompt(this.t('Name der wiederhergestellten Kopie','Name of restored copy'),this.copyName(d.name||'Dashboard'));
+      if(!name?.trim())return;
+      payload.dashboard.name=this.copyName(name);
+    }else if(!confirm(this.t('Projekt als unabhängige Dashboards wiederherstellen?','Restore project as independent dashboards?')))return;
     try{
       const result=await this.api('restore_backup',options);
       this.items=result.dashboards;this.error='';this.render();
@@ -2003,6 +2160,7 @@ class RotapfelDashboardManager extends HTMLElement {
     if(!this.isConnected)return;
     const reopenPositionEditor=!!this._positionEditor;
     this._positionEditor?.close();
+    this._editorImage?.();
     this._previewResizeObserver?.disconnect();this._canvasCardObserver?.disconnect();this._roomCardObserver?.disconnect();if(!this.shadowRoot)this.attachShadow({mode:'open'});
     const e=s=>this.esc(s), d=this.items?.find(x=>x.id===this.editing);
     this.shadowRoot.innerHTML=`<style>
@@ -2083,7 +2241,7 @@ class RotapfelDashboardManager extends HTMLElement {
     .editor-card-preview-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:16px}
     .editor-card-preview{min-width:0;padding:12px;border:1px solid var(--divider-color,#8885);border-radius:10px}
     .editor-card-preview summary{cursor:pointer;font-weight:700}
-    .editor-card-preview-stage{position:relative;overflow:hidden}
+    .editor-card-preview-stage{position:relative;min-height:76px;overflow:hidden;pointer-events:none}
     .editor-card-preview-surface{position:relative;padding:0;border:0;overflow:hidden;transform-origin:top left}
     .editor-card-preview-surface .position-tile{border:0;box-shadow:none}
     @media(max-width:760px){.editor-card-preview-grid{grid-template-columns:minmax(0,1fr)}}
@@ -2217,7 +2375,7 @@ class RotapfelDashboardManager extends HTMLElement {
     <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
     <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}"><strong>${e(x.name)}</strong><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">${this.t("Layout bearbeiten","Edit layout")}</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button><button data-action="access" class="secondary">${this.t('Veröffentlichungsmodus ändern','Change publishing mode')}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<button data-action="edit" class="secondary">${this.t("Dashboard umbenennen","Rename Dashboard")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`}
     ${this.error?`<p class="error">${e(this.error)}</p>`:''}</main>
-    <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
+    <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" formnovalidate class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
     const root=this.shadowRoot,dlg=root.querySelector('dialog');const open=x=>{this.editId=x?.id||null;root.querySelector('#dialog-title').textContent=x?this.t("Dashboard umbenennen","Rename Dashboard"):this.t("Dashboard erstellen","Create dashboard");root.querySelector('[name=name]').value=x?.name||'';const profileField=root.querySelector('[name=profile]');profileField.value=x?.layoutProfile||'fire_hd';profileField.disabled=!!x;dlg.showModal();};
     const search=root.querySelector('#dashboard-search'),filter=root.querySelector('#dashboard-filter'),sort=root.querySelector('#dashboard-sort'),list=root.querySelector('#dashboard-list');
     if(list&&search&&filter&&sort){
@@ -2357,6 +2515,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const dialog=document.createElement('dialog');
     dialog.innerHTML=`<form method="dialog">
       <h2>${this.t("Layout für anderes Profil duplizieren","Duplicate layout for another profile")}</h2>
+      <label>${this.t('Name der Kopie','Name of the copy')}<input data-copy-name required maxlength="80" value="${this.esc(this.copyName(source.name))}"></label>
       <label>${this.t("Zielprofil","Target profile")}<select data-target></select></label>
       <h3>${this.t("Vorschau der Zielfläche","Target canvas preview")}</h3>
       <p data-preview aria-live="polite"></p><ul data-outside></ul>
@@ -2385,7 +2544,7 @@ class RotapfelDashboardManager extends HTMLElement {
       event.preventDefault();
       const button=dialog.querySelector('[type=submit]');
       button.disabled=true;
-      if(await this.act('duplicate',{id:source.id,...copy.layout})){dialog.close();this.render();}
+      if(await this.act('duplicate',{id:source.id,...copy.layout,copy_name:dialog.querySelector('[data-copy-name]').value})){dialog.close();this.render();}
       else button.disabled=false;
     };
     showPreview();dialog.showModal();
@@ -2949,6 +3108,7 @@ class RotapfelDashboardManager extends HTMLElement {
     this._canvasCardObserver=null;
     const canvas=this.shadowRoot.querySelector('.canvas-preview');
     if(!canvas)return;
+    this.editorBackground(canvas,this.layout?.find(item=>item.id===this.tabId),'_editorImage');
     let queued=false;
     const fit=()=>{
       if(queued)return;
@@ -3670,6 +3830,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(heightLabel)heightLabel.textContent=`${width} × ${Math.ceil(dynamicHeight?bottom:height)} CSS-px (${dynamicHeight?this.t("Höhe dynamisch","Expandable height"):this.t("feste Displaygröße","fixed display size")})`;
     };
     this.shadowRoot.append(overlay);
+    this.editorBackground(canvasWorkspace,tab,'_positionImage');
     const optionsPanel=overlay.querySelector('#position-options-panel');
     optionsPanel?.querySelectorAll('details.position-section').forEach(section=>section.addEventListener('toggle',()=>{if(section.open)requestAnimationFrame(()=>{if(section.open)optionsPanel.scrollTop=0;});}));
     const mobileOptionsButton=overlay.querySelector('#position-mobile-options');
@@ -4957,6 +5118,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       positionObserver.disconnect();
       for(const observer of redrawObservers.values())observer.disconnect();
       canvasResizeObserver.disconnect();
+      this._positionImage?.();
       overlay.remove();
     };
     this._positionEditor={close:closePositionEditor};
@@ -5315,15 +5477,38 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     // The preview reads live state, but interactive service and API calls
     // must stay in the actual dashboard.
     const readMethods=new Set([
-      'localize','formatEntityName','formatEntityState','formatEntityAttributeValue',
-      'formatEntityAttributeName','formatEntityStateAttributeValue'
+      'localize','formatEntityName','formatEntityState','formatEntityAttributeName',
+      'formatEntityAttributeValue','formatEntityStateAttributeValue','formatEntityStateName',
+      'formatEntityStateValue','formatEntityAttributeState','formatEntityStateAttributeName',
+      'formatEntityAttribute','formatEntityStateWithUnit','formatEntityStateToParts',
+      'formatEntityAttributeValueToParts','hassUrl','localizeKey'
     ]);
     const snapshot=Object.fromEntries(Object.entries(hass).filter(([key,value])=>
       !['auth','connection'].includes(key)&&(typeof value!=='function'||readMethods.has(key))
     ));
     for(const name of readMethods)if(typeof hass[name]==='function')snapshot[name]=hass[name].bind(hass);
     const ignore=async()=>undefined;
-    const wsReads=new Set(['get_states','history/history_during_period','recorder/statistics_during_period']);
+    const wsReads=new Set(['get_states','history/history_during_period','recorder/statistics_during_period',
+      'energy/get_prefs','energy/info','recorder/list_statistic_ids',
+      'recorder/get_statistics_metadata','recorder/statistic_during_period',
+      'config/entity_registry/list','config/device_registry/list','config/area_registry/list',
+      'config/entity_registry/get','config/entity_registry/get_entries','lovelace/resources','get_panels']);
+    const subscribeReads=new Set(['weather/subscribe_forecast','render_template','subscribe_entities',
+      'recorder/statistics_during_period','energy/get_prefs']);
+    // Keep connection-based display subscriptions separate from service calls.
+    if(hass.connection){
+      const conn=hass.connection;
+      snapshot.connection={
+        connected:conn.connected,
+        haVersion:conn.haVersion,
+        sendMessagePromise:message=>wsReads.has(message?.type)&&conn.sendMessagePromise
+          ?conn.sendMessagePromise(message):ignore(),
+        subscribeMessage:(callback,message)=>subscribeReads.has(message?.type)&&conn.subscribeMessage
+          ?conn.subscribeMessage(callback,message):Promise.resolve(ignore),
+        addEventListener:(...args)=>conn.addEventListener?.(...args),
+        removeEventListener:(...args)=>conn.removeEventListener?.(...args)
+      };
+    }
     const apiRead=/^(?:states(?:\/[a-z0-9_]+\.[a-z0-9_]+)?|history\/period(?:\/[0-9T:.+Z-]+)?|calendars(?:\/calendar\.[a-z0-9_]+)?)(?:\?[^#]*)?$/;
     Object.assign(snapshot,{
       callService:ignore,sendWS:ignore,
@@ -5338,7 +5523,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
   addLiveEditorPreview(parent,readDraft,{before=null,inline=false}={}){
     const details=document.createElement('details');
     details.className='editor-card-preview';
-    details.open=window.matchMedia('(min-width: 761px)').matches;
+    details.open=true;
     details.innerHTML=`<summary>${this.t("Live-Vorschau","Live preview")}</summary>
       <p class="muted">${this.t("Nur Vorschau. Die Karte kann hier nicht bedient werden.","Preview only. Card controls are inactive.")}</p>
       <div class="editor-card-preview-stage" inert></div><p class="muted" role="status"></p>`;
@@ -5377,6 +5562,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         let frame;
         try{
           const draft=await readDraft();
+          if(!draft.id)draft.id=this.uid();
           if(!current())return;
           const tab=this.layout?.find(item=>item.id===this.tabId);
           const profile=this.effectiveCanvas(tab??{});
@@ -5396,7 +5582,16 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
           const slot=frame.querySelector('[data-external-card]');
           if(slot){
             slot.setAttribute('data-editor-preview-card','');
-            await this.mountExternalCard(slot,draft,false,{preview:true});
+            let timeout;
+            try{
+              await Promise.race([
+                this.mountExternalCard(slot,draft,false,{preview:true}),
+                new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new RotapfelCardValidationError(
+                  this.t('Kartenressource antwortet nicht. Konfiguration und Ressourcen prüfen.','Card resource timed out. Check configuration and resources.'))),8000);})
+              ]);
+            }finally{clearTimeout(timeout);}
+            if(!slot.firstElementChild)throw new RotapfelCardValidationError(
+              this.t('Keine Kartenvorschau verfügbar.','Card preview unavailable.'));
             if(!current())return;
           }
           // Keep the old valid card in place throughout parsing and mounting.
@@ -5431,6 +5626,16 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
           requestAnimationFrame(()=>requestAnimationFrame(fit));
           if(slot?.firstElementChild?.updateComplete)Promise.resolve(slot.firstElementChild.updateComplete).then(fit,fit);
           status.textContent='';
+          const checkRendered=()=>{
+            if(!current()||!host||shown!==frame)return;
+            const face=host.shadowRoot||host;
+            if(face.querySelector('hui-error-card,hui-warning')||
+              (!face.childNodes.length&&!host.getBoundingClientRect().height)){
+              status.textContent=this.t('Keine sichtbare Vorschau. Entitäten und Kartenressource prüfen.',
+                'No visible preview. Check entities and card resource.');
+            }
+          };
+          setTimeout(checkRendered,1800);
         }catch(error){
           if(frame&&frame!==shown)frame.remove();
           if(pending===frame)pending=null;
@@ -5633,7 +5838,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       // the user's input or requiring an asynchronous request on every keystroke.
       let detected='';
       try{const obj=JSON.parse(source);if(obj&&typeof obj.type==='string')detected=obj.type.trim();}catch{
-        const match=source.match(/^\s*type\s*:\s*['"]?(custom:[a-z0-9_-]+)['"]?\s*(?:#.*)?$/im);
+        const match=source.match(/^[ \t]*type\s*:\s*['"]?((?:custom:)?[a-z0-9_-]+)['"]?[ \t]*(?:#.*)?$/im);
         if(match)detected=match[1];
       }
       if(!detected)return;
@@ -5691,6 +5896,9 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     };
     const updatePreview=this.addLiveEditorPreview(configInput.closest('label').parentElement,async()=>{
       const type=typeInput.value.trim();
+      if(this.nativeCardTypes().includes(type)){
+        return {...c,variant:'ha-native',custom_config:await readVisualConfig(type)};
+      }
       if(!/^custom:[a-z0-9_-]+$/i.test(type)||(type!==initialType&&!this.allowedCustomTypes([type]).length)){
         throw new RotapfelCardValidationError(this.t("Wähle eine freigegebene Custom Card.","Select an approved custom card."));
       }
@@ -5765,10 +5973,12 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         }
         if(!options||typeof options!=='object'||Array.isArray(options))throw new RotapfelCardValidationError(this.t("Die Konfiguration muss ein YAML-/JSON-Objekt sein.","The configuration must be a YAML or JSON object."));
         const card_type=typeof options.type==='string'&&options.type.trim()?options.type.trim():selectedType;
-        if(!/^custom:[a-z0-9_-]+$/i.test(card_type))throw new RotapfelCardValidationError(this.t("Kein gültiger Kartentyp gefunden. Bitte type: custom:... im YAML angeben oder einen Kartentyp auswählen.","No valid card type found. Specify type: custom:... in YAML or select a card type."));
+        const native=this.nativeCardTypes().includes(card_type);
+        if(!native&&!/^custom:[a-z0-9_-]+$/i.test(card_type))throw new RotapfelCardValidationError(this.t("Kein gültiger Kartentyp gefunden. Bitte type: custom:... im YAML angeben oder einen Kartentyp auswählen.","No valid card type found. Specify type: custom:... in YAML or select a card type."));
         await this.loadCustomCardPolicy();
-        if(!this.allowedCustomTypes([card_type]).length)throw new RotapfelCardValidationError(this.t('Kartentyp ist nicht freigegeben. Bitte im Hauptmanager freigeben.','Card type is not allowed. Enable it in the main manager.'));
+        if(!native&&!this.allowedCustomTypes([card_type]).length)throw new RotapfelCardValidationError(this.t('Kartentyp ist nicht freigegeben. Bitte im Hauptmanager freigeben.','Card type is not allowed. Enable it in the main manager.'));
         c.title=title.slice(0,80);
+        if(native)c.variant='ha-native';
         c.custom_config={...options,type:card_type};
         overlay.remove();change();
       }catch(e){

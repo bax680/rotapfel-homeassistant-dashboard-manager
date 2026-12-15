@@ -2,6 +2,48 @@
 
 const managedBackgroundPath=/^\/rotapfel_dashboard_manager\/backgrounds\/[a-f0-9]{64}\.(?:png|jpg|webp)$/;
 
+export function styleRotapfelBackground(layer,background){
+  layer.style.backgroundPosition=['center','top','right','bottom','left'].includes(background.position)?background.position:'center';
+  layer.style.backgroundSize=background.size==='stretch'?'100% 100%':['cover','contain','auto'].includes(background.size)?background.size:'cover';
+  layer.style.backgroundRepeat=['repeat','repeat-x','repeat-y'].includes(background.repeat)?background.repeat:'no-repeat';
+  layer.style.opacity=rotapfelNumber(background.opacity,0,100,100)/100;
+}
+
+export async function loadRotapfelBackground(layer,background,hass,root,saveUrl){
+  let path=background?.image;
+  if(typeof path!=='string'||!path)return;
+  try{
+    if(path.startsWith('media-source://')){
+      if(!hass)return;
+      const resource=await hass.callWS({type:'media_source/resolve_media',media_content_id:path});
+      path=resource.url;
+    }else if(managedBackgroundPath.test(path)){
+      if(!hass)return;
+      // A fresh signature on a retry handles expiry between signing and fetching.
+      for(let attempt=0;attempt<2;attempt++){
+        const signed=await hass.callWS({type:'auth/sign_path',path});
+        if(!layer.isConnected||!root?.contains(layer))return;
+        const url=new URL(signed.path,location.origin);
+        if(url.origin!==location.origin||url.pathname!==path||!url.searchParams.has('authSig'))return;
+        const response=await fetch(url,{cache:'no-store',redirect:'error'});
+        if(response.ok){
+          const image=await response.blob();
+          if(!layer.isConnected||!root?.contains(layer))return;
+          const objectUrl=URL.createObjectURL(image);
+          saveUrl(objectUrl);
+          layer.style.backgroundImage='url('+JSON.stringify(objectUrl)+')';
+          return;
+        }
+        if(response.status!==401&&response.status!==403)return;
+      }
+      return;
+    }else if(!/^\/(?:local\/|api\/image\/serve\/)/.test(path))return;
+    const url=new URL(path,location.origin);
+    if(url.origin!==location.origin||!root?.contains(layer))return;
+    layer.style.backgroundImage='url('+JSON.stringify(url.href)+')';
+  }catch{console.warn('Rotapfel: Background unavailable');}
+}
+
 // Shared untransformed surface measurement and proportional fit (AP12).
 export function measureRotapfelCard(host){
   if(!host)return null;
@@ -429,39 +471,11 @@ class RotapfelCanvasCard extends HTMLElement {
       node=host;
     }
   }
-  async _setBackground(layer,background){
-    let path=background?.image;
-    if(typeof path!=='string'||!path)return;
-    try{
-      if(path.startsWith('media-source://')){
-        if(!this._hass)return;
-        const resource=await this._hass.callWS({type:'media_source/resolve_media',media_content_id:path});
-        path=resource.url;
-      }else if(managedBackgroundPath.test(path)){
-        if(!this._hass)return;
-        // A fresh signature on a retry handles expiry between signing and fetching.
-        for(let attempt=0;attempt<2;attempt++){
-          const signed=await this._hass.callWS({type:'auth/sign_path',path});
-          if(!layer.isConnected||!this.shadowRoot?.contains(layer))return;
-          const url=new URL(signed.path,location.origin);
-          if(url.origin!==location.origin||url.pathname!==path||!url.searchParams.has('authSig'))return;
-          const response=await fetch(url,{cache:'no-store',redirect:'error'});
-          if(response.ok){
-            const image=await response.blob();
-            if(!layer.isConnected||!this.shadowRoot?.contains(layer))return;
-            this._clearBackgroundObjectUrl();
-            this._backgroundObjectUrl=URL.createObjectURL(image);
-            layer.style.backgroundImage='url('+JSON.stringify(this._backgroundObjectUrl)+')';
-            return;
-          }
-          if(response.status!==401&&response.status!==403)return;
-        }
-        return;
-      }else if(!/^\/(?:local\/|api\/image\/serve\/)/.test(path))return;
-      const url=new URL(path,location.origin);
-      if(url.origin!==location.origin||!this.shadowRoot?.contains(layer))return;
-      layer.style.backgroundImage='url('+JSON.stringify(url.href)+')';
-    }catch{console.warn('Rotapfel: Background unavailable');}
+  _setBackground(layer,background){
+    return loadRotapfelBackground(layer,background,this._hass,this.shadowRoot,url=>{
+      this._clearBackgroundObjectUrl();
+      this._backgroundObjectUrl=url;
+    });
   }
   _clearBackgroundObjectUrl(){
     if(!this._backgroundObjectUrl)return;
@@ -559,10 +573,7 @@ class RotapfelCanvasCard extends HTMLElement {
     if(background){
       const layer=document.createElement('div');
       layer.className='rotapfel-background';
-      layer.style.backgroundPosition=['center','top','right','bottom','left'].includes(background.position)?background.position:'center';
-      layer.style.backgroundSize=background.size==='stretch'?'100% 100%':['cover','contain','auto'].includes(background.size)?background.size:'cover';
-      layer.style.backgroundRepeat=['repeat','repeat-x','repeat-y'].includes(background.repeat)?background.repeat:'no-repeat';
-      layer.style.opacity=rotapfelNumber(background.opacity,0,100,100)/100;
+      styleRotapfelBackground(layer,background);
       if(/^#[a-f0-9]{6}$/i.test(background.color||''))viewport.style.backgroundColor=background.color;
       viewport.append(layer);
       this._backgroundLayer=layer;

@@ -988,3 +988,40 @@ test('imported display rules deny unmatched users and unknown states',()=>{
   assert.equal(visible(rules,{user:{id:'admin'},states:{}}),false);
   assert.equal(visible([{condition:'unsupported'}],{}),false);
 });
+
+test('four imported views rewrite all 16 internal actions and preserve root extensions',()=>{
+  const methods=source.slice(source.indexOf('  tabSlug('),source.indexOf('  presentationDialog('))
+    +source.slice(source.indexOf('  importedNavigation('),source.indexOf('  async openLovelaceImport('))
+    +source.slice(source.indexOf('  exportDashboard('),source.indexOf('  async compareDashboardVersions('));
+  const manager=new (vm.runInNewContext(`(class Manager{${methods}})`,{
+    structuredClone,rotapfelNavigationRooms:rooms=>rooms,rotapfelFrameFit:()=>null,
+  }))();
+  manager.supportsLayout=()=>true;
+  manager.profilesForLayout=()=>({});
+  manager.areaScopes=()=>[];
+  manager.design=()=>({width:1,height:120});
+  const keys=['start','floor-1','attic','cameras'];
+  const extensions={swipe_nav:{enable:true},kiosk_mode:{hide_header:true}};
+  const tabs=keys.map((path,i)=>({
+    id:'view'+i,name:'Room '+i,lovelaceImport:{path,source:'demo',extensions},
+    rooms:[{id:'tab',cards:[{type:'custom',custom_config:{type:'custom:mushroom-chips-card',
+      chips:keys.map(key=>({tap_action:{action:'navigate',navigation_path:'/demo/'+key+'?mode=x#part'}})),
+      hold_action:{action:'navigate',navigation_path:'/other/start'},
+      double_tap_action:{action:'navigate',navigation_path:'/config/dashboard'}
+    }}]}]
+  }));
+  const d={name:'Test',layoutProfile:'iphone',tabs};
+  const original=JSON.stringify(d);
+  const out=manager.exportDashboard(d,'copy').yaml;
+  assert.equal(out.views.length,4);
+  for(const view of out.views){
+    const card=view.cards[0].elements[0].card;
+    assert.equal(card.chips.length,4);
+    card.chips.forEach((chip,i)=>assert.equal(chip.tap_action.navigation_path,'/copy/'+out.views[i].path+'?mode=x#part'));
+    assert.equal(card.hold_action.navigation_path,'/other/start');
+    assert.equal(card.double_tap_action.navigation_path,'/config/dashboard');
+  }
+  for(const key of Object.keys(extensions))assert.deepEqual(rect(out[key]),extensions[key]);
+  assert.equal(JSON.stringify(manager.exportDashboard(d,'copy').yaml),JSON.stringify(out));
+  assert.equal(JSON.stringify(d),original);
+});
