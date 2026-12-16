@@ -2480,14 +2480,14 @@ try{
      await new Promise(resolve=>setTimeout(resolve,30));
      check(!find('#feedback-copy-text').hidden&&find('#feedback-copy-text').value.includes('ä'.repeat(600)),'Missing manual copy text');
      await close();
-     manager._installedVersion='2.0.14';
+     manager._installedVersion='2.0.15';
      manager.render();
      find('#project-feedback').click();
-     check(find('#feedback-title').textContent==='Report a bug'&&!find('[data-check=fut05-direct]'),'Wrong Stable entry');
+     check(find('#feedback-title').textContent==='Report a bug'&&!find('[data-check]')&&!find('[name=preview-diagnostic]'),'Wrong Stable entry');
      find('#feedback-submit').click();
      const bug=urls.at(-1);
      check(bug.pathname==='/bax680/rotapfel-homeassistant-dashboard-manager/issues/new','Wrong repository');
-     check(bug.searchParams.get('template')==='tester-feedback.yml'&&bug.searchParams.get('version')==='2.0.14'
+     check(bug.searchParams.get('template')==='tester-feedback.yml'&&bug.searchParams.get('version')==='2.0.15'
        &&bug.searchParams.get('environment')==='2026.11.3','Wrong bug template or versions');
      await close();
      manager._installedVersion='2.0.15a2';
