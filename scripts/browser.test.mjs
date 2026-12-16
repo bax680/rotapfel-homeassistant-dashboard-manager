@@ -1959,6 +1959,7 @@ try{
  console.log('Browser: bilingual YAML remedy, direct and room cards, responsive thermostat geometry, and separate native and custom backgrounds');
 
  await page.setViewportSize({width:1440,height:1000});
+ await page.exposeFunction("useShortEditorViewport",()=>page.setViewportSize({width:1440,height:620}));
  await page.exposeFunction("useNarrowEditorViewport",()=>page.setViewportSize({width:390,height:844}));
  const liveEditor=await page.evaluate(async()=>{
    const Manager=customElements.get('rotapfel-dashboard-manager');
@@ -2012,6 +2013,8 @@ try{
    const current=()=>select('.editor-card-preview-stage [data-editor-preview-card][data-mounted="1"]')?.firstElementChild;
    const edit=(selector,value)=>{const field=select(selector);field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));};
    document.body.append(manager);
+   manager.items=[];
+   manager.render();
    try{
      manager._customCardAllowed=[];
      manager.configureCustomCard({...card,custom_config:undefined},()=>applies++);
@@ -2085,6 +2088,14 @@ try{
      manager.editDesign(card,()=>applies++);
      await until(()=>current()?.textContent==='light.test:on');
      edit('#d-external-mode','wrapper');
+     select('#d-external-mode').dispatchEvent(new Event('change',{bubbles:true}));
+     await window.useShortEditorViewport();
+     const designGrid=select('#d-preview').parentElement;
+     const controls=designGrid.firstElementChild;
+     const previewTop=select('#d-preview').getBoundingClientRect().top;
+     controls.scrollTop=controls.scrollHeight;
+     if(controls.scrollTop<=0||Math.abs(select('#d-preview').getBoundingClientRect().top-previewTop)>1)
+       throw Error('Long settings scroll must keep the preview in place: '+JSON.stringify([controls.scrollTop,controls.scrollHeight,controls.clientHeight,previewTop,select('#d-preview').getBoundingClientRect().top]));
      edit('#d-bg','#112233');
      select('#d-background_transparent').checked=true;
      edit('#d-background_transparency','50');
@@ -2097,14 +2108,19 @@ try{
      manager.editDesign(card,()=>applies++);
      const mobile=select('details.editor-card-preview');
      const collapsed=!mobile.open;
-     if(collapsed)throw Error('Mobile preview is hidden');
+     if(!collapsed)throw Error('Mobile preview should start collapsed');
+     mobile.querySelector('summary').click();
+     await until(()=>current()?.textContent==='light.test:on');
+     mobile.querySelector('summary').click();
+     if(mobile.open)throw Error('Mobile preview cannot collapse');
+     mobile.querySelector('summary').click();
      await until(()=>current()?.textContent==='light.test:on');
      const visible=mobile.querySelector('.editor-card-preview-stage').getBoundingClientRect().width>0;
      select('#d-cancel').click();
      return {reads,collapsed,visible,inert:customStage.inert,retainsLast,liveState,actions,cancelled,saved,size,designCancelled:!card.design&&applies===1};
    }finally{manager.remove();window.loadCardHelpers=oldHelpers;}
  });
- assert.deepEqual(liveEditor,{reads:[['states fixture'],'state fixture'],collapsed:false,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
+ assert.deepEqual(liveEditor,{reads:[['states fixture'],'state fixture'],collapsed:true,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
  console.log('Browser: native, custom and design editor previews use unsaved changes without executing card actions');
 
  await page.setViewportSize({width:1440,height:1000});
@@ -2419,7 +2435,7 @@ try{
    const key='rotapfel-checklist:2.0.14a2:feedback-test';
    localStorage.removeItem(key);
    const urls=[],open=window.open;
-   window.open=target=>urls.push(new URL(target));
+   window.open=target=>{urls.push(new URL(target));return {opener:window};};
    const clipboard=Object.getOwnPropertyDescriptor(navigator,'clipboard');
    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('unavailable');}}});
    const close=async()=>{
@@ -2442,8 +2458,9 @@ try{
      find('#project-feedback').click();
      check(find('[name=fut05-direct]').value==='passed','Checklist not retained');
      for(const area of manager.shadowRoot.querySelectorAll('[data-check] textarea'))area.value='ä'.repeat(600);
+     const beforeLongReport=urls.length;
      find('#feedback-submit').click();
-     check(!urls.at(-1).searchParams.has('results'),'Oversized report must use manual copy');
+     check(urls.length===beforeLongReport&&find('#feedback-handoff a'),'Oversized report must wait for an explicit choice');
      find('#feedback-copy').click();
      await new Promise(resolve=>setTimeout(resolve,30));
      check(!find('#feedback-copy-text').hidden&&find('#feedback-copy-text').value.includes('ä'.repeat(600)),'Missing manual copy text');
@@ -2463,18 +2480,54 @@ try{
      find('#project-feedback').click();
      const checks=[...manager.shadowRoot.querySelectorAll('fieldset[data-check]')];
      check(checks.length===30,'Wrong a2 checklist count');
-     for(const [index,field] of checks.entries()){
-       field.querySelector('select').value='passed';
-       field.querySelector('textarea').value='Prüfung '+index+' & Ergebnis ✓';
+     const notes=new Map([[2,'Natürliche Höhe'],[3,'Natürlicher Inhalt'],[9,'Höhe der nativen Karte'],
+       [19,'Vorschau scrollt'],[20,'Direktimport volle Breite'],[21,'YAML-Import volle Breite'],[26,'GitHub-Felder leer']]);
+     const languageKey='rotapfel-language:feedback-test';
+     localStorage.setItem(languageKey,'de');
+     await close();
+     find('#project-feedback').click();
+     for(const [index,field] of [...manager.shadowRoot.querySelectorAll('fieldset[data-check]')].entries()){
+       field.querySelector('select').value=index===25?'failed':index===26?'unchecked':'passed';
+       field.querySelector('textarea').value=notes.get(index+1)||'';
      }
      find('#feedback-submit').click();
      const fullAlpha=urls.at(-1);
-     check(fullAlpha.searchParams.get('version')==='2.0.15a2','Wrong a2 version');
-     if(!fullAlpha.searchParams.has('results')){
-       find('#feedback-copy').click();
-       await new Promise(resolve=>setTimeout(resolve,30));
-       const report=find('#feedback-copy-text').value;
-       check((report.match(/^## /gm)||[]).length===30&&report.includes('Prüfung 29 & Ergebnis ✓'),'Alpha fallback lost entries');
+     check(fullAlpha.href.length<=6000&&fullAlpha.searchParams.get('version')==='2.0.15a2','A2 reproduction did not prefill');
+     const results=fullAlpha.searchParams.get('results');
+     check(results.includes('Bestanden: 28')&&results.includes('Fehlgeschlagen: 1')&&results.includes('Nicht geprüft: 1')&&
+       (results.match(/^\d+\. /gm)||[]).length===30,'Wrong a2 status breakdown');
+     for(const [n,note] of notes)check(fullAlpha.searchParams.get('remarks').includes('#'+n+' Bemerkung: '+note),'Missing note '+n);
+     console.log('Compact DE reproduction URL: '+fullAlpha.href.length+' characters');
+     await close();
+     localStorage.removeItem(languageKey);
+     manager._installedVersion='2.0.15a3';
+     manager.render();
+     find('#project-feedback').click();
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===16,'Wrong a3 checklist count');
+     check([...manager.shadowRoot.querySelectorAll('button')].some(b=>b.textContent==='Show draft 2.0.15a2'),'Missing historical draft');
+     const first=find('fieldset select');
+     check(first.value==='unchecked','Earlier ratings must not transfer');
+     first.value='passed';first.dispatchEvent(new Event('input',{bubbles:true}));
+     await close();
+     find('#project-feedback').click();
+     check(find('fieldset select').value==='passed','New draft did not persist');
+     const originalConfirm=window.confirm;
+     const originalCreateURL=URL.createObjectURL;
+     const originalClick=HTMLAnchorElement.prototype.click;
+     let exported;
+     try{
+       window.confirm=()=>false;
+       [...manager.shadowRoot.querySelectorAll('button')].find(b=>b.textContent==='Reset draft').click();
+       check(find('fieldset select').value==='passed','Cancel reset erased the draft');
+       URL.createObjectURL=blob=>{exported=blob;return 'blob:fixture';};
+       HTMLAnchorElement.prototype.click=()=>{};
+       [...manager.shadowRoot.querySelectorAll('button')].find(b=>b.textContent==='Export JSON').click();
+       const json=JSON.parse(await exported.text());
+       check(json.version==='2.0.15a3'&&json.results.length===16&&json.results[0].status==='passed','Incomplete JSON export');
+     }finally{
+       window.confirm=originalConfirm;
+       URL.createObjectURL=originalCreateURL;
+       HTMLAnchorElement.prototype.click=originalClick;
      }
      await close();
      find('#project-feedback').nextElementSibling.click();
@@ -2485,14 +2538,35 @@ try{
      find('#feedback-submit').click();
      const filled=urls.at(-1);
      for(const [name,value] of Object.entries(bugData))check(filled.searchParams.get(name)===value,'Missing bug field '+name);
-     check(filled.searchParams.get('version')==='2.0.15a2','Wrong a2 bug-report version');
+     check(filled.searchParams.get('version')==='2.0.15a3','Wrong a2 bug-report version');
      const long='Ä & # '.repeat(2000);
      find('[name=bug-description]').value=long;
+     const beforeLongBug=urls.length;
      find('#feedback-submit').click();
-     check(!urls.at(-1).searchParams.has('description'),'Oversized bug report should open the copy path');
+     check(urls.length===beforeLongBug&&find('#feedback-handoff a'),'Oversized bug report opened unexpectedly');
      find('#feedback-copy').click();
      await new Promise(resolve=>setTimeout(resolve,30));
-     check(find('#feedback-copy-text').value.includes(long),'Bug fallback lost content');
+     check(find('#feedback-copy-text').value.includes(long)&&find('#feedback-handoff a'),'Bug fallback lost content or the explicit GitHub link');
+     await close();
+     find('#project-feedback').nextElementSibling.click();
+     check(find('[name=bug-description]').value===long,'Bug draft did not persist');
+     await close();
+     manager._hass={...manager._hass,user:{id:'another-feedback-user'}};
+     find('#project-feedback').nextElementSibling.click();
+     check(find('[name=bug-description]').value==='','Bug drafts crossed user boundaries');
+     const originalSet=Storage.prototype.setItem;
+     try{
+       Storage.prototype.setItem=()=>{throw new Error('test quota');};
+       const description=find('[name=bug-description]');
+       description.value='Save despite quota';
+       description.dispatchEvent(new Event('input',{bubbles:true}));
+       check(find('#feedback-status').textContent.includes('Local saving failed'),'Missing storage warning');
+       find('#feedback-copy').click();
+       await new Promise(resolve=>setTimeout(resolve,30));
+       check(find('#feedback-copy-text').value.includes('Save despite quota'),'Draft not recoverable after quota failure');
+     }finally{
+       Storage.prototype.setItem=originalSet;
+     }
      await close();
    }finally{
      if(clipboard)Object.defineProperty(navigator,'clipboard',clipboard);

@@ -143,6 +143,8 @@ Kartenbedienelemente sind in der Vorschau gesperrt. Rotapfel stellt aktuelle Ent
 
 Wähle bei externen Karten **Äußeren Rahmen und Containerhintergrund gestalten**. Unter **Eckenrundung** übernimmt **Automatisch** die sichtbare Rundung einer zugänglichen Kartenoberfläche. **Individuell** verwendet den gewählten Pixelwert. **Ohne Rundung** setzt die Rundung auf null. Bei Karten ohne zugängliche Oberfläche bleibt die Rundung auf den äußeren Rotapfel-Container beschränkt.
 
+Im Editor scrollst du auf breiten Bildschirmen durch die Einstellungen, während die Vorschau daneben bleibt. Auf schmalen Bildschirmen klappst du **Live-Vorschau** bei Bedarf auf.
+
 ## Positionierung, Geometrie und Vorlagen
 
 ![Positionierungsfläche mit geöffneten Rahmeneinstellungen](assets/area-frame-de.png)
@@ -208,3 +210,5 @@ Beide Meldungen werden mit einem GitHub-Konto direkt auf GitHub abgesendet und s
 - **Veröffentlichung weicht ab:** Vergleiche dasselbe gespeicherte Layout, Profil und vergleichbare Fenstermaße. Prüfe die Seitenleistensichtbarkeit bei Bedarf mit einem separaten Standardbenutzer.
 - **Wiederherstellung scheitert:** Prüfe Sicherungsformat und Ziel. Hat sich das Ziel geändert, lade neu und bestätige erneut.
 - **Versionsanzeige ist veraltet:** Starte Home Assistant neu und lade die Browseransicht neu.
+
+Entwürfe bleiben im selben Browser je Konto und Version gespeichert. **Text exportieren** und **JSON exportieren** sichern den vollständigen Entwurf. Ist die Vorbelegung zu lang, sichere den Text und öffne das leere GitHub-Formular nur über den angebotenen Link. In einer späteren Vorabversion lässt sich der frühere a2-Entwurf separat anzeigen und exportieren.

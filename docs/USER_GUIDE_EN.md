@@ -143,6 +143,8 @@ Card controls are inactive in the preview. Rotapfel provides current entity stat
 
 For external cards, select **Customize outer border and container background**. Under **Corner radius**, **Automatic** follows the accessible card surface. **Custom** uses the entered pixel value. **Square corners** sets the radius to zero. If the card surface is inaccessible, the radius applies to the outer Rotapfel container.
 
+On a wide display, scroll through the settings while the preview stays alongside. On a narrow display, expand **Live preview** when needed.
+
 ## Placement, geometry and templates
 
 ![Positioning canvas with area frame settings](assets/area-frame-en.png)
@@ -208,3 +210,5 @@ Submit either form yourself using a GitHub account. The resulting issue is publi
 - **Published dashboard differs:** Compare the same saved layout and profile at comparable viewport sizes. Use a separate standard user to verify sidebar visibility if necessary.
 - **Restore fails:** Check the backup format and target. If the target changed, reload it before confirming again.
 - **Version display is out of date:** Restart Home Assistant and reload the browser frontend.
+
+Drafts remain in the same browser for each account and version. **Export text** and **Export JSON** save the complete draft. If prefill is too long, save the text and open the empty GitHub form only via the offered link. A later prerelease lets you view and export the earlier a2 draft separately.

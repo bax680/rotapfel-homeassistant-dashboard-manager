@@ -25,7 +25,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.0.15a2"
+VERSION = "2.0.15a3"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -996,6 +996,14 @@ class RotapfelView(HomeAssistantView):
             remaining_height = height - nav_height
             y = nav_height
             row_height = max(76, min(160, (remaining_height - 8 * (len(groups) - 1)) // len(groups)))
+            max_columns = view.get("max_columns", 4)
+            max_columns = max_columns if type(max_columns) is int else 4
+            lane_count = min(max(1, max_columns), max(1, width // 320),
+                             max(1, sum(min(4, section.get("column_span", 1))
+                                       if type(section.get("column_span")) is int and section["column_span"] > 0 else 1
+                                       for section in sections)))
+            lane_y = [nav_height] * lane_count
+            lane = 0
             for section_index, section, sidebar_group, group in groups:
                 section_title = section.get("title")
                 if isinstance(section_title, str) and section_title and not any(
@@ -1003,13 +1011,32 @@ class RotapfelView(HomeAssistantView):
                     group = [{"type": "heading", "heading": section_title}, *group]
                 measured = [(measured_heights or {}).get(f"{tab_id}-card-{len(entries) + index}")
                             for index in range(len(group))]
+                section_grid = kind == "sections" and section_index is not None and not sidebar_group
+                if section_grid:
+                    requested = section.get("column_span")
+                    span = min(lane_count, max(1, requested)) if type(requested) is int else 1
+                    if lane + span > lane_count:
+                        lane = 0
+                    offset = lane * (width + 8) // lane_count
+                    right = (lane + span) * (width + 8) // lane_count - 8
+                    card_width = right - offset
+                    top = max(lane_y[lane:lane + span])
+                else:
+                    offset, card_width, top = 0, width, max(y, max(lane_y))
                 positions = self._lovelace_positions(
-                    "sidebar" if sidebar_group else kind, group, width, height, y, row_height, sidebar_group,
-                    measured, compact_sections)
+                    "sidebar" if sidebar_group else kind, group, card_width, height, top, row_height, sidebar_group,
+                    measured, compact_sections, span if section_grid else 1)
                 restrictions = {"view": view.get("visible"), "section": section.get("visibility"),
                                 "sidebar": sidebar.get("visibility") if sidebar_group else None}
-                if positions:
-                    y = max(pos["y"] + pos["h"] for pos in positions) + 8
+                bottom = max((pos["y"] + pos["h"] + 8 for pos in positions), default=top)
+                if section_grid:
+                    lane_y[lane:lane + span] = [bottom] * span
+                    lane += span
+                    for pos in positions:
+                        pos["x"] += offset
+                else:
+                    lane_y = [bottom] * lane_count
+                y = max(y, bottom)
                 for card, position in zip(group, positions):
                     card_type = card.get("type") if isinstance(card, dict) else None
                     if not isinstance(card_type, str) or not re.fullmatch(r"(?:[a-z][a-z0-9-]*|custom:[a-z0-9_-]+)", card_type):
@@ -1127,7 +1154,7 @@ class RotapfelView(HomeAssistantView):
 
     @staticmethod
     def _lovelace_positions(kind, cards, width, height, start_y, row_height, sidebar_group=False,
-                            measured_heights=None, compact_sections=False):
+                            measured_heights=None, compact_sections=False, section_span=1):
         gap = 8
         if kind == "sections":
             # Use HA grid spans as starting proportions. Rotapfel owns the
@@ -1140,11 +1167,20 @@ class RotapfelView(HomeAssistantView):
                 options = card.get("grid_options", card.get("layout_options")) if isinstance(card, dict) else None
                 options = options if isinstance(options, dict) else {}
                 span, rows = options.get("columns"), options.get("rows")
-                span = min(12, max(1, span)) if type(span) is int else 12
-                if column + span > 12:
+                columns = 12 * section_span
+                card_type = card.get("type") if isinstance(card, dict) else None
+                if type(span) is int and span > 0:
+                    span = min(columns, span)
+                elif span == "full" or card_type not in ("button", "entity", "sensor", "tile", "gauge"):
+                    span = columns
+                else:
+                    # Compact native cards share a lane when the source has
+                    # no width hint. Unknown/inaccessible cards get a row.
+                    span = 6
+                if column + span > columns:
                     column, y, line_height = 0, y + line_height + gap, 0
-                x = column * (width + gap) // 12
-                right = (column + span) * (width + gap) // 12 - gap
+                x = column * (width + gap) // columns
+                right = (column + span) * (width + gap) // columns - gap
                 tile_width = max(1, right - x)
                 if type(rows) is int and rows > 0:
                     tile_height = rows * 76 + (rows - 1) * gap
