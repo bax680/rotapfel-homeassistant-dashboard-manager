@@ -1961,6 +1961,10 @@ try{
  await page.setViewportSize({width:1440,height:1000});
  await page.exposeFunction("useShortEditorViewport",()=>page.setViewportSize({width:1440,height:620}));
  await page.exposeFunction("useNarrowEditorViewport",()=>page.setViewportSize({width:390,height:844}));
+ await page.exposeFunction('designPreviewPixel',async(x,y)=>{
+   const png=(await page.screenshot({clip:{x,y,width:1,height:1},animations:'disabled'})).toString('base64');
+   return png;
+ });
  const liveEditor=await page.evaluate(async()=>{
    const Manager=customElements.get('rotapfel-dashboard-manager');
    const manager=new Manager();
@@ -2103,6 +2107,17 @@ try{
      expectedBackground.backgroundColor='color-mix(in srgb,#112233 50%,transparent)';
      await until(()=>select('#d-preview .position-tile [data-wrapper="true"]')?.style.backgroundColor===expectedBackground.backgroundColor);
      const size=[select('#d-preview .position-tile').style.width,select('#d-preview .position-tile').style.height];
+     const paintedCard=current();
+     paintedCard.style.cssText+=';display:block;background:rgb(24,56,88);color:white;min-height:44px';
+     const bounds=paintedCard.getBoundingClientRect();
+     const sample=await window.designPreviewPixel(Math.floor(bounds.right-16),Math.floor(bounds.top+18));
+     const paintedImage=new Image();
+     paintedImage.src='data:image/png;base64,'+sample;
+     await paintedImage.decode();
+     const pixel=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+     pixel.drawImage(paintedImage,0,0);
+     if(Array.from(pixel.getImageData(0,0,1,1).data).slice(0,3).join()!=='24,56,88')
+       throw Error('A painted design preview pixel is obscured or faded after scrolling');
      select('#d-cancel').click();
      await window.useNarrowEditorViewport();
      manager.editDesign(card,()=>applies++);
@@ -2505,6 +2520,28 @@ try{
      find('#project-feedback').click();
      check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===16,'Wrong a3 checklist count');
      check([...manager.shadowRoot.querySelectorAll('button')].some(b=>b.textContent==='Show draft 2.0.15a2'),'Missing historical draft');
+     await close();
+     manager._installedVersion='2.0.15a4';
+     manager.render();
+     find('#project-feedback').click();
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===12,'Wrong a4 checklist count');
+     const remark=find('[name=contrast-remark]');
+     const failure=find('[name=contrast-failure]');
+     for(const length of [599,600,601,4500]){
+       const ending='\n🙂 & # [END]';
+       const sample='ä'.repeat(length-ending.length)+ending;
+       for(const field of [remark,failure]){
+         check(field.maxLength===-1,'Feedback field still imposes a hard limit');
+         field.value=sample;
+         field.dispatchEvent(new Event('input',{bubbles:true}));
+         check(field.value===sample,'Feedback text changed');
+       }
+     }
+     const longRemark=remark.value;
+     const longFailure=failure.value;
+     await close();
+     find('#project-feedback').click();
+     check(find('[name=contrast-remark]').value===longRemark&&find('[name=contrast-failure]').value===longFailure,'Long feedback did not round-trip');
      const first=find('fieldset select');
      check(first.value==='unchecked','Earlier ratings must not transfer');
      first.value='passed';first.dispatchEvent(new Event('input',{bubbles:true}));
@@ -2523,7 +2560,7 @@ try{
        HTMLAnchorElement.prototype.click=()=>{};
        [...manager.shadowRoot.querySelectorAll('button')].find(b=>b.textContent==='Export JSON').click();
        const json=JSON.parse(await exported.text());
-       check(json.version==='2.0.15a3'&&json.results.length===16&&json.results[0].status==='passed','Incomplete JSON export');
+       check(json.version==='2.0.15a4'&&json.results.length===12&&json.results[0].status==='passed'&&json.results[0].remark===longRemark&&json.results[0].failure===longFailure,'Incomplete JSON export');
      }finally{
        window.confirm=originalConfirm;
        URL.createObjectURL=originalCreateURL;
@@ -2538,7 +2575,7 @@ try{
      find('#feedback-submit').click();
      const filled=urls.at(-1);
      for(const [name,value] of Object.entries(bugData))check(filled.searchParams.get(name)===value,'Missing bug field '+name);
-     check(filled.searchParams.get('version')==='2.0.15a3','Wrong a2 bug-report version');
+     check(filled.searchParams.get('version')==='2.0.15a4','Wrong a4 bug-report version');
      const long='Ä & # '.repeat(2000);
      find('[name=bug-description]').value=long;
      const beforeLongBug=urls.length;

@@ -212,3 +212,5 @@ Submit either form yourself using a GitHub account. The resulting issue is publi
 - **Version display is out of date:** Restart Home Assistant and reload the browser frontend.
 
 Drafts remain in the same browser for each account and version. **Export text** and **Export JSON** save the complete draft. If prefill is too long, save the text and open the empty GitHub form only via the offered link. A later prerelease lets you view and export the earlier a2 draft separately.
+
+Remarks and error descriptions can span multiple lines. If a long report exceeds the GitHub prefill limit, use **Copy report**, **Export text**, or **Export JSON**. Open the form using the offered link and paste the information into the matching fields.

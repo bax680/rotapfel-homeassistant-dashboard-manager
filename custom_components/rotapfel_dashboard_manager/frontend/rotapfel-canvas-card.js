@@ -651,6 +651,17 @@ class RotapfelCanvasCard extends HTMLElement {
       }
       navigation?.toggleAttribute('data-wide',width>=870);
       const scale=Math.min(1,(surface.clientWidth||width)/width);
+      // New imports measure navigation in profile pixels. Keep overlays in
+      // those same units when the card canvas scales to the Lovelace viewport.
+      if(this._config.presentation?.scaleNavigationWithCanvas===true){
+        const compact=navigationLayout.hasAttribute('data-compact');
+        for(const bar of [navigation,roomTabs]){
+          if(!bar)continue;
+          bar.style.zoom=compact?'':String(scale);
+          const side=bar.dataset.position==='left'||bar.dataset.position==='right';
+          bar.style.maxWidth=compact?'':(side?width*.35:width)+'px';
+        }
+      }
       canvas.style.transform=`scale(${scale})`;
       const expandable=!(dims.fixed??(profile!=='iphone'));
       const effectiveHeight=expandable?Math.max(height,maxBottom+16):height;
