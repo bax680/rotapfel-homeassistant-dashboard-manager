@@ -141,6 +141,8 @@ When a preview fails in a prerelease, open **Technical details** and select **Co
 
 Card controls are inactive in the preview. Rotapfel provides current entity states and allows selected read requests for states, history, statistics, and calendars. Write requests and service calls from the preview card are blocked. Custom cards that need other data requests may appear incomplete.
 
+For external cards, select **Customize outer border and container background**. Under **Corner radius**, **Automatic** follows the accessible card surface. **Custom** uses the entered pixel value. **Square corners** sets the radius to zero. If the card surface is inaccessible, the radius applies to the outer Rotapfel container.
+
 ## Placement, geometry and templates
 
 ![Positioning canvas with area frame settings](assets/area-frame-en.png)
@@ -193,7 +195,7 @@ A project archive is limited to 8 MiB. Its Rotapfel backgrounds are limited to 4
 ## Report tester feedback
 
 - In prereleases, open **Test changes** from the dashboard overview. Choose results, add optional remarks and select **Open test report on GitHub**. If GitHub is missing any details, use **Copy report** and paste it into the form. The checklist is saved locally.
-- In Stable, choose **Report a bug** and open the separate bug form. Check the prefilled versions and add the steps, expected behavior and actual behavior.
+- In Stable, choose **Report a bug**. Enter the title, area, description, reproduction steps, expected and actual behavior, and optional remarks. Select **Open bug report on GitHub**, review the transfer, and submit the issue yourself. For long reports use **Copy report**.
 
 Submit either form yourself using a GitHub account. The resulting issue is public.
 

@@ -2458,6 +2458,42 @@ try{
      check(bug.searchParams.get('template')==='tester-feedback.yml'&&bug.searchParams.get('version')==='2.0.14'
        &&bug.searchParams.get('environment')==='2026.11.3','Wrong bug template or versions');
      await close();
+     manager._installedVersion='2.0.15a2';
+     manager.render();
+     find('#project-feedback').click();
+     const checks=[...manager.shadowRoot.querySelectorAll('fieldset[data-check]')];
+     check(checks.length===30,'Wrong a2 checklist count');
+     for(const [index,field] of checks.entries()){
+       field.querySelector('select').value='passed';
+       field.querySelector('textarea').value='Prüfung '+index+' & Ergebnis ✓';
+     }
+     find('#feedback-submit').click();
+     const fullAlpha=urls.at(-1);
+     check(fullAlpha.searchParams.get('version')==='2.0.15a2','Wrong a2 version');
+     if(!fullAlpha.searchParams.has('results')){
+       find('#feedback-copy').click();
+       await new Promise(resolve=>setTimeout(resolve,30));
+       const report=find('#feedback-copy-text').value;
+       check((report.match(/^## /gm)||[]).length===30&&report.includes('Prüfung 29 & Ergebnis ✓'),'Alpha fallback lost entries');
+     }
+     await close();
+     find('#project-feedback').nextElementSibling.click();
+     check(find('#feedback-title').textContent==='Test bug report','Missing Stable test entry');
+     const bugData={title:'Größe & Vorschau?',area:'Karteneditor',description:'Erste Zeile\nÄnderung + # ✓',
+       steps:'1. Öffnen\n2. Größe ändern',expected:'Ganz sichtbar',observed:'Rand überdeckt',evidence:'Keine privaten Daten'};
+     for(const [name,value] of Object.entries(bugData))find('[name=bug-'+name+']').value=value;
+     find('#feedback-submit').click();
+     const filled=urls.at(-1);
+     for(const [name,value] of Object.entries(bugData))check(filled.searchParams.get(name)===value,'Missing bug field '+name);
+     check(filled.searchParams.get('version')==='2.0.15a2','Wrong a2 bug-report version');
+     const long='Ä & # '.repeat(2000);
+     find('[name=bug-description]').value=long;
+     find('#feedback-submit').click();
+     check(!urls.at(-1).searchParams.has('description'),'Oversized bug report should open the copy path');
+     find('#feedback-copy').click();
+     await new Promise(resolve=>setTimeout(resolve,30));
+     check(find('#feedback-copy-text').value.includes(long),'Bug fallback lost content');
+     await close();
    }finally{
      if(clipboard)Object.defineProperty(navigator,'clipboard',clipboard);
      else delete navigator.clipboard;

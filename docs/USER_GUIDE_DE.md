@@ -141,6 +141,8 @@ Wenn eine Vorschau in einer Vorabversion fehlschlägt, öffne **Technische Detai
 
 Kartenbedienelemente sind in der Vorschau gesperrt. Rotapfel stellt aktuelle Entitätszustände bereit und erlaubt ausgewählte Leseabfragen für Zustände, Verlauf, Statistik und Kalender. Schreibzugriffe und Dienstaufrufe der Vorschaukarte sind gesperrt. Custom Cards mit anderen Datenabfragen können unvollständig erscheinen.
 
+Wähle bei externen Karten **Äußeren Rahmen und Containerhintergrund gestalten**. Unter **Eckenrundung** übernimmt **Automatisch** die sichtbare Rundung einer zugänglichen Kartenoberfläche. **Individuell** verwendet den gewählten Pixelwert. **Ohne Rundung** setzt die Rundung auf null. Bei Karten ohne zugängliche Oberfläche bleibt die Rundung auf den äußeren Rotapfel-Container beschränkt.
+
 ## Positionierung, Geometrie und Vorlagen
 
 ![Positionierungsfläche mit geöffneten Rahmeneinstellungen](assets/area-frame-de.png)
@@ -193,7 +195,7 @@ Die Projektsicherung ist auf 8 MiB begrenzt. Enthaltene Rotapfel-Bilder sind zus
 ## Tester-Feedback melden
 
 - In Vorabversionen öffnest du **Änderungen testen** in der Dashboard-Übersicht. Bewerte die Prüfpunkte, ergänze bei Bedarf Bemerkungen und klicke auf **Testbericht auf GitHub öffnen**. Wenn Angaben in GitHub fehlen, verwende **Bericht kopieren** und füge ihn dort ein. Die Prüfliste bleibt lokal gespeichert.
-- In Stable öffnest du **Fehler melden** und dann das separate Fehlerformular. Prüfe die vorbelegten Versionen und ergänze Schritte sowie erwartetes und tatsächliches Verhalten.
+- Wähle in Stable **Fehler melden**. Erfasse Titel, Bereich, Beschreibung, Schritte, erwartetes und tatsächliches Verhalten sowie optionale Bemerkungen. Wähle **Fehlermeldung auf GitHub öffnen**, prüfe die Übernahme und sende das Issue selbst ab. Bei langen Meldungen verwende **Bericht kopieren**.
 
 Beide Meldungen werden mit einem GitHub-Konto direkt auf GitHub abgesendet und sind anschließend öffentlich.
 

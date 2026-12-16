@@ -47,7 +47,7 @@ export async function loadRotapfelBackground(layer,background,hass,root,saveUrl)
 // Shared untransformed surface measurement and proportional fit (AP12).
 export function measureRotapfelCard(host){
   if(!host)return null;
-  const roots=host.shadowRoot?[host.shadowRoot]:[];
+  const roots=host.shadowRoot?[host.shadowRoot,host]:[host];
   let surface=null;
   for(let i=0;i<roots.length;i++){
     const root=roots[i];
@@ -62,7 +62,7 @@ export function measureRotapfelCard(host){
 }
 // A card can replace its measured surface without changing the host's size.
 export function observeRotapfelCardRedraw(observer,host,surface){
-  if(host.shadowRoot)observer.observe(host.shadowRoot,{childList:true,subtree:true});
+  observer.observe(host.shadowRoot||host,{childList:true,subtree:true});
   for(let root=surface?.getRootNode();root instanceof ShadowRoot&&root!==host.shadowRoot;root=root.host.getRootNode()){
     observer.observe(root,{childList:true,subtree:true});
   }
@@ -292,7 +292,38 @@ export function rotapfelWrapperStyle(design){
   if(border)shadows.push(`inset 0 0 0 ${border}px ${rotapfelHex(design.border_color,'#64748b')}`);
   if(design.shadow==='soft')shadows.push('0 4px 12px #0003');
   if(design.shadow==='strong')shadows.push('0 12px 26px #0006');
-  return `background-color:color-mix(in srgb,${color} ${alpha*100}%,transparent);border-radius:${rotapfelNumber(design.radius,0,48,12)}px;box-shadow:${shadows.join(',')||'none'};`;
+  const radius=design.radius_mode==='square'?0:rotapfelNumber(design.radius,0,48,12);
+  return `background-color:color-mix(in srgb,${color} ${alpha*100}%,transparent);border-radius:${radius}px;box-shadow:${shadows.join(',')||'none'};`;
+}
+
+const rotapfelOriginalDesign = new WeakMap();
+
+// Style the painted card when it exposes a Home Assistant card surface. For
+// closed shadow roots keep the outer container as the compatibility fallback.
+export function applyRotapfelCardDesign(surface,container,design){
+  if(surface?.localName!=='ha-card'||!container)return;
+  const previous=rotapfelOriginalDesign.get(surface);
+  if(design?.external_mode!=='wrapper'){
+    if(previous){
+      for(const [name,value] of previous.inline)surface.style[name]=value;
+      rotapfelOriginalDesign.delete(surface);
+    }
+    return;
+  }
+  const original=previous||{
+    inline:['backgroundColor','boxShadow','borderRadius'].map(name=>[name,surface.style[name]]),
+    shadow:getComputedStyle(surface).boxShadow
+  };
+  if(!previous)rotapfelOriginalDesign.set(surface,original);
+  const style=document.createElement('div').style;
+  style.cssText=rotapfelWrapperStyle(design);
+  const shadows=[style.boxShadow,original.shadow].filter(value=>value&&value!=='none');
+  const radius=design.radius_mode==='auto'?original.inline[2][1]:style.borderRadius;
+  for(const [name,value] of [['backgroundColor',style.backgroundColor],['boxShadow',shadows.join(',')],['borderRadius',radius]]){
+    if(surface.style[name]!==value)surface.style[name]=value;
+  }
+  container.style.setProperty('background-color','transparent');
+  container.style.setProperty('box-shadow','none');
 }
 
 export function applyRotapfelNativeTransparency(card,config,design){
@@ -670,6 +701,7 @@ class RotapfelCanvasCard extends HTMLElement {
             }
             const measured=measureRotapfelCard(card);
             const surface=measured?.surface===card?undefined:measured?.surface;
+            applyRotapfelCardDesign(surface,tile,d);
             redrawObserver.disconnect();
             observeRotapfelCardRedraw(redrawObserver,card,surface);
             if(surface!==observedSurface){

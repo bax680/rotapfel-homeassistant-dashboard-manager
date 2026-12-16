@@ -25,7 +25,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.0.15a1"
+VERSION = "2.0.15a2"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -908,7 +908,8 @@ class RotapfelView(HomeAssistantView):
                     matches.setdefault(match[1], set()).add(match[2])
         return matches
 
-    def _import_layout(self, config, profile, source_path, admin_only, message):
+    def _import_layout(self, config, profile, source_path, admin_only, message,
+                       measured_heights=None, compact_sections=False):
         errors, notes, tabs, view_paths = [], [], [], set()
         if not isinstance(config, dict):
             raise ValueError("Expected a mapping")
@@ -1000,8 +1001,11 @@ class RotapfelView(HomeAssistantView):
                 if isinstance(section_title, str) and section_title and not any(
                         isinstance(card, dict) and card.get("type") == "heading" for card in group):
                     group = [{"type": "heading", "heading": section_title}, *group]
+                measured = [(measured_heights or {}).get(f"{tab_id}-card-{len(entries) + index}")
+                            for index in range(len(group))]
                 positions = self._lovelace_positions(
-                    "sidebar" if sidebar_group else kind, group, width, height, y, row_height, sidebar_group)
+                    "sidebar" if sidebar_group else kind, group, width, height, y, row_height, sidebar_group,
+                    measured, compact_sections)
                 restrictions = {"view": view.get("visible"), "section": section.get("visibility"),
                                 "sidebar": sidebar.get("visibility") if sidebar_group else None}
                 if positions:
@@ -1022,6 +1026,16 @@ class RotapfelView(HomeAssistantView):
                     card_diagnostics.append(self._lovelace_dependencies(
                         card, known_entities, f"{label} / {card_index + 1} · {card_title}"))
             target_height = max(target_height, y - 8)
+            if target_height > 4320 and kind == "sections" and not compact_sections:
+                # A fallback estimate must not reject an otherwise valid
+                # source whose explicit rows fit the historical canvas limit.
+                layout, issues, details = self._import_layout(
+                    config, profile, source_path, admin_only, message, compact_sections=True)
+                if layout:
+                    details["notes"].append(message(
+                        "Kompakte Ausgangshöhen wegen der maximalen Zielfläche.",
+                        "Compact starting heights due to the target canvas limit."))
+                return layout, issues, details
             if len(entries) > 100 or target_height > 4320:
                 errors.append(label + message(": Karten überschreiten die Größen- oder Anzahlgrenze der Zielfläche.",
                                               ": Cards exceed the target canvas size or count limit."))
@@ -1077,7 +1091,43 @@ class RotapfelView(HomeAssistantView):
                 "customTypes": self._backup_dependencies(card)["custom_card_types"]}
 
     @staticmethod
-    def _lovelace_positions(kind, cards, width, height, start_y, row_height, sidebar_group=False):
+    def _sections_initial_height(card, width, row_height, depth=0):
+        """Estimate missing Sections geometry without requiring card resources."""
+        if not isinstance(card, dict) or depth > 4:
+            return row_height
+        kind = card.get("type")
+        if kind in ("heading", "button", "entity", "tile", "sensor"):
+            return 76
+        entities = card.get("entities")
+        if kind == "entities" and isinstance(entities, list):
+            return min(520, max(120, 60 + 42 * len(entities)))
+        if kind in ("thermostat", "weather-forecast", "media-control", "history-graph"):
+            return 240
+        if kind in ("picture", "picture-elements", "picture-entity"):
+            return max(120, min(420, round(width * 9 / 16)))
+        children = card.get("cards")
+        if isinstance(children, list) and children and kind in ("vertical-stack", "horizontal-stack", "grid"):
+            columns = card.get("columns", 3)
+            if kind == "vertical-stack":
+                columns = 1
+            elif kind == "horizontal-stack":
+                columns = len(children)
+            columns = min(len(children), max(1, columns)) if type(columns) is int else 1
+            heights = [
+                RotapfelView._sections_initial_height(child, max(1, width // columns), row_height, depth + 1)
+                for child in children[:24]
+            ]
+            lines = [max(heights[i:i + columns]) for i in range(0, len(heights), columns)]
+            return min(720, sum(lines) + 8 * (len(lines) - 1))
+        if kind == "conditional" and isinstance(card.get("card"), dict):
+            return RotapfelView._sections_initial_height(card["card"], width, row_height, depth + 1)
+        if isinstance(kind, str) and kind.startswith("custom:"):
+            return 240
+        return row_height
+
+    @staticmethod
+    def _lovelace_positions(kind, cards, width, height, start_y, row_height, sidebar_group=False,
+                            measured_heights=None, compact_sections=False):
         gap = 8
         if kind == "sections":
             # Use HA grid spans as starting proportions. Rotapfel owns the
@@ -1086,18 +1136,26 @@ class RotapfelView(HomeAssistantView):
             column = 0
             y = start_y
             line_height = 0
-            for card in cards:
-                options = card.get("grid_options") if isinstance(card, dict) else None
+            for index, card in enumerate(cards):
+                options = card.get("grid_options", card.get("layout_options")) if isinstance(card, dict) else None
                 options = options if isinstance(options, dict) else {}
                 span, rows = options.get("columns"), options.get("rows")
                 span = min(12, max(1, span)) if type(span) is int else 12
-                rows = max(1, rows) if type(rows) is int else 1
-                tile_height = min(height, rows * 76 + (rows - 1) * gap)
                 if column + span > 12:
                     column, y, line_height = 0, y + line_height + gap, 0
                 x = column * (width + gap) // 12
                 right = (column + span) * (width + gap) // 12 - gap
-                result.append({"x": x, "y": y, "w": max(1, right - x), "h": tile_height})
+                tile_width = max(1, right - x)
+                if type(rows) is int and rows > 0:
+                    tile_height = rows * 76 + (rows - 1) * gap
+                elif compact_sections:
+                    tile_height = 76
+                elif measured_heights and measured_heights[index] is not None:
+                    tile_height = measured_heights[index]
+                else:
+                    tile_height = RotapfelView._sections_initial_height(card, tile_width, row_height)
+                tile_height = min(height, tile_height)
+                result.append({"x": x, "y": y, "w": tile_width, "h": tile_height})
                 column += span
                 line_height = max(line_height, tile_height)
             return result
@@ -1321,11 +1379,16 @@ class RotapfelView(HomeAssistantView):
         else:
             raise web.HTTPBadRequest()
         mode = self._visibility_mode(body.get("visibility_mode", "original"), message)
+        heights = body.get("measured_heights", {})
+        if not isinstance(heights, dict) or len(heights) > 40 or any(
+                not re.fullmatch(r"import-view-[0-9]+-card-[0-9]+", key)
+                or type(value) is not int or not 76 <= value <= 720 for key, value in heights.items()):
+            raise web.HTTPBadRequest(text=message("Ungültige gemessene Kartenhöhe.", "Invalid measured card height."))
         try:
-            layout, errors, diagnostics = self._import_layout(config, profile, path or None, admin_only, message)
+            layout, errors, diagnostics = self._import_layout(config, profile, path or None, admin_only, message, heights)
             if layout:
                 self._validated_layout(layout, message)
-            snapshot = json.dumps([config, body["method"], path, source_id, admin_only, name.strip(), profile, mode],
+            snapshot = json.dumps([config, body["method"], path, source_id, admin_only, name.strip(), profile, mode, heights],
                                   allow_nan=False, sort_keys=True, ensure_ascii=True)
             fingerprint = hashlib.sha256(snapshot.encode()).hexdigest()
         except (ValueError, RecursionError, OverflowError) as exc:
@@ -1350,7 +1413,7 @@ class RotapfelView(HomeAssistantView):
                     list(self._import_objects(current))
                     current_snapshot = json.dumps(
                         [current, body["method"], path, metadata.get("id"),
-                         metadata.get("require_admin") is not False, name.strip(), profile, mode],
+                         metadata.get("require_admin") is not False, name.strip(), profile, mode, heights],
                         allow_nan=False, sort_keys=True, ensure_ascii=True)
                 except (ValueError, RecursionError, OverflowError):
                     current_snapshot = None

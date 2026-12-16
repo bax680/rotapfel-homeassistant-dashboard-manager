@@ -1,8 +1,8 @@
-import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.15a1';
-const ROTAPFEL_FRONTEND_ALPHA = '1';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.15a2';
+const ROTAPFEL_FRONTEND_ALPHA = '2';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -324,6 +324,7 @@ class RotapfelDashboardManager extends HTMLElement {
           throw Error(this.t("Home Assistant hat die Kartenkonfiguration abgelehnt.","Home Assistant rejected the card configuration."));
         }
         el.hass=preview?this.editorPreviewHass():this._hass;
+        slot._rotapfelDesign=c.design;
         slot.replaceChildren(el);
         applyRotapfelNativeTransparency(el,c.custom_config,c.design);
         slot.dataset.mounted='1';
@@ -348,6 +349,7 @@ class RotapfelDashboardManager extends HTMLElement {
           throw Error(String(message)+resourceHint);
         }
         el.hass=preview?this.editorPreviewHass():this._hass;
+        slot._rotapfelDesign=c.design;
         slot.replaceChildren(el);
         slot.dataset.mounted='1';
         if(slot.closest('.room-card-item'))requestAnimationFrame(()=>requestAnimationFrame(()=>this.fitRoomCardPreviews()));
@@ -391,27 +393,26 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!kind)continue;
       const preview=item.querySelector('.external-card-preview');
       if(!preview)continue;
-      const available=Math.max(100,item.clientWidth-16);
-      const frameWidth=Math.min(available,Number(card.position?.w)||available);
-      const width=rotapfelCardStageWidth(frameWidth);
-      slot.style.setProperty('width',width+'px','important');
-      slot.style.setProperty('height','auto','important');
+      const available=Math.max(1,item.clientWidth-20);
+      const targetHeight=244;
+      const energy=card.custom_config?.type==='custom:energy-cockpit-flow-card'&&card.custom_config.fit_screen!==true;
+      // Keep Energy Cockpit out of its narrow single-column breakpoint;
+      // the thumbnail is scaled after the responsive layout is resolved.
+      const width=energy?Math.max(760,available):rotapfelCardStageWidth(available);
+      for(const [key,value] of Object.entries({
+        width:width+'px','min-width':width+'px','max-width':'none',height:'auto',
+        'max-height':'none',position:'relative',overflow:'visible'
+      }))slot.style.setProperty(key,value,'important');
       const measured=measureRotapfelCard(host);
       if(!measured)continue;
-      const height=measured.height;
-      const scale=Math.min(1,calculateRotapfelFit(measured.width,height,frameWidth,Math.min(244,Number(card.position?.h)||244))?.scale||1);
-      const fittedHeight=Math.ceil(height*scale);
-      slot.style.setProperty('position','relative','important');
-      slot.style.setProperty('width',width+'px','important');
-      slot.style.setProperty('min-width',width+'px','important');
-      slot.style.setProperty('max-width','none','important');
-      slot.style.setProperty('height','auto','important');
-      slot.style.setProperty('max-height','none','important');
-      slot.style.setProperty('overflow','visible','important');
+      applyRotapfelCardDesign(measured.surface,preview,card.design);
+      const scale=calculateRotapfelFit(measured.width,measured.height,available,targetHeight)?.scale||1;
+      const frameWidth=Math.ceil(measured.width*scale);
+      const frameHeight=Math.ceil(measured.height*scale);
       slot.style.transformOrigin='top left';
       slot.style.transform=`scale(${scale})`;
       preview.style.setProperty('width',frameWidth+'px','important');
-      preview.style.setProperty('height',fittedHeight+'px','important');
+      preview.style.setProperty('height',frameHeight+'px','important');
       preview.style.setProperty('max-height','none','important');
       preview.style.setProperty('overflow','hidden','important');
       slot.dataset.fitScale=String(scale);
@@ -423,18 +424,38 @@ class RotapfelDashboardManager extends HTMLElement {
     const slots=[...(root?.querySelectorAll('.room-card-item .external-card-slot')||[])];
     if(!slots.length)return;
     let pending=false;
+    const observed=new Set();
+    const watch=element=>{
+      if(!element||observed.has(element))return;
+      observed.add(element);
+      observer.observe(element);
+    };
     const fit=()=>{
       if(pending)return;
       pending=true;
-      requestAnimationFrame(()=>{pending=false;this.fitRoomCardPreviews();});
+      requestAnimationFrame(()=>{
+        pending=false;
+        if(!slots.some(slot=>slot.isConnected))return;
+        this.fitRoomCardPreviews();
+        for(const slot of slots){
+          const host=slot.firstElementChild;
+          watch(host);
+          watch(measureRotapfelCard(host)?.surface);
+          if(host?.shadowRoot)mutations.observe(host.shadowRoot,{childList:true,subtree:true});
+        }
+      });
     };
     const observer=new ResizeObserver(fit);
+    const mutations=new MutationObserver(fit);
     for(const slot of slots){
-      observer.observe(slot.closest('.room-card-item'));
-      if(slot.firstElementChild)observer.observe(slot.firstElementChild);
+      watch(slot.closest('.room-card-item'));
+      mutations.observe(slot,{childList:true,subtree:true});
     }
-    this._roomCardObserver=observer;
-    requestAnimationFrame(()=>requestAnimationFrame(fit));
+    this._roomCardObserver={disconnect(){
+      observer.disconnect();
+      mutations.disconnect();
+    }};
+    fit();
   }
   updateExternalCards(){
     for(const slot of this.shadowRoot?.querySelectorAll('[data-external-card]')||[]){
@@ -875,6 +896,98 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.15a2')return [
+      ["calendar-x",this.t("Kalender horizontal skalieren","Calendar horizontal resize"),
+        this.t("Ziehe den rechten Griff der Calendar Card Pro und vergleiche die Pixelwerte.","Drag the right handle of Calendar Card Pro and compare the pixel values."),
+        this.t("Nur die Breite ändert sich.","Only the width changes.")],
+      ["calendar-y",this.t("Kalender vertikal skalieren","Calendar vertical resize"),
+        this.t("Ziehe den unteren Griff der Calendar Card Pro.","Drag the lower handle of Calendar Card Pro."),
+        this.t("Nur die Höhe ändert sich.","Only the height changes.")],
+      ["calendar-xy",this.t("Kalender diagonal skalieren","Calendar diagonal resize"),
+        this.t("Ziehe die Ecke der Calendar Card Pro größer und kleiner.","Drag the corner of Calendar Card Pro to grow and shrink it."),
+        this.t("Beide Maße ändern sich; die Position bleibt erhalten.","Both dimensions change while the position is preserved.")],
+      ["forecast",this.t("Forecast skalieren","Resize Forecast"),
+        this.t("Vergrößere und verkleinere eine HA Forecast Card im Positionseditor.","Resize a HA Forecast Card in the positioning editor."),
+        this.t("Die Wetterwerte sind lesbar und bleiben innerhalb des Rahmens.","Weather data remains readable and inside the frame.")],
+      ["glance",this.t("Forecast Glance prüfen","Check Forecast Glance"),
+        this.t("Öffne die Glance-Variante der Wetterkarte und ändere die Kartenbreite.","Open the Glance variant of the weather card and resize its width."),
+        this.t("Werte und Symbole bleiben sichtbar.","Values and icons remain visible.")],
+      ["appliance-image",this.t("Appliance mit Bild skalieren","Resize appliance with image"),
+        this.t("Verkleinere eine Appliance-Karte mit einem Testbild.","Shrink an appliance card with a test image."),
+        this.t("Das Bild bleibt proportional und die Bedienelemente sichtbar.","The image remains proportional and the controls remain visible.")],
+      ["appliance-other",this.t("Weitere Appliance skalieren","Resize another appliance"),
+        this.t("Skaliere eine weitere Appliance-Karte, etwa den Kaminofen.","Resize another appliance card, such as a stove."),
+        this.t("Darstellung und Beschriftung bleiben sichtbar.","The illustration and label remain visible.")],
+      ["energy",this.t("Energy Cockpit prüfen","Check Energy Cockpit"),
+        this.t("Ziehe die Griffe einzeln und diagonal und vergrößere bis zur Tabfläche.","Drag the handles independently and diagonally, then expand to tab size."),
+        this.t("Der Karteninhalt bleibt proportional und nutzt die Fläche möglichst gut.","The content stays proportional and uses as much of the available space as possible.")],
+      ["native",this.t("Native Karte skalieren","Resize a native card"),
+        this.t("Verändere die Größe einer Entitäten- oder Thermostatkarte.","Resize an Entities or Thermostat card."),
+        this.t("Inhalt und gewählter Rahmen bleiben sichtbar.","The contents and selected frame remain visible.")],
+      ["fit",this.t("Rahmen wiederholt anpassen","Repeat automatic frame fit"),
+        this.t("Führe die automatische Rahmenanpassung zweimal aus.","Run automatic frame fit twice."),
+        this.t("Beim zweiten Mal ändert sich das Ergebnis nicht weiter.","The second run leaves the result unchanged.")],
+      ["border",this.t("Rahmen an gerundeten Ecken","Border around rounded corners"),
+        this.t("Aktiviere Rotapfel-Design und setze einen sichtbaren Rahmen.","Enable Rotapfel design and set a visible border."),
+        this.t("Der Rahmen folgt der Rundung ohne farbige Überstände.","The border follows each corner without excess color.")],
+      ["radius-auto",this.t("Automatischen Radius prüfen","Check automatic radius"),
+        this.t("Wähle Automatisch und wechsle das Theme.","Select Automatic and change the theme."),
+        this.t("Die sichtbare Rundung folgt dem Kartenstil, soweit er messbar ist.","Visible rounding follows the card style where measurable.")],
+      ["radius-custom",this.t("Individuellen Radius einstellen","Set a custom radius"),
+        this.t("Wähle Individuell und stelle 24 Pixel ein.","Choose Custom and set 24 pixels."),
+        this.t("Die Rundung erscheint in Vorschau und Dashboard.","The rounding appears in the preview and dashboard.")],
+      ["radius-square",this.t("Ohne Rundung testen","Check square corners"),
+        this.t("Wähle Ohne Rundung.","Choose Square corners."),
+        this.t("Der Rotapfel-Rahmen hat keine Rundung.","The Rotapfel border has square corners.")],
+      ["transparency",this.t("Rahmen und Transparenz prüfen","Check border and transparency"),
+        this.t("Ändere Rahmenbreite und Hintergrundtransparenz.","Change border width and background transparency."),
+        this.t("Nur die gewählte Hintergrundfläche wird transparent.","Only the chosen background area becomes transparent.")],
+      ["reset",this.t("Standarddesign wiederherstellen","Reset design"),
+        this.t("Setze das Design auf Standard zurück.","Reset the design to defaults."),
+        this.t("Zusätzliche Rotapfel-Rahmen und Hintergrund verschwinden.","Extra Rotapfel borders and backgrounds disappear.")],
+      ["tab-thumb",this.t("Miniaturen direkter Karten","Direct card thumbnails"),
+        this.t("Öffne die Kartenübersicht eines Tabs und wechsle die Auswahl.","Open a tab card list and switch the selection."),
+        this.t("Inhalt ist zentriert und der innere Rahmen passt zur Karte.","Contents are centered and the inner border fits the card.")],
+      ["room-thumb",this.t("Miniaturen in Räumen","Room thumbnails"),
+        this.t("Öffne einen Raum mit mehreren Karten und ändere die Fensterbreite.","Open a room with multiple cards and change the window width."),
+        this.t("Die Miniaturen passen in ihre Kacheln.","The thumbnails fit their tiles.")],
+      ["editors",this.t("Editoren vergleichen","Compare editors"),
+        this.t("Öffne dieselbe Karte im Karten- und Designeditor.","Open the same card in the card and design editors."),
+        this.t("Beide zeigen den Kartentyp und die sichtbaren Inhalte.","Both show the card type and visible contents.")],
+      ["ha-height",this.t("Höhe beim direkten Import","Direct import height"),
+        this.t("Importiere eine Sections-Ansicht ohne Reihenangaben direkt aus Home Assistant.","Import a Sections view without row counts directly from Home Assistant."),
+        this.t("Ausgangshöhen berücksichtigen den Kartentyp und überlappen sich nicht.","Starting heights account for card type without overlap.")],
+      ["yaml-height",this.t("Höhe beim YAML-Import","YAML import height"),
+        this.t("Importiere dieselbe vollständige Dashboard-YAML.","Import the same complete dashboard YAML."),
+        this.t("Beide Importwege liefern dieselbe Ausgangsanordnung.","Both import paths produce the same initial arrangement.")],
+      ["restore",this.t("Bestehende Geometrie bewahren","Preserve existing geometry"),
+        this.t("Öffne ein bestehendes Layout und stelle eine ältere Sicherung als Kopie wieder her.","Open an existing layout and restore an older backup as a copy."),
+        this.t("Die gespeicherten Maße einschließlich 76 px bleiben erhalten.","Saved sizes, including 76 px, are preserved.")],
+      ["reopen",this.t("Speichern und wieder öffnen","Save and reopen"),
+        this.t("Passe eine Karte an, speichere und öffne das Layout erneut.","Adjust a card, save, then reopen the layout."),
+        this.t("Geometrie und Design bleiben erhalten.","Geometry and design are preserved.")],
+      ["publish",this.t("Veröffentlichung vergleichen","Compare publication"),
+        this.t("Veröffentliche eine Testkopie und aktualisiere sie nach einer Änderung.","Publish a test copy and update it after a change."),
+        this.t("Das Dashboard zeigt die Änderung und die gespeicherte Anordnung.","The dashboard shows the change and the saved arrangement.")],
+      ["bug",this.t("Stable-Fehlermeldung öffnen","Open Stable bug report"),
+        this.t("Wähle Fehlermeldung testen und gib synthetische Angaben ein.","Choose Test bug report and enter synthetic values."),
+        this.t("Das Formular öffnet sich mit der installierten Version.","The form opens with the installed version.")],
+      ["github",this.t("GitHub-Felder prüfen","Check GitHub fields"),
+        this.t("Öffne GitHub und vergleiche alle Felder. Sende kein Test-Issue ab.","Open GitHub and compare every field. Do not submit a test issue."),
+        this.t("Die vorausgefüllten Angaben entsprechen der Eingabe.","The prefilled values match your input.")],
+      ["special",this.t("Mehrzeilige Angaben und Sonderzeichen","Multiline input and special characters"),
+        this.t("Teste Umlaute, Sonderzeichen und mehrere Zeilen. Kopiere anschließend einen langen Bericht.","Test accents, special characters, and multiple lines. Then copy a long report."),
+        this.t("Zeichen bleiben erhalten; lange Berichte lassen sich vollständig kopieren.","Characters are preserved and long reports can be copied in full.")],
+      ["alpha",this.t("Alpha-Testbericht übergeben","Pass an Alpha test report"),
+        this.t("Bewerte die 30 Punkte, ergänze Bemerkungen und öffne den GitHub-Entwurf.","Rate all 30 checks, add remarks, and open the GitHub draft."),
+        this.t("Der Bericht bleibt lokal erhalten und ist bei URL-Grenzen vollständig kopierbar.","The report remains saved locally and can be copied in full when the URL is too long.")],
+      ["groups",this.t("Bereichsrahmen und Kollision","Area frames and collisions"),
+        this.t("Verschiebe eine Gruppe mit Bereichsrahmen neben andere Karten.","Move a group with an area frame next to other cards."),
+        this.t("Mitglieder behalten ihre relative Lage und Kollisionsregeln greifen.","Members keep their relative positions and collision rules apply.")],
+      ["existing",this.t("Bestehende Karten prüfen","Check existing cards"),
+        this.t("Öffne ein bestehendes Dashboard und prüfe mehrere native und externe Karten.","Open an existing dashboard and check several native and external cards."),
+        this.t("Darstellung und Bedienung bleiben erhalten.","Rendering and controls continue to work.")]
+    ];
     if(this._installedVersion==='2.0.15a1')return [
       ['direct',this.t("Manager direkt öffnen","Open manager directly"),
         this.t("Öffne den Manager in einem neuen Tab und bearbeite eine Karte.","Open the manager in a new tab and edit a card."),
@@ -1211,18 +1324,21 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    if(kind!==this.feedbackKind())return;
+    const testingBug=kind==='test-bug'&&this._installedVersion==='2.0.15a2';
+    if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
     const haVersion=this._hass?.config?.version||t('Unbekannt','Unknown');
     const steps=checklist?this.releaseChecklist():[];
-    const previewDiagnostic=checklist?this._lastPreviewDiagnostic:'';
+    const previewDiagnostic=this._lastPreviewDiagnostic;
+    const bugFields=[['title',t('Titel','Title')],['area',t('Bereich','Area')],['description',t('Beschreibung','Description')],['steps',t('Schritte zum Nachstellen','Steps to reproduce')],['expected',t('Erwartetes Verhalten','Expected behavior')],['observed',t('Tatsächliches Verhalten','Actual behavior')],['evidence',t('Bemerkungen','Remarks')]];
     const statuses={unchecked:t('Nicht geprüft','Not tested'),passed:t('Bestanden','Passed'),failed:t('Fehlgeschlagen','Failed')};
     const destination='https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues';
     const dialog=document.createElement('dialog');
     dialog.innerHTML=`<form method="dialog" aria-labelledby="feedback-title">
-      <h2 id="feedback-title">${checklist?t('Änderungen testen','Test changes'):t('Fehler melden','Report a bug')}</h2>
+      <h2 id="feedback-title">${checklist?t('Änderungen testen','Test changes'):testingBug?t('Fehlermeldung testen','Test bug report'):t('Fehler melden','Report a bug')}</h2>
       <p>Rotapfel ${e(version)} · Home Assistant ${e(haVersion)}</p>
+      ${testingBug?`<p>${t('Verwende Testdaten und sende auf GitHub kein Test-Issue ab.','Use sample data and do not submit a test issue on GitHub.')}</p>`:''}
       <p>${t('Die Meldung ist nach dem Absenden öffentlich. Prüfe die Angaben und sende sie selbst auf GitHub ab.',
         'Your issue becomes public after submission. Review the details and submit it yourself on GitHub.')}</p>
       ${checklist?steps.map(([id,title,action,expected])=>`<fieldset data-check="${id}">
@@ -1231,7 +1347,8 @@ class RotapfelDashboardManager extends HTMLElement {
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" maxlength="600" rows="2"></textarea></label>
         ${version==='2.0.14a5'?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" maxlength="600" rows="2"></textarea></label>`:''}
-      </fieldset>`).join(''):''}
+      </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
+        `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
       ${previewDiagnostic?`<details><summary>${t('Vorschau-Diagnose','Preview diagnostics')}</summary>
         <pre style="white-space:pre-wrap">${e(previewDiagnostic)}</pre>
         <label><input name="preview-diagnostic" type="checkbox">
@@ -1241,8 +1358,8 @@ class RotapfelDashboardManager extends HTMLElement {
       <textarea id="feedback-copy-text" aria-label="${t('Bericht zum Kopieren','Report text to copy')}" readonly hidden rows="8"></textarea>
       <div class="actions">
         <button type="submit" id="feedback-submit">${checklist?t('Testbericht auf GitHub öffnen','Open test report on GitHub'):
-          t('Fehlerformular auf GitHub öffnen','Open bug form on GitHub')}</button>
-        ${checklist?`<button type="button" class="secondary" id="feedback-copy">${t('Bericht kopieren','Copy report')}</button>`:''}
+          t('Fehlermeldung auf GitHub öffnen','Open bug report on GitHub')}</button>
+        <button type="button" class="secondary" id="feedback-copy">${t('Bericht kopieren','Copy report')}</button>
         <button value="close" class="secondary" formnovalidate>${t('Schließen','Close')}</button>
       </div>
     </form>`;
@@ -1301,6 +1418,18 @@ class RotapfelDashboardManager extends HTMLElement {
       submit.disabled=copy.disabled=true;
       status.textContent=t('Für diese Version ist keine Prüfliste hinterlegt.','This version has no checklist.');
     }
+    const bugReport=()=>{
+      const fields=Object.fromEntries(bugFields.map(([name])=>[name,inputs('bug-'+name).value]));
+      if(inputs('preview-diagnostic')?.checked)fields.evidence=[fields.evidence,previewDiagnostic].filter(Boolean).join('\n\n');
+      return fields;
+    };
+    if(!checklist)copy.onclick=async()=>{
+      const fields=bugReport();
+      copyText.value=[`Rotapfel: ${version}`,`Home Assistant: ${haVersion}`,
+        ...bugFields.map(([name,label])=>label+':\n'+fields[name])].join('\n\n');
+      try{await navigator.clipboard.writeText(copyText.value);status.textContent=t('Bericht kopiert.','Report copied.');}
+      catch{copyText.hidden=false;copyText.select();}
+    };
     form.onsubmit=event=>{
       if(event.submitter?.value==='close')return;
       event.preventDefault();
@@ -1327,12 +1456,60 @@ class RotapfelDashboardManager extends HTMLElement {
           status.textContent=t('Der Bericht ist zu lang für die Vorbelegung. Kopiere ihn und füge ihn auf GitHub ein.',
             'The report is too long to prefill. Copy it and paste it into GitHub.');
         }
+      }else{
+        for(const [name,value] of Object.entries(bugReport()))if(value)params.set(name,value);
+        url.search=params;
+        if(url.href.length>6000){
+          for(const [name] of bugFields)params.delete(name);
+          status.textContent=t('Die Fehlermeldung ist zu lang für die Vorbelegung. Kopiere sie vollständig und füge sie auf GitHub ein.',
+            'The bug report is too long to prefill. Copy the full report and paste it into GitHub.');
+        }
       }
       url.search=params;
       window.open(url.href,'_blank','noopener,noreferrer');
     };
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     dialog.showModal();
+  }
+  async measureSectionsImport(layout,dialog){
+    const cards=layout.tabs.filter(tab=>tab.lovelaceImport?.type==='sections')
+      .flatMap(tab=>tab.rooms.flatMap(room=>room.cards||[]))
+      .filter(card=>{
+        const cfg=card.custom_config;
+        const rows=(cfg?.grid_options??cfg?.layout_options)?.rows;
+        if(Number.isInteger(rows)&&rows>0)return false;
+        // Restrict probes to native cards and installed, approved custom cards.
+        const type=cfg?.type;
+        return card.variant==='ha-native'?this.nativeCardTypes().includes(type):
+          this.allowedCustomTypes([type]).length&&customElements.get(type.slice(7));
+      }).slice(0,40);
+    if(!cards.length)return {};
+    const surface=document.createElement('div');
+    surface.inert=true;
+    surface.setAttribute('aria-hidden','true');
+    surface.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;width:1px;height:1px;';
+    dialog.append(surface);
+    const probes=cards.map(card=>{
+      const slot=document.createElement('div');
+      slot.dataset.externalCard=card.id;
+      slot.style.width=card.position.w+'px';
+      surface.append(slot);
+      return {id:card.id,slot,mount:this.mountExternalCard(slot,card,false,{preview:true}).catch(()=>{})};
+    });
+    try{
+      await Promise.race([
+        Promise.all(probes.map(probe=>probe.mount)).then(()=>new Promise(resolve=>setTimeout(resolve,300))),
+        new Promise(resolve=>setTimeout(resolve,900))
+      ]);
+      return Object.fromEntries(probes.flatMap(({id,slot})=>{
+        const host=slot.firstElementChild;
+        let rows;
+        try{rows=host?.getGridOptions?.()?.rows;}catch{/* A card may need more data before exposing its grid. */}
+        const measured=measureRotapfelCard(host);
+        const height=Number.isInteger(rows)&&rows>0?rows*76+(rows-1)*8:measured?.height;
+        return Number.isFinite(height)&&height>=40?[[id,Math.min(720,Math.max(76,Math.ceil(height)))]]:[];
+      }));
+    }finally{surface.remove();}
   }
   importedNavigation(value,tabs,source,destination){
     const paths=new Map(tabs.filter(tab=>tab.lovelaceImport).map(tab=>[tab.lovelaceImport.path,tab]));
@@ -1581,8 +1758,20 @@ class RotapfelDashboardManager extends HTMLElement {
       const requestedRevision=revision;
       setBusy(true);
       try{
-        const data=await this.api('preview_lovelace_import',request);
+        let data=await this.api('preview_lovelace_import',request);
         if(revision!==requestedRevision)return;
+        if(!data.errors.length&&data.layout){
+          const heights=await this.measureSectionsImport(data.layout,dialog);
+          if(revision!==requestedRevision)return;
+          if(Object.keys(heights).length){
+            const measured=await this.api('preview_lovelace_import',{...request,measured_heights:heights});
+            if(revision!==requestedRevision)return;
+            if(!measured.errors.length){
+              data=measured;
+              request.measured_heights=heights;
+            }
+          }
+        }
         if(data.errors.length){
           result.innerHTML='<ul>'+data.errors.map(item=>'<li>'+e(item)+'</li>').join('')+'</ul>';
           return;
@@ -2399,7 +2588,7 @@ class RotapfelDashboardManager extends HTMLElement {
     .external-card-preview:not([data-wrapper="true"]){background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
     .external-card-slot{display:block;width:100%;min-width:0;min-height:100px;color:var(--primary-text-color,#333)}
     .external-card-slot > *{display:block;width:100%;max-width:100%;box-sizing:border-box}
-    .room-card-item:has(.external-card-preview){height:auto}
+    .room-card-item:has(.external-card-preview){height:auto;display:flex;flex-direction:column}
     .room-card-item .external-card-preview.manual-card-height{height:var(--manual-height)!important;overflow:auto!important}
 
     /* Alpha 13.5.15: auto height only for original external cards, never persisted as a new position */
@@ -2416,9 +2605,11 @@ class RotapfelDashboardManager extends HTMLElement {
     .room-card-item .external-card-slot{overflow:hidden!important;max-height:250px!important;min-height:0!important;contain:paint}
     .room-card-item .external-card-slot > *{max-width:100%!important;box-sizing:border-box}
     .room-card-item{overflow:hidden}
+    .room-card-item .external-card-preview{margin-inline:auto;margin-block:8px}
     .room-card-item .external-card-slot{width:100%;min-width:0;box-sizing:border-box}
     .room-card-item .room-card-head strong{overflow-wrap:anywhere;white-space:normal}
     .room-card-item:has(.external-card-preview) .room-card-meta{margin-top:5px}
+    .room-card-item .external-card-preview.manual-card-height{margin-block:auto}
     .room-card-head input{width:18px;height:18px;flex:0 0 auto;margin:0;accent-color:#009ac4}
     .room-card-item .card-preview{margin-top:8px;min-height:76px!important;height:88px!important;padding:9px;gap:7px}
     .room-card-meta{font-size:12px;opacity:.7;margin-top:8px}
@@ -2575,6 +2766,15 @@ class RotapfelDashboardManager extends HTMLElement {
     root.querySelector('#resource-manager')?.addEventListener('click',()=>this.resourceManager());
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
+    const feedbackButton=root.querySelector('#project-feedback');
+    if(feedbackButton&&this._installedVersion==='2.0.15a2'){
+      const bugTest=document.createElement('button');
+      bugTest.type='button';
+      bugTest.className='secondary';
+      bugTest.textContent=this.t('Fehlermeldung testen','Test bug report');
+      bugTest.onclick=()=>this.openProjectFeedback('test-bug');
+      feedbackButton.after(bugTest);
+    }
     root.querySelector('#backup-project')?.addEventListener('click',()=>this.downloadDashboardBackup());
     root.querySelector('#import-lovelace')?.addEventListener('click',()=>this.openLovelaceImport());
     root.querySelector('#import-dashboard-backup')?.addEventListener('click',()=>{this._restoreBackupTarget=null;backupFile.click();});
@@ -3183,6 +3383,7 @@ class RotapfelDashboardManager extends HTMLElement {
         // Native previews are responsive and must fill the same frame without
         // letting their own minimum size expand the positioning rectangle.
         const preview=tile.querySelector('.card-preview');
+        applyRotapfelCardDesign(measureRotapfelCard(slot?.firstElementChild)?.surface,preview,slot?._rotapfelDesign);
         if(preview){
           preview.style.setProperty('width','100%','important');
           preview.style.setProperty('height','100%','important');
@@ -3206,6 +3407,7 @@ class RotapfelDashboardManager extends HTMLElement {
         !previewHeight&&slot.hasAttribute('data-energy-reflow'));
       Object.assign(slot.style,{position:'absolute',left:'0',top:'0',width:stagingWidth+'px',minWidth:stagingWidth+'px',maxWidth:'none',height:'auto',maxHeight:'none',overflow:'visible',transformOrigin:'0 0'});
       const measured=measureRotapfelCard(host);
+      applyRotapfelCardDesign(measured?.surface,preview,slot._rotapfelDesign);
       observeSurface?.(slot,measured?.surface);
       if(previewHeight&&measured){
         const readableHeight=Math.ceil(measured.height*Math.min(1,width/measured.width))+2;
@@ -3890,16 +4092,20 @@ class RotapfelDashboardManager extends HTMLElement {
     selectionLayer.setAttribute('aria-hidden','true');
     canvasWorkspace.append(cardLayer,selectionLayer);
     const selectionFrames=new Map();
+    const followsSurface=new Set([
+      'custom:energy-cockpit-flow-card','custom:ha-forecast-card',
+      'custom:calendar-card-pro','custom:appliance-card'
+    ]);
     const draggedCardFrames=new Map(cards
-      .filter(({c})=>c.custom_config?.type==='custom:energy-cockpit-flow-card')
-      .map(({c})=>[c.id,{position:positions.get(c.id),energyCockpit:true}]));
+      .filter(({c})=>followsSurface.has(c.custom_config?.type))
+      .map(({c})=>[c.id,{position:positions.get(c.id),followSurface:true}]));
     const updateSelectionFrame=(id,position)=>{
       const frame=selectionFrames.get(id);
       if(!frame||!position)return;
       let {x,y,w,h}=position;
       const drag=draggedCardFrames.get(id);
       const tile=tileFor(id);
-      if(drag?.position===position){
+      if(drag&&(drag.followSurface||drag.position===position)){
         const slot=tile?.querySelector('.external-card-slot[data-mounted="1"]');
         const surface=slot&&observedSurfaces.get(slot);
         if(surface?.isConnected){
@@ -3913,9 +4119,9 @@ class RotapfelDashboardManager extends HTMLElement {
             const bottom=Math.min(h,(visible.bottom-bounds.top)/scale);
             const visibleWidth=right-left,visibleHeight=bottom-top;
             const horizontalGap=w-right>6,verticalGap=h-bottom>6;
-            // Energy Cockpit can leave slack on just one axis.
+            // A responsive card can leave slack on just one axis.
             const inset=horizontalGap&&verticalGap||
-              (drag.energyCockpit&&(horizontalGap||verticalGap));
+              (drag.followSurface&&(horizontalGap||verticalGap));
             if(visibleWidth>0&&visibleHeight>0&&inset){
               x+=left;y+=top;w=visibleWidth;h=visibleHeight;
             }
@@ -3923,7 +4129,7 @@ class RotapfelDashboardManager extends HTMLElement {
         }
       }
       if(tile){
-        const inset=drag?.energyCockpit&&(x!==position.x||y!==position.y||w!==position.w||h!==position.h);
+        const inset=drag?.followSurface&&(x!==position.x||y!==position.y||w!==position.w||h!==position.h);
         const left=x-position.x,top=y-position.y;
         const right=position.w-left-w,bottom=position.h-top-h;
         const handles=[
@@ -4236,8 +4442,9 @@ class RotapfelDashboardManager extends HTMLElement {
         this.fitInsertedCard(slot,{width:Number(slot.dataset.fitWidth),height:Number(slot.dataset.fitHeight)},update);
       }
       refreshCollisions();
-      for(const [id,{position}] of draggedCardFrames){
-        if(positions.get(id)===position)updateSelectionFrame(id,position);
+      for(const [id,{position,followSurface}] of draggedCardFrames){
+        const current=positions.get(id);
+        if(followSurface||current===position)updateSelectionFrame(id,current);
         else draggedCardFrames.delete(id);
       }
     };
@@ -4489,7 +4696,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const previous=positions.get(c.id);
       positions.set(c.id,v);
       const draggedFrame=draggedCardFrames.get(c.id);
-      if(draggedFrame?.energyCockpit&&positionOnly&&draggedFrame.position===previous){
+      if(draggedFrame?.followSurface&&draggedFrame.position===previous){
         draggedFrame.position=v;
       }
       updateSelectionFrame(c.id,v);
@@ -5182,7 +5389,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       if(card.custom_config.type==='custom:energy-cockpit-flow-card'){
         // Energy Cockpit already observes size changes. Replacing the host
         // after a resize briefly paints a new surface with the old scale.
-        draggedCardFrames.set(card.id,{position:after,energyCockpit:true});
+        draggedCardFrames.set(card.id,{position:after,followSurface:true});
         fitPositionCards();
         return;
       }
@@ -5250,7 +5457,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
             const after=positions.get(c.id);
             if(after&&(q.w!==after.w||q.h!==after.h)&&String(c.custom_config?.type||'').startsWith('custom:')&&
               c.custom_config.type!=='custom:energy-cockpit-flow-card'){
-              draggedCardFrames.set(c.id,{position:after});
+              draggedCardFrames.set(c.id,{position:after,followSurface:followsSurface.has(c.custom_config.type)});
             }
           }
           scheduleFit();
@@ -6252,6 +6459,11 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       </details>
       <details open><summary><strong>${this.t("Rahmen & Effekte","Border and effects")}</strong></summary>
         <label>${this.t("Rahmenstärke (px)","Border width (px)")}<input type="number" id="d-border_width" min="0" max="12" value="${num(original.border_width,0,12,0)}"></label>
+        ${external?`<label>${this.t("Eckenrundung","Corner radius")}<select id="d-radius_mode">
+          <option value="auto" ${selected(original.radius_mode||(Object.hasOwn(original,'radius')?'custom':'auto'),'auto')}>${this.t("Automatisch","Automatic")}</option>
+          <option value="custom" ${selected(original.radius_mode||(Object.hasOwn(original,'radius')?'custom':'auto'),'custom')}>${this.t("Individuell","Custom")}</option>
+          <option value="square" ${selected(original.radius_mode,'square')}>${this.t("Ohne Rundung","Square corners")}</option>
+        </select></label>`:''}
         <label>${this.t("Eckenrundung (px)","Corner radius (px)")}<input type="number" id="d-radius" min="0" max="48" value="${num(original.radius,0,48,12)}"></label>
         <label>${this.t("Schatten","Shadow")}<select id="d-shadow"><option value="none" ${selected(original.shadow||'none','none')}>${this.t("Kein Schatten","No shadow")}</option><option value="soft" ${selected(original.shadow,'soft')}>${this.t("Dezent","Subtle")}</option><option value="strong" ${selected(original.shadow,'strong')}>${this.t("Stark","Strong")}</option></select></label>
       </details>
@@ -6273,7 +6485,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       </div>
       <div id="d-preview" style="min-width:0">
         <button class="secondary" id="d-reset" type="button">${this.t("Auf Standard zurücksetzen","Reset to defaults")}</button>
-        <div style="${external?'display:none;':''}margin-top:16px;border-top:1px solid #8885;padding-top:12px"><strong>${this.t("Designvorlagen","Design templates")}</strong>
+        <div style="margin-top:16px;border-top:1px solid #8885;padding-top:12px"><strong>${this.t("Designvorlagen","Design templates")}</strong>
           <label>${this.t("Vorlage","Template")}<select id="d-template"><option value="">${this.t("Vorlage auswählen …","Select template …")}</option></select></label>
           <div class="actions" style="flex-wrap:wrap"><button class="secondary" id="d-template-load" type="button">${this.t("Vorlage laden","Load template")}</button><button class="secondary" id="d-template-save" type="button">${this.t("Als Vorlage speichern","Save as template")}</button><button class="secondary" id="d-template-delete" type="button">${this.t("Vorlage löschen","Delete template")}</button></div>
           <p class="muted">${this.t("Vorlagen enthalten nur Design und Anzeigeoptionen. Kartengröße, Entität und Position bleiben unverändert.","Templates contain design and display settings. Card size, entity and position are preserved.")}</p><p id="d-template-status" class="muted" role="status"></p>
@@ -6286,7 +6498,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     const read=()=>({
       ...original,
       width:Number(el('width').value),height:Math.round(num(el('height').value,76,320,110)),
-      ...(external?{external_mode:el('external-mode').value}:{}),
+      ...(external?{external_mode:el('external-mode').value,radius_mode:el('radius_mode').value}:{}),
       background_transparent:el('background_transparent').checked,
       background_transparency:num(el('background_transparency').value,0,100,0),
       bg:el('bg').value,fg:el('fg').value,accent:el('accent').value,
@@ -6300,6 +6512,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     const preview=()=>{
       const d=read();
       el('background_transparency').disabled=!d.background_transparent;
+      if(external)el('radius').disabled=d.radius_mode!=='custom';
       updatePreview();
       for(const key of ['bg','fg','accent','border_color'])overlay.querySelector('#v-'+key).textContent=el(key).value;
       overlay.querySelector('#v-opacity').textContent=d.opacity+' %';
@@ -6313,6 +6526,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       el('background_transparent').checked=false;
       el('background_transparency').value=0;
       if(external&&el('external-mode')){
+        el('radius_mode').value='auto';
         el('external-mode').value='original';
         el('external-mode').dispatchEvent(new Event('change',{bubbles:true}));
       }
@@ -6320,7 +6534,8 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     };
     // Design templates are stored centrally in Home Assistant, not only in this browser.
     // Apply appearance fields only: never overwrite dimensions, placement or identity.
-    const visualKeys=['bg','fg','accent','border_color','opacity','border_width','radius','shadow','font_size','text_align'];
+    const visualKeys=['bg','fg','accent','border_color','opacity','border_width','radius','shadow','font_size','text_align',
+      'background_transparent','background_transparency',...(external?['radius_mode','external_mode']:[])];
     const templateSelect=el('template'),templateStatus=el('template-status');
     let templates=[];
     const setStatus=msg=>{templateStatus.textContent=msg;};
@@ -6354,7 +6569,13 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     };
     el('template-load').onclick=()=>{
       const t=templates[Number(templateSelect.value)];if(templateSelect.value===''||!t){setStatus(this.t("Bitte eine Vorlage auswählen.","Select a template."));return;}
-      for(const key of visualKeys){if(t.design[key]!==undefined&&el(key))el(key).value=t.design[key];}
+      for(const key of visualKeys){
+        const field=el(key==='external_mode'?'external-mode':key);
+        if(t.design[key]===undefined||!field)continue;
+        if(field.type==='checkbox')field.checked=t.design[key]===true;
+        else field.value=t.design[key];
+      }
+      el('external-mode')?.dispatchEvent(new Event('change',{bubbles:true}));
       el('show-name').checked=t.display?.show_name!==false;
       el('show-id').checked=t.display?.show_entity_id===true;
       preview();setStatus(this.t("Vorlage geladen. Mit „Übernehmen“ auf diese Karte anwenden.","Template loaded. Choose “Apply” to apply it to this card."));
