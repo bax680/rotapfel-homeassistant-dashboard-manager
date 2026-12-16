@@ -1,8 +1,8 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.15a3';
-const ROTAPFEL_FRONTEND_ALPHA = '3';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.15a4';
+const ROTAPFEL_FRONTEND_ALPHA = '4';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -896,6 +896,20 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(version==='2.0.15a4')return [
+      ["contrast",this.t("Vorschau vergleichen","Compare previews"),this.t("Öffne eine Entities-Karte und eine Custom Card im Designeditor.","Open an Entities card and a custom card in the design editor."),this.t("Inhalte bleiben in beiden Vorschauen klar sichtbar.","Content stays clear in both previews.")],
+      ["theme",this.t("Kartenhintergrund prüfen","Check card backgrounds"),this.t("Wechsle Theme und Design und ändere Transparenz und Rahmen.","Switch theme and design, then change transparency and border."),this.t("Texte und Symbole behalten ihre Deckkraft.","Text and icons retain their opacity.")],
+      ["scroll",this.t("Scrollen und abbrechen","Scroll and cancel"),this.t("Scrolle zu einer späten Designoption, ändere sie und brich ab.","Scroll to a design option, change it and cancel."),this.t("Die Vorschau reagiert, und die Änderung wird verworfen.","The preview updates and the change is discarded.")],
+      ["direct",this.t("Direktimport prüfen","Check direct import"),this.t("Importiere eine mehrspaltige Ansicht mit Tab-Leiste.","Import a multi-column view with tab navigation."),this.t("Die erste Reihe beginnt außerhalb der Leiste.","The first row starts outside the navigation bar.")],
+      ["yaml",this.t("YAML-Import vergleichen","Compare YAML import"),this.t("Importiere dieselbe Ansicht per YAML mit demselben Profil.","Import the same view from YAML with the same profile."),this.t("Startpositionen und Kartengrößen stimmen überein.","Initial positions and card sizes match.")],
+      ["bars",this.t("Leisten vergleichen","Compare navigation bars"),this.t("Prüfe Tab- und Raumleiste gemeinsam und blende sie danach aus.","Check tab and room bars together, then hide them."),this.t("Sichtbare Leisten überdecken keine Karten der importierten Ausgangsanordnung.","Visible bars do not cover cards in the initial imported arrangement.")],
+      ["publish",this.t("Testkopie veröffentlichen","Publish a test copy"),this.t("Speichere, öffne erneut, veröffentliche und aktualisiere die Kopie.","Save, reopen, publish and update the test copy."),this.t("Kartenpositionen und Breiten bleiben erhalten.","Card positions and widths are preserved.")],
+      ["long",this.t("Lange Texte einfügen","Paste long text"),this.t("Füge in Bemerkung und Fehlertext jeweils über 600 Zeichen mit Endmarke ein.","Paste over 600 characters with an end marker in both text fields."),this.t("Beide Endmarken bleiben sichtbar.","Both end markers remain visible.")],
+      ["draft",this.t("Entwurf sichern","Save a draft"),this.t("Lade neu und prüfe Kopie, Text- und JSON-Export.","Reload and check the copy, text and JSON exports."),this.t("Jede Ausgabe enthält den vollständigen Entwurf.","Every output contains the full draft.")],
+      ["limit",this.t("Überlangen Bericht sichern","Save an oversized report"),this.t("Öffne die Übergabe eines sehr langen Berichts und brich ab.","Start the handoff of a very long report and cancel."),this.t("Der Entwurf bleibt vollständig erhalten.","The complete draft remains available.")],
+      ["forms",this.t("GitHub-Felder prüfen","Check GitHub fields"),this.t("Prüfe Alpha und Fehlermeldung testen mit Sonderzeichen ohne Absenden.","Check Alpha and Test bug report with special characters without submitting."),this.t("Die passenden Felder und Sonderzeichen werden übernommen.","The matching fields and special characters carry over.")],
+      ["regression",this.t("Bestehende Karten prüfen","Check existing cards"),this.t("Vergleiche Kalenderhöhe, Energy Cockpit und Miniaturen in einem vorhandenen Layout.","Compare calendar height, Energy Cockpit and thumbnails in an existing layout."),this.t("Gespeicherte Maße und Bedienung bleiben erhalten.","Saved sizes and controls are preserved.")]
+    ];
     if(version==='2.0.15a3')return [
       ["alpha",this.t("Alpha-Bericht übertragen","Transfer Alpha report"),this.t("Bewerte Punkte, ergänze Bemerkungen und öffne GitHub.","Rate checks, add remarks and open GitHub."),this.t("Alle Bewertungen und Bemerkungen stehen im Formular.","All ratings and remarks are in the form.")],
       ["stable",this.t("Stable-Formular prüfen","Check Stable form"),this.t("Öffne Fehlermeldung testen und vergleiche die Felder auf GitHub.","Open Test bug report and compare the GitHub fields."),this.t("Die Angaben stimmen überein. Sende kein Test-Issue ab.","The values match. Do not submit a test issue.")],
@@ -1342,7 +1356,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1362,9 +1376,9 @@ class RotapfelDashboardManager extends HTMLElement {
       ${checklist?steps.map(([id,title,action,expected])=>`<fieldset data-check="${id}">
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
-        <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" maxlength="600" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
-          <textarea name="${id}-failure" maxlength="600" rows="2"></textarea></label>`:''}
+        <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
+        ${['2.0.14a5','2.0.15a3','2.0.15a4'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+          <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
       ${previewDiagnostic?`<details><summary>${t('Vorschau-Diagnose','Preview diagnostics')}</summary>
@@ -1816,15 +1830,21 @@ class RotapfelDashboardManager extends HTMLElement {
         let data=await this.api('preview_lovelace_import',request);
         if(revision!==requestedRevision)return;
         if(!data.errors.length&&data.layout){
+          const {width,height}=data.layout.deviceProfiles[request.profile];
+          const insets=Object.fromEntries(data.layout.tabs.map(tab=>{
+            const rectangles=this.measurePlacementNavigation(tab,width,height,undefined,request.profile,data.layout);
+            const top=Math.max(0,...rectangles.filter(rect=>rect.y<height/2).map(rect=>Math.ceil(rect.y+rect.h)+8));
+            const bottom=Math.max(0,...rectangles.filter(rect=>rect.y>=height/2).map(rect=>Math.ceil(height-rect.y)+8));
+            return [tab.id,[top,bottom]];
+          }));
           const heights=await this.measureSectionsImport(data.layout,dialog);
           if(revision!==requestedRevision)return;
-          if(Object.keys(heights).length){
-            const measured=await this.api('preview_lovelace_import',{...request,measured_heights:heights});
+          if(Object.keys(heights).length||Object.values(insets).some(edges=>edges.some(Boolean))){
+            const measured=await this.api('preview_lovelace_import',{...request,measured_heights:heights,navigation_insets:insets});
             if(revision!==requestedRevision)return;
-            if(!measured.errors.length){
-              data=measured;
-              request.measured_heights=heights;
-            }
+            data=measured;
+            request.measured_heights=heights;
+            request.navigation_insets=insets;
           }
         }
         if(data.errors.length){
@@ -2639,10 +2659,17 @@ class RotapfelDashboardManager extends HTMLElement {
       }
       .editor-card-preview-grid :is(input,textarea,select){max-width:100%;box-sizing:border-box}
     }
-    :is(dialog,div):has(>.editor-card-preview-grid)>.actions:last-child{
+    :is(dialog,div):has(>.editor-card-preview-grid):not(.design-dialog)>.actions:last-child{
       position:sticky;bottom:0;z-index:2;background:var(--card-background-color,#fff);padding-block:6px
     }
     .editor-card-preview-stage>.editor-card-preview-surface,.editor-card-preview-stage>div:not([style*="absolute"]){margin-inline:auto}
+    .design-dialog{display:flex;flex-direction:column}
+    .design-dialog>.editor-card-preview-grid{min-height:0;overflow:auto;align-content:start}
+    .design-dialog>.actions{flex-shrink:0}
+    @media(min-width:761px){
+      .design-dialog>.editor-card-preview-grid{overflow:hidden;grid-template-rows:minmax(0,1fr);align-items:stretch}
+      .design-dialog>.editor-card-preview-grid>div{max-height:none;min-height:0;overflow:auto}
+    }
     .editor-card-preview summary{cursor:pointer;font-weight:700}
     .editor-card-preview-stage{position:relative;min-height:76px;overflow:hidden;pointer-events:none}
     .editor-card-preview-surface{position:relative;padding:0;border:0;overflow:hidden;transform-origin:top left}
@@ -2832,7 +2859,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -3152,10 +3179,11 @@ class RotapfelDashboardManager extends HTMLElement {
   rectanglesOverlap(a,b,tolerance=1){
     return Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>tolerance&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>tolerance;
   }
-  measurePlacementNavigation(tab,width,height,room,profile=this._deviceLayoutProfile){
+  measurePlacementNavigation(tab,width,height,room,profile=this._deviceLayoutProfile,dashboard={canvas:this.canvas,tabs:this.layout}){
     if(typeof document==='undefined'||!this.shadowRoot)return [];
-    const cfg=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
-    const german=this.t('de','en')==='de',compact=profile==='iphone';
+    const cfg=this.presentationFor(dashboard,tab);
+    const german=this.t('de','en')==='de',compact=profile==='iphone'||
+      cfg.scaleNavigationWithCanvas===true&&window.matchMedia('(max-width: 767px), (max-width: 870px) and (pointer: coarse)').matches;
     const nav=renderRotapfelNavigation(cfg,{
       german,preview:true,wide:!compact&&width>=870,showSidebar:canShowRotapfelSidebar(this._hass,cfg,location.search)
     });
@@ -6509,15 +6537,15 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     const num=(v,lo,hi,def)=>Math.min(hi,Math.max(lo,Number.isFinite(Number(v))?Number(v):def));
     const color=(v,def)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:def;
     const selected=(v,expected)=>v===expected?'selected':'';
-    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:16px;width:min(800px,96vw);max-height:92vh;overflow:auto;box-sizing:border-box">
+    overlay.innerHTML=`<div class="design-dialog" style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:16px;width:min(800px,96vw);max-height:92vh;overflow:hidden;box-sizing:border-box">
       <h2 style="margin:0 0 8px">${this.t("Design bearbeiten","Edit design")} · ${this.esc(c.title)}</h2>
       <p class="muted">${external?this.t("Externe Custom Card: Rahmen- und Vorschau-Effekte; die interne Darstellung wird weiterhin von der Custom Card gesteuert.","Custom card: Adjust the frame and preview. The card controls its internal appearance."):this.t("Rotapfel-Karte: Farben, Text und Kartenrahmen können angepasst werden.","Rotapfel card: Adjust colors, text and frame.")}</p>
+      <div class="editor-card-preview-grid">
+      <div>
       ${external?`<div style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:12px 0"><strong>${this.t("Externe Karte · Design","External card design")}</strong>
         <p class="muted">${this.t("Interne Einstellungen werden im Originaleditor bearbeitet. Hier kann der äußere Container gestaltet werden.","Internal settings are edited in the original editor. The outer container can be customized here.")}</p>
         <label>${this.t("Äußerer Kartencontainer","Outer card container")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Originalkarte ohne zusätzliche Rotapfel-Farben","Original card colors")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Äußeren Rahmen und Containerhintergrund gestalten","Customize outer border and container background")}</option></select></label>
       </div>`:''}
-      <div class="editor-card-preview-grid">
-      <div>
       <div id="d-wrapper-options" style="display:${external&&externalMode!=='wrapper'?'none':'block'}"><details open><summary><strong>${external?this.t("Äußerer Rahmen & Farben","Outer frame and colors"):this.t("Hintergrund & Farben","Background and colors")}</strong></summary>
         ${[['bg',external?this.t("Containerhintergrund","Container background"):this.t("Hintergrund","Background"),x.bg],['fg',this.t("Schrift","Text"),x.fg],['accent',this.t("Akzent","Accent"),x.accent],['border_color',this.t("Rahmenfarbe","Border color"),color(original.border_color,'#64748b')]].map(([key,label,val])=>`<label class="color-row"><span>${label}</span><input type="color" id="d-${key}" value="${val}"><span id="v-${key}">${val}</span></label>`).join('')}
         <label>${this.t("Deckkraft ohne Transparenzschalter","Opacity with transparency off")} <input type="range" id="d-opacity" min="0" max="100" value="${num(original.opacity,0,100,100)}"><span id="v-opacity"></span></label>

@@ -212,3 +212,5 @@ Beide Meldungen werden mit einem GitHub-Konto direkt auf GitHub abgesendet und s
 - **Versionsanzeige ist veraltet:** Starte Home Assistant neu und lade die Browseransicht neu.
 
 Entwürfe bleiben im selben Browser je Konto und Version gespeichert. **Text exportieren** und **JSON exportieren** sichern den vollständigen Entwurf. Ist die Vorbelegung zu lang, sichere den Text und öffne das leere GitHub-Formular nur über den angebotenen Link. In einer späteren Vorabversion lässt sich der frühere a2-Entwurf separat anzeigen und exportieren.
+
+Bemerkungen und Fehlerbeschreibungen können mehrzeilig sein. Wenn ein langer Bericht nicht in die GitHub-Vorbelegung passt, stehen **Bericht kopieren**, **Text exportieren** und **JSON exportieren** zur Verfügung. Öffne das Formular anschließend über den angebotenen Link und füge die Angaben in die passenden Felder ein.

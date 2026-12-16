@@ -25,7 +25,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.0.15a3"
+VERSION = "2.0.15a4"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -909,7 +909,7 @@ class RotapfelView(HomeAssistantView):
         return matches
 
     def _import_layout(self, config, profile, source_path, admin_only, message,
-                       measured_heights=None, compact_sections=False):
+                       measured_heights=None, compact_sections=False, navigation_insets=None):
         errors, notes, tabs, view_paths = [], [], [], set()
         if not isinstance(config, dict):
             raise ValueError("Expected a mapping")
@@ -930,12 +930,12 @@ class RotapfelView(HomeAssistantView):
         width, height = {"iphone": (402, 874), "tablet": (1024, 768),
                          "desktop": (1920, 1080), "fire_hd": (1920, 1080)}[profile]
         fixed = profile != "iphone"
-        nav_height = 56 if len(views) > 1 else 0
         layout = {"layoutProfile": profile, "theme": "light", "tabs": tabs,
                   "canvas": {"mode": "fixed" if fixed else "responsive", "width": width,
                              "height": height, "columns": 12, "gap": 8,
-                             "presentation": {"navigation": "buttons" if nav_height else "none",
-                                              "navigationPosition": "top", "showRoomTabs": False}},
+                             "presentation": {"navigation": "buttons" if len(views) > 1 else "none",
+                                              "navigationPosition": "top", "showRoomTabs": False,
+                                              "scaleNavigationWithCanvas": True}},
                   "deviceProfiles": {profile: {"name": {"iphone": "iPhone", "tablet": "Tablet",
                                                        "desktop": "Desktop", "fire_hd": "Fire HD 10"}[profile],
                                                "width": width, "height": height, "fixed": fixed}}}
@@ -993,7 +993,9 @@ class RotapfelView(HomeAssistantView):
                                              ": New grid arrangement for the target profile."))
             tab_id = f"import-view-{index}"
             entries = []
-            remaining_height = height - nav_height
+            nav_height, nav_bottom = (navigation_insets or {}).get(tab_id, (0, 0))
+            usable_height = max(nav_height + 76, height - nav_bottom)
+            remaining_height = usable_height - nav_height
             y = nav_height
             row_height = max(76, min(160, (remaining_height - 8 * (len(groups) - 1)) // len(groups)))
             max_columns = view.get("max_columns", 4)
@@ -1024,7 +1026,7 @@ class RotapfelView(HomeAssistantView):
                 else:
                     offset, card_width, top = 0, width, max(y, max(lane_y))
                 positions = self._lovelace_positions(
-                    "sidebar" if sidebar_group else kind, group, card_width, height, top, row_height, sidebar_group,
+                    "sidebar" if sidebar_group else kind, group, card_width, usable_height, top, row_height, sidebar_group,
                     measured, compact_sections, span if section_grid else 1)
                 restrictions = {"view": view.get("visible"), "section": section.get("visibility"),
                                 "sidebar": sidebar.get("visibility") if sidebar_group else None}
@@ -1052,12 +1054,12 @@ class RotapfelView(HomeAssistantView):
                                     "lovelaceVisibility": restrictions, "position": position})
                     card_diagnostics.append(self._lovelace_dependencies(
                         card, known_entities, f"{label} / {card_index + 1} · {card_title}"))
-            target_height = max(target_height, y - 8)
+            target_height = max(target_height, y - 8 + nav_bottom)
             if target_height > 4320 and kind == "sections" and not compact_sections:
                 # A fallback estimate must not reject an otherwise valid
                 # source whose explicit rows fit the historical canvas limit.
                 layout, issues, details = self._import_layout(
-                    config, profile, source_path, admin_only, message, compact_sections=True)
+                    config, profile, source_path, admin_only, message, compact_sections=True, navigation_insets=navigation_insets)
                 if layout:
                     details["notes"].append(message(
                         "Kompakte Ausgangshöhen wegen der maximalen Zielfläche.",
@@ -1420,11 +1422,18 @@ class RotapfelView(HomeAssistantView):
                 not re.fullmatch(r"import-view-[0-9]+-card-[0-9]+", key)
                 or type(value) is not int or not 76 <= value <= 720 for key, value in heights.items()):
             raise web.HTTPBadRequest(text=message("Ungültige gemessene Kartenhöhe.", "Invalid measured card height."))
+        insets = body.get("navigation_insets", {})
+        if not isinstance(insets, dict) or len(insets) > 30 or any(
+                not re.fullmatch(r"import-view-[0-9]+", key) or not isinstance(value, list) or len(value) != 2
+                or any(type(edge) is not int or not 0 <= edge <= 1088 for edge in value)
+                for key, value in insets.items()):
+            raise web.HTTPBadRequest(text=message("Ungültige gemessene Leistenabstände.", "Invalid measured navigation spacing."))
         try:
-            layout, errors, diagnostics = self._import_layout(config, profile, path or None, admin_only, message, heights)
+            layout, errors, diagnostics = self._import_layout(
+                config, profile, path or None, admin_only, message, heights, navigation_insets=insets)
             if layout:
                 self._validated_layout(layout, message)
-            snapshot = json.dumps([config, body["method"], path, source_id, admin_only, name.strip(), profile, mode, heights],
+            snapshot = json.dumps([config, body["method"], path, source_id, admin_only, name.strip(), profile, mode, heights, insets],
                                   allow_nan=False, sort_keys=True, ensure_ascii=True)
             fingerprint = hashlib.sha256(snapshot.encode()).hexdigest()
         except (ValueError, RecursionError, OverflowError) as exc:
@@ -1449,7 +1458,7 @@ class RotapfelView(HomeAssistantView):
                     list(self._import_objects(current))
                     current_snapshot = json.dumps(
                         [current, body["method"], path, metadata.get("id"),
-                         metadata.get("require_admin") is not False, name.strip(), profile, mode, heights],
+                         metadata.get("require_admin") is not False, name.strip(), profile, mode, heights, insets],
                         allow_nan=False, sort_keys=True, ensure_ascii=True)
                 except (ValueError, RecursionError, OverflowError):
                     current_snapshot = None
