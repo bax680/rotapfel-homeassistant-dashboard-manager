@@ -1,8 +1,8 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.15';
-const ROTAPFEL_FRONTEND_ALPHA = '';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.16a1';
+const ROTAPFEL_FRONTEND_ALPHA = '1';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -896,6 +896,18 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(version==='2.0.16a1')return [
+      ["manual",this.t("Leerer Rahmen","Empty frame"),this.t("Füge mit „Rahmen hinzufügen“ einen Rahmen ein. Vergib direkt einen Namen und ändere Farbe und Stärke. Übernimm einmal.","Use Add area frame. Set a name, color and thickness, then apply once."),this.t("Alle Angaben bleiben beim ersten Übernehmen erhalten.","All settings are retained on the first attempt.")],
+      ["around",this.t("Mehrere Karten","Multiple cards"),this.t("Wähle zwei freie Karten mit Platz rundherum und klicke unter Bereichsrahmen auf „Rahmen um ausgewählte Karten“.","Select two cards with space around them. Under Area frames choose Frame selected cards."),this.t("Der Rahmen umschließt genau die Auswahl. Positionen und Größen bleiben gleich.","The frame encloses only the selection. Positions and sizes stay unchanged.")],
+      ["single",this.t("Einzelne Karte im Raum","Single card in a room"),this.t("Rahme in einem Raum eine einzelne freie Karte ein.","In a room, frame one ungrouped card."),this.t("Die Karte hat Platz für die Beschriftung über sich.","There is space above the card for the label.")],
+      ["nearbar",this.t("Abstand zur Leiste","Space below the bar"),this.t("Probiere es direkt unter der Raumleiste und danach mit mindestens 40 px freiem Platz darüber und seitlich.","Try just below the room bar and then leave at least 40 px clear above and on both sides."),this.t("Bei Platzmangel erscheint ein Hinweis. Mit genügend Platz gelingt es ohne Überlappung.","Insufficient space triggers a warning. With enough space the frame fits without overlap.")],
+      ["obstacle",this.t("Fremde Karten","Other cards"),this.t("Wähle nur die äußeren von drei nebeneinanderliegenden Karten und versuche sie einzurahmen.","Select only the outer two of three adjacent cards and try to frame them."),this.t("Die mittlere Karte blockiert das Einfügen. Keine Karte wird verschoben.","The middle card blocks insertion. No cards move.")],
+      ["membership",this.t("Bestehende Gruppe","Existing group"),this.t("Wähle eine bereits eingerahmte und gruppierte Karte und versuche sie nochmals einzurahmen.","Try framing a card already grouped in a frame."),this.t("Ein Hinweis erscheint. Die ursprüngliche Gruppe bleibt erhalten.","A message appears. The original group stays intact.")],
+      ["history",this.t("Rückgängig und Wiederholen","Undo and redo"),this.t("Lege einen Rahmen aus der Auswahl an. Klicke auf Rückgängig und dann auf Wiederholen.","Frame selected cards. Click Undo and then Redo."),this.t("Rahmen und Gruppierung verschwinden und kehren gemeinsam zurück.","Frame and membership disappear and return together.")],
+      ["move",this.t("Gruppe verschieben","Move the group"),this.t("Ziehe den neuen Rahmen am Griff auf eine freie Stelle.","Drag the new frame by its handle into a free area."),this.t("Alle Mitglieder folgen mit unveränderten Abständen.","All members move together with unchanged spacing.")],
+      ["persistence",this.t("Speichern und öffnen","Save and reopen"),this.t("Ändere Beschriftung und Stil des neuen Rahmens, übernimm einmal, speichere das Layout und öffne es erneut.","Change the new frame label and style, apply once, save the layout and reopen it."),this.t("Name, Stil, Gruppierung und Positionen bleiben erhalten.","Name, style, grouping and positions persist.")],
+      ["publish",this.t("Testkopie veröffentlichen","Publish a test copy"),this.t("Veröffentliche eine Testkopie und vergleiche den Rahmen mit der Positionierungsfläche.","Publish a test copy and compare the frame with the positioning canvas."),this.t("Karten und Rahmen stehen wie im Editor.","Cards and frame match the editor.")]
+    ];
     if(version==='2.0.15a4')return [
       ["contrast",this.t("Vorschau vergleichen","Compare previews"),this.t("Öffne eine Entities-Karte und eine Custom Card im Designeditor.","Open an Entities card and a custom card in the design editor."),this.t("Inhalte bleiben in beiden Vorschauen klar sichtbar.","Content stays clear in both previews.")],
       ["theme",this.t("Kartenhintergrund prüfen","Check card backgrounds"),this.t("Wechsle Theme und Design und ändere Transparenz und Rahmen.","Switch theme and design, then change transparency and border."),this.t("Texte und Symbole behalten ihre Deckkraft.","Text and icons retain their opacity.")],
@@ -1356,7 +1368,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1377,7 +1389,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -2859,7 +2871,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -5210,6 +5222,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         }
       </style>
       <label>${this.t("Bereichsrahmen","Area frame")}<select data-frame-field="selected"></select></label>
+      <button type="button" data-frame-action="from-selection">${this.t("Rahmen um ausgewählte Karten","Frame selected cards")}</button>
       <button type="button" data-frame-action="add">${this.t("Rahmen hinzufügen","Add area frame")}</button>
       <label>${this.t("Beschriftung","Label")}<input data-frame-field="label" maxlength="80"></label>
       <label>${this.t("Rahmenfarbe","Border color")}<input data-frame-field="color" type="color"></label>
@@ -5410,15 +5423,18 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     };
     frameField('transparent').onchange=()=>{frameField('fill').disabled=frameField('transparent').checked;};
     frameSelect.onchange=()=>{frameId=frameSelect.value;frameStatus.textContent='';refreshAreaFrames();};
-    frameAction('add').onclick=()=>{
-      if(areaFrames.length>=100)return;
+    const newAreaFrame=()=>({
+      id:this.uid(),label:this.t("Neuer Bereich","New area"),color:'#64748b',fill:'',stroke:2,radius:12,shadow:false,
+      x:0,y:0,w:Math.min(width,320),h:Math.min(height,240),members:[]
+    });
+    const insertAreaFrame=frame=>{
       rememberChange();
-      frameId=this.uid();
-      areaFrames.push({
-        id:frameId,label:this.t("Neuer Bereich","New area"),color:'#64748b',fill:'',stroke:2,radius:12,shadow:false,
-        x:0,y:0,w:Math.min(width,320),h:Math.min(height,240),members:[]
-      });
+      frameId=frame.id;
+      areaFrames.push(frame);
       frameStatus.textContent='';finishAreaChange();
+    };
+    frameAction('add').onclick=()=>{
+      if(areaFrames.length<100)insertAreaFrame(newAreaFrame());
     };
     frameAction('apply').onclick=()=>{
       const frame=currentFrame();
@@ -5440,15 +5456,48 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       finishAreaChange();
     };
     const frameInsets=frame=>({pad:8+frame.stroke,top:8+frame.stroke+(frame.label?20:0)});
-    frameAction('fit').onclick=()=>{
-      const frame=currentFrame(),members=frame.members.map(id=>positions.get(id)).filter(Boolean);
+    const fittedAreaBounds=frame=>{
+      const members=frame.members.map(id=>positions.get(id)).filter(Boolean);
       const {pad,top}=frameInsets(frame);
       const x=Math.floor(Math.min(...members.map(q=>q.x))-pad);
       const y=Math.floor(Math.min(...members.map(q=>q.y))-top);
       const right=Math.ceil(Math.max(...members.map(q=>q.x+q.w))+pad);
       const bottom=Math.ceil(Math.max(...members.map(q=>q.y+q.h))+pad);
-      if(x<0||y<0||right>width||bottom>(dynamicHeight?100000:height)){reportArrangementFailure();return;}
-      changeAreaFrame(frame,{x,y,w:right-x,h:bottom-y},positions);
+      if(x<0||y<0||right>width||bottom>(dynamicHeight?100000:height))return null;
+      return {x,y,w:right-x,h:bottom-y};
+    };
+    frameAction('fit').onclick=()=>{
+      const frame=currentFrame(),bounds=fittedAreaBounds(frame);
+      if(!bounds){reportArrangementFailure();return;}
+      changeAreaFrame(frame,bounds,positions);
+    };
+    frameAction('from-selection').onclick=()=>{
+      const selection=selectedPositions();
+      if(!selection.size){
+        frameStatus.textContent=this.t("Wähle zuerst mindestens eine Karte aus.","Select at least one card first.");
+        return;
+      }
+      if(areaFrames.length>=100){
+        frameStatus.textContent=this.t("Maximal 100 Bereichsrahmen möglich.","The limit is 100 area frames.");
+        return;
+      }
+      if(areaFrames.some(peer=>peer.members.some(id=>selection.has(id)))){
+        frameStatus.textContent=this.t("Löse zuerst die bestehende Rahmengruppe auf.","Ungroup the existing area frame first.");
+        return;
+      }
+      const frame=newAreaFrame();
+      frame.members=[...selection.keys()];
+      const bounds=fittedAreaBounds(frame);
+      if(!bounds||!clearsNavigation(bounds)){
+        frameStatus.textContent=this.t("Lass mehr Platz zum Rand oder zur Leiste für den Rahmen und seine Beschriftung.","Leave more space between the cards and the edge or navigation bar for the frame and label.");
+        return;
+      }
+      if(areaFrames.some(peer=>!this.rectanglesClear(bounds,peer,fixedGap()))||
+          [...positions].some(([id,q])=>!selection.has(id)&&this.rectanglesOverlap(bounds,q,0))){
+        frameStatus.textContent=this.t("Eine andere Karte oder ein Rahmen liegt im Weg. Ändere die Auswahl oder schaffe Platz.","Another card or frame is in the way. Change the selection or make space.");
+        return;
+      }
+      insertAreaFrame(Object.assign(frame,bounds));
     };
     const distributeInFrame=axis=>{
       const frame=currentFrame(),{pad,top}=frameInsets(frame);

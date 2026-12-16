@@ -39,7 +39,7 @@ Du benötigst Home Assistant Core **2026.11.3 oder neuer**, HACS und ein Adminis
 
    *Karten im Raum Wohnzimmer auswählen und positionieren.*
 
-3. Öffne bei Bedarf **Bereichsrahmen** und klicke auf **Rahmen hinzufügen**. Stelle Beschriftung, Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein und klicke auf **Rahmen übernehmen**. **Karten im Rahmen gruppieren** nimmt vollständig umschlossene Karten beim Verschieben des Rahmens mit. Schließe die Fläche über **Zurück zum Layout-Editor**.
+3. Öffne bei Bedarf **Bereichsrahmen** und klicke auf **Rahmen hinzufügen**. Alternativ wählst du mit **Karten auswählen** eine oder mehrere Karten aus und klickst unter **Bereichsrahmen** auf **Rahmen um ausgewählte Karten**. Der Manager gruppiert die Auswahl automatisch und behält die Kartenpositionen bei. Lass oben Platz für die Beschriftung und rundherum Platz für den Rahmen. Stelle Beschriftung, Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein und klicke auf **Rahmen übernehmen**. **Karten im Rahmen gruppieren** nimmt vollständig umschlossene Karten beim Verschieben des Rahmens mit. Schließe die Fläche über **Zurück zum Layout-Editor**.
 
 ### 4. Gestaltung einstellen
 
@@ -108,7 +108,7 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 
    *Selecting and positioning cards in the living room.*
 
-3. To add a labeled frame, open **Area frames** and click **Add area frame**. Set its label, border color, thickness, corner radius, shadow, and background color, then click **Apply area frame**. Use **Group cards inside frame** to move fully enclosed cards with the frame. Click **Back to layout editor** to close the canvas.
+3. To add a labeled frame, open **Area frames** and click **Add area frame**. Alternatively, use **Select cards** to select one or more cards, then choose **Area frames → Frame selected cards**. The manager groups the selected cards in place. Leave room above them for the label and around them for the border. Set its label, border color, thickness, corner radius, shadow, and background color, then click **Apply area frame**. Use **Group cards inside frame** to move fully enclosed cards with the frame. Click **Back to layout editor** to close the canvas.
 
 ### 4. Set the appearance
 
