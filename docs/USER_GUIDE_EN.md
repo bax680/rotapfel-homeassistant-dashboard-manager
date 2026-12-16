@@ -137,6 +137,8 @@ If Rotapfel shows different frontend and backend versions after updating, save p
 
 The card editor and **Edit design** show a live preview. Changes in the visual editor, YAML or JSON, and design settings appear before you apply them. Invalid input keeps the last valid preview visible. **Apply** keeps the draft in the layout. **Cancel** discards it. On narrow screens, expand **Live preview** below the settings.
 
+When a preview fails in a prerelease, open **Technical details** and select **Copy diagnostics**. You can optionally include the displayed diagnostics in the test report and review them on GitHub before submitting.
+
 Card controls are inactive in the preview. Rotapfel provides current entity states and allows selected read requests for states, history, statistics, and calendars. Write requests and service calls from the preview card are blocked. Custom cards that need other data requests may appear incomplete.
 
 ## Placement, geometry and templates

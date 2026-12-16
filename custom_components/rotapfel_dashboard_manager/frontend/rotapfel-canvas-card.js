@@ -77,7 +77,13 @@ export function rotapfelCardRenderConfig(config){
   return config;
 }
 
-export function rotapfelCardStageWidth(frameWidth){
+export function rotapfelCardStageWidth(frameWidth,frameHeight=0,energyCockpit=false){
+  if(energyCockpit&&frameHeight>0){
+    // Use Energy Cockpit's responsive layout to make tall target frames
+    // useful before scaling uniformly. The wider layouts use less height.
+    const reflowWidth=Math.round(170+480*frameWidth/frameHeight);
+    return Math.max(320,Math.min(frameWidth,reflowWidth));
+  }
   return Math.max(320,frameWidth||0);
 }
 
@@ -656,7 +662,8 @@ class RotapfelCanvasCard extends HTMLElement {
             pending=false;if(!host.isConnected)return;
             const geometry=item.device_layouts?.[profile]||item;
             const frameFit=rotapfelFrameFit(geometry.frameFit);
-            host.style.width=(frameFit?.stageWidth??rotapfelCardStageWidth(tile.clientWidth))+'px';
+            host.style.width=(frameFit?.stageWidth??rotapfelCardStageWidth(tile.clientWidth,tile.clientHeight,
+              card.localName==='energy-cockpit-flow-card'&&item.card.fit_screen!==true))+'px';
             if(frameFit){
               host.style.left=frameFit.insetX+'px';
               host.style.top=frameFit.insetY+'px';
