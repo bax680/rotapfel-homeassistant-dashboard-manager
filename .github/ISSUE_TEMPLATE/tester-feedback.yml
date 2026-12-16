@@ -16,6 +16,14 @@ body:
       description: Home Assistant Core, Gerät, Betriebssystem und Browser oder App. / Home Assistant Core, device, operating system and browser or app.
     validations:
       required: true
+  - type: input
+    id: area
+    attributes:
+      label: Bereich / Area
+  - type: textarea
+    id: description
+    attributes:
+      label: Beschreibung / Description
   - type: textarea
     id: steps
     attributes:
@@ -41,7 +49,7 @@ body:
   - type: textarea
     id: evidence
     attributes:
-      label: Screenshots oder Logs / Screenshots or logs
+      label: Bemerkungen, Screenshots oder Logs / Remarks, screenshots or logs
       description: Entferne Zugangsdaten und private Informationen. / Remove credentials and private information.
     validations:
       required: false
