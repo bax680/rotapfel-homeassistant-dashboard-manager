@@ -1,8 +1,8 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.15a2';
-const ROTAPFEL_FRONTEND_ALPHA = '2';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.15a3';
+const ROTAPFEL_FRONTEND_ALPHA = '3';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -894,9 +894,27 @@ class RotapfelDashboardManager extends HTMLElement {
     if(/^\d+\.\d+\.\d+$/.test(version||''))return 'issue';
     return null;
   }
-  releaseChecklist(){
+  releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
-    if(this._installedVersion==='2.0.15a2')return [
+    if(version==='2.0.15a3')return [
+      ["alpha",this.t("Alpha-Bericht übertragen","Transfer Alpha report"),this.t("Bewerte Punkte, ergänze Bemerkungen und öffne GitHub.","Rate checks, add remarks and open GitHub."),this.t("Alle Bewertungen und Bemerkungen stehen im Formular.","All ratings and remarks are in the form.")],
+      ["stable",this.t("Stable-Formular prüfen","Check Stable form"),this.t("Öffne Fehlermeldung testen und vergleiche die Felder auf GitHub.","Open Test bug report and compare the GitHub fields."),this.t("Die Angaben stimmen überein. Sende kein Test-Issue ab.","The values match. Do not submit a test issue.")],
+      ["encoding",this.t("Sonderzeichen prüfen","Check special characters"),this.t("Verwende mehrere Zeilen, Umlaute und Sonderzeichen.","Enter multiple lines, accents and punctuation."),this.t("Zeichen und Zeilen bleiben erhalten.","Characters and line breaks are preserved.")],
+      ["long",this.t("Langen Bericht sichern","Save a long report"),this.t("Überschreite die URL-Grenze und kopiere oder exportiere.","Exceed the URL limit and copy or export."),this.t("Der vollständige Text bleibt verfügbar. GitHub öffnet erst nach Auswahl.","The full text is available. GitHub opens after an explicit choice.")],
+      ["draft",this.t("Entwurf wiederfinden","Recover a draft"),this.t("Wechsle den Tab, schließe den Dialog und lade neu.","Switch tabs, close the dialog and reload."),this.t("Der Entwurf ist weiterhin ausgefüllt.","The draft still contains your entries.")],
+      ["export",this.t("Frühere Entwürfe exportieren","Export earlier drafts"),this.t("Öffne den a2-Entwurf, exportiere Text und JSON und brich Zurücksetzen ab.","Open the a2 draft, export text and JSON, and cancel resetting."),this.t("Die alten und neuen Angaben bleiben getrennt erhalten.","Old and new entries remain separate and available.")],
+      ["editor",this.t("Langen Karteneditor prüfen","Check a long card editor"),this.t("Scrolle im Karten- und YAML-Editor zur letzten Option und ändere sie.","Scroll to the last option in the card and YAML editors and change it."),this.t("Die Vorschau bleibt sichtbar. Abbrechen verwirft die Änderung.","The preview remains visible. Cancel discards the change.")],
+      ["design",this.t("Designeditor prüfen","Check the design editor"),this.t("Scrolle zur letzten Designoption und ändere einen sichtbaren Wert.","Scroll to the last design option and change a visible value."),this.t("Die Vorschau übernimmt den Wert direkt.","The preview updates immediately.")],
+      ["mobile",this.t("Schmale Ansicht prüfen","Check a narrow viewport"),this.t("Öffne den Editor schmal und klappe die Vorschau ein und aus.","Open the editor in a narrow viewport and collapse and expand the preview."),this.t("Eingaben und Aktionsbuttons bleiben erreichbar.","Inputs and action buttons remain accessible.")],
+      ["direct",this.t("Mehrspaltig direkt importieren","Import multiple columns directly"),this.t("Importiere eine Sections-Ansicht mit mehreren Abschnitten.","Import a Sections view with multiple sections."),this.t("Die Abschnittsbreiten bleiben erkennbar.","The section widths are reflected.")],
+      ["yaml",this.t("Mehrspaltig per YAML importieren","Import multiple columns via YAML"),this.t("Importiere dieselbe Ansicht per YAML mit demselben Profil.","Import the same view as YAML with the same profile."),this.t("Breiten und Höhen entsprechen dem Direktimport.","Widths and heights match the direct import.")],
+      ["restore",this.t("Vollbreite und Restore prüfen","Check full width and restore"),this.t("Importiere eine Karte mit voller Abschnittsbreite und stelle eine alte Sicherung wieder her.","Import a full-section card and restore an old backup."),this.t("Die Karte füllt ihren Abschnitt. Das Backup behält seine Maße.","The card fills its section. The backup keeps its sizes.")],
+      ["height",this.t("Vertikale Größe prüfen","Check vertical size"),this.t("Ziehe Forecast und eine native Karte am unteren Griff.","Drag the bottom handle of Forecast and a native card."),this.t("Der gespeicherte Höhenwert ändert sich ohne Verzerrung.","The saved height changes without distortion.")],
+      ["calendar",this.t("Kalenderhöhe prüfen","Check calendar height"),this.t("Öffne den Kalender und passe seinen Rahmen zweimal automatisch an.","Open the calendar and run automatic frame fit twice."),this.t("Die natürliche Inhaltshöhe bleibt erhalten.","The natural content height is preserved.")],
+      ["regression",this.t("Energy Cockpit und Rahmen prüfen","Check Energy Cockpit and borders"),this.t("Vergleiche Auswahlrahmen, Designrahmen und Miniatur von Energy Cockpit.","Compare the selection outline, design border and thumbnail of Energy Cockpit."),this.t("Die Bedienelemente und Konturen bleiben sichtbar.","Controls and outlines remain visible.")],
+      ["publish",this.t("Testkopie veröffentlichen","Publish a test copy"),this.t("Speichere, öffne erneut, veröffentliche und aktualisiere eine Testkopie.","Save, reopen, publish and update a test copy."),this.t("Die Veröffentlichung zeigt die gespeicherte Änderung.","The publication shows the saved change.")]
+    ];
+    if(version==='2.0.15a2')return [
       ["calendar-x",this.t("Kalender horizontal skalieren","Calendar horizontal resize"),
         this.t("Ziehe den rechten Griff der Calendar Card Pro und vergleiche die Pixelwerte.","Drag the right handle of Calendar Card Pro and compare the pixel values."),
         this.t("Nur die Breite ändert sich.","Only the width changes.")],
@@ -988,7 +1006,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t("Öffne ein bestehendes Dashboard und prüfe mehrere native und externe Karten.","Open an existing dashboard and check several native and external cards."),
         this.t("Darstellung und Bedienung bleiben erhalten.","Rendering and controls continue to work.")]
     ];
-    if(this._installedVersion==='2.0.15a1')return [
+    if(version==='2.0.15a1')return [
       ['direct',this.t("Manager direkt öffnen","Open manager directly"),
         this.t("Öffne den Manager in einem neuen Tab und bearbeite eine Karte.","Open the manager in a new tab and edit a card."),
         this.t("Die Vorschau zeigt Karteninhalt beim ersten Öffnen.","The preview shows content on the first opening.")],
@@ -1065,7 +1083,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t("Vergleiche installierte und angebotene Version in Manager und HACS.","Compare installed and offered versions in the manager and HACS."),
         this.t("Der Manager zeigt die installierte Version und das von HA gemeldete Update.","The manager displays the installed version and the update reported by HA.")],
     ];
-    if(this._installedVersion==='2.0.14a9')return [
+    if(version==='2.0.14a9')return [
       ['entities',this.t("Entities per YAML","Entities from YAML"),
         this.t("Füge eine Entities-Karte per YAML ein. Füge eine Entität hinzu und entferne eine andere.","Add an Entities card from YAML. Add one entity and remove another."),
         this.t("Die Vorschau zeigt die aktuellen Zeilen mit ihren Zuständen.","The preview shows the current rows and their states.")],
@@ -1112,7 +1130,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t("Skaliere eine HA-Standardkarte und eine bisher funktionierende Custom Card.","Resize a native HA card and a previously working custom card."),
         this.t("Beide Karten verhalten sich beim Ziehen und Speichern wie zuvor.","Both cards behave as before when resizing and saving.")],
     ];
-    if(this._installedVersion==='2.0.14a8')return [
+    if(version==='2.0.14a8')return [
       ['cancel',this.t("Erstellung abbrechen","Cancel creation"),
         this.t("Lasse den Namen leer und klicke auf Abbrechen. Wiederhole es mit Namen.","Leave the name blank and cancel. Repeat with a name."),
         this.t("Der Dialog schließt sich ohne neuen Eintrag.","The dialog closes without creating a dashboard.")],
@@ -1165,7 +1183,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t("Sichere die Kopie als JSON, stelle sie separat wieder her und veröffentliche sie erneut.","Back up the copy as JSON, restore separately and republish."),
         this.t("Bild, Erweiterungen und interne Navigation bleiben funktionsfähig.","The image, extensions and internal navigation still work.")]
     ];
-    if(this._installedVersion==='2.0.14a7')return [
+    if(version==='2.0.14a7')return [
       ['background-access',this.t('Bildzugriff prüfen','Check image access'),
         this.t('Öffne ein veröffentlichtes Dashboard mit hochgeladenem Bild als normaler Benutzer. Öffne anschließend nur den Bildpfad ohne Fragezeichen und Signatur in einem privaten Fenster ohne Anmeldung.',
           'Open a published dashboard with an uploaded background as a regular user. Then open the image URL without its query string in a signed-out private window.'),
@@ -1192,7 +1210,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t('Eine Meldung in der gewählten Sprache erklärt, dass die Integration bereits eingerichtet ist.',
           'A translated message explains that the integration is already configured.')]
     ];
-    if(this._installedVersion==='2.0.14a6')return [
+    if(version==='2.0.14a6')return [
       ['energy-cockpit-axes',this.t('Energy Cockpit in Apple Safari ziehen','Resize Energy Cockpit in Apple Safari'),
         this.t('Ziehe nacheinander am rechten, unteren und diagonalen Griff. Vergrößere und verkleinere die Karte bei vier und zwölf Spalten.',
           'Drag the right, bottom and corner handles in turn. Enlarge and shrink the card with four and twelve columns.'),
@@ -1214,7 +1232,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t('Die Veröffentlichung gelingt und die Regeln werden angewendet.',
           'Publication succeeds and the original rules are applied.')]
     ];
-    if(this._installedVersion==='2.0.14a5')return [
+    if(version==='2.0.14a5')return [
       ['original',this.t('Originale Regeln veröffentlichen','Publish original rules'),
         this.t('Aktualisiere Schalter Import im Originalmodus. Prüfe mit zwei Konten, ändere einen Entitätszustand und variiere die Fensterbreite.',
           'Update the imported switch dashboard in original mode. Use two accounts, change an entity state and resize the window.'),
@@ -1236,7 +1254,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t('Der Originalmodus bleibt bis zur Korrektur gesperrt. Abbrechen erhält die Regeln.',
           'Original mode stays blocked until the conflict is resolved. Cancel preserves the rules.')]
     ];
-    if(this._installedVersion==='2.0.14a4')return [
+    if(version==='2.0.14a4')return [
       ['visibility-original',this.t('Originale Regeln','Original rules'),
         this.t('Importiere ein Dashboard mit Benutzer- und Statusregeln an Karten oder Abschnitten. Veröffentliche im Originalmodus und prüfe mit zwei Konten.',
           'Import a dashboard with user and state rules on cards or sections. Publish in original mode and test with two accounts.'),
@@ -1258,7 +1276,7 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t('Für jedes öffentliche Issue entsteht genau eine private Kopie.',
           'Each public issue produces exactly one private copy.')]
     ];
-    if(this._installedVersion==='2.0.14a3')return [
+    if(version==='2.0.14a3')return [
       ['fut05-sections',
         this.t('Sections-Dashboard aus Testbericht #42','Sections dashboard from test report #42'),
         this.t('Importiere ein manuell erstelltes Sections-Dashboard. Prüfe Überschriften, Abschnittsfolge und Kartenraster.',
@@ -1324,7 +1342,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&this._installedVersion==='2.0.15a2';
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1345,7 +1363,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" maxlength="600" rows="2"></textarea></label>
-        ${version==='2.0.14a5'?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" maxlength="600" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -1354,7 +1372,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <label><input name="preview-diagnostic" type="checkbox">
           ${t('Gezeigte Diagnose dem öffentlichen Testbericht beifügen','Include the displayed diagnostics in the public test report')}
         </label></details>`:''}
-      <p role="status" id="feedback-status"></p>
+      <p role="status" id="feedback-status"></p><div id="feedback-handoff"></div>
       <textarea id="feedback-copy-text" aria-label="${t('Bericht zum Kopieren','Report text to copy')}" readonly hidden rows="8"></textarea>
       <div class="actions">
         <button type="submit" id="feedback-submit">${checklist?t('Testbericht auf GitHub öffnen','Open test report on GitHub'):
@@ -1366,107 +1384,144 @@ class RotapfelDashboardManager extends HTMLElement {
     this.shadowRoot.append(dialog);
     const form=dialog.querySelector('form'),submit=dialog.querySelector('#feedback-submit');
     const status=dialog.querySelector('#feedback-status'),inputs=name=>form.elements.namedItem(name);
+    const handoff=dialog.querySelector('#feedback-handoff');
     const copy=dialog.querySelector('#feedback-copy'),copyText=dialog.querySelector('#feedback-copy-text');
-    const storageKey='rotapfel-checklist:'+version+':'+(this._hass?.user?.id||'');
-    const values=()=>steps.map(([id])=>({id,status:inputs(id).value,remark:inputs(id+'-remark').value,failure:inputs(id+'-failure')?.value||''}));
-    const report=()=>{
-      const results=values();
-      const checks=steps.map(([,title,action,expected],index)=>
-        `## ${title}\n${action}\n\n${t('Erwartet','Expected')}: ${expected}\n${t('Bewertung','Result')}: ${statuses[results[index].status]}`).join('\n\n');
-      const remarks=steps.flatMap(([,title],index)=>{
-        const {remark,failure}=results[index];
-        return remark||failure?[`- ${title}: ${[remark,failure].filter(Boolean).join(' — ')}`]:[];
-      }).join('\n');
-      return {checks,remarks:[remarks,inputs('preview-diagnostic')?.checked?previewDiagnostic:''].filter(Boolean).join('\n\n')};
+    const user=this._hass?.user?.id;
+    const prefix=checklist?'rotapfel-checklist:':'rotapfel-bug:';
+    const key=ver=>user?prefix+ver+':'+user:null;
+    const storageKey=key(version);
+    const values=()=>steps.map(([id,title,action,expected])=>({id,title,action,expected,status:inputs(id).value,
+      remark:inputs(id+'-remark').value,failure:inputs(id+'-failure')?.value||''}));
+    const bugValues=()=>Object.fromEntries(bugFields.map(([name])=>[name,inputs('bug-'+name).value]));
+    const draft=()=>({version,environment:haVersion,...(checklist?{results:values()}:{fields:bugValues()})});
+    const read=storage=>{
+      try{return storage?JSON.parse(localStorage.getItem(storage)):null;}
+      catch{return null;}
     };
     const persist=()=>{
-      try{localStorage.setItem(storageKey,JSON.stringify({version,results:values()}));}
-      catch{status.textContent=t('Lokales Speichern fehlgeschlagen. Kopiere den Bericht vor dem Schließen.',
-        'Local saving failed. Copy the report before closing.');}
+      try{if(!storageKey)throw Error();localStorage.setItem(storageKey,JSON.stringify(draft()));return true;}
+      catch{status.textContent=t('Lokales Speichern fehlgeschlagen. Sichere den Bericht per Kopie oder Export.',
+        'Local saving failed. Save the report by copying or exporting it.');return false;}
     };
-    if(checklist&&steps.length){
-      try{
-        const saved=JSON.parse(localStorage.getItem(storageKey));
+    const restore=()=>{
+      const saved=read(storageKey);
+      if(checklist){
         for(const item of Array.isArray(saved?.results)?saved.results:[]){
           if(!steps.some(([id])=>id===item.id)||!Object.hasOwn(statuses,item.status))continue;
           inputs(item.id).value=item.status;
-          inputs(item.id+'-remark').value=item.remark;
+          inputs(item.id+'-remark').value=item.remark||'';
           if(inputs(item.id+'-failure'))inputs(item.id+'-failure').value=item.failure||'';
         }
-      }catch{}
-      const showFailures=()=>{
-        for(const [id] of steps){
-          const failure=inputs(id+'-failure');
-          if(failure)failure.closest('label').hidden=inputs(id).value!=='failed'&&!failure.value;
-        }
-      };
-      showFailures();
-      form.addEventListener('input',()=>{showFailures();persist();});
-      copy.onclick=async()=>{
-        persist();
-        const {checks,remarks}=report();
-        copyText.value=`Rotapfel: ${version}\nHome Assistant: ${haVersion}\n\n${checks}\n\n${t('Bemerkungen','Remarks')}:\n${remarks}`;
-        try{
-          await navigator.clipboard.writeText(copyText.value);
-          status.textContent=t('Bericht kopiert.','Report copied.');
-        }catch{
-          copyText.hidden=false;
-          copyText.select();
-        }
-      };
-    }else if(checklist){
-      submit.disabled=copy.disabled=true;
-      status.textContent=t('Für diese Version ist keine Prüfliste hinterlegt.','This version has no checklist.');
-    }
-    const bugReport=()=>{
-      const fields=Object.fromEntries(bugFields.map(([name])=>[name,inputs('bug-'+name).value]));
-      if(inputs('preview-diagnostic')?.checked)fields.evidence=[fields.evidence,previewDiagnostic].filter(Boolean).join('\n\n');
-      return fields;
+      }else for(const [name] of bugFields)inputs('bug-'+name).value=saved?.fields?.[name]||'';
     };
-    if(!checklist)copy.onclick=async()=>{
-      const fields=bugReport();
-      copyText.value=[`Rotapfel: ${version}`,`Home Assistant: ${haVersion}`,
-        ...bugFields.map(([name,label])=>label+':\n'+fields[name])].join('\n\n');
-      try{await navigator.clipboard.writeText(copyText.value);status.textContent=t('Bericht kopiert.','Report copied.');}
-      catch{copyText.hidden=false;copyText.select();}
+    const showFailures=()=>{
+      for(const [id] of steps){
+        const field=inputs(id+'-failure');
+        if(field)field.closest('label').hidden=inputs(id).value!=='failed'&&!field.value;
+      }
+    };
+    restore();
+    showFailures();
+    form.addEventListener('input',()=>{showFailures();persist();});
+    if(checklist&&!steps.length)submit.disabled=true;
+    const diagnosis=()=>inputs('preview-diagnostic')?.checked?previewDiagnostic:'';
+    const summary=data=>{
+      if(!data.results)return {};
+      const counts=Object.entries(statuses).map(([id,label])=>
+        label+': '+data.results.filter(item=>item.status===id).length).join(' · ');
+      const rows=data.results.map((item,i)=>`${i+1}. ${item.title||item.id} — ${statuses[item.status]}`);
+      const remarks=data.results.flatMap((item,i)=>[
+        ...(item.remark?[`#${i+1} ${t('Bemerkung','Remark')}: ${item.remark}`]:[]),
+        ...(item.failure?[`#${i+1} ${t('Fehler','Failure')}: ${item.failure}`]:[])
+      ]);
+      return {results:`Rotapfel ${data.version} · ${counts}\n\n`+rows.join('\n'),remarks:remarks.join('\n\n')};
+    };
+    const fullText=(data,details='')=>{
+      const content=data.results?[...Object.values(summary(data)),...data.results.flatMap((item,i)=>item.action?
+        [`#${i+1} ${item.title}\n${item.action}\n${t('Erwartet','Expected')}: ${item.expected}`]:[])]:bugFields.map(([id,label])=>label+':\n'+(data.fields?.[id]||''));
+      return [`Rotapfel: ${data.version}`,`Home Assistant: ${data.environment||'—'}`,...content,details].join('\n\n');
+    };
+    const reveal=text=>{copyText.value=text;copyText.hidden=false;copyText.focus();copyText.select();};
+    copy.onclick=async()=>{
+      const saved=persist();
+      const contents=fullText(draft(),diagnosis());
+      copyText.value=contents;
+      try{
+        await navigator.clipboard.writeText(contents);
+        if(saved&&!handoff.firstChild)status.textContent=t('Bericht kopiert.','Report copied.');
+      }catch{reveal(contents);}
+    };
+    const download=(data,format,details='')=>{
+      const payload=format==='json'?JSON.stringify(details?{...data,diagnostic:details}:data,null,2):fullText(data,details);
+      const url=URL.createObjectURL(new Blob([payload],{type:format==='json'?'application/json;charset=utf-8':'text/plain;charset=utf-8'}));
+      const link=document.createElement('a');
+      link.href=url;link.download='rotapfel-'+data.version+'.'+format;link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    const addAction=(label,action)=>{
+      const button=document.createElement('button');
+      button.type='button';button.className='secondary';button.textContent=label;button.onclick=action;
+      form.querySelector('.actions').append(button);
+    };
+    for(const format of ['txt','json'])addAction(format==='txt'?t('Text exportieren','Export text'):t('JSON exportieren','Export JSON'),
+      ()=>{persist();download(draft(),format,diagnosis());});
+    addAction(t('Entwurf zurücksetzen','Reset draft'),()=>{
+      if(!confirm(t('Diesen Entwurf löschen?','Delete this draft?')))return;
+      try{if(storageKey)localStorage.removeItem(storageKey);}
+      catch{status.textContent=t('Entwurf konnte nicht gelöscht werden.','Could not delete the draft.');return;}
+      form.reset();showFailures();copyText.hidden=true;handoff.replaceChildren();
+    });
+    const earlier=checklist&&version!=='2.0.15a2'?read(key('2.0.15a2')):null;
+    if(Array.isArray(earlier?.results)){
+      const titles=new Map(this.releaseChecklist('2.0.15a2').map(([id,title])=>[id,title]));
+      const historical={...earlier,results:earlier.results.map(item=>({...item,title:titles.get(item.id)||item.id}))};
+      addAction(t('Entwurf 2.0.15a2 anzeigen','Show draft 2.0.15a2'),()=>reveal(fullText(historical)));
+      addAction(t('Entwurf 2.0.15a2 als Text exportieren','Export draft 2.0.15a2 as text'),()=>download(historical,'txt'));
+      addAction(t('Entwurf 2.0.15a2 als JSON exportieren','Export draft 2.0.15a2 as JSON'),()=>download(historical,'json'));
+    }
+    const makeUrl=(fields={})=>{
+      const params=new URLSearchParams({template:checklist?'test-report.yml':'tester-feedback.yml',
+        version,environment:haVersion,...fields});
+      return destination+'/new?'+params;
+    };
+    const open=url=>{
+      const opened=window.open(url,'_blank');
+      if(opened){opened.opener=null;return;}
+      const link=document.createElement('a');
+      link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+      link.textContent=t('GitHub manuell öffnen','Open GitHub manually');
+      handoff.append(link);
     };
     form.onsubmit=event=>{
       if(event.submitter?.value==='close')return;
       event.preventDefault();
       if(checklist&&!steps.length)return;
-      const url=new URL(destination+'/new');
-      const params=new URLSearchParams({template:checklist?'test-report.yml':'tester-feedback.yml',
-        version,environment:haVersion});
-      if(checklist){
-        persist();
-        if(version==='2.0.14a5'){
-          const suspect=values().filter(item=>item.status==='passed'&&(item.failure.trim()||
-            /\b(fehler|fehlgeschlagen|scheitert|error|failed|failure)\b/i.test(item.remark)));
-          if(suspect.length&&!confirm(t('Ein bestandener Prüfpunkt enthält einen Fehlerhinweis. Trotzdem an GitHub übergeben?','A passed check also reports an error. Continue to GitHub anyway?')+
-            '\n'+suspect.map(item=>steps.find(step=>step[0]===item.id)[1]).join('\n')))return;
-        }
-        const {checks,remarks}=report();
-        params.set('title','Rotapfel '+version+' · Test report');
-        params.set('results',checks);
-        params.set('remarks',remarks);
-        url.search=params;
-        if(url.href.length>6000){
-          params.delete('results');
-          params.delete('remarks');
-          status.textContent=t('Der Bericht ist zu lang für die Vorbelegung. Kopiere ihn und füge ihn auf GitHub ein.',
-            'The report is too long to prefill. Copy it and paste it into GitHub.');
-        }
-      }else{
-        for(const [name,value] of Object.entries(bugReport()))if(value)params.set(name,value);
-        url.search=params;
-        if(url.href.length>6000){
-          for(const [name] of bugFields)params.delete(name);
-          status.textContent=t('Die Fehlermeldung ist zu lang für die Vorbelegung. Kopiere sie vollständig und füge sie auf GitHub ein.',
-            'The bug report is too long to prefill. Copy the full report and paste it into GitHub.');
-        }
+      handoff.replaceChildren();
+      const saved=persist();
+      const data=draft(),details=diagnosis();
+      if(version==='2.0.14a5'){
+        const suspect=values().filter(item=>item.status==='passed'&&(item.failure.trim()||
+          /\b(fehler|fehlgeschlagen|scheitert|error|failed|failure)\b/i.test(item.remark)));
+        if(suspect.length&&!confirm(t('Ein bestandener Prüfpunkt enthält einen Fehlerhinweis. Trotzdem an GitHub übergeben?','A passed check also reports an error. Continue to GitHub anyway?')+
+          '\n'+suspect.map(item=>item.title).join('\n')))return;
       }
-      url.search=params;
-      window.open(url.href,'_blank','noopener,noreferrer');
+      const fields=checklist?{title:'Rotapfel '+version+' · Test report',...summary(data)}:data.fields;
+      const field=checklist?'remarks':'evidence';
+      if(details)fields[field]=[fields[field],details].filter(Boolean).join('\n\n');
+      const url=makeUrl(fields);
+      if(url.length<=6000){
+        if(saved)status.textContent=t('Prüfe die Felder auf GitHub. Melde dich dort bei Bedarf an.',
+          'Review the fields on GitHub. Sign in there if needed.');
+        open(url);
+        return;
+      }
+      status.textContent=t('Der Bericht ist zu lang für die Vorbelegung. Sichere den vollständigen Text und füge ihn Feld für Feld auf GitHub ein.',
+        'The report is too long to prefill. Save the full text and paste it into the matching fields on GitHub.');
+      reveal(fullText(data,details));
+      const fallback=document.createElement('a');
+      fallback.href=makeUrl();fallback.target='_blank';fallback.rel='noopener noreferrer';
+      fallback.textContent=t('Formular ohne Berichtsfelder öffnen','Open form without report fields');
+      handoff.append(fallback);
     };
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     dialog.showModal();
@@ -2578,6 +2633,16 @@ class RotapfelDashboardManager extends HTMLElement {
 
     .editor-card-preview-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:16px}
     .editor-card-preview{min-width:0;padding:12px;border:1px solid var(--divider-color,#8885);border-radius:10px}
+    @media(min-width:761px){
+      .editor-card-preview-grid>div:first-child,.editor-card-preview-grid>.editor-card-preview,.editor-card-preview-grid>#d-preview{
+        min-width:0;max-height:min(62dvh,calc(85dvh - 130px));overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable
+      }
+      .editor-card-preview-grid :is(input,textarea,select){max-width:100%;box-sizing:border-box}
+    }
+    :is(dialog,div):has(>.editor-card-preview-grid)>.actions:last-child{
+      position:sticky;bottom:0;z-index:2;background:var(--card-background-color,#fff);padding-block:6px
+    }
+    .editor-card-preview-stage>.editor-card-preview-surface,.editor-card-preview-stage>div:not([style*="absolute"]){margin-inline:auto}
     .editor-card-preview summary{cursor:pointer;font-weight:700}
     .editor-card-preview-stage{position:relative;min-height:76px;overflow:hidden;pointer-events:none}
     .editor-card-preview-surface{position:relative;padding:0;border:0;overflow:hidden;transform-origin:top left}
@@ -2767,7 +2832,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&this._installedVersion==='2.0.15a2'){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -5931,7 +5996,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
   addLiveEditorPreview(parent,readDraft,{before=null,inline=false,editor='card'}={}){
     const details=document.createElement('details');
     details.className='editor-card-preview';
-    details.open=true;
+    details.open=!window.matchMedia('(max-width:760px)').matches;
     details.innerHTML=`<summary>${this.t("Live-Vorschau","Live preview")}</summary>
       <p class="muted">${this.t("Nur Vorschau. Die Karte kann hier nicht bedient werden.","Preview only. Card controls are inactive.")}</p>
       <div class="editor-card-preview-stage" inert></div><p class="muted" role="status"></p>`;
