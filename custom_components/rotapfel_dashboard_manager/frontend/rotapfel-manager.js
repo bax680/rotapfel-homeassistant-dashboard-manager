@@ -1,8 +1,8 @@
-import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.14a8';
-const ROTAPFEL_FRONTEND_ALPHA = '8';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8'];
+const ROTAPFEL_FRONTEND_VERSION = '2.0.14a9';
+const ROTAPFEL_FRONTEND_ALPHA = '9';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -291,6 +291,24 @@ class RotapfelDashboardManager extends HTMLElement {
     if(failures.length)throw Error(this.t("Kartenressource konnte nicht vollständig geladen werden: ","Card resource could not be fully loaded: ")+tag+' — '+failures.join('; '));
     throw Error(this.t("Ressource geladen, aber ","Resource loaded, but ")+tag+this.t(" wurde nicht registriert. Geprüfte Ressourcen: "," was not registered. Resources checked: ")+urls.join(', '));
   }
+  async nativeCardHelpers(){
+    if(typeof window.loadCardHelpers!=='function'){
+      // A direct link to the manager does not load the Lovelace panel.
+      // Let HA import its own matching module without changing the route.
+      let ancestor=this;
+      while(ancestor&&ancestor.localName!=='partial-panel-resolver'){
+        ancestor=ancestor.parentElement||ancestor.getRootNode().host;
+      }
+      const routes=ancestor?.routerOptions?.routes;
+      const path=Object.values(this._hass?.panels||{}).find(panel=>
+        panel.component_name==='lovelace'&&routes?.[panel.url_path]?.tag==='ha-panel-lovelace'
+      )?.url_path;
+      if(path)await routes[path].load?.();
+    }
+    if(typeof window.loadCardHelpers!=='function')throw new RotapfelCardValidationError(
+      this.t("Home Assistant konnte die Lovelace-Kartenvorschau nicht initialisieren.","Home Assistant could not initialize the Lovelace card preview."));
+    return window.loadCardHelpers();
+  }
   async mountExternalCard(slot,c,retry=false,{preview=false}={}){
     if(slot.dataset.loading==='1'||slot.dataset.mounted==='1')return;
     slot.dataset.loading='1';
@@ -298,7 +316,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const cfg=c.custom_config;
     try{
       if(c.variant==='ha-native'&&isCustom){
-        const helpers=await window.loadCardHelpers();
+        const helpers=await this.nativeCardHelpers();
         if(!slot.isConnected||slot.dataset.externalCard!==c.id)return;
         const el=await helpers.createCardElement(structuredClone(cfg));
         if(!slot.isConnected)return;
@@ -322,7 +340,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(!slot.isConnected||slot.dataset.externalCard!==c.id)return;
         const el=document.createElement(tag);
         if(typeof el.setConfig!=='function')throw Error(this.t('setConfig fehlt bei ','setConfig missing for ')+tag);
-        el.setConfig(structuredClone(cfg));
+        el.setConfig(structuredClone(slot.closest('.position-tile')?rotapfelCardRenderConfig(cfg):cfg));
         if(el.localName==='hui-error-card'||el.localName==='hui-warning'){
           const message=el._error?.message||el.error?.message||el._config?.error||el._config?.message||this.t("Home Assistant hat die Kartenkonfiguration abgelehnt.","Home Assistant rejected the card configuration.");
           const resourceHint=!customElements.get(tag)?' Der Kartentyp '+tag+this.t(" ist im Browser nicht registriert. Bitte die Kartenressource in Home Assistant prüfen."," is not registered in the browser. Check the card resource in Home Assistant."):'';
@@ -856,6 +874,53 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(this._installedVersion==='2.0.14a9')return [
+      ['entities',this.t("Entities per YAML","Entities from YAML"),
+        this.t("Füge eine Entities-Karte per YAML ein. Füge eine Entität hinzu und entferne eine andere.","Add an Entities card from YAML. Add one entity and remove another."),
+        this.t("Die Vorschau zeigt die aktuellen Zeilen mit ihren Zuständen.","The preview shows the current rows and their states.")],
+      ['entity',this.t("Entity-Karte","Entity card"),
+        this.t("Öffne eine Entity-Karte und wähle eine andere Entität.","Open an Entity card and select a different entity."),
+        this.t("Name und Zustand wechseln vor dem Speichern.","The name and state change before saving.")],
+      ['sensor',this.t("Sensor-Karte","Sensor card"),
+        this.t("Öffne eine Sensor-Karte mit Verlaufsdaten und ändere den Namen.","Open a Sensor card with history and change its name."),
+        this.t("Neuer Name, Messwert, Einheit und Verlauf sind sichtbar.","The new name, value, unit and history are visible.")],
+      ['mushroom',this.t("Mushroom Template Card","Mushroom Template Card"),
+        this.t("Öffne eine Mushroom Template Card und ändere den Primärtext.","Open a Mushroom Template Card and change its primary text."),
+        this.t("Die gerenderte Karte zeigt den neuen Text und den Entitätszustand.","The rendered card shows the new text and entity state.")],
+      ['custom',this.t("Weitere Custom Card","Another custom card"),
+        this.t("Öffne eine installierte Custom Card und ändere eine sichtbare Option.","Open an installed custom card and change a visible option."),
+        this.t("Der Karteninhalt reagiert vor dem Speichern.","The card content updates before saving.")],
+      ['design',this.t("Vorschau im Designeditor","Design editor preview"),
+        this.t("Ändere Rahmen und Transparenz. Brich anschließend ab.","Change the border and transparency. Then cancel."),
+        this.t("Der Karteninhalt bleibt sichtbar. Die gespeicherten Werte bleiben erhalten.","Card content stays visible. Saved values are preserved.")],
+      ['yaml',this.t("Ungültige YAML korrigieren","Correct invalid YAML"),
+        this.t("Gib kurz ungültige YAML ein und korrigiere sie im geöffneten Editor.","Enter invalid YAML briefly, then correct it in the open editor."),
+        this.t("Die Meldung verschwindet und die Vorschau erscheint wieder.","The error clears and the preview returns.")],
+      ['pv-x',this.t("Energy Cockpit horizontal","Energy Cockpit width"),
+        this.t("Ziehe den rechten Griff größer und kleiner.","Drag the right handle outward and inward."),
+        this.t("Nur die gespeicherte Breite ändert sich. Der Auswahlrahmen folgt der sichtbaren Karte.","Only the saved width changes. The outline follows the visible card.")],
+      ['pv-y',this.t("Energy Cockpit vertikal","Energy Cockpit height"),
+        this.t("Ziehe den unteren Griff größer und kleiner.","Drag the bottom handle outward and inward."),
+        this.t("Nur die gespeicherte Höhe ändert sich. Der Auswahlrahmen folgt der sichtbaren Karte.","Only the saved height changes. The outline follows the visible card.")],
+      ['pv-xy',this.t("Energy Cockpit diagonal","Energy Cockpit diagonal resize"),
+        this.t("Ziehe den Eckgriff mehrmals größer und kleiner.","Drag the corner handle outward and inward several times."),
+        this.t("Beide Maße reagieren. Der Inhalt bleibt vollständig sichtbar.","Both dimensions respond. All content stays visible.")],
+      ['pv-move',this.t("Energy Cockpit verschieben","Move Energy Cockpit"),
+        this.t("Verschiebe die Karte direkt nach einer Größenänderung.","Move the card immediately after resizing it."),
+        this.t("Karte und Auswahlrahmen bewegen sich gemeinsam.","The card and outline move together.")],
+      ['pv-full',this.t("Energy Cockpit über die Tabfläche","Energy Cockpit across the tab"),
+        this.t("Lege die Karte allein in einen Tab. Ziehe sie bis zum verfügbaren Rand mit und ohne Leisten.","Place the card alone in a tab. Resize it to the available edges with and without navigation bars."),
+        this.t("Der Inhalt bleibt vollständig sichtbar und verdeckt keine Leiste.","All content remains visible and clear of the bars.")],
+      ['reopen',this.t("Speichern und erneut öffnen","Save and reopen"),
+        this.t("Notiere Position und Größe, speichere und öffne das Layout erneut.","Record the position and size, save, then reopen the layout."),
+        this.t("Position, gespeicherte Maße und sichtbare Kartengröße stimmen überein.","Position, saved dimensions and visible card size match.")],
+      ['publish',this.t("Veröffentlichung vergleichen","Compare the published dashboard"),
+        this.t("Veröffentliche ein separates Testdashboard und öffne es.","Publish a separate test dashboard and open it."),
+        this.t("Geometrie und Karteninhalt entsprechen dem gespeicherten Layout.","Geometry and card content match the saved layout.")],
+      ['regression',this.t("Funktionierende Karten vergleichen","Compare working cards"),
+        this.t("Skaliere eine HA-Standardkarte und eine bisher funktionierende Custom Card.","Resize a native HA card and a previously working custom card."),
+        this.t("Beide Karten verhalten sich beim Ziehen und Speichern wie zuvor.","Both cards behave as before when resizing and saving.")],
+    ];
     if(this._installedVersion==='2.0.14a8')return [
       ['cancel',this.t("Erstellung abbrechen","Cancel creation"),
         this.t("Lasse den Namen leer und klicke auf Abbrechen. Wiederhole es mit Namen.","Leave the name blank and cancel. Repeat with a name."),
@@ -3178,14 +3243,14 @@ class RotapfelDashboardManager extends HTMLElement {
     const probe=document.createElement('div');
     probe.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;width:max-content;max-width:none;contain:layout style;z-index:-1';
     const native=card.variant==='ha-native'&&card.type==='custom';
-    const helpers=native?await window.loadCardHelpers():null;
+    const helpers=native?await this.nativeCardHelpers():null;
     const host=native?helpers.createCardElement(structuredClone(cfg)):document.createElement(tag);
     const probeWidth=rotapfelCardStageWidth(w??(native&&frameWidth?frameWidth-2:undefined));
     host.style.cssText=`display:block;width:${probeWidth}px;max-width:none`;
     probe.append(host);this.shadowRoot.append(probe);
     try{
       if(typeof host.setConfig!=='function')return null;
-      if(!native)host.setConfig(cfg);host.hass=this._hass;
+      if(!native)host.setConfig(rotapfelCardRenderConfig(cfg));host.hass=this._hass;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if(host.updateComplete)await Promise.race([host.updateComplete,new Promise(resolve=>setTimeout(resolve,800))]);
       // A native host may exist before it creates its inner card. Sample
@@ -3734,7 +3799,9 @@ class RotapfelDashboardManager extends HTMLElement {
     selectionLayer.setAttribute('aria-hidden','true');
     canvasWorkspace.append(cardLayer,selectionLayer);
     const selectionFrames=new Map();
-    const draggedCardFrames=new Map();
+    const draggedCardFrames=new Map(cards
+      .filter(({c})=>c.custom_config?.type==='custom:energy-cockpit-flow-card')
+      .map(({c})=>[c.id,{position:positions.get(c.id),energyCockpit:true}]));
     const updateSelectionFrame=(id,position)=>{
       const frame=selectionFrames.get(id);
       if(!frame||!position)return;
@@ -3757,7 +3824,7 @@ class RotapfelDashboardManager extends HTMLElement {
             const horizontalGap=w-right>6,verticalGap=h-bottom>6;
             // Energy Cockpit can leave slack on just one axis.
             const inset=horizontalGap&&verticalGap||
-              (drag.energyCockpit&&drag.axis!=='xy'&&(horizontalGap||verticalGap));
+              (drag.energyCockpit&&(horizontalGap||verticalGap));
             if(visibleWidth>0&&visibleHeight>0&&inset){
               x+=left;y+=top;w=visibleWidth;h=visibleHeight;
             }
@@ -4330,6 +4397,10 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!applyingLayoutBatch&&!clearsNavigation(v))return false;
       const previous=positions.get(c.id);
       positions.set(c.id,v);
+      const draggedFrame=draggedCardFrames.get(c.id);
+      if(draggedFrame?.energyCockpit&&positionOnly&&draggedFrame.position===previous){
+        draggedFrame.position=v;
+      }
       updateSelectionFrame(c.id,v);
       c.position={...c.position,...v};
       if(q.frameFit)c.position.frameFit=q.frameFit;
@@ -5017,6 +5088,13 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       const after=positions.get(card.id);
       if(!before||!after||(before.w===after.w&&before.h===after.h)
         ||!String(card.custom_config?.type||'').startsWith('custom:'))return;
+      if(card.custom_config.type==='custom:energy-cockpit-flow-card'){
+        // Energy Cockpit already observes size changes. Replacing the host
+        // after a resize briefly paints a new surface with the old scale.
+        draggedCardFrames.set(card.id,{position:after,energyCockpit:true});
+        fitPositionCards();
+        return;
+      }
       const slot=tileFor(card.id)?.querySelector('.external-card-slot');
       if(!slot||slot.dataset.mounted!=='1')return;
       // Some cards cache their responsive mode from their first mount.
@@ -5079,9 +5157,9 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
           if(finished.resizeAxis){
             const {c,q}=finished;
             const after=positions.get(c.id);
-            if(after&&(q.w!==after.w||q.h!==after.h)&&String(c.custom_config?.type||'').startsWith('custom:')){
-              draggedCardFrames.set(c.id,{position:after,axis:finished.resizeAxis,
-                energyCockpit:c.custom_config?.type==='custom:energy-cockpit-flow-card'});
+            if(after&&(q.w!==after.w||q.h!==after.h)&&String(c.custom_config?.type||'').startsWith('custom:')&&
+              c.custom_config.type!=='custom:energy-cockpit-flow-card'){
+              draggedCardFrames.set(c.id,{position:after});
             }
           }
           scheduleFit();
@@ -5559,9 +5637,10 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
       timer=setTimeout(async()=>{
         const current=()=>token===generation&&details.isConnected&&details.open;
         if(!current())return;
-        let frame;
+        let frame,parsed=false;
         try{
           const draft=await readDraft();
+          parsed=true;
           if(!draft.id)draft.id=this.uid();
           if(!current())return;
           const tab=this.layout?.find(item=>item.id===this.tabId);
@@ -5639,7 +5718,13 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         }catch(error){
           if(frame&&frame!==shown)frame.remove();
           if(pending===frame)pending=null;
-          if(current())status.textContent=this.t("Vorschau konnte nicht aktualisiert werden: ","Could not update the preview: ")+this.cardEditorErrorText(error);
+          if(current()){
+            const detail=parsed&&!(error instanceof RotapfelCardValidationError)
+              ?this.t("Karte konnte nicht dargestellt werden. Kartenkonfiguration, Entitäten und Ressourcen prüfen.",
+                "Could not render the card. Check its configuration, entities and resources.")
+              :this.cardEditorErrorText(error);
+            status.textContent=this.t("Vorschau konnte nicht aktualisiert werden: ","Could not update the preview: ")+detail;
+          }
         }
       },150);
     };
@@ -5691,7 +5776,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     dialog.showModal();
     try{
       const [helpers,hass]=await Promise.all([
-        window.loadCardHelpers(),
+        this.nativeCardHelpers(),
         this.nativeCardEditorHass()
       ]);
       if(!dialog.open)return;
@@ -5916,7 +6001,7 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
         const hass=await this.nativeCardEditorHass();
         const tag=type.slice(7);
         try{await this.ensureGenericCustomResource(tag);}catch{}
-        if(!customElements.get(tag)&&window.loadCardHelpers){try{const helpers=await window.loadCardHelpers();helpers.createCardElement(await readVisualConfig(type));}catch{}}
+        if(!customElements.get(tag)){try{const helpers=await this.nativeCardHelpers();helpers.createCardElement(await readVisualConfig(type));}catch{}}
         if(!customElements.get(tag))await Promise.race([customElements.whenDefined(tag),new Promise(resolve=>setTimeout(resolve,1800))]);
         const cls=customElements.get(tag);
         if(!cls?.getConfigElement)throw new RotapfelCardValidationError(this.t('Kein grafischer Originaleditor verfügbar. YAML/JSON bleibt verfügbar.','No original visual editor available. YAML/JSON remains available.'));

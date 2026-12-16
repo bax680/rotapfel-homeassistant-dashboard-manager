@@ -391,7 +391,7 @@ test('position update moves legacy protected card and removes obsolete flags',()
   const end=source.indexOf('// Apply a batch resize',start);
   const card={id:'a',position:{x:0,y:0,w:100,h:80,editorLocked:true,manualPosition:true,manualSize:true}};
   const positions=new Map([['a',{x:0,y:0,w:100,h:80}]]);
-  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,applyingLayoutBatch:false,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,tileFor:()=>null,updateSelectionFrame(){},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
+  const update=vm.runInNewContext('(function(){'+source.slice(start,end)+'return update;}).call(manager)',{manager:{minimumFrameHeight:v=>Math.max(60,v)},positions,draggedCardFrames:new Map(),applyingLayoutBatch:false,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),width:1000,height:500,dynamicHeight:false,clearsNavigation:()=>true,tileFor:()=>null,updateSelectionFrame(){},refreshCanvasHeight(){},fitPositionCards(){},scheduleFit(){},active:null});
   for(const x of [100,200,300])update(card,{x,y:0,w:200,h:200},true);
   assert.deepEqual(rect(card.position),{x:300,y:0,w:100,h:80});
   for(const key of ['editorLocked','manualSize','manualPosition','positionLocked','sizeLocked'])assert.equal(key in card.position,false);

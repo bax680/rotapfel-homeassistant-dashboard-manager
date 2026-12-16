@@ -68,6 +68,15 @@ export function observeRotapfelCardRedraw(observer,host,surface){
   }
 }
 
+export function rotapfelCardRenderConfig(config){
+  // Energy Cockpit normally fits against the browser viewport using the
+  // card's absolute screen position. The Rotapfel canvas owns this fit.
+  if(config?.type==='custom:energy-cockpit-flow-card'&&!Object.hasOwn(config,'fit_screen')){
+    return {...config,fit_screen:false};
+  }
+  return config;
+}
+
 export function rotapfelCardStageWidth(frameWidth){
   return Math.max(320,frameWidth||0);
 }
@@ -637,7 +646,7 @@ class RotapfelCanvasCard extends HTMLElement {
         }
         canvas.append(tile);
         try{
-          const card=helpers.createCardElement(item.card);
+          const card=helpers.createCardElement(rotapfelCardRenderConfig(item.card));
           if(this._hass)card.hass=this._hass;
           const host=document.createElement('div');host.className='external-fit';
           host.append(card);tile.append(host);

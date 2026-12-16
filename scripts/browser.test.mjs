@@ -2305,12 +2305,12 @@ try{
      await reopen();
      const edgeDrags=[];
      const resizeMountsBeforeEdges=resizeMounts;
-     for(const axis of ['x','y']){
+     for(const axis of ['x','y','xy']){
        const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
        const handle=tile.querySelector('[data-resize-axis="'+axis+'"]').getBoundingClientRect();
        const before=readEditor()[0];
        const releasedFrame=await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,
-         dx:axis==='x'?-100:0,dy:axis==='y'?-80:0,id:'pv'});
+         dx:axis.includes('x')?-100:0,dy:axis.includes('y')?-80:0,id:'pv'});
        await new Promise(resolve=>setTimeout(resolve,320));await tick();
        const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
        const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
@@ -2320,7 +2320,15 @@ try{
        edgeDrags.push({before,releasedFrame,outlineDelta:['left','top','right','bottom'].map(key=>outline[key]-surface[key]),
          handleDelta:[handleRight-outline.right,handleBottom-outline.bottom,grip.right-outline.right,grip.bottom-outline.bottom]});
      }
-     return {before,first,second,reopened,published,stored,drags,nativeResized,resizeMounts:resizeMountsBeforeEdges,
+     const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
+     const start=tile.getBoundingClientRect();
+     const beforeMove=structuredClone(pv.position);
+     await window.dragFittedCard({x:start.x+24,y:start.y+24,dx:-45,dy:-30,id:'pv'});
+     await tick();
+     const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
+     const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
+     const moved={position:pv.position,before:beforeMove,delta:['left','top','right','bottom'].map(key=>outline[key]-surface[key])};
+     return {before,first,second,reopened,published,stored,drags,nativeResized,moved,resizeMounts:resizeMountsBeforeEdges,
        savedFitBeforeRedraw,savedFitAfterRedraw,savedFitPublished,savedFitPosition,
        screenshotBefore,screenshotReopened,screenshotAuto,screenshotAutoTwice,screenshotAutoReopened,edgeDrags};
    }finally{
@@ -2342,7 +2350,7 @@ try{
    }
    for(const i of [1,2])assert.deepEqual(frameFit.first[i],frameFit.before[i]);
    assert.ok(frameFit.stored[0].frameFit);
-   assert.equal(frameFit.resizeMounts,2);
+   assert.equal(frameFit.resizeMounts,0);
    const [larger,smaller]=frameFit.drags;
    assert.ok(larger.releasedFrame[0]>frameFit.first[0].frame[0]+100);
    assert.ok(smaller.releasedFrame[0]<larger.releasedFrame[0]-100);
@@ -2364,11 +2372,17 @@ try{
    assert.deepEqual(frameFit.screenshotBefore.frame,[1037,977]);
    assert.deepEqual(frameFit.screenshotReopened,frameFit.screenshotBefore);
    for(const [index,drag] of frameFit.edgeDrags.entries()){
-     assert.ok(drag.releasedFrame[index]<drag.before.frame[index]);
-     assert.equal(drag.releasedFrame[1-index],drag.before.frame[1-index]);
+     for(const axis of [0,1]){
+       if(index===axis||index===2)assert.ok(drag.releasedFrame[axis]<drag.before.frame[axis]);
+       else assert.equal(drag.releasedFrame[axis],drag.before.frame[axis]);
+     }
      assert.ok(drag.outlineDelta.every(delta=>Math.abs(delta)<1),`edge selection outline: ${drag.outlineDelta}`);
      assert.ok(drag.handleDelta.every(delta=>Math.abs(delta)<2),`edge resize handles: ${drag.handleDelta}`);
    }
+   const {position,before:beforeMove,delta}=frameFit.moved;
+   assert.ok(position.x<beforeMove.x&&position.y<beforeMove.y);
+   assert.deepEqual([position.w,position.h],[beforeMove.w,beforeMove.h]);
+   assert.ok(delta.every(value=>Math.abs(value)<1),`selection outline after move: ${delta}`);
    const adjusted=frameFit.screenshotAuto;
    assert.ok(adjusted.frame[1]<frameFit.screenshotBefore.frame[1]-250);
    closeGeometry(adjusted.card,frameFit.screenshotBefore.card);
