@@ -35,7 +35,7 @@ This guide covers pre-release 2.0.14a5. Install only approved versions from the 
 
    *Selecting and positioning cards in the living room.*
 
-3. To add a labeled frame, open **Area frames** and click **Add area frame**. Set its label, border color, thickness, corner radius, shadow, and background color, then click **Apply area frame**. Use **Group cards inside frame** to move fully enclosed cards with the frame. Click **Back to layout editor** to close the canvas.
+3. To add a labeled frame, open **Area frames** and click **Add area frame**. Alternatively, use **Select cards** to select one or more cards, then choose **Area frames → Frame selected cards**. The manager groups the selected cards in place. Leave room above them for the label and around them for the border. Set its label, border color, thickness, corner radius, shadow, and background color, then click **Apply area frame**. Use **Group cards inside frame** to move fully enclosed cards with the frame. Click **Back to layout editor** to close the canvas.
 
 ### Set the appearance
 

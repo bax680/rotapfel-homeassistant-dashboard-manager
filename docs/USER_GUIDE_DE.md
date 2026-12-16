@@ -35,7 +35,7 @@ Diese Anleitung beschreibt Vorabversion 2.0.14a5. Installiere ausschließlich fr
 
    *Karten im Raum Wohnzimmer auswählen und positionieren.*
 
-3. Öffne bei Bedarf **Bereichsrahmen** und klicke auf **Rahmen hinzufügen**. Stelle Beschriftung, Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein und klicke auf **Rahmen übernehmen**. **Karten im Rahmen gruppieren** nimmt vollständig umschlossene Karten beim Verschieben des Rahmens mit. Schließe die Fläche über **Zurück zum Layout-Editor**.
+3. Öffne bei Bedarf **Bereichsrahmen** und klicke auf **Rahmen hinzufügen**. Alternativ wählst du mit **Karten auswählen** eine oder mehrere Karten aus und klickst unter **Bereichsrahmen** auf **Rahmen um ausgewählte Karten**. Der Manager gruppiert die Auswahl automatisch und behält die Kartenpositionen bei. Lass oben Platz für die Beschriftung und rundherum Platz für den Rahmen. Stelle Beschriftung, Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein und klicke auf **Rahmen übernehmen**. **Karten im Rahmen gruppieren** nimmt vollständig umschlossene Karten beim Verschieben des Rahmens mit. Schließe die Fläche über **Zurück zum Layout-Editor**.
 
 ### Gestaltung einstellen
 

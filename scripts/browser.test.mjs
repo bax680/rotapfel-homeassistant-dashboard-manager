@@ -1188,6 +1188,47 @@ try{
    field('label','Direct frame');action('apply');
    const directFrame=structuredClone(direct.areaFrames.desktop[0]);
    const directScopeWasRoomless=direct.rooms.length===0;
+   const extra=room.cards.splice(2);
+   open(tab);
+   const workspace=m.shadowRoot.querySelector('.position-workspace');
+   const rect=workspace.getBoundingClientRect(),scale=rect.width/workspace.offsetWidth;
+   const controls=[...workspace.closest('.rotapfel-navigation-layout').querySelectorAll('nav.rotapfel-tabs,nav.rotapfel-room-tabs,.rotapfel-room-tabs')];
+   const obstacles=controls.map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height&&
+     r.left<rect.left+210*scale&&r.right>rect.left+10*scale&&r.top<rect.top+140*scale&&r.bottom>rect.top+20*scale);
+   const beforeNear=JSON.stringify(room.cards);
+   m.shadowRoot.querySelector('#select-all-cards').click();
+   action('from-selection');
+   const nearFrame=room.areaFrames?.desktop?.[0];
+   const status=m.shadowRoot.querySelector('[data-frame-status]').textContent;
+   if(!scale||JSON.stringify(room.cards)!==beforeNear)throw Error('Near-bar selection changed cards or lacked a scale');
+   if(obstacles.length){
+     if(nearFrame||!status)throw Error('Missing collision warning at y=50');
+     for(const el of controls)el.style.display='none';
+     action('from-selection');
+   }
+   if(room.areaFrames?.desktop?.[0]?.y!==20)throw Error('Free area at y=50: '+status);
+   action('remove');
+   for(const c of room.cards)c.position.y=180;
+   open(tab);
+   const click=id=>m.shadowRoot.querySelector('#'+id).click();
+   click('clear-multi');action('from-selection');
+   if(room.areaFrames?.desktop?.length)throw Error('Empty selection created a frame');
+   click('select-all-cards');action('from-selection');
+   const group=room.areaFrames?.desktop?.[0];
+   if(!group)throw Error('Missing frame: '+m.shadowRoot.querySelector('[data-frame-status]').textContent+' '+m.shadowRoot.querySelector('#multi-count').textContent);
+   if(group.members.length!==2||!group.members.includes('one')||!group.members.includes('two')||
+       group.x!==10||group.y!==150||group.w!==200||group.h!==120)throw Error('Selection bounds: '+JSON.stringify(group));
+   action('from-selection');
+   if(room.areaFrames.desktop.length!==1)throw Error('Duplicate membership');
+   click('undo-position');
+   if(room.areaFrames?.desktop?.length)throw Error('Undo selection frame');
+   click('redo-position');
+   field('label','First style');field('stroke',5);action('apply');
+   open(tab);
+   if(room.areaFrames.desktop[0].label!=='First style'||room.areaFrames.desktop[0].stroke!==5)throw Error('First style lost');
+   action('remove');
+   for(const c of room.cards)c.position.y=50;
+   room.cards.push(...extra);
    open(tab);
    action('add');
    field('label','<Area>');field('color','#123456');field('transparent',false);field('fill','#bada55');field('stroke',5);field('radius',18);field('shadow',true);
@@ -2520,6 +2561,11 @@ try{
      find('#project-feedback').click();
      check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===16,'Wrong a3 checklist count');
      check([...manager.shadowRoot.querySelectorAll('button')].some(b=>b.textContent==='Show draft 2.0.15a2'),'Missing historical draft');
+     await close();
+     manager._installedVersion='2.0.16a1';
+     manager.render();
+     find('#project-feedback').click();
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===10&&find('[name=nearbar-failure]'),'Missing frame tests');
      await close();
      manager._installedVersion='2.0.15a4';
      manager.render();
