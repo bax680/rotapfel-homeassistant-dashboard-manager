@@ -1809,11 +1809,11 @@ try{
    await frameFixture(room);
    await fieldGap();
    const before=await frameState();
-   const resize=async(dx,dy)=>{
-     const handle=tile('a').locator('[data-resize-axis="xy"]');
+   const resize=async(dx,dy,id='a')=>{
+     const handle=tile(id).locator('[data-resize-axis="xy"]');
      await handle.scrollIntoViewIfNeeded();
      const box=await handle.boundingBox();
-     const scale=await tile('a').evaluate(el=>el.getBoundingClientRect().width/el.offsetWidth);
+     const scale=await tile(id).evaluate(el=>el.getBoundingClientRect().width/el.offsetWidth);
      await page.keyboard.down('Alt');
      try{
        await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
@@ -1842,9 +1842,30 @@ try{
    const smaller=await frameState();
    assert.ok(smaller.cards[0].position.w<expanded.cards[0].position.w);
    assert.ok(smaller.cards[0].position.h<expanded.cards[0].position.h);
-   assert.deepEqual(smaller.frames,expanded.frames);
+   assert.equal(smaller.frames[0].w,smaller.cards[0].position.w+20);
+   assert.equal(smaller.frames[0].h,smaller.cards[0].position.h+40);
+   assert.ok(smaller.frames[0].w<expanded.frames[0].w&&smaller.frames[0].h<expanded.frames[0].h);
+   assert.deepEqual(smaller.frames[1],expanded.frames[1]);
+   await editor.locator('#undo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),expanded);
+   await editor.locator('#redo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),smaller);
+   await frameFixture(room);
+   await fieldGap();
+   const multiBefore=await frameState();
+   await resize(195,0,'b');
+   assert.deepEqual(await frameState(),multiBefore);
+   await resize(45,0,'b');
+   const multi=await frameState();
+   assert.deepEqual(multi.cards[2],multiBefore.cards[2]);
+   assert.deepEqual(multi.frames[0],multiBefore.frames[0]);
+   assert.deepEqual(multi.frames[1].members,['b','c']);
+   const bounds=multi.cards.slice(1).map(card=>card.position);
+   assert.equal(multi.frames[1].x,Math.min(...bounds.map(q=>q.x))-10);
+   assert.equal(multi.frames[1].w,Math.max(...bounds.map(q=>q.x+q.w))+10-multi.frames[1].x);
+   assert.equal(multi.frames[1].h,Math.max(...bounds.map(q=>q.y+q.h))+10-multi.frames[1].y);
  }
- console.log('Browser: member resize expands tab and room frames atomically and stops at the canvas edge');
+ console.log('Browser: member resize grows and shrinks tab and room frames atomically and stops at the canvas edge');
  const assertCenteredDistribution=(state,frame,axis,previous)=>{
    const [length,cross,crossLength]=axis==='x'?['w','y','h']:['h','x','w'];
    const inner={x:frame.x+10,y:frame.y+30,w:frame.w-20,h:frame.h-40};
@@ -2431,6 +2452,16 @@ try{
        const liveResized=capture(rendered.querySelector('.tile'),scale,'.external-fit');
        drags.push({releasedFrame,released,resized,savedAndReopened,liveResized,manualFitCleared,outlineDelta});
      }
+     const initialOutlines=[];
+     for(const id of ['native','flush']){
+       const select=manager.shadowRoot.querySelector('#selected');
+       select.value=id;select.dispatchEvent(new Event('change'));
+       await tick();
+       const tile=manager.shadowRoot.querySelector(`[data-id="${id}"]`);
+       const content=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
+       const outline=manager.shadowRoot.querySelector(`[data-card-id="${id}"]`).getBoundingClientRect();
+       initialOutlines.push({id,delta:['left','top','right','bottom'].map(key=>outline[key]-content[key])});
+     }
      const nativeHandle=manager.shadowRoot.querySelector('[data-id="native"] .position-resize-right').getBoundingClientRect();
      await window.dragFittedCard({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'});
      await tick();
@@ -2502,7 +2533,7 @@ try{
      const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
      const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
      const moved={position:pv.position,before:beforeMove,delta:['left','top','right','bottom'].map(key=>outline[key]-surface[key])};
-     return {before,first,second,reopened,published,stored,drags,nativeResized,moved,resizeMounts:resizeMountsBeforeEdges,
+     return {before,first,second,reopened,published,stored,drags,nativeResized,initialOutlines,moved,resizeMounts:resizeMountsBeforeEdges,
        savedFitBeforeRedraw,savedFitAfterRedraw,savedFitPublished,savedFitPosition,
        screenshotBefore,screenshotReopened,screenshotAuto,screenshotAutoTwice,screenshotAutoReopened,edgeDrags};
    }finally{
@@ -2525,6 +2556,7 @@ try{
    for(const i of [1,2])assert.deepEqual(frameFit.first[i],frameFit.before[i]);
    assert.ok(frameFit.stored[0].frameFit);
    assert.equal(frameFit.resizeMounts,0);
+   for(const {id,delta} of frameFit.initialOutlines)assert.ok(delta.every(v=>Math.abs(v)<1),`initial ${id} outline: ${delta}`);
    const [larger,smaller]=frameFit.drags;
    assert.ok(larger.releasedFrame[0]>frameFit.first[0].frame[0]+100);
    assert.ok(smaller.releasedFrame[0]<larger.releasedFrame[0]-100);
@@ -2695,6 +2727,16 @@ try{
      find('#feedback-submit').click();
      const alpha4=urls.at(-1);
      check(alpha4.searchParams.get('version')==='2.0.16.4'&&alpha4.searchParams.get('remarks').includes('Styled at creation'),'Wrong Alpha 4 handoff');
+     await close();
+     manager._installedVersion='2.0.16.6';
+     manager.render();
+     find('#project-feedback').click();
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===3,'Wrong Alpha 6 checklist count');
+     find('[name=edges]').value='passed';
+     find('[name=edges-remark]').value='Outline matches after reopening';
+     find('#feedback-submit').click();
+     const alpha6=urls.at(-1);
+     check(alpha6.searchParams.get('version')==='2.0.16.6'&&alpha6.searchParams.get('remarks').includes('Outline matches after reopening'),'Wrong Alpha 6 handoff');
      await close();
      manager._installedVersion='2.0.15a4';
      manager.render();

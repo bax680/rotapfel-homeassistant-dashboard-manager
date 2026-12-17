@@ -1,9 +1,9 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.16.5';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.16.6';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '5';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'];
+const ROTAPFEL_FRONTEND_ALPHA = '6';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -898,6 +898,11 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(version==='2.0.16.6')return [
+      ["edges",this.t("Sichtbare Kartenkanten","Visible card edges"),this.t("Öffne die Positionierung mit breiten und hohen Karten. Ziehe quer, hoch und diagonal und öffne erneut.","Open positioning with wide and tall cards. Resize horizontally, vertically and diagonally, then reopen."),this.t("Die sichtbare Kontur folgt dem gerenderten Inhalt. Erneutes Öffnen ändert die gespeicherten Maße nicht.","The outline follows the rendered content. Reopening preserves saved dimensions.")],
+      ["fit",this.t("Bereichsrahmen anpassen","Resize area frames"),this.t("Vergrößere und verkleinere eine enthaltene Karte im Tab und in einem Raum. Prüfe Nachbarn, Rückgängig und Wiederholen.","Grow and shrink a member card in a tab and a room. Check neighbors, undo and redo."),this.t("Der Rahmen folgt den sichtbaren Kartenkanten mit Innenabstand. Bei Platzmangel bleibt der letzte gültige Stand erhalten.","The frame follows the visible card edges with padding. If space runs out, the last valid state remains.")],
+      ["tiles",this.t("Miniaturen und leere Rahmen","Thumbnails and empty frames"),this.t("Öffne die Kartenübersicht und lege in der Positionierung einen leeren Bereichsrahmen an.","Open the card overview and add an empty area frame in positioning."),this.t("Miniaturen bleiben einheitlich. Der leere Rahmen bleibt frei einstellbar.","Thumbnails remain uniform. The empty frame is manually adjustable.")],
+    ];
     if(version==='2.0.16.5')return [
       ["tiles",this.t("Einheitliche Kartenübersicht","Uniform card overview"),this.t("Öffne einen Tab mit breiten und hohen Karten. Wechsle zu einem Raum und prüfe auch die schmale Ansicht.","Open a tab with wide and tall cards. Switch to a room and check the narrow view too."),this.t("Die Kacheln sind gleich groß. Die Vorschauen bleiben proportional und zentriert.","Tiles have the same size. Previews remain proportional and centered.")],
       ["resize",this.t("Kartenrahmen beim Ziehen","Card outline on resize"),this.t("Ziehe eine native und eine externe Karte in Breite, Höhe und diagonal.","Resize a native and a custom card horizontally, vertically and diagonally."),this.t("Der Rahmen folgt direkt und bleibt auch nach verzögertem Rendern passend.","The outline follows immediately and remains aligned after delayed rendering.")],
@@ -1411,7 +1416,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1432,7 +1437,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -3095,7 +3100,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -4441,45 +4446,40 @@ class RotapfelDashboardManager extends HTMLElement {
     selectionLayer.setAttribute('aria-hidden','true');
     canvasWorkspace.append(cardLayer,selectionLayer);
     const selectionFrames=new Map();
-    const followsSurface=new Set([
-      'custom:energy-cockpit-flow-card','custom:ha-forecast-card',
-      'custom:calendar-card-pro','custom:appliance-card'
-    ]);
-    const draggedCardFrames=new Map(cards
-      .filter(({c})=>followsSurface.has(c.custom_config?.type))
-      .map(({c})=>[c.id,{position:positions.get(c.id),followSurface:true}]));
+    const visibleCardInsets=new Map();
+    const visibleCardBounds=(id,position)=>{
+      const tile=tileFor(id);
+      const slot=tile?.querySelector('.external-card-slot');
+      if(!slot)return position;
+      const surface=slot.dataset.mounted==='1'&&observedSurfaces.get(slot);
+      if(surface?.isConnected){
+        const bounds=tile.getBoundingClientRect(),visible=surface.getBoundingClientRect();
+        const scale=bounds.width/position.w;
+        if(scale>0&&visible.width>0&&visible.height>0){
+          const left=Math.max(0,(visible.left-bounds.left)/scale);
+          const top=Math.max(0,(visible.top-bounds.top)/scale);
+          const right=Math.min(position.w,(visible.right-bounds.left)/scale);
+          const bottom=Math.min(position.h,(visible.bottom-bounds.top)/scale);
+          if(right>left&&bottom>top)visibleCardInsets.set(id,{left,top,w:right-left,h:bottom-top});
+        }
+      }
+      const inset=visibleCardInsets.get(id);
+      if(!inset)return null;
+      const left=Math.min(inset.left,position.w),top=Math.min(inset.top,position.h);
+      const w=Math.min(inset.w,position.w-left),h=Math.min(inset.h,position.h-top);
+      return w>0&&h>0?{x:position.x+left,y:position.y+top,w,h}:null;
+    };
     const updateSelectionFrame=(id,position)=>{
       const frame=selectionFrames.get(id);
       if(!frame||!position)return;
-      let {x,y,w,h}=position;
-      const drag=draggedCardFrames.get(id);
       const tile=tileFor(id);
-      if(drag&&(drag.followSurface||drag.position===position)){
-        const slot=tile?.querySelector('.external-card-slot[data-mounted="1"]');
-        const surface=slot&&observedSurfaces.get(slot);
-        if(surface?.isConnected){
-          const bounds=tile.getBoundingClientRect();
-          const visible=surface.getBoundingClientRect();
-          const scale=bounds.width/w;
-          if(scale>0){
-            const left=Math.max(0,(visible.left-bounds.left)/scale);
-            const top=Math.max(0,(visible.top-bounds.top)/scale);
-            const right=Math.min(w,(visible.right-bounds.left)/scale);
-            const bottom=Math.min(h,(visible.bottom-bounds.top)/scale);
-            const visibleWidth=right-left,visibleHeight=bottom-top;
-            const horizontalGap=w-right>6,verticalGap=h-bottom>6;
-            // A responsive card can leave slack on just one axis.
-            const inset=horizontalGap||verticalGap;
-            if(visibleWidth>0&&visibleHeight>0&&inset){
-              x+=left;y+=top;w=visibleWidth;h=visibleHeight;
-            }
-          }
-        }
-      }
+      const measured=visibleCardBounds(id,position);
+      if(!measured&&frame.style.width)return;
+      const {x,y,w,h}=measured??position;
       if(tile){
-        const inset=drag?.followSurface&&(x!==position.x||y!==position.y||w!==position.w||h!==position.h);
         const left=x-position.x,top=y-position.y;
         const right=position.w-left-w,bottom=position.h-top-h;
+        const inset=left>0||top>0||right>0||bottom>0;
         const handles=[
           ['x',{right,top:top+h*0.12,height:h*0.76}],
           ['y',{bottom,left:left+w*0.12,width:w*0.76}],
@@ -4797,17 +4797,16 @@ class RotapfelDashboardManager extends HTMLElement {
         tile.title=hit?this.t("Überlappung mit einer anderen Karte","Overlaps another card"):'';
       }
     };
+    let finishMeasuredAreaResize=()=>{};
+    let pendingAreaResize=null;
     const fitPositionCards=()=>{
       this.fitCanvasCards(overlay,observeCardSurface);
       for(const slot of overlay.querySelectorAll('.external-card-slot[data-fit-width]')){
         this.fitInsertedCard(slot,{width:Number(slot.dataset.fitWidth),height:Number(slot.dataset.fitHeight)},update);
       }
       refreshCollisions();
-      for(const [id,{position,followSurface}] of draggedCardFrames){
-        const current=positions.get(id);
-        if(followSurface||current===position)updateSelectionFrame(id,current);
-        else draggedCardFrames.delete(id);
-      }
+      for(const id of selectionFrames.keys())updateSelectionFrame(id,positions.get(id));
+      finishMeasuredAreaResize();
     };
     let fitQueued=false;
     const scheduleFit=()=>{if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;if(overlay.isConnected)fitPositionCards();});};
@@ -4851,11 +4850,11 @@ class RotapfelDashboardManager extends HTMLElement {
         redrawObserver.disconnect();
         observeRotapfelCardRedraw(redrawObserver,host,surface);
       }
-      const next=surface===host?undefined:surface;
+      const next=surface;
       const previous=observedSurfaces.get(slot);
       if(previous===next)return;
-      if(previous)positionObserver.unobserve(previous);
-      if(next)positionObserver.observe(next);
+      if(previous&&previous!==host)positionObserver.unobserve(previous);
+      if(next&&next!==host)positionObserver.observe(next);
       observedSurfaces.set(slot,next);
     };
     const observeCardHost=slot=>{
@@ -4895,12 +4894,15 @@ class RotapfelDashboardManager extends HTMLElement {
       overlay.querySelector('#redo-position').disabled=!redoHistory.length;
     };
     const rememberChange=()=>{
+      pendingAreaResize=null;
       const current=capturePositions(),last=undoHistory[undoHistory.length-1];
       if(last&&sameSnapshot(last,current))return;
       undoHistory.push(current);if(undoHistory.length>60)undoHistory.shift();
       redoHistory.length=0;refreshHistory();
     };
     const restorePositions=snapshot=>{
+      pendingAreaResize=null;
+      visibleCardInsets.clear();
       for(const {c} of cards){
         const v=snapshot.cards.get(c.id);if(!v)continue;
         positions.set(c.id,{...v.q});
@@ -5056,10 +5058,6 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!applyingLayoutBatch&&!clearsNavigation(v))return false;
       const previous=positions.get(c.id);
       positions.set(c.id,v);
-      const draggedFrame=draggedCardFrames.get(c.id);
-      if(draggedFrame?.followSurface&&draggedFrame.position===previous){
-        draggedFrame.position=v;
-      }
       c.position={...c.position,...v};
       if(q.frameFit)c.position.frameFit=q.frameFit;
       else if(previous?.w!==v.w||previous?.h!==v.h)delete c.position.frameFit;
@@ -5762,8 +5760,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       return {x,y,w:right-x,h:bottom-y};
     };
     frameAction('fit').onclick=()=>{
-      const frame=currentFrame(),bounds=fittedAreaBounds(frame);
-      if(!bounds){reportArrangementFailure();return;}
+      const frame=currentFrame(),bounds=measureMemberFrame(frame);
+      if(!bounds||!areaResizeFits(frame,bounds)){reportArrangementFailure();return;}
       changeAreaFrame(frame,bounds,positions);
     };
     frameAction('from-selection').onclick=()=>{
@@ -5853,31 +5851,62 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     resizeStatus.dataset.resizeStatus='';
     resizeStatus.setAttribute('role','status');
     overlay.querySelector('.position-tools').append(resizeStatus);
-    const planFrameGrowth=(frame,baseline,cardId,candidate)=>{
-      const {pad,top}=frameInsets(frame);
-      const left=Math.min(baseline.x,candidate.x-pad);
-      const y=Math.min(baseline.y,candidate.y-top);
-      const right=Math.max(baseline.x+baseline.w,candidate.x+candidate.w+pad);
-      const bottom=Math.max(baseline.y+baseline.h,candidate.y+candidate.h+pad);
-      const next={x:left,y,w:right-left,h:bottom-y};
-      if(Object.keys(next).every(key=>next[key]===baseline[key]))return next;
-      const gap=fixedGap();
-      if(left<0||y<0||right>width||bottom>(dynamicHeight?100000:height)||!clearsNavigation(next)
-        ||areaFrames.some(other=>other!==frame&&!this.rectanglesClear(next,other,gap))
-        ||[...positions].some(([id,q])=>id!==cardId&&!frame.members.includes(id)&&!this.rectanglesClear(next,q,gap)))return null;
-      return next;
+    const measureMemberFrame=frame=>{
+      const visible=new Map();
+      for(const id of frame.members){
+        const position=positions.get(id),bounds=position&&visibleCardBounds(id,position);
+        if(!bounds)return null;
+        visible.set(id,bounds);
+      }
+      return fittedAreaBounds(frame,visible,true);
     };
-    const applyMemberResize=(card,candidate,frame,drag)=>{
-      const growth=planFrameGrowth(frame,drag.frameAtStart,card.id,candidate);
-      const valid=growth&&[...positions].every(([id,q])=>id===card.id||!this.rectanglesOverlap(candidate,q,0));
-      resizeStatus.replaceChildren(valid?'':this.t("Kein Platz, um den Bereichsrahmen weiter zu vergrößern.","There is no room to expand the area frame further."));
-      if(!valid)return;
-      if(!drag.historyCaptured){rememberChange();drag.historyCaptured=true;}
-      if(!update(card,candidate))return;
-      if(Object.keys(growth).some(key=>growth[key]!==frame[key])){
-        Object.assign(frame,growth);
+    const areaResizeFits=(frame,bounds)=>{
+      const gap=fixedGap();
+      return bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.w<=width
+        &&bounds.y+bounds.h<=(dynamicHeight?100000:height)&&clearsNavigation(bounds)
+        &&areaFrames.every(other=>other===frame||this.rectanglesClear(bounds,other,gap))
+        &&[...positions].every(([id,q])=>frame.members.includes(id)||this.rectanglesClear(bounds,visibleCardBounds(id,q)??q,gap));
+    };
+    const areaResizeBlocked=()=>resizeStatus.replaceChildren(this.t("Kein Platz für den Bereichsrahmen mit Innenabstand. Die letzte gültige Größe bleibt erhalten.","There is no room for the padded area frame. The last valid size is retained."));
+    finishMeasuredAreaResize=()=>{
+      const request=pendingAreaResize;
+      if(!request||request.position!==positions.get(request.id)||!areaFrames.includes(request.frame))return;
+      const bounds=measureMemberFrame(request.frame);
+      if(!bounds)return;
+      if(!areaResizeFits(request.frame,bounds)){
+        restorePositions(request.previous);
+        areaResizeBlocked();
+        return;
+      }
+      if(Object.keys(bounds).some(key=>bounds[key]!==request.frame[key])){
+        Object.assign(request.frame,bounds);
         finishAreaChange();
       }
+    };
+    const applyMemberResize=(card,candidate,frame,drag)=>{
+      pendingAreaResize=null;
+      if([...positions].some(([id,q])=>id!==card.id&&this.rectanglesOverlap(candidate,q,0))){
+        areaResizeBlocked();
+        return;
+      }
+      const previous=capturePositions();
+      if(!update(card,candidate))return;
+      const bounds=measureMemberFrame(frame);
+      if(bounds&&!areaResizeFits(frame,bounds)){
+        restorePositions(previous);
+        areaResizeBlocked();
+        return;
+      }
+      if(!drag.historyCaptured){
+        // Record the card geometry and its frame before the first accepted move.
+        undoHistory.push(previous);
+        if(undoHistory.length>60)undoHistory.shift();
+        redoHistory.length=0;refreshHistory();
+        drag.historyCaptured=true;
+      }
+      resizeStatus.replaceChildren();
+      pendingAreaResize={id:card.id,position:positions.get(card.id),frame,previous};
+      finishMeasuredAreaResize();
     };
     const refreshResizedCard=(card,before)=>{
       const after=positions.get(card.id);
@@ -5886,8 +5915,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(card.custom_config.type==='custom:energy-cockpit-flow-card'){
         // Energy Cockpit already observes size changes. Replacing the host
         // after a resize briefly paints a new surface with the old scale.
-        draggedCardFrames.set(card.id,{position:after,followSurface:true});
-        fitPositionCards();
+          fitPositionCards();
         return;
       }
       const slot=tileFor(card.id)?.querySelector('.external-card-slot');
@@ -5907,7 +5935,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     };
     canvasWorkspace.addEventListener('click',ev=>{if(!positionTestActive&&!ev.target.closest('.position-tile'))overlay.querySelector('#clear-multi').click();});
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);pendingAreaResize=null;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured&&!start.resizeAxis){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;}else{q.x+=dx;q.y+=dy;}q=snapPosition(q,start.resizeAxis||'move',ev.altKey,
           cards.filter(({c})=>c.id!==start.c.id&&(!start.c.groupId||c.groupId!==start.c.groupId)).map(({c})=>positions.get(c.id)));
@@ -5935,7 +5963,6 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           if(resizing){
             const frame=areaFrames.find(item=>item.members.includes(start.c.id));
             if(frame){
-              start.frameAtStart??={...frame};
               applyMemberResize(start.c,next.get(start.c.id),frame,start);
               return;
             }
@@ -5959,14 +5986,6 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           if(ev.type!=='pointerup')return;
           if(!finished.historyCaptured&&!finished.resizeAxis){if(!selectedIds.has(finished.c.id))selectCard(finished.c.id);return;}
           if(!finished.historyCaptured)return;
-          if(finished.resizeAxis){
-            const {c,q}=finished;
-            const after=positions.get(c.id);
-            if(after&&(q.w!==after.w||q.h!==after.h)&&String(c.custom_config?.type||'').startsWith('custom:')&&
-              c.custom_config.type!=='custom:energy-cockpit-flow-card'){
-              draggedCardFrames.set(c.id,{position:after,followSurface:followsSurface.has(c.custom_config.type)});
-            }
-          }
           scheduleFit();
           if(finished.resizeAxis)refreshResizedCard(finished.c,finished.q);
         };
