@@ -785,8 +785,13 @@ try{
  const [scopes,cards,options]=await Promise.all(
    ['.fut-scopes','.fut-cards .room-card-list','.room-editor-side'].map(
      selector=>managerPanel.locator(selector).first().boundingBox()));
- assert.equal(scopes.width,195);
- assert.equal(options.width,280);
+ assert.equal(scopes.width,208);
+ assert.equal(options.width,294);
+ const headings=await Promise.all(
+   ['.fut-scopes h3','.fut-cards .room-sort-bar','.fut-cards .room-editor-options > summary'].map(
+     selector=>managerPanel.locator(selector).first().boundingBox()));
+ assert.ok(Math.max(...headings.map(box=>box.y))-Math.min(...headings.map(box=>box.y))<=2,JSON.stringify(headings));
+
  assert.ok(scopes.x<cards.x&&cards.x<options.x);
  assert.ok((await managerPanel.locator('#save-layout').boundingBox()).y<cards.y);
  assert.ok((await managerPanel.locator('#position-editor').boundingBox()).y<cards.y);
@@ -1249,8 +1254,13 @@ try{
    const click=id=>m.shadowRoot.querySelector('#'+id).click();
    click('clear-multi');action('from-selection');
    if(room.areaFrames?.desktop?.length)throw Error('Empty selection created a frame');
+   const draft=name=>m.shadowRoot.querySelector(`[data-frame-draft="${name}"]`);
+   draft('label').value='Preset group';
+   draft('color').value='#006e6a';
+   draft('radius').value='16';
    click('select-all-cards');action('from-selection');
    const group=room.areaFrames?.desktop?.[0];
+   if(group?.label!=='Preset group'||group.color!=='#006e6a'||group.radius!==16)throw Error('First frame ignored the draft');
    if(!group)throw Error('Missing frame: '+m.shadowRoot.querySelector('[data-frame-status]').textContent+' '+m.shadowRoot.querySelector('#multi-count').textContent);
    if(group.members.length!==2||!group.members.includes('one')||!group.members.includes('two')||
        group.x!==10||group.y!==150||group.w!==200||group.h!==120)throw Error('Selection bounds: '+JSON.stringify(group));
@@ -1429,9 +1439,16 @@ try{
    manager.openPositionEditor(tab);
  });
  await editor.locator('details:has([data-frame-action="add"]) > summary').click();
+ const draftFrameField=name=>editor.locator(`[data-frame-draft="${name}"]`);
+ await draftFrameField('label').fill('Preset');
+ await draftFrameField('color').fill('#006e6a');
+ await draftFrameField('stroke').fill('4');
  const frameField=name=>editor.locator(`[data-frame-field="${name}"]`);
  const applyArea=editor.locator('[data-frame-action="apply"]');
  await editor.locator('[data-frame-action="add"]').click();
+ assert.equal(await frameField('label').inputValue(),'Preset');
+ assert.equal(await frameField('color').inputValue(),'#006e6a');
+ assert.equal(await frameField('stroke').inputValue(),'4');
  const initialHeight=await frameField('h').inputValue();
  await editor.locator('.rotapfel-room-tabs').evaluate(el=>{el.style.height='300px';});
  await editor.locator('#position-test-toggle').evaluate(button=>{button.click();button.click();});
@@ -1918,7 +1935,7 @@ try{
    await tap(editor.locator('#position-nav-toggle'));
    const frameSection=editor.locator('.area-frame-options');
    await tap(frameSection.locator('summary'));
-   const geometry=await frameSection.locator('.area-frame-actions').evaluate(grid=>{
+   const geometry=await frameSection.locator('.area-frame-existing > .area-frame-actions').evaluate(grid=>{
      const buttons=[...grid.querySelectorAll('button')];
      return {gap:parseFloat(getComputedStyle(grid).gap),height:Math.min(...buttons.map(button=>button.getBoundingClientRect().height)),
        fits:buttons.every(button=>button.scrollWidth<=button.clientWidth&&button.scrollHeight<=button.clientHeight)};
@@ -2625,6 +2642,17 @@ try{
      const beforeLongFut06=urls.length;
      find('#feedback-submit').click();
      check(urls.length===beforeLongFut06&&find('#feedback-handoff a')&&find('#feedback-copy-text').value.includes(' [END]'),'FUT06 long draft did not preserve the full report');
+     await close();
+     manager._installedVersion='2.0.16.4';
+     manager._installedChannel='alpha';
+     manager.render();
+     find('#project-feedback').click();
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===6,'Wrong Alpha 4 checklist count');
+     find('[name=frame]').value='passed';
+     find('[name=frame-remark]').value='Styled at creation';
+     find('#feedback-submit').click();
+     const alpha4=urls.at(-1);
+     check(alpha4.searchParams.get('version')==='2.0.16.4'&&alpha4.searchParams.get('remarks').includes('Styled at creation'),'Wrong Alpha 4 handoff');
      await close();
      manager._installedVersion='2.0.15a4';
      manager.render();

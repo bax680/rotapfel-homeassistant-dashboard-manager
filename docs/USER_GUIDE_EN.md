@@ -27,7 +27,7 @@ This guide covers pre-release 2.0.14a5. Install only approved versions from the 
 ### Add and arrange cards
 
 1. Expand **Living room**, click **+ Add card**, and choose a light card. Set the living room light entity in the card editor. You can also edit card configuration as YAML or JSON.
-2. Click **Open positioning canvas** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
+2. Click **Position cards →** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
 
    ![Positioning canvas showing two living room example cards and the card selection panel](assets/wall-panel-position-en.png)
 
@@ -35,7 +35,7 @@ This guide covers pre-release 2.0.14a5. Install only approved versions from the 
 
    *Selecting and positioning cards in the living room.*
 
-3. To add a labeled frame, open **Area frames** and click **Add area frame**. Alternatively, use **Select cards** to select one or more cards, then choose **Area frames → Frame selected cards**. The manager groups the selected cards in place. Leave room above them for the label and around them for the border. Set its label, border color, thickness, corner radius, shadow, and background color, then click **Apply area frame**. Use **Group cards inside frame** to move fully enclosed cards with the frame. Click **Back to layout editor** to close the canvas.
+3. Set the style under **Area frames → New frame**, then choose [one of the two ways to create an area frame](#create-and-style-an-area-frame).
 
 ### Set the appearance
 
@@ -59,20 +59,33 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 
 To change the dashboard name, choose **Rename Dashboard** in the overview and click **Save**.
 
+### Use the layout editor
+
+Under **Areas**, select direct tab cards or a room. In **Cards**, select a tile, then open its configuration, design or position under **Card options**. Tiles show compact proportional previews. **Preview** opens the full room preview. Use **Navigation** to configure the bars and **Save layout** to save changes.
+
+![Layout editor showing areas, cards and card options](assets/layout-overview-en.png)
+
 ### Create and style an area frame
 
-1. Open the **positioning canvas** for the tab. Select a room under **Room**, or work directly in the tab.
-2. Under **Area frames**, choose **Add area frame**. Enter a label and set the border color, thickness, corner radius, shadow and background color. Click **Apply area frame**.
-3. Drag the frame around the cards. Resize it using the corner handle (2). Use **Group cards inside frame** to move fully enclosed cards with the frame.
-4. Fit the frame to its cards to adjust the padding. If needed, distribute the grouped cards horizontally or vertically. Save the layout.
+Open **Position cards → Area frames**. Under **Room**, select a room or **Direct tab cards**.
 
-![Area frame settings on the English positioning canvas](assets/area-frame-en.png)
+**Frame selected cards**
 
-**In the screenshot:** (1) **Add area frame**, (2) **Label**, (3) **Border color**, (4) **Background color**, (5) **Border thickness**, (6) **Corner radius**, (7) **Subtle shadow**, (8) **Apply area frame**, (9) **Group cards inside frame**.
+1. Select a card on the canvas or under **Card selection**. For several cards, use Ctrl/Cmd or touch selection mode.
+2. Under **New frame**, enter a label and set the border color, background color or transparency, border thickness, corner radius and shadow. Select **Frame selected cards**.
+3. The frame uses your settings immediately. It encloses the selection with padding and adds the cards as members.
+4. Drag the group by its frame handle. The cards retain their relative positions. Return to the layout editor and select **Save layout**.
+5. If the frame hits an edge, a navigation bar or a neighboring card, Rotapfel shows a proposed target frame when possible. **Move and frame** moves the group together. **Cancel** discards the proposal. If there is no room, change the selection or make space.
 
-![Diagram of a labeled area frame with two light cards](assets/area-frame-guide-en.svg)
+![1. Weather card selected on the positioning canvas](assets/frame-selection-en.png)
+![2. New frame with a label and preset style](assets/frame-options-en.png)
+![3. Weather card with the new labeled frame](assets/frame-created-en.png)
+![4. Frame and weather card after being moved together](assets/frame-moved-en.png)
+![5. Move-and-frame proposal for a card near the edge](assets/frame-space-en.png)
 
-**In the diagram:** (1) frame and its “Lighting” label, (2) corner resize handle, (3) gap between cards.
+**Add an empty frame**
+
+Set the style under **New frame** and select **Add area frame**. Rotapfel looks for an available visible spot. Drag the frame around the cards. **Group cards inside frame** makes fully enclosed cards members. Under **Existing frame**, select a frame and save changes with **Apply area frame**. Use **Fit frame to cards** to restore the padding around the group.
 
 ### Configure dashboard and room navigation
 
@@ -149,9 +162,7 @@ On a wide display, scroll through the settings while the preview stays alongside
 
 ## Placement, geometry and templates
 
-![Positioning canvas with area frame settings](assets/area-frame-en.png)
-
-**In the screenshot:** (1) **Add area frame**, (2) **Label**, (3) **Border color**, (4) **Background color**, (5) **Border thickness**, (6) **Corner radius**, (7) **Subtle shadow**, (8) **Apply area frame**, (9) **Group cards inside frame**.
+See the [area frame walkthrough](#create-and-style-an-area-frame) for both creation methods.
 
 
 - Open the positioning canvas, drag cards and use the resize handles. Grid and snap are optional. Collision chains can move neighboring cards while preserving their sizes.
