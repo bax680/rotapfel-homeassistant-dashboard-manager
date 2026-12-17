@@ -781,6 +781,18 @@ try{
    localStorage.removeItem(m.layoutMiniaturesKey());
    m.render();
  });
+ const managerPanel=page.locator('rotapfel-dashboard-manager');
+ const [scopes,cards,options]=await Promise.all(
+   ['.fut-scopes','.fut-cards .room-card-list','.room-editor-side'].map(
+     selector=>managerPanel.locator(selector).first().boundingBox()));
+ assert.equal(scopes.width,195);
+ assert.equal(options.width,280);
+ assert.ok(scopes.x<cards.x&&cards.x<options.x);
+ assert.ok((await managerPanel.locator('#save-layout').boundingBox()).y<cards.y);
+ assert.ok((await managerPanel.locator('#position-editor').boundingBox()).y<cards.y);
+ await managerPanel.locator('#fut-open-preview').click();
+ assert.equal(await managerPanel.locator('#fut-room-preview').evaluate(dialog=>dialog.open),true);
+ await managerPanel.locator('#fut-room-preview').evaluate(dialog=>dialog.close());
  const miniatures=page.locator('rotapfel-dashboard-manager #layout-miniatures');
  const showMiniatures=page.locator('rotapfel-dashboard-manager #show-layout-miniatures');
  assert.equal(await miniatures.locator('[data-miniature-tab]').count(),0);
@@ -812,7 +824,13 @@ try{
      const editing=m.editing;
      m.editing=null;
      m.render();
-     const backup=root.querySelector('#backup-project').textContent.trim();
+     const options=root.querySelector('.overview-options');
+     const action=root.querySelector('#backup-project');
+     if(options.open||action.checkVisibility())throw Error('Options must start closed');
+     options.querySelector('summary').click();
+     if(!action.checkVisibility())throw Error('Backup unavailable');
+     options.querySelector('summary').click();
+     const backup=action.textContent.trim();
      m.editing=editing;
      m.render();
      m.openPositionEditor(m.layout[0]);
@@ -1209,6 +1227,18 @@ try{
    if(!scale||JSON.stringify(room.cards)!==beforeNear)throw Error('Near-bar selection changed cards or lacked a scale');
    if(obstacles.length){
      if(nearFrame||!status)throw Error('Missing collision warning at y=50');
+     const proposal=m.shadowRoot.querySelector('.fut-frame-proposal');
+     if(proposal){
+       const [apply,cancel]=m.shadowRoot.querySelectorAll('[data-frame-status] button');
+       if(!apply||!cancel)throw Error('Missing proposal controls');
+       cancel.click();
+       if(proposal.isConnected||JSON.stringify(room.cards)!==beforeNear)throw Error('Cancel changed the layout');
+       action('from-selection');
+       m.shadowRoot.querySelector('[data-frame-status] button').click();
+       if(room.areaFrames?.desktop?.[0]?.members.length!==2)throw Error('Confirmation did not create the group');
+       m.shadowRoot.querySelector('#undo-position').click();
+       if(room.areaFrames?.desktop?.length||JSON.stringify(room.cards)!==beforeNear)throw Error('Undo did not restore both cards and frame');
+     }
      for(const el of controls)el.style.display='none';
      action('from-selection');
    }
@@ -1238,7 +1268,7 @@ try{
    open(tab);
    action('add');
    field('label','<Area>');field('color','#123456');field('transparent',false);field('fill','#bada55');field('stroke',5);field('radius',18);field('shadow',true);
-   field('w',220);field('h',180);action('apply');action('group');
+   field('x',0);field('y',0);field('w',220);field('h',180);action('apply');action('group');
    const members=structuredClone(room.areaFrames.desktop[0].members);
    const coords=()=>room.cards.map(c=>[c.position.x,c.position.y,c.position.w,c.position.h]);
    const before=coords();

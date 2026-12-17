@@ -24,13 +24,18 @@ def main():
     match = re.search(r"const ROTAPFEL_FRONTEND_VERSION\s*=\s*['\"]([^'\"]+)['\"]", frontend)
     if versions != [version] or not match or match.group(1) != version:
         raise SystemExit(f"Version mismatch: manifest={version}, backend={versions}, frontend={match.group(1) if match else None}")
-    alpha = re.search(r"const ROTAPFEL_FRONTEND_ALPHA\s*=\s*['\"]([^'\"]+)['\"]", frontend)
-    if "a" in version and (not alpha or version.split("a", 1)[1] != alpha.group(1).replace(".", "")):
-        raise SystemExit("Alpha label does not match integration version")
-    if re.search(r"(?:a|b|rc)\d+$", version):
+    channel = re.search(r"const ROTAPFEL_FRONTEND_CHANNEL\s*=\s*['\"]([^'\"]+)['\"]", frontend)
+    backend_channels = [
+        ast.literal_eval(node.value) for node in backend.body if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "RELEASE_CHANNEL" for target in node.targets)
+    ]
+    if not channel or channel.group(1) not in {"alpha", "stable"} or backend_channels != [channel.group(1)]:
+        raise SystemExit("Backend and frontend release channels must match")
+    if channel.group(1) == "alpha":
+        alpha = re.search(r"const ROTAPFEL_FRONTEND_ALPHA\s*=\s*['\"]([1-9][0-9]*)['\"]", frontend)
         checklist = re.search(r"^const ROTAPFEL_CHECKLIST_VERSIONS = (\[[^\n]+\]);$", frontend, re.MULTILINE)
-        if not checklist or version not in ast.literal_eval(checklist.group(1)):
-            raise SystemExit(f"No version-specific test checklist for {version}")
+        if not alpha or not checklist or version not in ast.literal_eval(checklist.group(1)):
+            raise SystemExit(f"No alpha label or version-specific test checklist for {version}")
     print(f"Version consistency OK: {version}")
 
 if __name__ == "__main__":

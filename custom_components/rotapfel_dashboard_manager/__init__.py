@@ -25,7 +25,8 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.0.16a2"
+VERSION = "2.0.16.3"
+RELEASE_CHANNEL = "alpha"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
 _LOGGER = logging.getLogger(__name__)
@@ -463,7 +464,7 @@ class RotapfelView(HomeAssistantView):
             return self.json({"templates": self._state()["data"].get("design_templates", [])})
         if action != "dashboards":
             raise web.HTTPNotFound()
-        return self.json({"dashboards": self._state()["data"]["dashboards"], "version": VERSION, "country": getattr(self.hass.config, "country", None)})
+        return self.json({"dashboards": self._state()["data"]["dashboards"], "version": VERSION, "channel": RELEASE_CHANNEL, "country": getattr(self.hass.config, "country", None)})
 
     @staticmethod
     def _valid_canvas(value):
