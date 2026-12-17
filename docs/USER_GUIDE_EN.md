@@ -166,7 +166,7 @@ See the [area frame walkthrough](#create-and-style-an-area-frame) for both creat
 
 
 - Open the positioning canvas, drag cards and use the resize handles. Grid and snap are optional. Collision chains can move neighboring cards while preserving their sizes.
-- An area frame can expand when you resize a member card. If space runs out, the last valid size is retained. **Undo** restores the card and frame together. Shrinking a card leaves its area frame at the existing size.
+- When you drag to resize a member card, its area frame grows or shrinks along the visible edges of all its cards. Padding and label space remain intact. If space runs out, the last valid size is retained. **Undo** restores the card and frame together.
 - Ideal size and frame fit use the available card surface. Automatic placement skips undersized openings. A newly auto-placed card can move once after its first usable late measurement. Manual adjustments take precedence.
 - Canvas spacing applies to insertion. The fallback is 8 px, and explicit 0, 8 and 20 px are supported. Arrangement and distribution have a separate spacing field in the positioning manager. Saving the layout stores this setting with the dashboard.
 - Select multiple cards to distribute horizontally or vertically and align against the reference card. Groups keep relative geometry in **Keep existing arrangement** mode. Automatic placement accounts for blocks, obstacles and bounds. A failed search leaves positions unchanged. Reduce spacing, choose fewer cards, enlarge the canvas or arrange manually. A failed bounded search does not prove mathematical impossibility. **Dissolve groups** is off by default. Enable it to arrange affected cards individually. Cancel or Undo restores positions and group memberships.
