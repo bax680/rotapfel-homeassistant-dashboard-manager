@@ -54,7 +54,7 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 
    *Choosing sidebar visibility for the published wall panel.*
 
-3. Open the published dashboard with **Open** or from the Home Assistant sidebar. Go to **Home → Living room** and use the light card.
+3. Open the published dashboard with **More → Open** or from the Home Assistant sidebar. Go to **Home → Living room** and use the light card.
 4. To apply later edits, choose **Edit layout** in dashboard management, then click **Save layout**. Return to **Overview**, click **Update publication** on the same dashboard, and confirm.
 
 To change the dashboard name, choose **Rename Dashboard** in the overview and click **Save**.
@@ -110,6 +110,8 @@ To change the dashboard name, choose **Rename Dashboard** in the overview and cl
 3. To copy colors later, open **Import colors from another profile** in the copy and choose the source layout. Check the background, navigation and colors of matched tabs and frames. Card positions and settings are preserved.
 
 ## Dashboards, profiles and cards
+
+In Dashboard management, use **Edit layout** and the publication action directly on the tile. Open **More** for renaming, duplication, backups and other actions.
 
 ![Create a dashboard and select a device profile](assets/wall-panel-create-en.png)
 

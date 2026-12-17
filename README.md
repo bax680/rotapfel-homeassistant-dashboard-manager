@@ -56,7 +56,7 @@ Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ei
 
    *Sichtbarkeit für das veröffentlichte Wandpanel auswählen.*
 
-3. Öffne das veröffentlichte Dashboard über **Öffnen** oder die Home-Assistant-Seitenleiste. Wechsle zu **Zuhause → Wohnzimmer** und bediene die Lichtkarte.
+3. Öffne das veröffentlichte Dashboard über **Mehr → Öffnen** oder die Home-Assistant-Seitenleiste. Wechsle zu **Zuhause → Wohnzimmer** und bediene die Lichtkarte.
 4. Für spätere Änderungen klicke in der Dashboard-Verwaltung auf **Layout bearbeiten**, danach auf **Layout speichern**. Kehre zur **Übersicht** zurück, klicke beim selben Dashboard auf **Veröffentlichung aktualisieren** und bestätige.
 
 Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbenennen** und bestätige mit **Speichern**.
@@ -125,7 +125,7 @@ Use **Dashboard appearance** for the background and navigation and **Tab appeara
 
    *Choosing sidebar visibility for the published wall panel.*
 
-3. Open the published dashboard with **Open** or from the Home Assistant sidebar. Go to **Home → Living room** and use the light card.
+3. Open the published dashboard with **More → Open** or from the Home Assistant sidebar. Go to **Home → Living room** and use the light card.
 4. To apply later edits, choose **Edit layout** in dashboard management, then click **Save layout**. Return to **Overview**, click **Update publication** on the same dashboard, and confirm.
 
 To change the dashboard name, choose **Rename Dashboard** in the overview and click **Save**.

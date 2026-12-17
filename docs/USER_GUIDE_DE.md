@@ -54,7 +54,7 @@ Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ei
 
    *Sichtbarkeit für das veröffentlichte Wandpanel auswählen.*
 
-3. Öffne das veröffentlichte Dashboard über **Öffnen** oder die Home-Assistant-Seitenleiste. Wechsle zu **Zuhause → Wohnzimmer** und bediene die Lichtkarte.
+3. Öffne das veröffentlichte Dashboard über **Mehr → Öffnen** oder die Home-Assistant-Seitenleiste. Wechsle zu **Zuhause → Wohnzimmer** und bediene die Lichtkarte.
 4. Für spätere Änderungen klicke in der Dashboard-Verwaltung auf **Layout bearbeiten**, danach auf **Layout speichern**. Kehre zur **Übersicht** zurück, klicke beim selben Dashboard auf **Veröffentlichung aktualisieren** und bestätige.
 
 Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbenennen** und bestätige mit **Speichern**.
@@ -110,6 +110,8 @@ Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbene
 3. Falls du später nur die Farbgestaltung abgleichen möchtest, öffne in der Kopie **Farbeinstellungen aus anderem Profil übernehmen** und wähle das Quelllayout. Prüfe anschließend Hintergrund, Navigation und die Farben zugeordneter Tabs und Rahmen. Positionen und Karteneinstellungen bleiben erhalten.
 
 ## Dashboards, Profile und Karten
+
+In der Dashboard-Verwaltung findest du **Layout bearbeiten** und die Veröffentlichungsaktion direkt an der Kachel. Über **Mehr** erreichst du Umbenennen, Duplizieren, Sicherungen und weitere Aktionen.
 
 ![Dashboard anlegen und Geräteprofil auswählen](assets/wall-panel-create-steps.svg)
 
