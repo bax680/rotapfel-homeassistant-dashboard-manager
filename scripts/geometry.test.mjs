@@ -470,7 +470,7 @@ test('block drag pushes neighbors atomically and preserves relative offsets',()=
   const a={id:'a'},b={id:'b'},c={id:'c',position:{manualPosition:true}};
   const positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:0,y:100,w:80,h:80}],['c',{x:100,y:0,w:80,h:80}]]);
   const base=new Map(positions),start={c:a,q:base.get('a'),groupStart:new Map([['a',base.get('a')],['b',base.get('b')]]),pushBase:base};
-  const run=vm.runInNewContext('(function(){'+manualPushSource+source.slice(startIndex,endIndex)+'}).bind(manager)',{manager,start,q:{x:100,y:0,w:80,h:80},positions,cards:[{c:a},{c:b},{c}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
+  const run=vm.runInNewContext('(function(){'+manualPushSource+source.slice(startIndex,endIndex)+'}).bind(manager)',{manager,start,q:{x:100,y:0,w:80,h:80},positions,cards:[{c:a},{c:b},{c}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},areaFrames:[],rememberChange(){},update:(card,q)=>positions.set(card.id,q)});
   run();assert.equal(positions.get('a').x,100);assert.equal(positions.get('b').x,100);assert.equal(positions.get('b').y,100);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('c'),0),false);assert.equal(c.position.manualPosition,true);
 });
 
@@ -630,7 +630,7 @@ test('manual resize pushes neighboring card without resizing it',()=>{
  const manager=fixture().manager;manager.editingProfiles=()=>({fire_hd:{fixed:true}});
  const a={id:'a'},b={id:'b'},positions=new Map([['a',{x:0,y:0,w:80,h:80}],['b',{x:100,y:0,w:80,h:80}]]),base=new Map(positions);
  const start={c:a,q:base.get('a'),resizeAxis:'x',groupStart:new Map([['a',base.get('a')]]),pushBase:base};
- vm.runInNewContext('(function(){'+manualPushSource+source.slice(begin,end)+'}).call(manager)',{manager,start,q:{x:0,y:0,w:150,h:80},positions,cards:[{c:a},{c:b}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},update:(card,q)=>positions.set(card.id,q)});
+ vm.runInNewContext('(function(){'+manualPushSource+source.slice(begin,end)+'}).call(manager)',{manager,start,q:{x:0,y:0,w:150,h:80},positions,cards:[{c:a},{c:b}],width:400,height:300,clearsNavigation:()=>true,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),fixedGap:()=>8,overlay:{querySelector:()=>({checked:true})},areaFrames:[],rememberChange(){},update:(card,q)=>positions.set(card.id,q)});
  assert.equal(positions.get('a').w,150);assert.equal(positions.get('b').w,80);assert.equal(positions.get('b').h,80);assert.equal(manager.rectanglesOverlap(positions.get('a'),positions.get('b'),0),false);
 });
 

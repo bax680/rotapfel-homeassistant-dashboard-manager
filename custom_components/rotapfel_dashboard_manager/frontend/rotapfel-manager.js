@@ -1,9 +1,9 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.16.4';
+const ROTAPFEL_FRONTEND_VERSION = '2.0.16.5';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '4';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4'];
+const ROTAPFEL_FRONTEND_ALPHA = '5';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -394,8 +394,9 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!kind)continue;
       const preview=item.querySelector('.external-card-preview');
       if(!preview)continue;
-      const available=Math.max(1,(item.clientWidth-20)/2);
-      const targetHeight=122;
+      const stage=item.querySelector('.room-card-thumbnail');
+      const available=stage.clientWidth,targetHeight=stage.clientHeight;
+      if(!available||!targetHeight)continue;
       const energy=card.custom_config?.type==='custom:energy-cockpit-flow-card'&&card.custom_config.fit_screen!==true;
       // Keep Energy Cockpit out of its narrow single-column breakpoint;
       // the thumbnail is scaled after the responsive layout is resolved.
@@ -407,7 +408,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const measured=measureRotapfelCard(host);
       if(!measured)continue;
       applyRotapfelCardDesign(measured.surface,preview,card.design);
-      const scale=calculateRotapfelFit(measured.width,measured.height,available,targetHeight)?.scale||1;
+      const scale=Math.min(1,calculateRotapfelFit(measured.width,measured.height,available,targetHeight)?.scale||1);
       const frameWidth=Math.ceil(measured.width*scale);
       const frameHeight=Math.ceil(measured.height*scale);
       slot.style.transformOrigin='top left';
@@ -897,6 +898,11 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(version==='2.0.16.5')return [
+      ["tiles",this.t("Einheitliche Kartenübersicht","Uniform card overview"),this.t("Öffne einen Tab mit breiten und hohen Karten. Wechsle zu einem Raum und prüfe auch die schmale Ansicht.","Open a tab with wide and tall cards. Switch to a room and check the narrow view too."),this.t("Die Kacheln sind gleich groß. Die Vorschauen bleiben proportional und zentriert.","Tiles have the same size. Previews remain proportional and centered.")],
+      ["resize",this.t("Kartenrahmen beim Ziehen","Card outline on resize"),this.t("Ziehe eine native und eine externe Karte in Breite, Höhe und diagonal.","Resize a native and a custom card horizontally, vertically and diagonally."),this.t("Der Rahmen folgt direkt und bleibt auch nach verzögertem Rendern passend.","The outline follows immediately and remains aligned after delayed rendering.")],
+      ["grow",this.t("Bereichsrahmen mitwachsen lassen","Grow an area frame"),this.t("Vergrößere eine enthaltene Karte zuerst mit Platz und dann am Rand. Prüfe Rückgängig und Wiederöffnen.","Resize a member card with room available and then at the edge. Check undo and reopening."),this.t("Der Rahmen wächst bei Platz mit. Nachbarn bleiben stehen und Rückgängig erfasst Karte und Rahmen gemeinsam.","The frame expands when there is room. Neighbors stay put, and undo covers the card and frame together.")],
+    ];
     if(version==='2.0.16.4')return [
       ["contrast",this.t("Dunkles Profil","Dark profile"),this.t("Öffne Layouteditor und Positionierung. Prüfe Raster, Magnet, Hilfslinien und Bereichsrahmen.","Open the layout editor and positioning canvas. Inspect grid, snap, guides and area frames."),this.t("Beschriftungen und Bedienflächen sind lesbar. Die Karten behalten ihre Farben.","Labels and controls are readable. The cards retain their colors.")],
       ["columns",this.t("Spalten und Vorschauen","Columns and previews"),this.t("Wechsle vom Tab zu einem Raum und verkleinere das Fenster.","Switch from the tab to a room and narrow the window."),this.t("Am Desktop stehen die drei Überschriften auf einer Höhe. Die kleinen Vorschauen bleiben proportional.","The three headings align on desktop. The compact previews retain their proportions.")],
@@ -1405,7 +1411,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1426,7 +1432,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -3004,6 +3010,17 @@ class RotapfelDashboardManager extends HTMLElement {
     :host([data-manager-dark]) :is([data-fut-scope][aria-pressed="true"],button[data-active="true"]){
       background:#2b5b62;color:#e8fffc;
     }
+    .fut-cards .room-editor>div:first-child{padding:0 12px 12px;border:1px solid var(--fut06-line);border-radius:12px;background:var(--fut06-panel);box-shadow:var(--fut06-shadow)}
+    .fut-cards .room-card-item{box-sizing:border-box;height:174px;display:grid;grid-template-rows:32px 100px 18px;gap:3px}
+    .fut-cards .room-card-item:has(.external-card-preview){height:174px;display:grid}
+    .fut-cards .room-card-head{min-width:0;min-height:0;overflow:hidden}
+    .fut-cards .room-card-head>span{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .fut-cards .room-card-item .room-card-head strong{white-space:nowrap}
+    .room-card-thumbnail{display:grid;place-items:center;min-width:0;overflow:hidden}
+    .fut-cards .room-card-thumbnail .card-preview{margin:0}
+    .fut-cards .room-card-thumbnail .external-card-preview{min-width:0;max-width:100%;margin:0}
+    .fut-cards .room-card-item .room-card-meta{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rotapfel-position-overlay [data-resize-status]:empty{display:none}
     #fut-room-preview:not([open]){display:block;position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none}
     #fut-room-preview{width:min(860px,92vw);max-height:88dvh;box-sizing:border-box}
     @media(max-width:980px){
@@ -3078,7 +3095,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -4079,7 +4096,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const selectedId=this._selectedCards?.[r.id];const active=cards.find(c=>c.id===selectedId)||cards[0];
     const info=active?this.design(active):null;
     return `<details class="room room-collapsible" data-room="${e(r.id)}" ${isActive?'open':''}><summary class="room-summary"><span class="room-disclosure" aria-hidden="true"></span><strong>${e(r.name)}</strong><span class="muted">${cards.length} ${cards.length===1?this.t("Karte","card"):this.t("Karten","cards")} · ${isActive?this.t("Aktiver Raum","Active room"):this.t("Aufklappen zum Bearbeiten","Expand to edit")}</span></summary>
-      <div class="room-editor layout-band layout-band-cards"><div><div class="room-sort-bar"><strong>${this.t("Karten","Cards")} (${cards.length})</strong><select class="room-sort" aria-label="${this.t("Karten sortieren","Sort cards")}"><option value="position" ${sort==='position'?'selected':''}>${this.t("Reihenfolge","Order")}</option><option value="az" ${sort==='az'?'selected':''}>Name A–Z</option><option value="za" ${sort==='za'?'selected':''}>Name Z–A</option></select></div><div class="editor-actions room-management"><button data-room-action="add-type">${this.t("+ Karte hinzufügen","+ Add card")}</button><button class="secondary" data-room-action="library">${this.t("Gespeicherte Vorlagen","Saved templates")}</button><button class="secondary" data-room-action="paste" ${this._cardClipboard?'':'disabled'}>${this.t("Karte einfügen","Paste card")}</button><details class="editor-action-menu"><summary>${this.t("Raumaktionen","Room actions")}</summary><div class="editor-menu-items"><button class="secondary" data-room-action="rename">${this.t("Umbenennen","Rename")}</button><button class="secondary" data-room-action="duplicate">${this.t("Raum duplizieren","Duplicate room")}</button><button class="secondary" data-room-action="transfer">${this.t("In anderen Tab…","Move to another tab…")}</button><button class="secondary layout-action-danger" data-room-action="remove">${this.t("Löschen","Delete")}</button></div></details></div><div class="room-card-list">${ordered.map(c=>`<div class="room-card-item ${active?.id===c.id?'selected':''}" data-card="${e(c.id)}" title="${e(c.title)}" role="button" tabindex="0" aria-pressed="${active?.id===c.id}"><div class="room-card-head"><input type="checkbox" tabindex="-1" aria-label="${this.t("Karte auswählen","Select card")}" ${active?.id===c.id?'checked':''}><span><strong>${e(c.title)}</strong><br><span class="muted">${e(this.cardKindLabel(c))}</span></span></div>${this.renderPreview(c)}<div class="room-card-meta">${this.design(c).width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(c)}</div></div>`).join('')}</div>${!cards.length?`<p class="muted">${this.t("Noch keine Karten. Füge oben eine Karte hinzu.","No cards yet. Add a card above.")}</p>`:''}</div>
+      <div class="room-editor layout-band layout-band-cards"><div><div class="room-sort-bar"><strong>${this.t("Karten","Cards")} (${cards.length})</strong><select class="room-sort" aria-label="${this.t("Karten sortieren","Sort cards")}"><option value="position" ${sort==='position'?'selected':''}>${this.t("Reihenfolge","Order")}</option><option value="az" ${sort==='az'?'selected':''}>Name A–Z</option><option value="za" ${sort==='za'?'selected':''}>Name Z–A</option></select></div><div class="editor-actions room-management"><button data-room-action="add-type">${this.t("+ Karte hinzufügen","+ Add card")}</button><button class="secondary" data-room-action="library">${this.t("Gespeicherte Vorlagen","Saved templates")}</button><button class="secondary" data-room-action="paste" ${this._cardClipboard?'':'disabled'}>${this.t("Karte einfügen","Paste card")}</button><details class="editor-action-menu"><summary>${this.t("Raumaktionen","Room actions")}</summary><div class="editor-menu-items"><button class="secondary" data-room-action="rename">${this.t("Umbenennen","Rename")}</button><button class="secondary" data-room-action="duplicate">${this.t("Raum duplizieren","Duplicate room")}</button><button class="secondary" data-room-action="transfer">${this.t("In anderen Tab…","Move to another tab…")}</button><button class="secondary layout-action-danger" data-room-action="remove">${this.t("Löschen","Delete")}</button></div></details></div><div class="room-card-list">${ordered.map(c=>`<div class="room-card-item ${active?.id===c.id?'selected':''}" data-card="${e(c.id)}" title="${e(c.title)}" role="button" tabindex="0" aria-pressed="${active?.id===c.id}"><div class="room-card-head"><input type="checkbox" tabindex="-1" aria-label="${this.t("Karte auswählen","Select card")}" ${active?.id===c.id?'checked':''}><span><strong>${e(c.title)}</strong><br><span class="muted">${e(this.cardKindLabel(c))}</span></span></div><div class="room-card-thumbnail">${this.renderPreview(c)}</div><div class="room-card-meta">${this.design(c).width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(c)}</div></div>`).join('')}</div>${!cards.length?`<p class="muted">${this.t("Noch keine Karten. Füge oben eine Karte hinzu.","No cards yet. Add a card above.")}</p>`:''}</div>
       <aside class="room-editor-side"><details class="room-editor-options" ${(this._roomOptionsOpen??!window.matchMedia('(max-width: 800px)').matches)?'open':''}><summary>${this.t("Kartenoptionen","Card options")}</summary>${active?`<h4 class="editor-card-title">${e(active.title)}</h4>
       <p class="entity-label">${e(active.custom_config?.entity||active.entity_id||this.cardKindLabel(active))} · ${info.width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(active)}</p>
       <div class="editor-actions">${active.type==='custom'?`<button class="secondary" data-side-action="custom">${this.t("Karte konfigurieren","Configure card")}</button>`:''}<button class="secondary" data-side-action="design">Design</button><button class="secondary" data-side-action="position">Position</button></div>
@@ -5043,7 +5060,6 @@ class RotapfelDashboardManager extends HTMLElement {
       if(draggedFrame?.followSurface&&draggedFrame.position===previous){
         draggedFrame.position=v;
       }
-      updateSelectionFrame(c.id,v);
       c.position={...c.position,...v};
       if(q.frameFit)c.position.frameFit=q.frameFit;
       else if(previous?.w!==v.w||previous?.h!==v.h)delete c.position.frameFit;
@@ -5054,6 +5070,7 @@ class RotapfelDashboardManager extends HTMLElement {
         else delete el.dataset.frameFit;
         el.style.left=v.x+'px';el.style.top=v.y+'px';el.style.width=w+'px';el.style.height=v.h+'px';
       }
+      updateSelectionFrame(c.id,v);
       this.dirty=true;
       if(!applyingLayoutBatch){refreshCanvasHeight();fitPositionCards();scheduleFit();if(active===c)choose(c.id);}
       return true;
@@ -5832,6 +5849,36 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     frameAction('ungroup').onclick=()=>{rememberChange();currentFrame().members=[];finishAreaChange();};
     frameAction('remove').onclick=()=>{rememberChange();areaFrames=areaFrames.filter(frame=>frame.id!==frameId);finishAreaChange();};
     refreshAreaFrames();refreshCanvasHeight();
+    const resizeStatus=document.createElement('span');
+    resizeStatus.dataset.resizeStatus='';
+    resizeStatus.setAttribute('role','status');
+    overlay.querySelector('.position-tools').append(resizeStatus);
+    const planFrameGrowth=(frame,baseline,cardId,candidate)=>{
+      const {pad,top}=frameInsets(frame);
+      const left=Math.min(baseline.x,candidate.x-pad);
+      const y=Math.min(baseline.y,candidate.y-top);
+      const right=Math.max(baseline.x+baseline.w,candidate.x+candidate.w+pad);
+      const bottom=Math.max(baseline.y+baseline.h,candidate.y+candidate.h+pad);
+      const next={x:left,y,w:right-left,h:bottom-y};
+      if(Object.keys(next).every(key=>next[key]===baseline[key]))return next;
+      const gap=fixedGap();
+      if(left<0||y<0||right>width||bottom>(dynamicHeight?100000:height)||!clearsNavigation(next)
+        ||areaFrames.some(other=>other!==frame&&!this.rectanglesClear(next,other,gap))
+        ||[...positions].some(([id,q])=>id!==cardId&&!frame.members.includes(id)&&!this.rectanglesClear(next,q,gap)))return null;
+      return next;
+    };
+    const applyMemberResize=(card,candidate,frame,drag)=>{
+      const growth=planFrameGrowth(frame,drag.frameAtStart,card.id,candidate);
+      const valid=growth&&[...positions].every(([id,q])=>id===card.id||!this.rectanglesOverlap(candidate,q,0));
+      resizeStatus.replaceChildren(valid?'':this.t("Kein Platz, um den Bereichsrahmen weiter zu vergrößern.","There is no room to expand the area frame further."));
+      if(!valid)return;
+      if(!drag.historyCaptured){rememberChange();drag.historyCaptured=true;}
+      if(!update(card,candidate))return;
+      if(Object.keys(growth).some(key=>growth[key]!==frame[key])){
+        Object.assign(frame,growth);
+        finishAreaChange();
+      }
+    };
     const refreshResizedCard=(card,before)=>{
       const after=positions.get(card.id);
       if(!before||!after||(before.w===after.w&&before.h===after.h)
@@ -5862,7 +5909,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
     overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
-          if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;}else{q.x+=dx;q.y+=dy;}q=snapPosition(q,start.resizeAxis||'move',ev.altKey,
+          if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured&&!start.resizeAxis){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;}else{q.x+=dx;q.y+=dy;}q=snapPosition(q,start.resizeAxis||'move',ev.altKey,
           cards.filter(({c})=>c.id!==start.c.id&&(!start.c.groupId||c.groupId!==start.c.groupId)).map(({c})=>positions.get(c.id)));
         // Calculate the optional push chain before applying any movement.
         {
@@ -5885,9 +5932,19 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           const dx=clamp(intended.x-start.q.x,minDx,maxDx),dy=clamp(intended.y-start.q.y,minDy,maxDy);
           if(resizing){next.set(start.c.id,{...start.q,w:Math.max(76,Math.min(width-start.q.x,Math.round(q.w))),h:Math.max(60,Math.min(fixed?height-start.q.y:Infinity,Math.round(q.h)))});}else for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
           if([...movingIds].some(id=>!inside(next.get(id))))return;
+          if(resizing){
+            const frame=areaFrames.find(item=>item.members.includes(start.c.id));
+            if(frame){
+              start.frameAtStart??={...frame};
+              applyMemberResize(start.c,next.get(start.c.id),frame,start);
+              return;
+            }
+          }
+
           if(!push&&!resizing&&movingIds.size===1){update(start.c,next.get(start.c.id),true);return;}
           const solved=solveManualPush(base,next,movingIds,dx,dy,push,inside,overlaps,gap);
           if(solved){
+            if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}
             for(const {c:peer} of cards){
               const before=positions.get(peer.id),after=solved.get(peer.id);
               if(before.x!==after.x||before.y!==after.y||before.w!==after.w||before.h!==after.h)update(peer,after,!(resizing&&peer.id===start.c.id));
