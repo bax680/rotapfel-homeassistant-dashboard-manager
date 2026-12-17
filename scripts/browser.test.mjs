@@ -1782,6 +1782,7 @@ try{
    (room?scope:tab).areaFrames={desktop:frames};
    m.layout=[tab];m.tabId=tab.id;m._activeRoomByTab={[tab.id]:scope.id};
    m.openPositionEditor(tab);
+   window.reopenFrameFixture=()=>m.openPositionEditor(tab);
    window.readFrameFixture=()=>{
      const owners=(room?scope:tab).areaFrames?.desktop;
      return {frames:structuredClone(owners),cards:scope.cards.map(c=>({id:c.id,groupId:c.groupId,position:c.position}))};
@@ -1803,6 +1804,47 @@ try{
      await page.mouse.up();
    }finally{await page.keyboard.up('Alt');}
  };
+ // Resizing one member may grow its frame, but does not push any other cards.
+ for(const room of [false,true]){
+   await frameFixture(room);
+   await fieldGap();
+   const before=await frameState();
+   const resize=async(dx,dy)=>{
+     const handle=tile('a').locator('[data-resize-axis="xy"]');
+     await handle.scrollIntoViewIfNeeded();
+     const box=await handle.boundingBox();
+     const scale=await tile('a').evaluate(el=>el.getBoundingClientRect().width/el.offsetWidth);
+     await page.keyboard.down('Alt');
+     try{
+       await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+       await page.mouse.down();
+       await page.mouse.move(box.x+box.width/2+dx*scale,box.y+box.height/2+dy*scale);
+       await page.mouse.up();
+     }finally{await page.keyboard.up('Alt');}
+   };
+   await resize(97,80);
+   const expanded=await frameState();
+   assert.deepEqual(expanded.cards.slice(1),before.cards.slice(1));
+   assert.deepEqual(expanded.frames[1],before.frames[1]);
+   assert.equal(expanded.frames[0].w,expanded.cards[0].position.x+expanded.cards[0].position.w+10-expanded.frames[0].x);
+   assert.equal(expanded.frames[0].h,expanded.cards[0].position.y+expanded.cards[0].position.h+10-expanded.frames[0].y);
+   assert.deepEqual(expanded.frames[0].members,['a']);
+   await resize(230,0);
+   assert.deepEqual(await frameState(),expanded);
+   assert.match(await editor.locator('[data-resize-status]').textContent(),/room|Platz/);
+   await editor.locator('#undo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),before);
+   await editor.locator('#redo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),expanded);
+   await page.evaluate(()=>window.reopenFrameFixture());
+   assert.deepEqual(await frameState(),expanded);
+   await resize(-30,-20);
+   const smaller=await frameState();
+   assert.ok(smaller.cards[0].position.w<expanded.cards[0].position.w);
+   assert.ok(smaller.cards[0].position.h<expanded.cards[0].position.h);
+   assert.deepEqual(smaller.frames,expanded.frames);
+ }
+ console.log('Browser: member resize expands tab and room frames atomically and stops at the canvas edge');
  const assertCenteredDistribution=(state,frame,axis,previous)=>{
    const [length,cross,crossLength]=axis==='x'?['w','y','h']:['h','x','w'];
    const inner={x:frame.x+10,y:frame.y+30,w:frame.w-20,h:frame.h-40};
