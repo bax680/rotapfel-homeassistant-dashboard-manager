@@ -1,8 +1,8 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.0.16.6';
-const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '6';
+const ROTAPFEL_FRONTEND_VERSION = '2.1.0';
+const ROTAPFEL_FRONTEND_CHANNEL = 'stable';
+const ROTAPFEL_FRONTEND_ALPHA = '';
 const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
@@ -4306,6 +4306,8 @@ class RotapfelDashboardManager extends HTMLElement {
     style.textContent+=`
 .rotapfel-position-overlay .position-card-layer{position:absolute;inset:0;z-index:0;pointer-events:none}
 .rotapfel-position-overlay .position-card-layer>.position-tile{pointer-events:auto}
+.rotapfel-position-overlay .position-tile[data-inset]:not(.position-collision){border-color:transparent;box-shadow:none}
+.rotapfel-position-overlay:not(.position-test-active) .position-tile[data-inset]:not(.selected):not(.multi-selected)::after{content:"";position:absolute;inset:var(--surface-inset);border:1px solid #7b9bac;border-radius:10px;pointer-events:none}
 .rotapfel-position-overlay .position-selection-layer{position:absolute;inset:0;z-index:1;pointer-events:none}
 .rotapfel-position-overlay .position-selection-frame{position:absolute;box-sizing:border-box;border:3px solid #009ac4;border-radius:10px}
 .rotapfel-position-overlay .position-selection-frame[data-reference]{border:4px solid #27ae60}
@@ -4451,8 +4453,11 @@ class RotapfelDashboardManager extends HTMLElement {
       const tile=tileFor(id);
       const slot=tile?.querySelector('.external-card-slot');
       if(!slot)return position;
-      const surface=slot.dataset.mounted==='1'&&observedSurfaces.get(slot);
+      const observed=observedSurfaces.get(slot);
+      const surface=slot.dataset.mounted==='1'&&(observed?.isConnected?observed:measureRotapfelCard(slot.firstElementChild)?.surface);
       if(surface?.isConnected){
+        // Use the manual fit's surface, even if a Custom Card replaced
+        // its root between observation and this layout pass.
         const bounds=tile.getBoundingClientRect(),visible=surface.getBoundingClientRect();
         const scale=bounds.width/position.w;
         if(scale>0&&visible.width>0&&visible.height>0){
@@ -4471,15 +4476,20 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const updateSelectionFrame=(id,position)=>{
       const frame=selectionFrames.get(id);
-      if(!frame||!position)return;
+      if(!position)return;
       const tile=tileFor(id);
       const measured=visibleCardBounds(id,position);
-      if(!measured&&frame.style.width)return;
+      if(!measured&&frame?.style.width)return;
       const {x,y,w,h}=measured??position;
       if(tile){
         const left=x-position.x,top=y-position.y;
         const right=position.w-left-w,bottom=position.h-top-h;
         const inset=left>0||top>0||right>0||bottom>0;
+        // The tile is the saved staging rectangle. Paint its border on the
+        // measured surface, including when the card is not selected.
+        tile.toggleAttribute('data-inset',inset);
+        if(inset)tile.style.setProperty('--surface-inset',
+          [top,right,bottom,left].map(n=>(n-tile.clientLeft)+'px').join(' '));
         const handles=[
           ['x',{right,top:top+h*0.12,height:h*0.76}],
           ['y',{bottom,left:left+w*0.12,width:w*0.76}],
@@ -4490,7 +4500,7 @@ class RotapfelDashboardManager extends HTMLElement {
           if(handle)for(const [property,value] of Object.entries(styles))handle.style[property]=inset?value+'px':'';
         }
       }
-      Object.assign(frame.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+      if(frame)Object.assign(frame.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
     };
     const heightLabel=overlay.querySelector('#position-height-label');
     const presentation=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
@@ -4798,6 +4808,10 @@ class RotapfelDashboardManager extends HTMLElement {
       }
     };
     let finishMeasuredAreaResize=()=>{};
+    const cardsById=new Map(cards.map(({c})=>[c.id,c]));
+    const openingFrames=new Set(areaFrames.filter(f=>f.members.some(id=>
+      cardsById.get(id)?.type==='custom')));
+    const manualAreas=new Set();
     let pendingAreaResize=null;
     const fitPositionCards=()=>{
       this.fitCanvasCards(overlay,observeCardSurface);
@@ -4805,8 +4819,10 @@ class RotapfelDashboardManager extends HTMLElement {
         this.fitInsertedCard(slot,{width:Number(slot.dataset.fitWidth),height:Number(slot.dataset.fitHeight)},update);
       }
       refreshCollisions();
-      for(const id of selectionFrames.keys())updateSelectionFrame(id,positions.get(id));
+      for(const id of positions.keys())updateSelectionFrame(id,positions.get(id));
       finishMeasuredAreaResize();
+      fitMeasuredAreas(openingFrames,false);
+      fitMeasuredAreas(manualAreas,true);
     };
     let fitQueued=false;
     const scheduleFit=()=>{if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;if(overlay.isConnected)fitPositionCards();});};
@@ -4894,6 +4910,7 @@ class RotapfelDashboardManager extends HTMLElement {
       overlay.querySelector('#redo-position').disabled=!redoHistory.length;
     };
     const rememberChange=()=>{
+      openingFrames.clear();manualAreas.clear();
       pendingAreaResize=null;
       const current=capturePositions(),last=undoHistory[undoHistory.length-1];
       if(last&&sameSnapshot(last,current))return;
@@ -4901,6 +4918,7 @@ class RotapfelDashboardManager extends HTMLElement {
       redoHistory.length=0;refreshHistory();
     };
     const restorePositions=snapshot=>{
+      openingFrames.clear();manualAreas.clear();
       pendingAreaResize=null;
       visibleCardInsets.clear();
       for(const {c} of cards){
@@ -4928,7 +4946,6 @@ class RotapfelDashboardManager extends HTMLElement {
     const select=overlay.querySelector('#selected');
     // Set iteration order is the selection order. The first surviving ID is the reference.
     const selectedIds=selection.ids;
-    const cardsById=new Map(cards.map(({c})=>[c.id,c]));
     let active=cardsById.get(selection.activeId);
     const referenceCard=()=>cardsById.get(selectedIds.values().next().value)??null;
     const groupMembers=id=>{const c=cards.find(v=>v.c.id===id)?.c;return c?.groupId?cards.filter(v=>v.c.groupId===c.groupId).map(v=>v.c):c?[c]:[];};
@@ -5097,6 +5114,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const manualFrameFit=ids=>{
       if(!ids.length)return;
       rememberChange();
+      for(const frame of areaFrames)if(frame.members.some(id=>ids.includes(id)))manualAreas.add(frame);
       for(const id of ids)requestFrameFit(id,true);
     };
     overlay.querySelector('#auto-fit-frames').onclick=()=>manualFrameFit(cards.map(({c})=>c.id));
@@ -5867,6 +5885,24 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         &&areaFrames.every(other=>other===frame||this.rectanglesClear(bounds,other,gap))
         &&[...positions].every(([id,q])=>frame.members.includes(id)||this.rectanglesClear(bounds,visibleCardBounds(id,q)??q,gap));
     };
+    // ResizeObserver supplies late surfaces. Opening only changes the editor
+    // copy. Explicit fitting persists the union, even for an already snug card.
+    const fitMeasuredAreas=(targets,persist)=>{
+      let changed=false;
+      for(const frame of targets){
+        const bounds=measureMemberFrame(frame);
+        if(!bounds||!areaResizeFits(frame,bounds))continue;
+        if(Object.keys(bounds).some(k=>frame[k]!==bounds[k])){
+          Object.assign(frame,bounds);changed=true;
+        }
+      }
+      if(changed){
+        if(persist)finishAreaChange();
+        else refreshAreaFrames();
+      }else if(persist&&targets.size&&JSON.stringify(frameOwner.areaFrames?.[frameProfile])!==JSON.stringify(areaFrames)){
+        storeFrames();this.dirty=true;
+      }
+    };
     const areaResizeBlocked=()=>resizeStatus.replaceChildren(this.t("Kein Platz für den Bereichsrahmen mit Innenabstand. Die letzte gültige Größe bleibt erhalten.","There is no room for the padded area frame. The last valid size is retained."));
     finishMeasuredAreaResize=()=>{
       const request=pendingAreaResize;
@@ -5935,7 +5971,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     };
     canvasWorkspace.addEventListener('click',ev=>{if(!positionTestActive&&!ev.target.closest('.position-tile'))overlay.querySelector('#clear-multi').click();});
     overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);pendingAreaResize=null;if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);pendingAreaResize=null;openingFrames.clear();manualAreas.clear();if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;if(Math.abs(dx)+Math.abs(dy)<4)return;if(!start.historyCaptured&&!start.resizeAxis){rememberChange();start.historyCaptured=true;}let q={...start.q};if(start.resizeAxis){if(start.resizeAxis.includes('x'))q.w+=dx;if(start.resizeAxis.includes('y'))q.h+=dy;}else{q.x+=dx;q.y+=dy;}q=snapPosition(q,start.resizeAxis||'move',ev.altKey,
           cards.filter(({c})=>c.id!==start.c.id&&(!start.c.groupId||c.groupId!==start.c.groupId)).map(({c})=>positions.get(c.id)));
@@ -5969,9 +6005,30 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           }
 
           if(!push&&!resizing&&movingIds.size===1){update(start.c,next.get(start.c.id),true);return;}
-          const solved=solveManualPush(base,next,movingIds,dx,dy,push,inside,overlaps,gap);
+          // A resize outside an occupied area must push the area and all
+          // its cards from the same pointer-down snapshot on every move.
+          const units=new Map();
+          if(resizing){
+            start.areas??=areaFrames.filter(f=>f.members.some(id=>positions.has(id))).map(f=>[frameGeometryKey(f),structuredClone(f)]);
+            for(const [key,f] of start.areas){
+              units.set(key,f.members.filter(id=>positions.has(id)));
+              base.set(key,f);next.set(key,f);
+            }
+          }
+          const collide=(a,b,i,j)=>units.has(i)||units.has(j)?!this.rectanglesClear(a,b,gap):overlaps(a,b);
+          const solved=solveManualPush(base,next,movingIds,dx,dy,push,inside,collide,gap,units);
+          if(!solved&&resizing){areaResizeBlocked();return;}
           if(solved){
             if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}
+            resizeStatus.replaceChildren();
+            let movedArea=false;
+            for(const f of areaFrames){
+              const q=solved.get(frameGeometryKey(f));
+              if(q&&(q.x!==f.x||q.y!==f.y)){
+                Object.assign(f,{x:q.x,y:q.y});movedArea=true;
+              }
+            }
+            if(movedArea)finishAreaChange();
             for(const {c:peer} of cards){
               const before=positions.get(peer.id),after=solved.get(peer.id);
               if(before.x!==after.x||before.y!==after.y||before.w!==after.w||before.h!==after.h)update(peer,after,!(resizing&&peer.id===start.c.id));

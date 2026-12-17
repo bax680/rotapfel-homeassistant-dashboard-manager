@@ -1,6 +1,6 @@
 # Rotapfel Dashboard Control Manager – User guide
 
-This guide covers pre-release 2.0.14a5. Install only approved versions from the public HACS repository. [Deutsche Anleitung](USER_GUIDE_DE.md)
+[Deutsche Anleitung](USER_GUIDE_DE.md)
 
 ## Installation and setup
 
@@ -10,60 +10,45 @@ This guide covers pre-release 2.0.14a5. Install only approved versions from the 
 
 ## Walkthrough · From wall panel draft to publication
 
-### Create the layout
+### 1. Create a dashboard
 
-1. In **Dashboard management**, click **+ Create dashboard** and enter **Wall panel** under **Dashboard name**.
-2. Under **Default device profile**, choose **Fire HD** and click **Save**. Choose one device profile per layout. For another device, duplicate the layout and choose the target profile.
+![Dashboard management](assets/area-frame-en.png)
 
-   ![Create dashboard dialog showing the Wall panel name and Fire HD device profile](assets/wall-panel-create-en.png)
+Choose (1) **+ Create dashboard**. The dashboard tile then offers (2) **Edit layout** and (3) **Publish**. **More** contains actions for this dashboard. Open **Options** for imports, project backups and **Report a bug**.
 
-   **In the image:** (1) **Dashboard name**, (2) **Default device profile**, (3) **Save**.
+![New dashboard](assets/wall-panel-create-en.png)
 
-   *Creating the Wall panel layout with the Fire HD profile.*
+Enter (1) the **Dashboard name**, select (2) the **Default device profile**, such as Fire HD, and click (3) **Save**.
 
-3. Open the layout with **Edit layout**. Choose **Dashboard dimensions / grid**, then set the **Layout mode** in **Dashboard dimensions**. **Responsive** adapts the canvas to the view. For this example, choose **Fixed pixel dimensions**, enter the width and height in CSS pixels, and click **Apply**. The manual positioning canvas requires fixed pixel dimensions.
-4. Add a **Home** tab with **+ Tab**. Click **+ Room** and name it **Living room**. To add cards directly to the tab, use **+ Card in tab**.
+### 2. Add cards
 
-### Add and arrange cards
+Open **Edit layout**. Use **+ Tab** if you need a tab. Select direct tab cards or create a room with **+ Room**.
 
-1. Expand **Living room**, click **+ Add card**, and choose a light card. Set the living room light entity in the card editor. You can also edit card configuration as YAML or JSON.
-2. Click **Position cards →** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
+![The three layout editor columns](assets/layout-overview-en.png)
 
-   ![Positioning canvas showing two living room example cards and the card selection panel](assets/wall-panel-position-en.png)
+1. **Areas** on the left determines which cards you edit.
+2. In **Cards** in the middle, choose **+ Add card**. Configure a card and select its tile. Thumbnails preserve the card’s proportions.
+3. On the right, **Card options** gives you access to **Configure card**, **Design** and **Position**.
+4. Open **Position cards →**.
+5. After positioning, return here and click **Save layout**.
 
-   **In the image:** (1) select a room, (2) move the card by its frame, (3) resize it with the corner handle, (4) enter its position and size, (5) **Apply position and size**.
+### 3. Position cards and frames
 
-   *Selecting and positioning cards in the living room.*
+![Positioning canvas](assets/wall-panel-position-en.png)
 
-3. Set the style under **Area frames → New frame**, then choose [one of the two ways to create an area frame](#create-and-style-an-area-frame).
+Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 
-### Set the appearance
+Select one or more cards and open **Area frames**. Under **New frame**, choose a label and style, then click **Frame selected cards**. Drag the handle to move the group. The frame accounts for all members, padding and the label. Empty frames remain freely adjustable. Choose (4) **Back to layout editor**.
 
-In **Edit design**, enable **Background transparency** for an individual card. **0%** is opaque and **100%** is fully transparent. Text and controls retain their opacity. For custom cards, the setting applies to the outer Rotapfel container when custom colors are enabled. The custom card controls its internal background.
+### 4. Save and publish
 
-Use **Dashboard appearance** for the background and navigation and **Tab appearance** for the selected tab’s label and background. Check contrast and card placement in the target profile’s preview.
+Click **Save layout**, then **← Overview**. Click **Publish** on the same dashboard.
 
-### Save and publish
+![Publishing access](assets/wall-panel-publish-en.png)
 
-1. Click **Save layout** and use **Overview** to return to dashboard management.
-2. Click **Publish** on the Wall panel entry. In **Publish dashboard**, choose the desired visibility under **Access**, such as **All signed-in users**, and confirm with **Publish**.
+Select (1) **Access** and confirm with (2) **Publish**. Use **More → Open** to view the dashboard. For later changes, click **Save layout**, return via **← Overview**, then choose **Update publication** and confirm.
 
-   ![Publish dashboard dialog showing the Wall panel and access for all signed-in users](assets/wall-panel-publish-en.png)
-
-   **In the image:** (1) select **Access**, (2) **Publish**.
-
-   *Choosing sidebar visibility for the published wall panel.*
-
-3. Open the published dashboard with **More → Open** or from the Home Assistant sidebar. Go to **Home → Living room** and use the light card.
-4. To apply later edits, choose **Edit layout** in dashboard management, then click **Save layout**. Return to **Overview**, click **Update publication** on the same dashboard, and confirm.
-
-To change the dashboard name, choose **Rename Dashboard** in the overview and click **Save**.
-
-### Use the layout editor
-
-Under **Areas**, select direct tab cards or a room. In **Cards**, select a tile, then open its configuration, design or position under **Card options**. Tiles show compact proportional previews. **Preview** opens the full room preview. Use **Navigation** to configure the bars and **Save layout** to save changes.
-
-![Layout editor showing areas, cards and card options](assets/layout-overview-en.png)
+When you enlarge a card, an occupied area frame can move aside with all its members. If space runs out, the last valid arrangement stays in place. Check the edges after loading, particularly for custom cards, and use **Fit frame automatically** if needed.
 
 ### Create and style an area frame
 
@@ -89,7 +74,7 @@ Set the style under **New frame** and select **Add area frame**. Rotapfel looks 
 
 ### Configure dashboard and room navigation
 
-1. Open **Dashboard appearance** or use **Configure navigation** on the positioning canvas. Set the position of the dashboard tab navigation (1) and check how much room remains for cards on the target device.
+1. Open **Navigation** or use **Configure navigation** on the positioning canvas. Set the position of the dashboard tab navigation (1) and check how much room remains for cards on the target device.
 2. Create at least two rooms in a tab to try switching between them. Enable the room selector to show the room tab bar (2). When the selector is off, the tab shows cards from all its rooms.
 3. Adjust the room tab style. In the preview, switch tabs and then rooms. Check which cards (3) are visible and whether the active selection is clear. Click **Save layout** and update the publication if needed.
 
@@ -101,9 +86,9 @@ Set the style under **New frame** and select **Add area frame**. Rotapfel looks 
 
 **In the screenshot:** (1) **Style** and (2) **Text color** for room tabs. Apply the appearance settings.
 
-![English test view with the Kitchen room selected](assets/room-preview-en.png)
+![Preview](assets/room-preview-en.png)
 
-**In the screenshot:** (1) The positioning canvas is in **Test** mode. The button shows **Back to editing**. (2) The **Kitchen** room tab is selected. The canvas shows the card for that room.
+Open **Preview** and choose the area to preview using (1).
 
 ![Diagram of dashboard tabs, room tabs and card content](assets/dashboard-navigation-guide-en.svg)
 
@@ -118,7 +103,7 @@ Set the style under **New frame** and select **Add area frame**. Rotapfel looks 
 
 ### Use the same layout on a second device
 
-1. From **Overview**, choose **Duplicate** on the source dashboard, name the copy and select a target profile such as **iPhone**.
+1. From **Overview**, choose **More → Duplicate** on the source dashboard, name the copy and select a target profile such as **iPhone**.
 2. Review any cards or frames that extend beyond the target canvas. Open the copy with **Edit layout** and arrange the elements for the second device.
 3. To copy colors later, open **Import colors from another profile** in the copy and choose the source layout. Check the background, navigation and colors of matched tabs and frames. Card positions and settings are preserved.
 
@@ -128,10 +113,7 @@ In Dashboard management, use **Edit layout** and the publication action directly
 
 ![Create a dashboard and select a device profile](assets/wall-panel-create-en.png)
 
-**In the image:** (1) **Dashboard name**, (2) **Default device profile**, (3) **Save**.
-
-
-1. Create a dashboard and select one device profile: Desktop, Fire HD, iPhone, or Tablet. Open the layout with **Edit layout**. Use **Rename Dashboard** to change the dashboard name. The selected device type stays fixed. For another device, choose **Duplicate** in the overview and select the target profile. The original and copy are independent. A fixed profile limits the canvas. An expandable profile can grow downward.
+1. Create a dashboard and select one device profile: Desktop, Fire HD, iPhone, or Tablet. Open the layout with **Edit layout**. Use **More → Rename Dashboard** to change the dashboard name. The selected device type stays fixed. For another device, choose **More → Duplicate** in the overview and select the target profile. The original and copy are independent. A fixed profile limits the canvas. An expandable profile can grow downward.
 2. Create tabs and optional rooms. Use **+ Card in tab** for direct tab cards or insert into the selected room. Navigation determines which content is visible. Copy or move cards between tabs and rooms.
 3. Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Options → Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Rotapfel cards are excluded. Labels and placeholders are layout aids.
 4. Open the original visual editor when available or use YAML/JSON. The code field exposes the full configuration. Unknown nested object fields omitted by a visual editor are retained. Explicitly remove them in YAML/JSON when needed. Formatting and comments are not guaranteed to round-trip. Fix invalid input before applying. Parser errors include line and column when available. An error leaves the last valid configuration intact.
@@ -175,9 +157,9 @@ See the [area frame walkthrough](#create-and-style-an-area-frame) for both creat
 
 ## Preview, navigation and publication
 
-![Preview with dashboard navigation and the selected room](assets/room-preview-en.png)
+![Preview](assets/room-preview-en.png)
 
-**In the screenshot:** (1) The positioning canvas is in **Test** mode. The button shows **Back to editing**. (2) The **Kitchen** room tab is selected. The canvas shows the card for that room.
+Open **Preview** and choose the area to preview using (1).
 
 
 Enable **Show tab and room thumbnails** when needed. The local dashboard preference shows proportional frames and titles in every tab and room, including below-fold cards. It does not alter saved geometry. The active preview still renders live cards. Check tab and room positions and labels on narrow clients. The native menu controls the HA sidebar. Kiosk mode and user preferences determine whether it appears.

@@ -1766,7 +1766,7 @@ try{
    else if(kind!=='foreign')assert.match(prompt,/Only the Dashboard Manager entry/);
  }
 
- const frameFixture=async room=>page.evaluate(room=>{
+ const frameFixture=async (room,outsider=false)=>page.evaluate(([room,outsider])=>{
    const m=window.testManager;
    m._positionEditor?.close();
    m._deviceLayoutProfile='desktop';
@@ -1778,6 +1778,11 @@ try{
      {id:'two',label:'Rahmen 2',x:30,y:40,w:220,h:250,color:'#000000',fill:'#4488cc',radius:8,stroke:2,shadow:false,members:['b','c']}
    ];
    const scope={id:room?'room':'test-direct',name:'Test',cards:[card('a',335,180),card('b',50,100,'g',80,70),card('c',145,175,'g',90,110)]};
+   if(outsider){
+     frames.shift();frames[0].x+=160;
+     scope.cards[0].position={x:20,y:90,w:100,h:110};
+     for(const member of scope.cards.slice(1))member.position.x+=160;
+   }
    const tab={id:'test',name:'Test',rooms:[scope]};
    (room?scope:tab).areaFrames={desktop:frames};
    m.layout=[tab];m.tabId=tab.id;m._activeRoomByTab={[tab.id]:scope.id};
@@ -1787,7 +1792,7 @@ try{
      const owners=(room?scope:tab).areaFrames?.desktop;
      return {frames:structuredClone(owners),cards:scope.cards.map(c=>({id:c.id,groupId:c.groupId,position:c.position}))};
    };
- },room);
+ },[room,outsider]);
  const fieldGap=()=>editor.locator('#fixed-card-gap').evaluate(el=>{el.value='8';});
  const frameState=()=>page.evaluate(()=>window.readFrameFixture());
  const pressFrame=name=>editor.locator(`[data-frame-action="${name}"]`).evaluate(el=>el.click());
@@ -1822,6 +1827,72 @@ try{
        await page.mouse.up();
      }finally{await page.keyboard.up('Alt');}
    };
+   await frameFixture(room,true);
+   await fieldGap();
+   const pushMode=async on=>editor.locator('#auto-push-cards').evaluate((el,on)=>el.checked=on,on);
+   await pushMode(false);
+   const original=await frameState();
+   await resize(130,0);
+   assert.deepEqual(await frameState(),original);
+   assert.ok(await editor.locator('[data-resize-status]').textContent());
+   await pushMode(true);
+   await resize(130,0);
+   const shifted=await frameState();
+   const delta=shifted.frames[0].x-original.frames[0].x;
+   assert.ok(delta>0);
+   for(const i of [1,2]){
+     const q=original.cards[i].position;
+     assert.deepEqual(shifted.cards[i].position,{...q,x:q.x+delta});
+   }
+   await editor.locator('#undo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),original);
+   await editor.locator('#redo-position').evaluate(el=>el.click());
+   assert.deepEqual(await frameState(),shifted);
+   await editor.locator('#selected').selectOption('b');
+   await editor.locator('#fit-active-frame').evaluate(el=>el.click());
+   await page.waitForTimeout(100);
+   const snug=await frameState();
+   assert.deepEqual(snug.cards,shifted.cards);
+   assert.equal(snug.frames[0].x,snug.cards[1].position.x-10);
+   assert.equal(snug.frames[0].w,205);
+   // #73: a fixed-aspect custom surface next to a native HA surface.
+   await page.evaluate(()=>{
+     const m=window.testManager;
+     m._positionEditor?.close();
+     const [a,b,c]=m.layout[0].rooms[0].cards;
+     Object.assign(b,{type:'custom',custom_config:{type:'custom:fixed-frame-demo'}});
+     Object.assign(c,{type:'custom',variant:'ha-native',custom_config:{type:'markdown',content:'Demo'}});
+     window.previousMount=m.mountExternalCard;
+     m.mountExternalCard=async slot=>{
+       const host=document.createElement('div');
+       host.style.cssText='display:block;width:320px;height:200px';
+       host.attachShadow({mode:'open'}).innerHTML='<ha-card style="display:block;width:160px;height:110px"></ha-card>';
+       slot.replaceChildren(host);
+       slot.dataset.mounted='1';
+     };
+     window.reopenFrameFixture();
+     m.shadowRoot.querySelectorAll(".rotapfel-position-overlay .external-card-slot").forEach(slot=>m.mountExternalCard(slot));
+   });
+   const surface=tile('c').locator('ha-card');
+   await surface.waitFor();
+   await page.waitForFunction(()=>window.testManager.shadowRoot.querySelector('.position-tile[data-id="c"][data-inset]'));
+   const occupied=editor.locator('[data-frame-id="two"]');
+   const frameBottom=()=>occupied.evaluate(el=>parseFloat(el.style.top)+parseFloat(el.style.height));
+   const initialBottom=await frameBottom();
+   await surface.evaluate(el=>el.style.height='180px');
+   await page.waitForFunction(y=>{
+     const el=window.testManager.shadowRoot.querySelector('[data-frame-id="two"]');
+     return parseFloat(el.style.top)+parseFloat(el.style.height)>y;
+   },initialBottom,{timeout:3000});
+   assert.deepEqual((await frameState()).cards.map(c=>c.position),snug.cards.map(c=>c.position));
+   await resize(60,0);
+   const pushed=await frameState();
+   assert.ok(pushed.cards[1].position.x>snug.cards[1].position.x);
+   assert.equal(pushed.cards[1].position.x-pushed.frames[0].x,10);
+   await page.evaluate(()=>{window.testManager.mountExternalCard=window.previousMount;});
+
+   await frameFixture(room);
+   await fieldGap();
    await resize(97,80);
    const expanded=await frameState();
    assert.deepEqual(expanded.cards.slice(1),before.cards.slice(1));
@@ -2738,6 +2809,10 @@ try{
      const alpha6=urls.at(-1);
      check(alpha6.searchParams.get('version')==='2.0.16.6'&&alpha6.searchParams.get('remarks').includes('Outline matches after reopening'),'Wrong Alpha 6 handoff');
      await close();
+     manager._installedVersion='2.1.0';
+     manager.render();
+     check(manager.feedbackKind()==='issue'&&find('#project-feedback').textContent==='Report a bug','Stable feedback');
+     check(!manager.shadowRoot.querySelector('fieldset[data-check]'),'No prerelease checklist on Stable');
      manager._installedVersion='2.0.15a4';
      manager.render();
      find('#project-feedback').click();
