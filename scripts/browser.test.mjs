@@ -265,6 +265,12 @@ try{
  await page.waitForTimeout(500);
  assert.ok(await page.evaluate(()=>{const [a,b]=window.testCards.map(c=>c.position);return a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y;}));
  console.log('Browser: automatic layout without overlap');
+ const beforeViewZoom=await page.evaluate(()=>JSON.stringify(window.testCards.map(card=>card.position)));
+ await editor.locator('#position-zoom').selectOption('100');
+ await page.waitForFunction(()=>document.querySelector('rotapfel-dashboard-manager').shadowRoot
+   .querySelector('.position-workspace').style.transform==='scale(1)');
+ assert.equal(await page.evaluate(()=>JSON.stringify(window.testCards.map(card=>card.position))),beforeViewZoom);
+ await editor.locator('#position-zoom').selectOption('fit');
 
  await page.evaluate(()=>{
    const manager=window.testManager;
@@ -1565,6 +1571,13 @@ try{
    const root=manager.shadowRoot;
    const click=selector=>root.querySelector(selector).click();
    const action=(id,key)=>click(`[data-id="${id}"] [data-action="${key}"]`);
+   const legacyTile=root.querySelector('#dashboard-list [data-id="legacy"]');
+   const menu=legacyTile.querySelector('.dashboard-more');
+   if(menu.open||!legacyTile.querySelector('.dashboard-thumbnail')||!menu.querySelector('[data-action=delete]'))
+     throw Error('Missing collapsed dashboard actions or safe thumbnail');
+   menu.querySelector('summary').click();
+   if(!menu.open||legacyTile.querySelector('[data-action=layout]').closest('details'))
+     throw Error('Primary and secondary dashboard actions are not correctly separated');
    const oldAlert=window.alert;
    let legacyNotice;
    try{window.alert=message=>{legacyNotice=message;};action('legacy','layout');}finally{window.alert=oldAlert;}
@@ -2566,6 +2579,22 @@ try{
      manager.render();
      find('#project-feedback').click();
      check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===10&&find('[name=nearbar-failure]'),'Missing frame tests');
+     await close();
+     manager._installedVersion='2.0.16a2';
+     manager.render();
+     find('#project-feedback').click();
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===12,'Wrong FUT06 checklist count');
+     const firstCheck=find('fieldset[data-check]');
+     check(firstCheck.dataset.check==='update','The HACS update check must appear first');
+     firstCheck.querySelector('select').value='passed';
+     firstCheck.querySelector('textarea').value='Manual selection only ✓';
+     find('#feedback-submit').click();
+     const fut06=urls.at(-1);
+     check(fut06.searchParams.get('version')==='2.0.16a2'&&fut06.searchParams.get('remarks').includes('Manual selection only ✓'),'FUT06 did not reach the GitHub draft');
+     firstCheck.querySelector('textarea').value='ä🙂'.repeat(2200)+' [END]';
+     const beforeLongFut06=urls.length;
+     find('#feedback-submit').click();
+     check(urls.length===beforeLongFut06&&find('#feedback-handoff a')&&find('#feedback-copy-text').value.includes(' [END]'),'FUT06 long draft did not preserve the full report');
      await close();
      manager._installedVersion='2.0.15a4';
      manager.render();
