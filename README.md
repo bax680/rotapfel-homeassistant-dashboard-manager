@@ -31,7 +31,7 @@ Du benötigst Home Assistant Core **2026.11.3 oder neuer**, HACS und ein Adminis
 ### 3. Karten einfügen und anordnen
 
 1. Klappe **Wohnzimmer** auf, klicke auf **+ Karte hinzufügen** und wähle eine passende Lichtkarte. Stelle im Karteneditor die Wohnzimmer-Entität ein. Kartenkonfigurationen lassen sich auch als YAML oder JSON bearbeiten.
-2. Klicke im Tab auf **Positionierungsfläche öffnen** und wähle **Wohnzimmer** im Feld **Raum**. Wähle die Karte in der Fläche oder unter **Kartenauswahl**. Ziehe sie an ihren Platz und ändere ihre Größe am Rand oder an der Ecke. Unter **Position, Größe & Rahmen** kannst du Maße direkt eingeben und mit **Position und Größe übernehmen** anwenden. **Ideale Größe – Auswahl** passt die ausgewählte Kartengröße an den Inhalt an.
+2. Klicke im Tab auf **Karten positionieren →** und wähle **Wohnzimmer** im Feld **Raum**. Wähle die Karte in der Fläche oder unter **Kartenauswahl**. Ziehe sie an ihren Platz und ändere ihre Größe am Rand oder an der Ecke. Unter **Position, Größe & Rahmen** kannst du Maße direkt eingeben und mit **Position und Größe übernehmen** anwenden. **Ideale Größe – Auswahl** passt die ausgewählte Kartengröße an den Inhalt an.
 
    ![Positionierungsfläche mit zwei Beispielkarten im Wohnzimmer und geöffneter Kartenauswahl](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-steps.svg)
 
@@ -100,7 +100,7 @@ You need Home Assistant Core **2026.11.3 or later**, HACS and an administrator a
 ### 3. Add and arrange cards
 
 1. Expand **Living room**, click **+ Add card**, and choose a light card. Set the living room light entity in the card editor. You can also edit card configuration as YAML or JSON.
-2. Click **Open positioning canvas** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
+2. Click **Position cards →** in the tab and choose **Living room** under **Room**. Select the card on the canvas or under **Card selection**. Drag it into place and resize it from an edge or corner. Use **Position, size & frame** to enter dimensions directly and click **Apply position and size**. **Ideal size – selection** adjusts the selected card size to its content.
 
    ![Positioning canvas showing two living room example cards and the card selection panel](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-en.png)
 

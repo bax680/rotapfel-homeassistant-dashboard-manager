@@ -27,7 +27,7 @@ Diese Anleitung beschreibt Vorabversion 2.0.14a5. Installiere ausschließlich fr
 ### Karten einfügen und anordnen
 
 1. Klappe **Wohnzimmer** auf, klicke auf **+ Karte hinzufügen** und wähle eine passende Lichtkarte. Stelle im Karteneditor die Wohnzimmer-Entität ein. Kartenkonfigurationen lassen sich auch als YAML oder JSON bearbeiten.
-2. Klicke im Tab auf **Positionierungsfläche öffnen** und wähle **Wohnzimmer** im Feld **Raum**. Wähle die Karte in der Fläche oder unter **Kartenauswahl**. Ziehe sie an ihren Platz und ändere ihre Größe am Rand oder an der Ecke. Unter **Position, Größe & Rahmen** kannst du Maße direkt eingeben und mit **Position und Größe übernehmen** anwenden. **Ideale Größe – Auswahl** passt die ausgewählte Kartengröße an den Inhalt an.
+2. Klicke im Tab auf **Karten positionieren →** und wähle **Wohnzimmer** im Feld **Raum**. Wähle die Karte in der Fläche oder unter **Kartenauswahl**. Ziehe sie an ihren Platz und ändere ihre Größe am Rand oder an der Ecke. Unter **Position, Größe & Rahmen** kannst du Maße direkt eingeben und mit **Position und Größe übernehmen** anwenden. **Ideale Größe – Auswahl** passt die ausgewählte Kartengröße an den Inhalt an.
 
    ![Positionierungsfläche mit zwei Beispielkarten im Wohnzimmer und geöffneter Kartenauswahl](assets/wall-panel-position-steps.svg)
 
@@ -35,7 +35,7 @@ Diese Anleitung beschreibt Vorabversion 2.0.14a5. Installiere ausschließlich fr
 
    *Karten im Raum Wohnzimmer auswählen und positionieren.*
 
-3. Öffne bei Bedarf **Bereichsrahmen** und klicke auf **Rahmen hinzufügen**. Alternativ wählst du mit **Karten auswählen** eine oder mehrere Karten aus und klickst unter **Bereichsrahmen** auf **Rahmen um ausgewählte Karten**. Der Manager gruppiert die Auswahl automatisch und behält die Kartenpositionen bei. Lass oben Platz für die Beschriftung und rundherum Platz für den Rahmen. Stelle Beschriftung, Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein und klicke auf **Rahmen übernehmen**. **Karten im Rahmen gruppieren** nimmt vollständig umschlossene Karten beim Verschieben des Rahmens mit. Schließe die Fläche über **Zurück zum Layout-Editor**.
+3. Stelle unter **Bereichsrahmen → Neuer Rahmen** zuerst den Stil ein. Wähle danach [einen der beiden Erstellungswege](#bereichsrahmen-erstellen-und-gestalten).
 
 ### Gestaltung einstellen
 
@@ -59,20 +59,33 @@ Unter **Dashboard-Darstellung** stellst du den Hintergrund und die Navigation ei
 
 Wenn du den Namen ändern möchtest, wähle in der Übersicht **Dashboard umbenennen** und bestätige mit **Speichern**.
 
+### Layouteditor bedienen
+
+Wähle unter **Bereiche** direkte Tab-Karten oder einen Raum. In **Karten** wählst du eine Kachel aus und öffnest unter **Kartenoptionen** Konfiguration, Design oder Position. Die Kacheln zeigen kleine proportionale Vorschauen. **Vorschau** öffnet die große Raumansicht. Über **Navigation** änderst du die Leisten. Über **Layout speichern** sicherst du Änderungen.
+
+![Layouteditor mit Bereichen, Karten und Kartenoptionen](assets/layout-overview-de.png)
+
 ### Bereichsrahmen erstellen und gestalten
 
-1. Öffne die **Positionierungsfläche** des gewünschten Tabs. Wähle im Feld **Raum** den Zielraum oder arbeite direkt im Tab.
-2. Öffne **Bereichsrahmen → Rahmen hinzufügen**. Gib eine Beschriftung ein und stelle Rahmenfarbe, Linienstärke, Eckenradius, Schatten und Hintergrundfarbe ein. Klicke auf **Rahmen übernehmen**.
-3. Ziehe den Rahmen um die Karten. Nutze den Eckgriff (2), um die Größe anzupassen. Wähle **Karten im Rahmen gruppieren**, damit vollständig umschlossene Karten beim Verschieben mitkommen.
-4. Nutze **Rahmen an Karten anpassen** für einen passenden Innenabstand. Verteile gruppierte Karten bei Bedarf horizontal oder vertikal. Speichere das Layout.
+Öffne **Karten positionieren → Bereichsrahmen**. Wähle im Feld **Raum** einen Raum oder **Direkte Tab-Karten**.
 
-![Rahmeneinstellungen in der deutschen Positionierungsfläche](assets/area-frame-de.png)
+**Rahmen um ausgewählte Karten**
 
-**Im Screenshot:** (1) **Rahmen hinzufügen**, (2) **Beschriftung**, (3) **Rahmenfarbe**, (4) **Hintergrundfarbe**, (5) **Linienstärke**, (6) **Eckenradius**, (7) **Dezenter Schatten**, (8) **Rahmen übernehmen**, (9) **Karten im Rahmen gruppieren**.
+1. Wähle eine Karte auf der Fläche oder unter **Kartenauswahl**. Für mehrere Karten verwende Strg/Cmd oder den Touch-Auswahlmodus.
+2. Trage unter **Neuer Rahmen** die Beschriftung ein und stelle Rahmenfarbe, Hintergrundfarbe oder Transparenz, Linienstärke, Eckenradius und Schatten ein. Wähle **Rahmen um ausgewählte Karten**.
+3. Der Rahmen übernimmt die eingestellten Werte sofort. Er umschließt die Auswahl mit Innenabstand und nimmt die Karten als Mitglieder auf.
+4. Ziehe die Rahmengruppe am Griff. Die Karten behalten ihre Position zueinander. Kehre zum Layouteditor zurück und wähle **Layout speichern**.
+5. Wenn der Rahmen am Rand, an einer Leiste oder an einer Nachbarkarte anstößt, zeigt Rotapfel nach Möglichkeit einen passenden Zielrahmen. **Verschieben und einrahmen** übernimmt die Gruppe gemeinsam. **Abbrechen** verwirft den Vorschlag. Bei fehlendem Platz ändere die Auswahl oder schaffe Platz.
 
-![Schaubild eines beschrifteten Bereichsrahmens mit zwei Lichtkarten](assets/area-frame-guide.svg)
+![1. Wetterkarte in der Positionierungsfläche ausgewählt](assets/frame-selection-de.png)
+![2. Neuer Rahmen mit Beschriftung und vorausgefülltem Stil](assets/frame-options-de.png)
+![3. Wetterkarte mit dem angelegten beschrifteten Rahmen](assets/frame-created-de.png)
+![4. Rahmen und Wetterkarte nach dem gemeinsamen Verschieben](assets/frame-moved-de.png)
+![5. Vorschlag zum Verschieben und Einrahmen bei zu wenig Platz am Rand](assets/frame-space-de.png)
 
-**Im Schaubild:** (1) Rahmen und Beschriftung „Beleuchtung“, (2) Eckgriff zum Ändern der Größe, (3) Abstand zwischen den Karten.
+**Leeren Rahmen hinzufügen**
+
+Stelle unter **Neuer Rahmen** den Stil ein und wähle **Rahmen hinzufügen**. Rotapfel sucht eine freie sichtbare Stelle. Ziehe den Rahmen um die gewünschten Karten. Mit **Karten im Rahmen gruppieren** werden vollständig umschlossene Karten zu Mitgliedern. Unter **Vorhandener Rahmen** wählst du einen angelegten Rahmen und speicherst Änderungen mit **Rahmen übernehmen**. **Rahmen an Karten anpassen** stellt den Innenabstand zur Gruppe wieder her.
 
 ### Navigationsleiste und Raumauswahl einstellen
 
@@ -149,9 +162,7 @@ Im Editor scrollst du auf breiten Bildschirmen durch die Einstellungen, während
 
 ## Positionierung, Geometrie und Vorlagen
 
-![Positionierungsfläche mit geöffneten Rahmeneinstellungen](assets/area-frame-de.png)
-
-**Im Screenshot:** (1) **Rahmen hinzufügen**, (2) **Beschriftung**, (3) **Rahmenfarbe**, (4) **Hintergrundfarbe**, (5) **Linienstärke**, (6) **Eckenradius**, (7) **Dezenter Schatten**, (8) **Rahmen übernehmen**, (9) **Karten im Rahmen gruppieren**.
+Die [Bildfolge zu Bereichsrahmen](#bereichsrahmen-erstellen-und-gestalten) zeigt beide Erstellungswege.
 
 
 - Öffne die Positionierungsfläche, ziehe Karten und ändere die Größe mit den Griffen. Raster und Magnet sind optional. Kollisionsketten können Nachbarn bewegen und behalten deren Größen bei.
