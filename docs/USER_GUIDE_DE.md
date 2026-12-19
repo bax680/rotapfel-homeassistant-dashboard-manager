@@ -31,10 +31,16 @@ Gib (1) den **Dashboard-Namen** ein, wähle (2) das **Standard-Geräteprofil**, 
 3. Rechts findest du unter **Kartenoptionen** die Aktionen **Karte konfigurieren**, **Design** und **Position**.
 4. Öffne **Karten positionieren →**.
 5. Kehre nach dem Positionieren hierher zurück und klicke auf **Layout speichern**.
+6. Ziehe Tabs und Räume an die gewünschte Stelle oder nutze die Pfeile. In der Übersicht führt **Mehr → Tabs und Räume sortieren** hierher.
+7. Ziehe eine Karte, nutze die Pfeile oder gib die gewünschte Nummer ab 1 ein. Freie Positionen bleiben erhalten.
+
+Für die erste Karte nutzt du **Vorlage im Tab** oder im gewählten Raum **Gespeicherte Vorlagen**. Prüfe das Ziel und bestätige den Einfügevorschlag. Direkte Tab-Karten und jeder Raum haben ihre eigene Reihenfolge. Speichere das Layout nach dem Sortieren.
 
 ### 3. Karten und Rahmen positionieren
 
 ![Positionierungsfläche](assets/wall-panel-position.png)
+
+Öffne unter **05 · Bereichsrahmen** die **Kartenreihenfolge** (5). Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab. Über 02 erreichst du dieselbe Liste. Bei zwei Spalten stehen 1 und 2 zeilenweise nebeneinander, spaltenweise untereinander (bei vier Karten). Gruppen bleiben zusammen, sofern du sie unter 02 nicht auflöst. Bei Platzmangel wird keine Teilanordnung übernommen. Mit **Rückgängig** stellst du die vorherige Anordnung wieder her.
 
 Wähle (1) den Raum oder die direkten Tab-Karten. Ziehe eine Karte an ihren Platz und ändere ihre Größe am Rand oder (2) am Eckgriff. Die Kontur folgt der sichtbaren Karte. Beim Öffnen bleiben die gespeicherten Kartenmaße erhalten. Mit (3) **Rahmen automatisch anpassen** passt du die Kartenrahmen und die zugehörigen Bereichsrahmen an.
 

@@ -2907,4 +2907,149 @@ try{
  });
  console.log('Browser: separate GitHub issue forms, local checklist persistence and complete long-report fallback');
 
+ {
+ const p=await browser.newPage({viewport:{width:1440,height:1000}});
+ p.setDefaultTimeout(3000);
+ p.on('pageerror',err=>console.error('Order test',err));
+ await p.goto('http://127.0.0.1:'+server.address().port);
+ await p.evaluate(async()=>{
+   await import('/rotapfel-manager.js');
+   document.body.style='margin:0;font:15px Arial';
+   const m=window.manager=document.createElement('rotapfel-dashboard-manager');
+   if(!m.shadowRoot)m.attachShadow({mode:'open'});
+   m.connectedCallback=()=>{};
+   Object.assign(m,{_installedVersion:'2.1.1',_installedChannel:'alpha',editing:'demo',_deviceLayoutProfile:'iphone',canvas:{mode:'fixed',width:390,height:844,columns:4,gap:8},
+    deviceProfiles:{iphone:{width:390,height:844,fixed:true,name:'Phone'}},items:[{id:'demo',name:'Studio',layoutProfile:'iphone'}],
+    refreshCustomCardCatalog:async()=>[],mountExternalCards(){},updateExternalCards(){},presentationFor:()=>({tabs:[],rooms:[],navigation:'none',kiosk:true})});
+
+   window.setupOrder=(lang,dark)=>{
+     m._positionEditor?.close();
+     m.theme=dark?'dark':'light';
+     m._hass={states:{},selectedLanguage:lang,themes:{darkMode:dark}};
+     const en=lang==='en';
+     const cards=(en?['Lights','Heating','Weather','Energy']:['Licht','Heizung','Wetter','Energie']).map((title,i)=>({id:'c'+i,type:'label',title,position:{x:12,y:30+i*125,w:150,h:98}}));
+     const rooms=[{id:'home-direct',name:'Tab',cards},{id:'r1',name:'Studio 1',cards:[]},{id:'r2',name:'Studio 2',cards:[]}];
+     const original={layoutProfile:'desktop',tabs:[{id:'home',name:en?'Home':'Zuhause',rooms},{id:'garden',name:en?'Garden':'Garten',rooms:[]}]};
+     window.original=original;
+     m.layout=m.profileCopy(original,'iphone').layout.tabs;
+     m.tabId='home';m._activeRoomByTab={home:'home-direct'};m.render();
+   };
+   window.setupOrder('de',false);document.body.append(m);
+ });
+ const find=selector=>p.locator('rotapfel-dashboard-manager').locator(selector);
+ const click=selector=>find(selector).first().evaluate(b=>b.click());
+ const shot=async(name,selectors=[])=>{
+   if(!process.env.ORDER_SHOTS)return;
+   await p.waitForTimeout(220);
+   await p.evaluate(list=>list.forEach((s,i)=>{
+     const el=window.manager.shadowRoot.querySelector(s);
+     if(!el)return console.log('Missing',s);
+     const r=el.getBoundingClientRect(),b=document.createElement('b');
+     b.className='callout';b.innerText=i+1;
+     b.style='position:fixed;z-index:2147483647;font:bold 16px/28px Arial;color:white;text-align:center;width:28px;border-radius:50%;background:#a61c40;border:2px solid white;left:'+Math.max(1,r.left-12)+'px;top:'+Math.max(1,r.top-10)+'px';
+     document.body.append(b);
+   }),selectors);
+   await p.screenshot({path:process.env.ORDER_SHOTS+'/'+name+'.png'});
+   await p.evaluate(()=>document.querySelectorAll('.callout').forEach(e=>e.remove()));
+ };
+ for(const lang of ['de','en']){
+   await p.evaluate(l=>window.setupOrder(l,l==='en'),lang);
+   await shot('layout-'+lang,['.fut-scopes','.room-sort-bar','.room-editor-side','#position-editor','#save-layout','.tabs .order-tools','.room-card-item .order-tools']);
+   await click('#fut-position');
+   await find('.area-frame-options').evaluate(e=>e.open=true);
+   await find('#order-preview').evaluate(e=>e.scrollIntoView({block:'nearest'}));
+   await shot('arrange-'+lang,['#position-room','.position-tile [data-resize-axis="xy"]','#auto-fit-frames','#close','.order-box','#order-columns','#order-preview']);
+ }
+ await p.evaluate(()=>window.setupOrder('de',true));
+ await p.setViewportSize({width:390,height:844});
+ await shot('phone');
+ await p.setViewportSize({width:1440,height:1000});
+ const ids=()=>p.evaluate(()=>window.manager.layout.find(t=>t.id==='home').rooms[0].cards.map(c=>c.id));
+ await click('.tabs .order-tools button:last-child');
+ await click('.fut-scopes .order-tools button:last-child');
+ assert.deepEqual(await p.evaluate(()=>[window.manager.tabId,...window.manager.layout.map(t=>t.id),...window.manager.layout[1].rooms.map(r=>r.id)]),['home','garden','home','home-direct','r2','r1']);
+ const field=find('.room-card-item input[type=number]').first();
+ await field.fill('9');await field.press('Enter');
+ assert.ok(await field.evaluate(e=>!e.validity.valid));
+ await field.fill('3');await field.press('Enter');
+ assert.deepEqual(await ids(),['c1','c2','c0','c3']);
+ await find('[data-card="c0"].room-card-item').dragTo(find('[data-card="c1"].room-card-item'));
+ assert.deepEqual(await ids(),['c0','c1','c2','c3']);
+ await click('#fut-position');
+ const pos=()=>p.evaluate(()=>window.manager.layout[1].rooms[0].cards.map(c=>[c.position.x,c.position.y]));
+ const before=await pos();
+ for(const [n,vertical,accept] of [[1,false,false],[1,false,true],[2,false,true],[2,true,true]]){
+   await find('#order-columns').evaluate((e,n)=>e.value=n,n);
+   await find('#order-direction').evaluate((e,v)=>e.value=v?'columns':'rows',vertical);
+   const answer=p.waitForEvent('dialog').then(async d=>{assert.equal(d.type(),'confirm');await (accept?d.accept():d.dismiss());});
+   await click('#order-preview');await answer;
+   const a=await pos();
+   if(accept){
+     if(n===1)assert.ok(a.every(([x,y],i)=>x===a[0][0]&&(!i||y>a[i-1][1])));
+     else {assert.equal(a[0][1],a[vertical?2:1][1]);assert.equal(a[0][0],a[vertical?1:2][0]);}
+     await click('#undo-position');
+   }
+   assert.deepEqual(await pos(),before);
+ }
+ await click('#order-table button:last-child');
+ assert.deepEqual(await ids(),['c1','c0','c2','c3']);
+ await click('#close');
+ await p.evaluate(()=>{const m=window.manager;m.tabId='garden';m.api=async()=>({cards:[]});m.render();});
+ await click('#direct-library');
+ assert.match(await find('#rl-list').textContent(),/keine Kartenvorlagen/);
+ await click('#rl-close');
+ await p.evaluate(()=>{window.manager.api=async()=>({cards:[{id:'t',name:'Studio',card:{type:'placeholder',title:'Studio'}}]});});
+ for(const action of ['cancel','apply']){
+   await click('#direct-library');await click('[data-rl-action=insert]');
+   await click('#insertion-'+action);
+   await p.waitForTimeout(100);
+   assert.equal(await p.evaluate(()=>window.manager.layout[0].rooms.length),action==='cancel'?0:1);
+   if(action==='cancel')await click('#rl-close');
+ }
+ await p.evaluate(async()=>{
+   const m=window.manager;
+   const card=m.layout[0].rooms[0].cards[0];m.applyCardTitle(card,'Studio 3');
+   m.api=async(action,data)=>{if(action!=='save_layout')throw Error(action);return {dashboards:[{...structuredClone(data),name:'Studio'}]};};
+   await m.saveLayout();
+   m.editing=null;m.render();
+ });
+ await shot('overview');
+ await click('[data-action=order]');
+ assert.deepEqual(await p.evaluate(()=>{const m=window.manager;return [m.layout[0].rooms[0].cards[0].title,m.layout[1].rooms[0].cards[0].id,window.original.tabs[0].rooms[0].cards[0].id,m.releaseChecklist('2.1.1').length];}),['Studio 3','c1','c0',7]);
+ await click('[data-side-action=design]');
+ await shot('design');
+ await click('#d-cancel');
+ await p.evaluate(()=>{
+   const m=window.manager;m.theme='light';
+   m.configureCustomCard({type:'custom',title:'Studio',custom_config:{type:'custom:example'}},()=>{});
+ });
+ await shot('configuration');
+ const input=find('#custom-title');
+ await input.fill('Draft');
+ const color=await input.evaluate(e=>getComputedStyle(e).backgroundColor);
+ await p.evaluate(()=>{const m=window.manager;m._loaded=true;m.hass={...m._hass,themes:{darkMode:false}};});
+ assert.notEqual(await input.evaluate(e=>getComputedStyle(e).backgroundColor),color);
+ assert.equal(await input.inputValue(),'Draft');
+ await click('#custom-cancel');
+ await click('[data-tab=home]');
+ await click('[data-fut-scope=r2]');
+ await p.evaluate(()=>{window.manager.api=async()=>({cards:[{id:'room',name:'Room card',card:{type:'placeholder',title:'Room card'}}]});});
+ for(let i=0;i<2;i++){
+   await click('[data-room-action=library]');await click('[data-rl-action=insert]');await click('#insertion-apply');
+   assert.equal(await p.evaluate(()=>window.manager.layout[1].rooms[1].cards.length),1);
+   if(!i)await p.evaluate(()=>{const m=window.manager;m.layout[1].rooms[1].cards=[];m.render();});
+ }
+ const republish=await p.evaluate(()=>{
+   const m=window.manager;
+   delete m.presentationFor;
+   const exportViews=()=>m.exportDashboard({layoutProfile:'iphone',tabs:m.layout,canvas:m.canvas,deviceProfiles:m.deviceProfiles}).yaml.views;
+   const views=exportViews();
+   m.shadowRoot.querySelector('.tabs .order-tools button:last-child').click();
+   return [views.map(v=>v.path),exportViews().map(v=>v.path),m.tabId];
+ });
+ assert.deepEqual(republish,[['garten','zuhause'],['zuhause','garten'],'home']);
+ await p.close();
+ console.log('Browser: bilingual order controls, phone grid, cancel, undo and first template verified');
+ }
+
 }finally{await browser?.close();server.close();}

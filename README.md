@@ -35,10 +35,14 @@ Gib (1) den **Dashboard-Namen** ein, wähle (2) das **Standard-Geräteprofil**, 
 3. Rechts findest du unter **Kartenoptionen** die Aktionen **Karte konfigurieren**, **Design** und **Position**.
 4. Öffne **Karten positionieren →**.
 5. Kehre nach dem Positionieren hierher zurück und klicke auf **Layout speichern**.
+6. Ziehe Tabs und Räume an die gewünschte Stelle oder nutze die Pfeile. In der Übersicht führt **Mehr → Tabs und Räume sortieren** hierher.
+7. Ziehe eine Karte, nutze die Pfeile oder gib die gewünschte Nummer ab 1 ein. Freie Positionen bleiben erhalten.
 
 ### 4. Karten und Rahmen positionieren
 
 ![Positionierungsfläche](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position.png)
+
+Öffne unter **05 · Bereichsrahmen** die **Kartenreihenfolge** (5). Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab.
 
 Wähle (1) den Raum oder die direkten Tab-Karten. Ziehe eine Karte an ihren Platz und ändere ihre Größe am Rand oder (2) am Eckgriff. Die Kontur folgt der sichtbaren Karte. Beim Öffnen bleiben die gespeicherten Kartenmaße erhalten. Mit (3) **Rahmen automatisch anpassen** passt du die Kartenrahmen und die zugehörigen Bereichsrahmen an.
 
@@ -95,10 +99,14 @@ Open **Edit layout**. Use **+ Tab** if you need a tab. Select direct tab cards o
 3. On the right, **Card options** gives you access to **Configure card**, **Design** and **Position**.
 4. Open **Position cards →**.
 5. After positioning, return here and click **Save layout**.
+6. Drag tabs and rooms or use the arrows. From the overview choose **More → Reorder tabs and rooms**.
+7. Drag a card, use the arrows or enter a position starting at 1. Free placements stay as they are.
 
 ### 4. Position cards and frames
 
 ![Positioning canvas](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-en.png)
+
+Open **Card order** (5) under **05 · Area frames**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview.
 
 Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 

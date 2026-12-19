@@ -1025,3 +1025,24 @@ test('four imported views rewrite all 16 internal actions and preserve root exte
   assert.equal(JSON.stringify(manager.exportDashboard(d,'copy').yaml),JSON.stringify(out));
   assert.equal(JSON.stringify(d),original);
 });
+
+test('2.1.1 ordered phone tracks clear both bars, preserve gaps and reject partial plans',()=>{
+  const {manager}=fixture();
+  const blocks=Array.from({length:4},(_,i)=>({w:130,h:80,id:i}));
+  const bars=[{x:0,y:0,w:390,h:48},{x:0,y:48,w:390,h:32}];
+  const pack=(columns,vertical,height=844)=>manager.packCardArrangement(blocks,bars,390,height,8,false,{columns,vertical});
+  assert.deepEqual(rect(pack(2,false).map(({x,y})=>[x,y])),[[0,88],[138,88],[0,176],[138,176]]);
+  assert.deepEqual(rect(pack(2,true).map(({x,y})=>[x,y])),[[0,88],[0,176],[138,88],[138,176]]);
+  assert.equal(pack(1,false,360),null);
+  assert.equal(pack(3,false),null);
+  assert.deepEqual(blocks.map(b=>b.id),[0,1,2,3]);
+});
+
+test('2.1.1 reordered names sharing a slug retain their initial navigation routes',()=>{
+  const methods=source.slice(source.indexOf('  tabSlug('),source.indexOf('  backgroundFor('));
+  const manager=new (vm.runInNewContext('(class Routes {'+methods+'})'))();
+  const tabs=[{name:'Büro',id:'a'},{name:'Buro',id:'b'}];
+  const before=Object.fromEntries(manager.tabRoutes(tabs));
+  tabs.forEach((tab,i)=>tab.routeRank=i);
+  assert.deepEqual(Object.fromEntries(manager.tabRoutes(tabs.reverse())),before);
+});

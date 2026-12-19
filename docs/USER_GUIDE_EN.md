@@ -31,10 +31,16 @@ Open **Edit layout**. Use **+ Tab** if you need a tab. Select direct tab cards o
 3. On the right, **Card options** gives you access to **Configure card**, **Design** and **Position**.
 4. Open **Position cards →**.
 5. After positioning, return here and click **Save layout**.
+6. Drag tabs and rooms or use the arrows. From the overview choose **More → Reorder tabs and rooms**.
+7. Drag a card, use the arrows or enter a position starting at 1. Free placements stay as they are.
+
+For the first card, use **Template in tab** or **Saved templates** in the selected room. Check the destination and confirm placement. Each room and the direct tab cards have separate orders. Save the layout after sorting.
 
 ### 3. Position cards and frames
 
 ![Positioning canvas](assets/wall-panel-position-en.png)
+
+Open **Card order** (5) under **05 · Area frames**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview. Section 02 links to the same list. With four cards and two columns, 1 and 2 sit side by side in row order or one above the other in column order. Groups stay together unless dissolved in 02. If space runs out, no partial arrangement is applied. Use **Undo** to restore the previous arrangement.
 
 Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 
