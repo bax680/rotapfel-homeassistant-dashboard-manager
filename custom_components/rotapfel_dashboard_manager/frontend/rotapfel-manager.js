@@ -1,9 +1,9 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.1.1';
+const ROTAPFEL_FRONTEND_VERSION = '2.1.2';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
 const ROTAPFEL_FRONTEND_ALPHA = '1';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1'];
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -900,6 +900,15 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(version==='2.1.2')return [
+      ['availability',this.t('Card-Mod prüfen','Check card-mod'),this.t('Öffne Design mit und ohne Card-Mod. Prüfe erneut nach dem Laden.','Open Design with and without card-mod. Recheck after loading.'),this.t('Ohne Erweiterung erscheint der HACS-Link. Die Karte bleibt erhalten.','Without the extension the HACS link appears and the card is preserved.')],
+      ['color',this.t('Kartenfarbe','Card color'),this.t('Setze #00897B und 30 % Transparenz. Prüfe die Vorschau.','Set #00897B and 30% transparency. Inspect the preview.'),this.t('RGB 0, 137, 123 und Alpha 0,7. Text bleibt deckend.','RGB 0, 137, 123 and alpha 0.7. Text stays opaque.')],
+      ['text',this.t('Schriftgrößen','Font sizes'),this.t('Ändere die Bezeichnung in Entitäten und den Button-Text getrennt.','Change the Entities label and button text separately.'),this.t('Nur die gewählte Schrift ändert sich.','Only the selected text changes.')],
+      ['editor',this.t('Entwurf und Vorlagen','Draft and templates'),this.t('Öffne Design aus dem Karteneditor. Teste Abbrechen, Übernehmen und eine Designvorlage.','Open Design from the card editor. Test Cancel, Apply and a design template.'),this.t('Entwurf und Zielentität bleiben erhalten.','The draft and target entity are retained.')],
+      ['css',this.t('Bestehende Regeln','Existing rules'),this.t('Speichere eine importierte Karte zweimal. Öffne sie erneut und veröffentliche eine Kopie.','Save an imported card twice. Reopen and publish a copy.'),this.t('Keine doppelten Regeln. Konflikte werden gemeldet.','Rules are not duplicated. Conflicts are reported.')],
+      ['frames',this.t('Rahmenbeschriftung','Frame label'),this.t('Erstelle einen leeren Rahmen und einen um Karten. Ändere Schrift und Deckkraft. Blende den Titel aus und wieder ein.','Create an empty frame and one around cards. Change font and opacity. Hide and show the label.'),this.t('Name und Stil bleiben erhalten. Der Hintergrund hat keine doppelte Deckkraft.','Name and style persist. Background opacity is applied once.')],
+      ['restore',this.t('Sicherung und Anordnung','Backup and order'),this.t('Sortiere Karten, sichere das Layout und stelle eine Kopie wieder her.','Reorder cards, back up the layout and restore a copy.'),this.t('Reihenfolge, Positionen und Design stimmen überein.','Order, positions and design match.')]
+    ];
     if(version==='2.1.1')return [
       ["contrast",this.t("Schaltflächen","Buttons"),this.t("Prüfe Übersicht, Editor und Positionierung im Dunkelmodus mit Tab und Maus.","Check the overview, editor and canvas in dark mode using Tab and the mouse."),this.t("Rand, Fokus, Auswahl und inaktive Tasten sind unterscheidbar.","Borders, focus, selection and disabled controls are distinct.")],
       ["dialogs",this.t("Dialoge","Dialogs"),this.t("Öffne Konfiguration und Design. Wechsle das HA-Farbprofil.","Open configuration and design. Switch the HA color profile."),this.t("Eingaben bleiben lesbar und die Karte behält ihr Design.","Inputs remain legible and the card retains its design.")],
@@ -1427,7 +1436,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1448,7 +1457,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -2057,7 +2066,9 @@ class RotapfelDashboardManager extends HTMLElement {
         const geometry={x:Math.max(0,Number(p.x??x)||0),y:Math.max(0,Number(p.y??y)||0),w:Math.max(1,Number(p.w??w)||w),h:Math.max(1,Number(p.h??h)||h),z:Math.max(0,Math.round(Number(p.z??pos.z)||0))};
         const frameFit=rotapfelFrameFit(p.frameFit);
         if(frameFit)geometry.frameFit=frameFit;
-        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:c.design||{},display:c.display||{},...(rules?.length?{native_visibility:true}:{})});
+        const publishedDesign={...c.design};
+        delete publishedDesign.modSource;delete publishedDesign.modValues;
+        elements.push({room_id:room.id,x,y,w,h,z:Math.max(0,Math.round(Number(pos.z)||0)),device_layouts:{[profile]:geometry},card,design:publishedDesign,display:c.display||{},...(rules?.length?{native_visibility:true}:{})});
       }
       const areaScopes=this.areaScopes(tab);
       const frames=areaScopes.flatMap(room=>this.areaFramesFor(tab,room,profile).map(({members,...frame})=>({...frame,room_id:room.id})));
@@ -2244,7 +2255,7 @@ class RotapfelDashboardManager extends HTMLElement {
     }catch(err){alert(this.t("Sicherung fehlgeschlagen: ","Backup failed: ")+this.managerErrorText(err));}
   }
   dashboardBackupData(d){
-    return structuredClone({name:d.name,profile:d.profile,theme:d.theme||'light',canvas:d.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8},deviceProfiles:d.deviceProfiles||{},tabs:d.tabs||[]});
+    return structuredClone({name:d.name,profile:d.profile,layoutProfile:d.layoutProfile,theme:d.theme||'light',canvas:d.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8},deviceProfiles:d.deviceProfiles||{},tabs:d.tabs||[]});
   }
   dashboardFromExport(payload){
     if(payload?.format==='rotapfel-dashboard-backup'&&payload.schema_version===1)return payload.dashboard;
@@ -2761,6 +2772,17 @@ class RotapfelDashboardManager extends HTMLElement {
       position:sticky;bottom:0;z-index:2;background:var(--card-background-color,#fff);padding-block:6px
     }
     .editor-card-preview-stage>.editor-card-preview-surface,.editor-card-preview-stage>div:not([style*="absolute"]){margin-inline:auto}
+    .mod-designer details{border-top:1px solid var(--divider-color,#8999a8);padding:10px 0}
+    .mod-designer summary{font-weight:bold;cursor:pointer}
+    .mod-designer .mod-rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .mod-designer button[data-default]{padding:4px 9px;min-height:28px;font-size:12px}
+    .mod-designer input[type=checkbox]{width:auto}
+    .mod-designer [data-conflict]:not(:empty){border-left:4px solid #d67e2e;padding:10px}
+    @media(max-width:760px){
+      .design-dialog .editor-card-preview-grid:has(.mod-designer){grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+      .design-dialog .editor-card-preview-grid:has(.mod-designer)>div{overflow:auto;min-height:0}
+      .design-dialog .editor-card-preview-grid:has(.mod-designer)>#d-preview{max-height:34vh}
+    }
     .design-dialog{display:flex;flex-direction:column}
     .design-dialog>.editor-card-preview-grid{min-height:0;overflow:auto;align-content:start}
     .design-dialog>.actions{flex-shrink:0}
@@ -3137,7 +3159,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -5624,6 +5646,14 @@ ${this.t("Abbrechen stellt Positionen und Gruppen wieder her.","Cancel to restor
     frameOptions.className='position-section area-frame-options';
     frameOptions.name='rotapfel-position-options';
     const styleFields=`      <label>${this.t("Beschriftung","Label")}<input data-frame-field="label" maxlength="80"></label>
+      <label><input data-frame-field="showLabel" type="checkbox" checked> ${this.t("Beschriftung anzeigen","Show label")}</label>
+      <label><input data-frame-field="inheritLabel" type="checkbox" checked> ${this.t("Hintergrundfarbe vom Bereichsrahmen übernehmen","Use area frame background")}</label>
+      <label>${this.t("Beschriftungshintergrund","Label background")}<input data-frame-field="labelFill" type="color" value="#ffffff"></label>
+      <label>${this.t("Schriftfarbe","Text color")}<input data-frame-field="labelColor" type="color" value="#293241"></label>
+      <label>${this.t("Schriftgröße (px)","Font size (px)")}<input data-frame-field="labelSize" type="number" min="10" max="40" value="13"></label>
+      <label>${this.t("Schriftstärke","Font weight")}<select data-frame-field="labelWeight"><option>400</option><option>500</option><option>600</option><option>700</option><option>800</option></select></label>
+      <label>${this.t("Ausrichtung","Alignment")}<select data-frame-field="labelAlign"><option value="left">${this.t("Links","Left")}</option><option value="center">${this.t("Mittig","Center")}</option><option value="right">${this.t("Rechts","Right")}</option></select></label>
+      <label>${this.t("Deckkraft der Fläche (%)","Fill opacity (%)")}<input data-frame-field="fillOpacity" type="number" min="0" max="100" value="100"></label>
       <label>${this.t("Rahmenfarbe","Border color")}<input data-frame-field="color" type="color"></label>
       <label>${this.t("Hintergrundfarbe","Background color")}<input data-frame-field="fill" type="color"></label>
       <label><input data-frame-field="transparent" type="checkbox" style="width:auto"> ${this.t("Transparenter Hintergrund","Transparent background")}</label>
@@ -5721,11 +5751,27 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     let frameId=areaFrames[0]?.id;
     const frameKeys=['label','color','stroke','radius','x','y','w','h'];
     const currentFrame=()=>areaFrames.find(frame=>frame.id===frameId);
+    const defaults={showLabel:true,inheritLabel:true,labelSize:13,labelColor:this.theme==='dark'?'#f4f5f7':'#293241',labelFill:'#ffffff',labelWeight:'400',labelAlign:'left',fillOpacity:100};
+    const labelStyle=get=>Object.fromEntries(Object.entries(defaults).map(([key,fallback])=>{
+      const field=get(key);
+      return [key,field.type==='checkbox'?field.checked:field.type==='number'?
+        (Number.isFinite(field.valueAsNumber)?clamp(Math.round(field.valueAsNumber),+field.min,+field.max):fallback):field.value];
+    }));
+    const syncLabel=(get,item)=>{
+      for(const [key,fallback] of Object.entries(defaults)){
+        const field=get(key);
+        field.disabled=!item;
+        field[field.type==='checkbox'?'checked':'value']=item?.[key]??fallback;
+      }
+      get('inheritLabel').onchange=()=>{get('labelFill').disabled=!item||get('inheritLabel').checked;};
+      get('inheritLabel').onchange();
+    };
     const syncFrameFields=()=>{
       if(!currentFrame())frameId=areaFrames[0]?.id;
       frameSelect.replaceChildren(...areaFrames.map((frame,index)=>new Option(frame.label||String(index+1),frame.id)));
       frameSelect.value=frameId??'';
       const frame=currentFrame();
+      syncLabel(frameField,frame);
       for(const field of [...frameKeys,'shadow','fill','transparent'])frameField(field).disabled=!frame;
       for(const action of ['apply','group','remove'])frameAction(action).disabled=!frame;
       const count=frame?.members.filter(id=>positions.has(id)).length??0;
@@ -5895,6 +5941,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       const value=draftField(name).valueAsNumber;
       return Number.isFinite(value)?clamp(Math.round(value),min,max):fallback;
     };
+    syncLabel(draftField,{});
     draftField('label').value=this.t("Neuer Bereich","New area");
     draftField('color').value='#64748b';
     draftField('fill').value='#ffffff';
@@ -5904,7 +5951,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     draftField('fill').disabled=true;
     draftField('transparent').onchange=()=>{draftField('fill').disabled=draftField('transparent').checked;};
     const newAreaFrame=()=>({
-      id:this.uid(),label:draftField('label').value.trim(),color:draftField('color').value,
+      ...labelStyle(draftField),id:this.uid(),label:draftField('label').value.trim(),color:draftField('color').value,
       fill:draftField('transparent').checked?'':draftField('fill').value,
       stroke:draftNumber('stroke',2,1,16),radius:draftNumber('radius',12,0,96),shadow:draftField('shadow').checked,
       x:0,y:0,w:Math.min(width,320),h:Math.min(height,240),members:[]
@@ -5943,8 +5990,13 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         frameStatus.textContent=this.t("Der Rahmen muss innerhalb der Arbeitsfläche liegen.","The frame must fit within the canvas.");
         return;
       }
-      changeAreaFrame(frame,{x,y,w,h,label:frameField('label').value.trim(),color:frameField('color').value,
-        fill:frameField('transparent').checked?'':frameField('fill').value,stroke:clamp(value('stroke'),1,16),radius:clamp(value('radius'),0,96),shadow:frameField('shadow').checked});
+      const next={...frame,...labelStyle(frameField),x,y,w,h,label:frameField('label').value.trim(),color:frameField('color').value,
+        fill:frameField('transparent').checked?'':frameField('fill').value,stroke:clamp(value('stroke'),1,16),radius:clamp(value('radius'),0,96),shadow:frameField('shadow').checked};
+      if(!geometryChanged&&frameInsets(next).top!==frameInsets(frame).top&&frame.members.length){
+        const bounds=measureMemberFrame(next)??fittedAreaBounds(next,positions,true);
+        if(!bounds||!areaResizeFits(frame,bounds)){reportArrangementFailure();return;}
+        changeAreaFrame(frame,{...next,...bounds},positions);
+      }else changeAreaFrame(frame,next);
     };
     frameAction('group').onclick=()=>{
       const frame=currentFrame();
@@ -5953,7 +6005,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       for(const peer of areaFrames)if(peer!==frame)peer.members=peer.members.filter(id=>!frame.members.includes(id));
       finishAreaChange();
     };
-    const frameInsets=frame=>({pad:8+frame.stroke,top:8+frame.stroke+(frame.label?20:0)});
+    const frameInsets=frame=>({pad:8+frame.stroke,top:8+frame.stroke+(frame.label&&frame.showLabel!==false?(frame.labelSize??13)+7:0)});
     const fittedAreaBounds=(frame,memberPositions=positions,allowOutside=false)=>{
       const members=frame.members.map(id=>memberPositions.get(id)).filter(Boolean);
       if(!members.length)return null;
@@ -6911,6 +6963,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const field=dialog.querySelector('[data-config]');
     const status=dialog.querySelector('[data-status]');
     const save=dialog.querySelector('[data-save]');
+    let pendingDesign=card.design;
     field.value=JSON.stringify(card.custom_config,null,2);
     const readConfig=async()=>{
       let config;
@@ -6929,15 +6982,21 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         if(!dialog.open)return;
         card.title=dialog.querySelector('[data-title]').value.trim()||this.nativeCardName(type);
         card.custom_config=config;
+        if(pendingDesign)card.design=pendingDesign;
         dialog.close();
         change();
       }catch(error){status.textContent=this.cardEditorErrorText(error);}
       finally{save.disabled=false;}
     };
     const titleField=dialog.querySelector('[data-title]');
-    const updatePreview=this.addLiveEditorPreview(dialog,async()=>({...card,title:titleField.value.trim()||card.title,custom_config:await readConfig()}),{before:dialog.querySelector('.actions')});
+    const updatePreview=this.addLiveEditorPreview(dialog,async()=>({...card,design:pendingDesign,title:titleField.value.trim()||card.title,custom_config:await readConfig()}),{before:dialog.querySelector('.actions')});
     field.addEventListener('input',updatePreview);
     titleField.addEventListener('input',updatePreview);
+    this.linkDesignEditor(dialog,save,async()=>({...card,design:pendingDesign,title:titleField.value,custom_config:await readConfig()}),draft=>{
+      pendingDesign=draft.design;
+      field.value=JSON.stringify(draft.custom_config,null,2);
+      field.dispatchEvent(new Event('change'));updatePreview();
+    },e=>{status.textContent=this.cardEditorErrorText(e);});
     dialog.showModal();
     try{
       const [helpers,hass]=await Promise.all([
@@ -7066,6 +7125,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const select=overlay.querySelector('#custom-type-select'),typeInput=overlay.querySelector('#custom-type');
     if(knownTypes.includes(initialType))select.value=initialType;
     else if(initialType)select.value='__manual__';
+    let pendingDesign=c.design;
     const configInput=overlay.querySelector('#custom-config');
     const entityLabel=overlay.querySelector('#custom-entity-label');
     select.onchange=()=>{
@@ -7147,13 +7207,21 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const updatePreview=this.addLiveEditorPreview(configInput.closest('label').parentElement,async()=>{
       const type=typeInput.value.trim();
       if(this.nativeCardTypes().includes(type)){
-        return {...c,variant:'ha-native',custom_config:await readVisualConfig(type)};
+        return {...c,design:pendingDesign,variant:'ha-native',custom_config:await readVisualConfig(type)};
       }
       if(!/^custom:[a-z0-9_-]+$/i.test(type)||(type!==initialType&&!this.allowedCustomTypes([type]).length)){
         throw new RotapfelCardValidationError(this.t("Wähle eine freigegebene Custom Card.","Select an approved custom card."));
       }
-      return {...c,title:overlay.querySelector('#custom-title').value.trim()||c.title,custom_config:await readVisualConfig(type)};
+      return {...c,design:pendingDesign,title:overlay.querySelector('#custom-title').value.trim()||c.title,custom_config:await readVisualConfig(type)};
     },{before:overlay.querySelector('.actions')});
+    this.linkDesignEditor(overlay,overlay.querySelector('#custom-save'),async()=>{
+      const type=typeInput.value.trim();
+      return {...c,design:pendingDesign,title:overlay.querySelector('#custom-title').value,
+        variant:this.nativeCardTypes().includes(type)?'ha-native':c.variant,custom_config:await readVisualConfig(type)};
+    },draft=>{
+      pendingDesign=draft.design;closeVisual();
+      configInput.value=JSON.stringify(draft.custom_config,null,2);updatePreview();
+    },e=>{overlay.querySelector('#custom-error').textContent=this.cardEditorErrorText(e);});
     configInput.addEventListener('input',updatePreview);
     overlay.querySelector('#custom-title').addEventListener('input',updatePreview);
     select.addEventListener('change',updatePreview);
@@ -7230,13 +7298,316 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         c.title=title.slice(0,80);
         if(native)c.variant='ha-native';
         c.custom_config={...options,type:card_type};
+        if(pendingDesign)c.design=pendingDesign;
         overlay.remove();change();
       }catch(e){
         error.textContent=this.t("Konfiguration konnte nicht übernommen werden: ","Could not apply the configuration: ")+this.cardEditorErrorText(e);
       }finally{button.disabled=false;}
     };
   }
-  editDesign(c,change){
+  // Probe only the mounted card. Card-mod uses "$" to cross a shadow boundary.
+  cardModTargets(host){
+    const type=host?.localName, root=host?.shadowRoot;
+    const targets={};
+    const add=(id,name,selector,path='.')=>{
+      let roots=[root];
+      if(path!=='.')for(const part of path.split('$').map(x=>x.trim()).filter(Boolean)){
+        roots=roots.flatMap(r=>[...r.querySelectorAll(part)].map(n=>n.shadowRoot).filter(Boolean));
+      }
+      if(roots.some(r=>r.querySelector(selector)))targets[id]={name,path,selector};
+    };
+    if(type==='energy-cockpit-flow-card'||!root?.querySelector('ha-card'))return targets;
+    add('surface',this.t('Kartenfläche','Card surface'),'ha-card');
+    add('heading',this.t('Überschrift','Heading'),'.card-header .name');
+    if(type==='hui-button-card'){
+      add('button',this.t('Button-Beschriftung','Button label'),'ha-card > span:not(.state)');
+      add('state',this.t('Zustand','State'),'ha-card > span.state');
+      add('icon',this.t('Symbol','Icon'),'ha-card > ha-state-icon');
+    }
+    if(type==='hui-entities-card'){
+      const rows=[...root.querySelectorAll('#states .type-entity')];
+      const tags=[...new Set(rows.filter(r=>r.shadowRoot?.querySelector('hui-generic-entity-row')).map(r=>r.localName))];
+      for(const tag of tags){
+        const path=tag+' $ hui-generic-entity-row $';
+        add('label-'+tag,this.t('Bezeichnung','Label')+(tags.length>1?' · '+tag:''),'.info',path);
+        add('extra-'+tag,this.t('Zusatzinformationen','Additional information'),'.info .secondary',path);
+        if(tag==='hui-sensor-entity-row')add('state-'+tag,this.t('Zustand','State'),'.text-content .state',path);
+        else add('state-'+tag,this.t('Zustand','State'),'.state',tag+' $');
+      }
+    }
+    if(type.startsWith('mushroom-')){
+      add('primary',this.t('Primärtext','Primary text'),'.primary','mushroom-state-info $');
+      add('secondary',this.t('Sekundärtext','Secondary text'),'.secondary','mushroom-state-info $');
+    }
+    if(type==='hui-sensor-card'||type==='hui-entity-card'){
+      add('label',this.t('Bezeichnung','Label'),'.header .name');
+      add('icon',this.t('Symbol','Icon'),'.header ha-state-icon');
+      add('value',this.t('Messwert','Reading'),'.value');
+      add('unit',this.t('Einheit','Unit'),'.measurement');
+    }
+    return targets;
+  }
+
+  // Keep the source separate. Rebuild once from the source rather than appending to the last output.
+  cardModResult(config,previous,patch){
+    const conflict=()=>{throw new RotapfelCardValidationError(this.t(
+      'Card-Mod-Konflikt. Die vorhandenen Regeln bleiben erhalten. Prüfe das CSS im Karteneditor.',
+      'Card-mod conflict. Existing rules are preserved. Review the CSS in the card editor.'));};
+    if(!previous&&!patch)return {config:structuredClone(config)};
+    const mod=config.card_mod;
+    const current=mod?.style;
+    if(previous&&JSON.stringify(current)!==JSON.stringify(previous.output))conflict();
+    const base=previous?previous.base:current;
+    if(mod!==undefined&&(!mod||typeof mod!=='object'||Array.isArray(mod)))conflict();
+    const result=structuredClone(config);
+    if(!patch){
+      if(!previous)return {config:result};
+      if(base===undefined)delete result.card_mod.style;
+      else result.card_mod.style=structuredClone(base);
+      if(!previous.existed&&!Object.keys(result.card_mod).length)delete result.card_mod;
+      return {config:result};
+    }
+    if(base!==undefined&&typeof base!=='string'&&(!base||typeof base!=='object'||Array.isArray(base)))conflict();
+    const rules=typeof base==='string'?{'.':base}:structuredClone(base||{});
+    for(const [path,css] of Object.entries(patch)){
+      const old=rules[path];
+      if(old!==undefined&&(typeof old!=='string'||/\{[%{]|\{#|\/\* Rotapfel/.test(old)))conflict();
+      rules[path]=(old?old+'\n':'')+'/* Rotapfel */\n'+css;
+    }
+    const output=Object.keys(rules).length===1&&typeof base!=='object'&&rules['.']?rules['.']:rules;
+    result.card_mod={...mod,style:output};
+    return {config:result,source:{base,output,existed:previous?.existed??(mod!==undefined)}};
+  }
+
+  mountCardModDesigner(card,overlay,refresh){
+    const t=this.t.bind(this),mode=overlay.querySelector('#d-external-mode');
+    const config=card.custom_config||{},previous=card.design?.modSource;
+    const panel=document.createElement('section');
+    panel.className='mod-designer';
+    mode.parentElement.after(panel);
+    panel.innerHTML=`<p data-status role="status"></p><div data-install>
+      <a href="https://github.com/hacs/integration" target="_blank" rel="noopener">HACS</a> ·
+      <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=thomasloven&repository=lovelace-card-mod&category=plugin" target="_blank" rel="noopener">Card-Mod ↗</a>
+      <button type="button" class="secondary" data-check>${t('Erneut prüfen','Check again')}</button></div>
+      <div data-controls></div><p data-conflict role="alert"></p>`;
+    const controls=panel.querySelector('[data-controls]'),status=panel.querySelector('[data-status]');
+    const warn=panel.querySelector('[data-conflict]');
+    panel.after(warn);
+    const initial=structuredClone(card.design?.modValues||{});
+    let values=structuredClone(initial),targets={},signature='',available=false;
+    const showError=e=>{warn.textContent=e.message;};
+    const color=(key,label,fallback)=>`<label>${label}<input type="color" data-mod="${key}" value="${fallback}"></label>`;
+    const check=(key,label)=>`<label><input type="checkbox" data-mod="${key}"> ${label}</label>`;
+    const number=(key,label,min,max,value,slider=false)=>`<label>${label}
+      ${slider?`<input type="range" min="${min}" max="${max}" value="${value}" data-slider="${key}">`:''}
+      <input type="number" min="${min}" max="${max}" value="${value}" data-mod="${key}"></label>`;
+    const choices=(key,label,options)=>`<label>${label}<select data-mod="${key}">${Object.entries(options).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>`;
+    const reset=(key)=>`<button type="button" class="secondary" data-default="${key}">${t('Standard','Default')}</button>`;
+    const fields=()=>[...controls.querySelectorAll('[data-mod]')];
+    const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+    const sync=hex=>{
+      controls.querySelector('[data-hex]').value=hex.toUpperCase();
+      controls.querySelector('[data-mod="bg"]').value=hex;
+      rgb(hex).forEach((v,i)=>controls.querySelectorAll('[data-rgb]')[i].value=v);
+    };
+    const draw=()=>{
+      controls.innerHTML=`<details open><summary>${t('Kartenfläche','Card surface')}</summary>
+        ${check('paint',t('Eigener Hintergrund','Custom background'))}
+        ${color('bg',t('Farbe','Color'),'#00897b')}
+        <label>HEX<input data-hex pattern="#[a-fA-F0-9]{6}" required maxlength="7"></label>
+        <div class="mod-rgb">${['R','G','B'].map(k=>`<label>${k}<input type="number" data-rgb required min="0" max="255"></label>`).join('')}</div>
+        ${number('transparent',t('Transparenz (%)','Transparency (%)'),0,100,0,true)}
+        ${check('gradient',t('Farbverlauf','Gradient'))}${color('end',t('Zielfarbe','End color'),'#16324a')}${reset('paint')}
+        </details><details><summary>${t('Rahmen, Schatten und Abstände','Border, shadow and spacing')}</summary>
+        ${color('border',t('Rahmenfarbe','Border color'),'#64748b')}
+        ${number('stroke',t('Stärke (px)','Width (px)'),0,24,1)}
+        ${choices('line',t('Linie','Line'),{solid:t('Durchgezogen','Solid'),dashed:t('Gestrichelt','Dashed'),dotted:t('Gepunktet','Dotted'),double:t('Doppelt','Double')})}
+        ${number('radius',t('Radius (px)','Radius (px)'),0,120,12)}
+        ${color('shadow',t('Schattenfarbe','Shadow color'),'#364353')}
+        ${number('dx','X (px)',-60,60,0)}${number('dy','Y (px)',-60,60,3)}${number('blur',t('Unschärfe (px)','Blur (px)'),0,100,10)}
+        ${number('padding',t('Innenabstand (px)','Padding (px)'),0,80,0)}${number('margin',t('Außenabstand (px)','Margin (px)'),0,80,0)}
+        ${CSS.supports('backdrop-filter','blur(1px)')?number('glass',t('Glasunschärfe bei Transparenz (px)','Glass blur with transparency (px)'),0,40,0):''}
+        </details>`;
+      for(const [id,target] of Object.entries(targets)){
+        if(id==='surface')continue;
+        const k=id+'/';
+        controls.insertAdjacentHTML('beforeend',`<details><summary>${this.esc(target.name)}</summary>
+          ${number(k+'size',t('Größe (px)','Size (px)'),8,96,id==='icon'?32:16,true)}
+          ${color(k+'color',t('Farbe','Color'),'#263849')}
+          ${id==='icon'?'':choices(k+'weight',t('Schriftstärke','Font weight'),{300:300,400:400,500:500,600:600,700:700,800:800,900:900})
+            +check(k+'italic',t('Kursiv','Italic'))
+            +choices(k+'align',t('Ausrichtung','Alignment'),{left:t('Links','Left'),center:t('Mittig','Center'),right:t('Rechts','Right')})
+            +check(k+'hide',t('Ausblenden','Hide'))}
+          ${reset(k)}</details>`);
+      }
+      controls.insertAdjacentHTML('beforeend',`<details><summary>${t('Erweitert · Eigenes CSS','Advanced · Custom CSS')}</summary>
+       <label>${t('CSS-Eigenschaften für ha-card ohne Selektor oder Klammern','CSS declarations for ha-card without selector or braces')}
+       <textarea data-mod="manual" rows="5" placeholder="letter-spacing: 1px;"></textarea></label>${reset('manual')}</details>`);
+      for(const f of fields()){
+        const k=f.dataset.mod;
+        if(Object.hasOwn(values,k))f[f.type==='checkbox'?'checked':'value']=values[k];
+        if(f.type==='number')f.required=true;
+        const slider=controls.querySelector('[data-slider="'+k+'"]');
+        if(slider)slider.value=f.value;
+        if(k!=='paint'&&k!=='manual'&&k!=='bg')f.closest('label').insertAdjacentHTML('afterend',reset(k));
+      }
+      sync(values.bg||'#00897b');
+    };
+    const inspect=()=>{
+      const host=overlay.querySelector('#d-preview [data-editor-preview-card][data-mounted="1"]')?.firstElementChild;
+      const ready=!!customElements.get('card-mod');
+      const next=this.cardModTargets(host);
+      if(!host&&signature&&available===ready)return;
+      const key=JSON.stringify([ready,next]);
+      if(key===signature)return;
+      signature=key;available=ready;targets=next;
+      panel.querySelector('[data-install]').hidden=ready;
+      controls.hidden=!ready||!targets.surface;
+      status.textContent=!ready?t('Card-Mod fehlt. Installiere es bei Bedarf in HACS und lade den Browser neu. Gespeicherte Regeln bleiben erhalten.','Card-mod is unavailable. Optionally install it in HACS and reload. Saved rules are retained.'):
+        !targets.surface?t('Keine bestätigte ha-card-Fläche in der Vorschau.','No verified ha-card surface in the preview.'):
+        t('Nur erkannte Ziele sind verfügbar. Die Position und Größe des Layouts bleiben erhalten.','Only detected targets are available. Layout position and dimensions stay unchanged.');
+      if(!controls.hidden)draw();
+    };
+    const update=()=>{
+      panel.hidden=mode.value!=='card-mod';
+      overlay.querySelector('#d-background_transparent').closest('details').hidden=!panel.hidden;
+      if(panel.hidden)return;
+      overlay.querySelector('#d-preview details').open=true;inspect();
+    };
+    panel.querySelector('[data-check]').onclick=()=>{signature='';update();refresh();};
+    const timer=setInterval(()=>{
+      if(!overlay.isConnected){clearInterval(timer);return;}
+      if(!panel.hidden){const late=!available&&customElements.get('card-mod');inspect();if(late)refresh();}
+    },400);
+    mode.addEventListener('change',update);
+    controls.onclick=e=>{
+      const key=e.target.dataset.default;if(!key)return;
+      for(const k of Object.keys(values))if(k===key||key.endsWith('/')&&k.startsWith(key)||key==='paint'&&['bg','gradient','end','transparent'].includes(k))delete values[k];
+      const open=[...controls.querySelectorAll('details')].map(d=>d.open);
+      draw();controls.querySelectorAll('details').forEach((d,i)=>d.open=open[i]);refresh();
+    };
+    controls.oninput=e=>{
+      let f=e.target;
+      const key=f.dataset.slider;
+      if(key){const slider=f;f=controls.querySelector('[data-mod="'+key+'"]');f.value=slider.value;}
+      if(f.matches('[data-hex],[data-rgb]')){
+        if(!f.validity.valid)return;
+        if(f.hasAttribute('data-rgb')){
+          const channels=[...controls.querySelectorAll('[data-rgb]')];
+          if(channels.some(item=>!item.validity.valid))return;
+          sync('#'+channels.map(item=>Number(item.value).toString(16).padStart(2,'0')).join(''));
+        }else sync(f.value);
+        f=controls.querySelector('[data-mod="bg"]');
+      }
+      if(!f.dataset.mod||!f.validity.valid)return;
+      const k=f.dataset.mod;
+      values[k]=f.type==='checkbox'?f.checked:f.type==='number'?f.valueAsNumber:f.value;
+      const slider=controls.querySelector('[data-slider="'+k+'"]');
+      if(slider)slider.value=f.value;
+      if(k==='bg')sync(f.value);
+      if(['bg','transparent','gradient','end'].includes(k))controls.querySelector('[data-mod="paint"]').checked=values.paint=true;
+      refresh();
+    };
+    const patch=()=>{
+      if(!available||!targets.surface)throw Error(status.textContent);
+      const invalid=controls.querySelector(':invalid');
+      if(invalid){invalid.closest('details').open=true;invalid.reportValidity();throw Error(t('Prüfe HEX, RGB und Zahlenbereiche.','Check HEX, RGB and numeric ranges.'));}
+      const rules={};
+      const missing=t('Das Design enthält nicht verfügbare Ziele. Prüfe den Kartentyp oder setze das Design zurück.','Unavailable design targets. Check the card type or reset the design.');
+      for(const k of Object.keys(values)){
+        const field=fields().find(f=>f.dataset.mod===k);
+        if(!field||String(field.type==='checkbox'?field.checked:field.value)!==String(values[k]))throw Error(missing);
+      }
+      const v=values,has=(...keys)=>keys.some(k=>Object.hasOwn(v,k));
+      const add=(id,props)=>{
+        if(!props.length)return;
+        const {selector,path}=targets[id];
+        rules[path]=(rules[path]||'')+selector+' { '+props.join(' !important; ')+' !important; }\n';
+      };
+      const box=[];
+      if(v.paint){
+        const rgba=hex=>'rgba('+rgb(hex).join(',')+','+(100-(v.transparent??0))/100+')';
+        const start=rgba(v.bg||'#00897b');
+        box.push('background: '+(v.gradient?'linear-gradient(135deg,'+start+','+rgba(v.end||'#16324a')+')':start));
+      }
+      if(has('stroke','line','border'))box.push('border: '+(v.stroke??1)+'px '+(v.line||'solid')+' '+(v.border||'#64748b'));
+      if(has('radius'))box.push('border-radius: '+v.radius+'px');
+      if(has('shadow','dx','dy','blur'))box.push('box-shadow: '+(v.dx??0)+'px '+(v.dy??3)+'px '+(v.blur??10)+'px '+(v.shadow||'#364353'));
+      if(has('glass'))box.push('backdrop-filter: blur('+v.glass+'px)');
+      for(const prop of ['padding','margin'])if(has(prop))box.push(prop+': '+v[prop]+'px');
+      if(v.manual?.trim()){
+        const style=document.createElement('div').style;
+        style.cssText=v.manual;
+        if(!style.length||/[{}@]|url\s*\(|\/\*/i.test(v.manual))throw Error(t('Nur gültige lokale CSS-Eigenschaften ohne URLs verwenden.','Use valid local CSS declarations without URLs.'));
+        for(const key of style)box.push(key+': '+style.getPropertyValue(key));
+      }
+      add('surface',box);
+      for(const id of Object.keys(targets)){
+        const k=id+'/',props=[];
+        if(has(k+'size')){
+          props.push('font-size: '+v[k+'size']+'px');
+          if(id==='icon')for(const key of ['--mdc-icon-size','width','height'])props.push(key+': '+v[k+'size']+'px');
+        }
+        for(const [field,prop] of [['color','color'],['weight','font-weight'],['align','text-align']])
+          if(has(k+field))props.push(prop+': '+v[k+field]);
+        if(has(k+'italic'))props.push('font-style: '+(v[k+'italic']?'italic':'normal'));
+        if(v[k+'hide'])props.push('display: none');
+        add(id,props);
+      }
+      return Object.keys(rules).length?rules:null;
+    };
+    const build=design=>{
+      warn.textContent='';
+      const active=mode.value==='card-mod';
+      if(active&&available&&targets.surface&&controls.querySelector(':invalid'))patch();
+      if(active&&card.design?.external_mode==='card-mod'&&JSON.stringify(values)===JSON.stringify(initial)){
+        if(previous&&JSON.stringify(config.card_mod?.style)!==JSON.stringify(previous.output))this.cardModResult(config,previous,null);
+        return {...card,design};
+      }
+      const result=this.cardModResult(config,previous,active&&Object.keys(values).length?patch():null);
+      delete design.modSource;delete design.modValues;
+      if(active){
+        design.background_transparent=false;
+        if(result.source){
+          design.modValues=structuredClone(values);design.modSource=result.source;
+        }
+      }
+      return {...card,custom_config:result.config,design};
+    };
+    return {update,showError,build,
+      reset(){values={};draw();update();},
+      template(){
+        if(mode.value!=='card-mod')return undefined;
+        patch();
+        const {manual,...visual}=values;
+        return structuredClone(visual);
+      },
+      load(visual){
+        if(!visual){values={};if(targets.surface)draw();return;}
+        inspect();
+        if(!available||!targets.surface)throw Error(status.textContent);
+        const old=values;
+        values=structuredClone(visual);
+        try{draw();patch();}catch(e){values=old;draw();throw e;}
+      }
+    };
+  }
+
+  linkDesignEditor(parent,anchor,read,accept,onError){
+    const button=document.createElement('button');
+    button.type='button';button.className='secondary';button.dataset.openDesign='';
+    button.textContent=this.t('Design bearbeiten','Edit design');
+    anchor.before(button);
+    button.onclick=async()=>{
+      try{
+        const draft=structuredClone(await read());
+        if(!parent.isConnected)return;
+        this.editDesign(draft,()=>accept(draft),parent);
+      }catch(error){onError(error);}
+    };
+  }
+
+  editDesign(c,change,parent=this.shadowRoot){
     const original=JSON.parse(JSON.stringify(c.design||{}));
     const originalDisplay=JSON.parse(JSON.stringify(c.display||{}));
     const x=this.design(c),external=!!(c.type==='custom');
@@ -7248,12 +7619,12 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const selected=(v,expected)=>v===expected?'selected':'';
     overlay.innerHTML=`<div class="design-dialog" style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:16px;width:min(800px,96vw);max-height:92vh;overflow:hidden;box-sizing:border-box">
       <h2 style="margin:0 0 8px">${this.t("Design bearbeiten","Edit design")} · ${this.esc(c.title)}</h2>
-      <p class="muted">${external?this.t("Externe Custom Card: Rahmen- und Vorschau-Effekte; die interne Darstellung wird weiterhin von der Custom Card gesteuert.","Custom card: Adjust the frame and preview. The card controls its internal appearance."):this.t("Rotapfel-Karte: Farben, Text und Kartenrahmen können angepasst werden.","Rotapfel card: Adjust colors, text and frame.")}</p>
+      <p class="muted">${external?this.t("Rotapfel gestaltet den äußeren Rahmen. Card-Mod gestaltet die Karte selbst.","Rotapfel styles the outer frame. Card-mod styles the card itself."):this.t("Rotapfel-Karte: Farben, Text und Kartenrahmen können angepasst werden.","Rotapfel card: Adjust colors, text and frame.")}</p>
       <div class="editor-card-preview-grid">
       <div>
       ${external?`<div style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:12px 0"><strong>${this.t("Externe Karte · Design","External card design")}</strong>
-        <p class="muted">${this.t("Interne Einstellungen werden im Originaleditor bearbeitet. Hier kann der äußere Container gestaltet werden.","Internal settings are edited in the original editor. The outer container can be customized here.")}</p>
-        <label>${this.t("Äußerer Kartencontainer","Outer card container")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Originalkarte ohne zusätzliche Rotapfel-Farben","Original card colors")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Äußeren Rahmen und Containerhintergrund gestalten","Customize outer border and container background")}</option></select></label>
+        <p class="muted">${this.t("Vorhandenes CSS bleibt erhalten. Eigene CSS-Eingaben werden nicht in Vorlagen übertragen.","Existing CSS is preserved. Custom CSS input is excluded from templates.")}</p>
+        <label>${this.t("Gestaltung","Styling")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Home-Assistant-Standard","Home Assistant default")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Rotapfel-Design","Rotapfel design")}</option><option value="card-mod" ${selected(externalMode,'card-mod')}>${this.t("Card-Mod-Design","Card-mod design")}</option></select></label>
       </div>`:''}
       <div id="d-wrapper-options" style="display:${external&&externalMode!=='wrapper'?'none':'block'}"><details open><summary><strong>${external?this.t("Äußerer Rahmen & Farben","Outer frame and colors"):this.t("Hintergrund & Farben","Background and colors")}</strong></summary>
         ${[['bg',external?this.t("Containerhintergrund","Container background"):this.t("Hintergrund","Background"),x.bg],['fg',this.t("Schrift","Text"),x.fg],['accent',this.t("Akzent","Accent"),x.accent],['border_color',this.t("Rahmenfarbe","Border color"),color(original.border_color,'#64748b')]].map(([key,label,val])=>`<label class="color-row"><span>${label}</span><input type="color" id="d-${key}" value="${val}"><span id="v-${key}">${val}</span></label>`).join('')}
@@ -7294,7 +7665,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         </div>
       </div></div>
       <div class="actions" style="margin-top:18px"><button id="d-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="d-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
-    this.shadowRoot.appendChild(overlay);
+    parent.appendChild(overlay);
     const el=id=>overlay.querySelector('#d-'+id);
 
     const read=()=>({
@@ -7308,9 +7679,12 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       border_width:num(el('border_width').value,0,12,0),radius:num(el('radius').value,0,48,12),
       shadow:el('shadow').value,font_size:num(el('font_size').value,10,32,14),text_align:el('text_align').value
     });
-    const updatePreview=this.addLiveEditorPreview(el('preview'),()=>({
-      ...c,design:read(),display:{...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked}
-    }),{inline:true,editor:'design'});
+    const mod=external?this.mountCardModDesigner(c,overlay,()=>preview()):null;
+    const draft=()=>{
+      const design=read();
+      return mod?mod.build(design):{...c,design,display:{...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked}};
+    };
+    const updatePreview=this.addLiveEditorPreview(el('preview'),draft,{inline:true,editor:'design'});
     const preview=()=>{
       const d=read();
       el('background_transparency').disabled=!d.background_transparent;
@@ -7319,10 +7693,12 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       for(const key of ['bg','fg','accent','border_color'])overlay.querySelector('#v-'+key).textContent=el(key).value;
       overlay.querySelector('#v-opacity').textContent=d.opacity+' %';
     };
+    mod?.update();
     if(external)el('external-mode').addEventListener('change',()=>{el('wrapper-options').style.display=el('external-mode').value==='wrapper'?'block':'none';});
     overlay.querySelectorAll('input,select').forEach(input=>{input.addEventListener('input',preview);input.addEventListener('change',preview);});
     el('cancel').onclick=()=>overlay.remove();
     el('reset').onclick=()=>{
+      mod?.reset();
       const defaults={bg:this.theme==='dark'?'#293241':'#e5e7eb',fg:this.theme==='dark'?'#f4f5f7':'#202124',accent:'#009ac4',border_color:'#64748b',opacity:100,border_width:0,radius:12,shadow:'none',font_size:14,text_align:'left'};
       for(const [key,val] of Object.entries(defaults))if(el(key))el(key).value=val;
       el('background_transparent').checked=false;
@@ -7366,11 +7742,14 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(existing>=0&&!confirm(this.t(`Vorlage „${clean}“ überschreiben?`,`Overwrite template “${clean}” with the current settings?`)))return;
       const current=read(),design=Object.fromEntries(visualKeys.map(k=>[k,current[k]]));
       const display={show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
+      try{if(mod)design.modValues=mod.template();}catch(e){setStatus(e.message);return;}
       const next=[...templates],item={name:clean,design,display};if(existing>=0)next[existing]=item;else next.push(item);
       try{await storeTemplates(next);templateSelect.value=String(existing>=0?existing:templates.length-1);setStatus(this.t("Vorlage „","Template “")+clean+this.t("“ gespeichert und in der Liste verfügbar.","” saved and available in the list."));}catch(err){setStatus(this.t("Fehler: ","Error: ")+(err.message||err));}
     };
     el('template-load').onclick=()=>{
       const t=templates[Number(templateSelect.value)];if(templateSelect.value===''||!t){setStatus(this.t("Bitte eine Vorlage auswählen.","Select a template."));return;}
+      if(t.design.external_mode==='card-mod'&&!mod){setStatus(this.t('Nur für Lovelace-Karten.','For Lovelace cards only.'));return;}
+      try{mod?.load(t.design.modValues);}catch(e){setStatus(e.message);return;}
       for(const key of visualKeys){
         const field=el(key==='external_mode'?'external-mode':key);
         if(t.design[key]===undefined||!field)continue;
@@ -7388,7 +7767,11 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       try{await storeTemplates(templates.filter((_,i)=>i!==idx));templateSelect.value='';setStatus(this.t("Vorlage gelöscht.","Template deleted."));}catch(err){setStatus(this.t("Fehler: ","Error: ")+(err.message||err));}
     };
     el('save').onclick=()=>{
-      c.design=read();
+      try{
+        const result=draft();
+        c.design=result.design;
+        if(mod)c.custom_config=result.custom_config;
+      }catch(e){mod.showError(e);return;}
       if(!external)c.display={...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
       overlay.remove();change();
     };

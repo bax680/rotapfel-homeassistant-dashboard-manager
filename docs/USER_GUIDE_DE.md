@@ -148,6 +148,22 @@ Wähle bei externen Karten **Äußeren Rahmen und Containerhintergrund gestalten
 
 Im Editor scrollst du auf breiten Bildschirmen durch die Einstellungen, während die Vorschau daneben bleibt. Auf schmalen Bildschirmen klappst du **Live-Vorschau** bei Bedarf auf.
 
+### Karte oder Rahmen gestalten
+
+1. Öffne **Design bearbeiten** in den Kartenoptionen oder im Karteneditor. Wähle **Card-Mod-Design** (1) für die Karte selbst oder **Rotapfel-Design** für den äußeren Rahmen.
+2. Gib bei **HEX** (2) `#00897B` ein. Die RGB-Felder zeigen 0, 137 und 123. Stelle die Transparenz (3) auf 30 %. Die Schrift bleibt deckend.
+3. Prüfe die **Live-Vorschau** (4) und klicke auf **Übernehmen** (5). Bestätige gegebenenfalls auch den Karteneditor.
+
+![Card-Mod mit Farbeingabe, Transparenz und Live-Vorschau](assets/card-mod-de.png)
+
+Card-Mod ist optional. Fehlt es, folge dem Installationslink und prüfe erneut. Nur zugängliche Elemente erhalten Regler. Bei Entitäten kannst du zum Beispiel die Bezeichnung vergrößern, bei einem Button seine Beschriftung. Wähle **Standard** neben einem Wert, um ihn zurückzusetzen. Der erweiterte Bereich akzeptiert lokale CSS-Eigenschaften wie `letter-spacing: 1px;`. Bei Konflikten prüfe vorhandene Regeln im Karteneditor. Vorlagen übertragen die grafischen Einstellungen auf kompatible Karten. Entitäten und eigenes CSS bleiben bei der jeweiligen Karte.
+
+### Beschriftung des Bereichsrahmens
+
+Unter **05 · Bereichsrahmen** kannst du vor dem Erstellen oder am ausgewählten Rahmen die Beschriftung anzeigen (1), den Hintergrund übernehmen (2), die Schriftgröße setzen (3) und den Text ausrichten (4). Deaktiviere die Übernahme für eine eigene Hintergrundfarbe. Beim Ausblenden bleibt der Name in der Auswahl erhalten. Schaffe beim Einblenden bei Bedarf Platz oberhalb der Gruppe.
+
+![Beschriftung auf halbtransparentem Bereichshintergrund](assets/frame-caption-de.png)
+
 ## Positionierung, Geometrie und Vorlagen
 
 Die [Bildfolge zu Bereichsrahmen](#bereichsrahmen-erstellen-und-gestalten) zeigt beide Erstellungswege.

@@ -1046,3 +1046,22 @@ test('2.1.1 reordered names sharing a slug retain their initial navigation route
   tabs.forEach((tab,i)=>tab.routeRank=i);
   assert.deepEqual(Object.fromEntries(manager.tabRoutes(tabs.reverse())),before);
 });
+
+test('FUT08 retains source CSS, unknown options and nested templates across saves and reset',()=>{
+  const methods=source.slice(source.indexOf('  cardModResult('),source.indexOf('  mountCardModDesigner('));
+  const Designer=vm.runInNewContext('(class Designer { t(de,en){return en;}'+methods+'})',{structuredClone,RotapfelCardValidationError:Error});
+  const m=new Designer(), patch={'.':'ha-card {color:red;}'};
+  for(const style of ['ha-card {margin:1px}',{'child $':'{{ value }}','other $':{'.':'x'}}]){
+    const cfg={type:'button',card_mod:{style,foo:123}},snapshot=structuredClone(cfg);
+    const first=m.cardModResult(cfg,null,patch);
+    const second=m.cardModResult(first.config,first.source,patch);
+    assert.deepEqual(cfg,snapshot);
+    assert.deepEqual(first,second);
+    assert.deepEqual(m.cardModResult(second.config,second.source,null).config,snapshot);
+    second.config.card_mod.style='manual';
+    assert.throws(()=>m.cardModResult(second.config,second.source,patch),/conflict/);
+  }
+  for(const style of ['{{ value }}',{'.':{nested:'style'}},[]]){
+    assert.throws(()=>m.cardModResult({card_mod:{style}},null,patch),/conflict/);
+  }
+});

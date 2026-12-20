@@ -1264,6 +1264,14 @@ try{
    if(!group)throw Error('Missing frame: '+m.shadowRoot.querySelector('[data-frame-status]').textContent+' '+m.shadowRoot.querySelector('#multi-count').textContent);
    if(group.members.length!==2||!group.members.includes('one')||!group.members.includes('two')||
        group.x!==10||group.y!==150||group.w!==200||group.h!==120)throw Error('Selection bounds: '+JSON.stringify(group));
+   const membersBefore=JSON.stringify(room.cards);
+   m.shadowRoot.querySelector('[data-frame-field="showLabel"]').checked=false;
+   action('apply');
+   const hidden=room.areaFrames.desktop[0];
+   if(hidden.showLabel!==false||hidden.label!=='Preset group'||hidden.y!==170||hidden.h!==100||
+      JSON.stringify(room.cards)!==membersBefore)throw Error('Caption inset: '+JSON.stringify(hidden));
+   click('undo-position');
+   if(room.areaFrames.desktop[0].showLabel===false||room.areaFrames.desktop[0].y!==150)throw Error('Undo caption');
    action('from-selection');
    if(room.areaFrames.desktop.length!==1)throw Error('Duplicate membership');
    click('undo-position');
@@ -2700,8 +2708,10 @@ try{
    const clipboard=Object.getOwnPropertyDescriptor(navigator,'clipboard');
    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('unavailable');}}});
    const close=async()=>{
-     find('#feedback-title').closest('dialog').close();
-     await new Promise(resolve=>setTimeout(resolve,30));
+     const dialog=find('#feedback-title').closest('dialog');
+     const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+     dialog.close();await closed;
+     check(!dialog.isConnected,'Closed draft still mounted');
    };
    try{
      manager.render();
@@ -3052,4 +3062,56 @@ try{
  console.log('Browser: bilingual order controls, phone grid, cancel, undo and first template verified');
  }
 
+ {
+ const p=await browser.newPage();
+ await p.goto('http://127.0.0.1:'+server.address().port);
+ await p.evaluate(async()=>{
+   await import('/rotapfel-manager.js');
+   const m=document.createElement('rotapfel-dashboard-manager');
+   let templates=[];
+   Object.assign(m,{_hass:{states:{},selectedLanguage:'en'},items:[],layout:[],theme:'light',_loaded:true,load:async()=>{},
+     refreshCustomCardCatalog:async()=>[],api:async(_,data)=>{if(data?.templates)templates=data.templates;return {templates};}});
+   document.body.append(m);
+   window.loadCardHelpers=async()=>({createCardElement:()=>{
+     const el=document.createElement('hui-button-card');
+     el.attachShadow({mode:'open'}).innerHTML='<ha-card><span>Button</span><span class="state">Off</span></ha-card>';return el;
+   }});
+   const q=s=>m.shadowRoot.querySelector(s),wait=ms=>new Promise(r=>setTimeout(r,ms));
+   const input=(s,v)=>{const f=q(s);f.value=v;for(const e of ['input','change'])f.dispatchEvent(new Event(e,{bubbles:true}));};
+   const check=(v,name)=>{if(!v)throw Error(name);};
+   const c={id:'btn',type:'custom',variant:'ha-native',title:'Button',custom_config:{type:'button',name:'Original',card_mod:{style:'/* kept */'}}};
+   const initial=JSON.stringify(c);
+   const open=()=>m.editDesign(c,()=>{});
+   open();input('#d-external-mode','card-mod');
+   check(q('.mod-designer [data-status]').textContent.includes('unavailable'),'Missing install hint');
+   customElements.define('card-mod',class extends HTMLElement{});
+   for(let i=0;i<50&&!q('[data-mod="button/size"]');i++)await wait(100);
+   check(q('[data-mod="button/size"]'),'Late discovery');
+   input('[data-hex]','#012');q('#d-save').click();
+   check(q('#d-save')&&JSON.stringify(c)===initial,'Invalid HEX accepted');
+   input('[data-hex]','#00897B');input('[data-rgb]',256);q('#d-save').click();
+   check(q('#d-save')&&JSON.stringify(c)===initial,'Invalid RGB accepted');
+   input('[data-rgb]',0);input('[data-slider=transparent]',30);input('[data-slider="button/size"]',30);
+   check(q('[data-hex]').value==='#00897B'&&q('[data-mod="button/size"]').value==='30','Control sync');
+   input('[data-mod="state/size"]',19);
+   window.prompt=()=>'Studio';
+   q('#d-template-save').click();await wait(50);
+   check(templates[0].design.modValues['button/size']===30&&!JSON.stringify(templates).includes('Original'),'Template');
+   q('#d-save').click();
+   const css=c.custom_config.card_mod.style;
+   check(css.includes('span:not(.state) { font-size: 30px')&&css.includes('span.state { font-size: 19px'),'Separate state and button text');
+   check(css.includes('rgba(0,137,123,0.7)')&&css.includes('30px')&&css.includes('kept'),'Missing rules');
+   open();await wait(600);q('#d-save').click();
+   check(c.custom_config.card_mod.style===css,'Repeated save');
+   open();q('#d-reset').click();q('#d-cancel').click();
+   check(c.custom_config.card_mod.style===css,'Cancel reset');
+   open();q('#d-reset').click();q('#d-save').click();
+   check(c.custom_config.card_mod.style==='/* kept */','Source CSS lost');
+   c.custom_config.name='Target';
+   open();await wait(600);q('#d-template').value='0';q('#d-template-load').click();q('#d-save').click();
+   check(c.custom_config.name==='Target'&&c.custom_config.card_mod.style===css,'Apply template');
+ });
+ await p.close();
+ console.log('Browser: FUT08 delayed module, color and font controls, template isolation, repeated save, cancel and reset');
+ }
 }finally{await browser?.close();server.close();}

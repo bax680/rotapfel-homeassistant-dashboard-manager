@@ -48,6 +48,20 @@ Wähle (1) den Raum oder die direkten Tab-Karten. Ziehe eine Karte an ihren Plat
 
 Wähle eine oder mehrere Karten aus und öffne **Bereichsrahmen**. Lege unter **Neuer Rahmen** Beschriftung und Stil fest und klicke auf **Rahmen um ausgewählte Karten**. Ziehe den Rahmen am Griff, um die Gruppe zu verschieben. Ein belegter Rahmen berücksichtigt alle Mitglieder, Innenabstand und Beschriftung. Ein leerer Rahmen bleibt frei einstellbar. Wähle (4) **Zurück zum Layout-Editor**.
 
+### Karte oder Rahmen gestalten
+
+1. Öffne **Design bearbeiten** in den Kartenoptionen oder im Karteneditor. Wähle **Card-Mod-Design** (1) für die Karte selbst oder **Rotapfel-Design** für den äußeren Rahmen.
+2. Gib bei **HEX** (2) `#00897B` ein. Die RGB-Felder zeigen 0, 137 und 123. Stelle die Transparenz (3) auf 30 %. Die Schrift bleibt deckend.
+3. Prüfe die **Live-Vorschau** (4) und klicke auf **Übernehmen** (5). Bestätige gegebenenfalls auch den Karteneditor.
+
+![Card-Mod mit Farbeingabe, Transparenz und Live-Vorschau](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/card-mod-de.png)
+
+### Beschriftung des Bereichsrahmens
+
+Unter **05 · Bereichsrahmen** kannst du vor dem Erstellen oder am ausgewählten Rahmen die Beschriftung anzeigen (1), den Hintergrund übernehmen (2), die Schriftgröße setzen (3) und den Text ausrichten (4). Deaktiviere die Übernahme für eine eigene Hintergrundfarbe. Beim Ausblenden bleibt der Name in der Auswahl erhalten. Schaffe beim Einblenden bei Bedarf Platz oberhalb der Gruppe.
+
+![Beschriftung auf halbtransparentem Bereichshintergrund](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/frame-caption-de.png)
+
 ### 5. Speichern und veröffentlichen
 
 Klicke auf **Layout speichern** und dann auf **← Übersicht**. Klicke beim selben Dashboard auf **Veröffentlichen**.
@@ -111,6 +125,20 @@ Open **Card order** (5) under **05 · Area frames**. Choose columns and directio
 Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 
 Select one or more cards and open **Area frames**. Under **New frame**, choose a label and style, then click **Frame selected cards**. Drag the handle to move the group. The frame accounts for all members, padding and the label. Empty frames remain freely adjustable. Choose (4) **Back to layout editor**.
+
+### Style a card or frame
+
+1. Open **Edit design** from the card options or card editor. Select **Card-mod design** (1) for the card itself or **Rotapfel design** for its outer frame.
+2. Enter `#00897B` under **HEX** (2). The RGB fields show 0, 137 and 123. Set transparency (3) to 30%. Text remains opaque.
+3. Check the **Live preview** (4) and select **Apply** (5). If you opened the designer from the card editor, confirm the editor too.
+
+![Card-mod color, transparency and live preview](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/card-mod-en.png)
+
+### Area frame label
+
+Under **05 · Area frames**, before creating a frame or when editing a selected frame, show the label (1), inherit the background (2), set the font size (3) and align the text (4). Turn off inheritance to choose a separate label background. Hiding the label keeps its name in the list. Leave space above the group when showing it again.
+
+![Label on a translucent area frame](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/frame-caption-en.png)
 
 ### 5. Save and publish
 

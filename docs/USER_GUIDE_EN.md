@@ -148,6 +148,22 @@ For external cards, select **Customize outer border and container background**. 
 
 On a wide display, scroll through the settings while the preview stays alongside. On a narrow display, expand **Live preview** when needed.
 
+### Style a card or frame
+
+1. Open **Edit design** from the card options or card editor. Select **Card-mod design** (1) for the card itself or **Rotapfel design** for its outer frame.
+2. Enter `#00897B` under **HEX** (2). The RGB fields show 0, 137 and 123. Set transparency (3) to 30%. Text remains opaque.
+3. Check the **Live preview** (4) and select **Apply** (5). If you opened the designer from the card editor, confirm the editor too.
+
+![Card-mod color, transparency and live preview](assets/card-mod-en.png)
+
+Card-mod is optional. If missing, follow the installation link and check again. Controls appear only for accessible elements. For example, enlarge an entity label or the text on a button independently. Use **Default** beside a value to reset it. The advanced section accepts local CSS declarations such as `letter-spacing: 1px;`. Review existing rules in the card editor if a conflict appears. Templates transfer visual settings to compatible cards. Entities and custom CSS stay with each card.
+
+### Area frame label
+
+Under **05 · Area frames**, before creating a frame or when editing a selected frame, show the label (1), inherit the background (2), set the font size (3) and align the text (4). Turn off inheritance to choose a separate label background. Hiding the label keeps its name in the list. Leave space above the group when showing it again.
+
+![Label on a translucent area frame](assets/frame-caption-en.png)
+
 ## Placement, geometry and templates
 
 See the [area frame walkthrough](#create-and-style-an-area-frame) for both creation methods.

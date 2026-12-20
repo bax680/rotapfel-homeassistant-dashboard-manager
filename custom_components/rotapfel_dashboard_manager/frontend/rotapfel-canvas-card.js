@@ -262,13 +262,22 @@ export function renderRotapfelAreaFrame(frame){
     width:rotapfelNumber(frame.w,24,10000,24)+'px',height:rotapfelNumber(frame.h,24,100000,24)+'px',
     border:rotapfelNumber(frame.stroke,1,16,2)+'px solid '+color,
     borderRadius:rotapfelNumber(frame.radius,0,96,12)+'px',
-    backgroundColor:rotapfelHex(frame.fill,'transparent'),
+    backgroundColor:rotapfelHex(frame.fill,'transparent')+(rotapfelHex(frame.fill,'')?Math.round(rotapfelNumber(frame.fillOpacity,0,100,100)*255/100).toString(16).padStart(2,'0'):''),
     boxShadow:frame.shadow===true?'inset 0 0 0 1px #fff5, 0 2px 6px #0003':'none'
   });
   const label=document.createElement('span');
-  label.style.cssText='position:absolute;top:0;left:8px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border-radius:0 0 4px 4px;font-size:13px';
+  label.style.cssText='position:absolute;top:0;left:8px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;border-radius:0 0 4px 4px';
   label.textContent=String(frame.label??'');
-  label.hidden=!label.textContent;
+  label.hidden=!label.textContent||frame.showLabel===false;
+  const size=rotapfelNumber(frame.labelSize,10,40,13);
+  Object.assign(label.style,{
+    background:frame.inheritLabel===false?rotapfelHex(frame.labelFill,'#ffffff'):'transparent',
+    color:rotapfelHex(frame.labelColor,'var(--primary-text-color,#222)'),
+    fontSize:size+'px',lineHeight:(size+5)+'px',
+    fontWeight:['400','500','600','700','800'].includes(frame.labelWeight)?frame.labelWeight:'400',
+    textAlign:['center','right'].includes(frame.labelAlign)?frame.labelAlign:'left',
+    right:'8px',boxSizing:'border-box',maxHeight:'100%'
+  });
   area.append(label);
   return area;
 }
