@@ -2962,6 +2962,15 @@ try{
    await p.screenshot({path:process.env.ORDER_SHOTS+'/'+name+'.png'});
    await p.evaluate(()=>document.querySelectorAll('.callout').forEach(e=>e.remove()));
  };
+ const expandOrder=async()=>{
+   const section=find('#auto-layout-tab').locator('xpath=ancestor::details[1]');
+   if(!await section.evaluate(e=>e.open))await section.locator(':scope > summary').click();
+   const box=section.locator('details.order-box');
+   assert.equal(await box.evaluate(e=>e.open),false);
+   await box.locator('summary').click();
+   assert.ok(await box.locator('#order-table').isVisible());
+   assert.equal(await find('#group-cards').evaluate(e=>e.closest('details').open),false);
+ };
  // A queued toggle from the replaced direct-card editor must not reopen that scope.
  await p.evaluate(()=>{
    window.setupOrder('de',false);
@@ -2970,7 +2979,7 @@ try{
    m._activeRoomByTab={home:'r1'};m.render();m.openPositionEditor(tab);
  });
  await p.waitForTimeout(300);
- await click('#auto-layout-tab + button');
+ await expandOrder();
  const roomOrder=()=>p.evaluate(()=>window.manager.layout[0].rooms[1].cards.map(c=>[c.id,c.position.x,c.position.y]));
  const roomBefore=await roomOrder();
  const row=find('#order-table input').first();
@@ -2987,8 +2996,11 @@ try{
    await p.evaluate(l=>window.setupOrder(l,l==='en'),lang);
    await shot('layout-'+lang,['.fut-scopes','.room-sort-bar','.room-editor-side','#position-editor','#save-layout','.tabs .order-tools','.room-card-item .order-tools']);
    await click('#fut-position');
-   await click('#auto-layout-tab + button');
-   assert.ok(await find('.order-box').evaluate(e=>e.closest('details').open&&e.closest('details').querySelector('#group-cards')&&e.getRootNode().activeElement===e.querySelector('h3')));
+   await expandOrder();
+   await click('.order-box > summary');
+   assert.equal(await find('#order-table').isVisible(),false);
+   await click('.order-box > summary');
+
    assert.equal(await find('.area-frame-options .order-box').count(),0);
    await find('.order-box').evaluate(e=>e.closest('details').scrollIntoView({block:'start'}));
    if(process.env.ORDER_SHOTS)await p.setViewportSize({width:1440,height:1200});
@@ -3012,7 +3024,7 @@ try{
  await click('#fut-position');
  const pos=()=>p.evaluate(()=>window.manager.layout[1].rooms[0].cards.map(c=>[c.position.x,c.position.y]));
  const before=await pos();
- await click('#auto-layout-tab + button');
+ await expandOrder();
  for(const [n,vertical,accept] of [[1,false,false],[1,false,true],[2,false,true],[2,true,true]]){
    await find('#order-columns').evaluate((e,n)=>e.value=n,n);
    await find('#order-direction').evaluate((e,v)=>e.value=v?'columns':'rows',vertical);
@@ -3114,11 +3126,18 @@ try{
    const inner=wrapper.appendChild(document.createElement('appliance-trv-card'));
    const surface=inner.attachShadow({mode:'open'}).appendChild(document.createElement('ha-card'));
    check(m.cardModSurface(wrapper)===surface,'TRV wrapper');
+   surface.innerHTML='<div class="set"><b>21</b></div><div class="tile"><div class="l"><span class="lbl">Temperature</span></div><div class="v">20<small>°C</small></div></div>';
+   const targets=m.cardModTargets(wrapper);
+   for(const id of ['tileLabel','tileValue','tileUnit','setpoint'])
+     check(surface.querySelector(targets[id].selector),'TRV '+id);
    const child=wrapper.appendChild(document.createElement('hui-button-card'));
    child.attachShadow({mode:'open'}).appendChild(document.createElement('ha-card'));
    check(m.cardModSurface(wrapper)===surface,'Nested unrelated card');
    check(m.cardModDefaults('ha-card{background:#ff0000!important}ha-card{background-color:blue}').values.bg==='#ff0000','Important cascade');
    check(m.releaseChecklist('2.1.3').length===6,'Missing checklist');
+   const alpha4=m.releaseChecklist('2.1.4');
+   check(alpha4.map(step=>step[0]).join(',')==='order,arrange,font,sizes,reopen','Alpha 4 checklist');
+   check(alpha4.every(step=>step.length===4&&step.every(Boolean))&&alpha4[0][2].includes('02')&&alpha4[2][2].includes('18'),'Alpha 4 instructions');
    const initial=JSON.stringify(c);
    const open=()=>m.editDesign(c,()=>{});
    open();input('#d-external-mode','card-mod');
@@ -3160,6 +3179,25 @@ try{
    check(c.custom_config.card_mod.style.includes("is_number(states('sensor.example'))")&&c.custom_config.card_mod.style.includes('> 12.5'),'Numeric guard');
    open();q('#d-reset').click();q('#d-save').click();
    check(JSON.stringify(c.custom_config)===JSON.stringify(trv),'TRV source reset');
+   const originalHelpers=window.loadCardHelpers;
+   window.loadCardHelpers=async()=>({createCardElement:()=>{
+     const host=document.createElement('appliance-card');
+     host.appendChild(document.createElement('appliance-trv-card')).attachShadow({mode:'open'}).innerHTML=surface.outerHTML;
+     return host;
+   }});
+   open();input('#d-external-mode','card-mod');await wait(700);
+   input('[data-mod=font]',18);
+   input('[data-mod="tileValue/size"]',22);
+   input('[data-mod="setpoint/size"]',19);
+   q('#d-save').click();
+   const tileStyle=c.custom_config.card_mod.style;
+   for(const [id,size] of Object.entries({tileLabel:18,tileValue:22,tileUnit:18,setpoint:19}))
+     check(tileStyle.includes(targets[id].selector+' { font-size: '+size+'px !important; }'),'TRV size '+id);
+   open();await wait(600);q('#d-save').click();
+   check(c.custom_config.card_mod.style===tileStyle,'Repeated TRV size save');
+   open();q('#d-reset').click();q('#d-save').click();
+   check(JSON.stringify(c.custom_config)===JSON.stringify(trv),'Reset TRV sizes');
+   window.loadCardHelpers=originalHelpers;
  });
  await p.close();
  console.log('Browser: FUT08 delayed module, color and font controls, template isolation, repeated save, cancel and reset');

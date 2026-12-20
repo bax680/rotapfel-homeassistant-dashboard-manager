@@ -42,7 +42,7 @@ Gib (1) den **Dashboard-Namen** ein, wähle (2) das **Standard-Geräteprofil**, 
 
 ![Positionierungsfläche](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position.png)
 
-Öffne unter **03 · Kartengruppen & Kartenreihenfolge** die **Kartenreihenfolge** (5). Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab.
+Klappe unter **02 · Anordnen, Ausrichten & Verteilen** die **Kartenreihenfolge** (5) auf. Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab.
 
 Wähle (1) den Raum oder die direkten Tab-Karten. Ziehe eine Karte an ihren Platz und ändere ihre Größe am Rand oder (2) am Eckgriff. Die Kontur folgt der sichtbaren Karte. Beim Öffnen bleiben die gespeicherten Kartenmaße erhalten. Mit (3) **Rahmen automatisch anpassen** passt du die Kartenrahmen und die zugehörigen Bereichsrahmen an.
 
@@ -124,7 +124,7 @@ Open **Edit layout**. Use **+ Tab** if you need a tab. Select direct tab cards o
 
 ![Positioning canvas](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-en.png)
 
-Open **Card order** (5) under **03 · Card groups & card order**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview.
+Expand **Card order** (5) under **02 · Arrange, align & distribute**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview.
 
 Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 
