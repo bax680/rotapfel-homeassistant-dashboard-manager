@@ -25,7 +25,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.1.2"
+VERSION = "2.1.3"
 RELEASE_CHANNEL = "alpha"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"

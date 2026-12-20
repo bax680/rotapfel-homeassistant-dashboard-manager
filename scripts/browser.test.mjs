@@ -2962,12 +2962,36 @@ try{
    await p.screenshot({path:process.env.ORDER_SHOTS+'/'+name+'.png'});
    await p.evaluate(()=>document.querySelectorAll('.callout').forEach(e=>e.remove()));
  };
+ // A queued toggle from the replaced direct-card editor must not reopen that scope.
+ await p.evaluate(()=>{
+   window.setupOrder('de',false);
+   const m=window.manager,tab=m.layout[0],rooms=tab.rooms;
+   rooms[1].cards=rooms[0].cards;rooms[0].cards=[];
+   m._activeRoomByTab={home:'r1'};m.render();m.openPositionEditor(tab);
+ });
+ await p.waitForTimeout(300);
+ await click('#auto-layout-tab + button');
+ const roomOrder=()=>p.evaluate(()=>window.manager.layout[0].rooms[1].cards.map(c=>[c.id,c.position.x,c.position.y]));
+ const roomBefore=await roomOrder();
+ const row=find('#order-table input').first();
+ await row.fill('3');await row.press('Enter');
+ assert.deepEqual(await roomOrder(),[roomBefore[1],roomBefore[2],roomBefore[0],roomBefore[3]]);
+ await find('.order-entry').nth(2).dragTo(find('.order-entry').first());
+ assert.deepEqual(await roomOrder(),roomBefore);
+ await click('#order-table button:last-child');
+ assert.deepEqual(await roomOrder(),[roomBefore[1],roomBefore[0],...roomBefore.slice(2)]);
+ await click('#undo-position');
+ assert.deepEqual(await roomOrder(),roomBefore);
+ await click('#close');
  for(const lang of ['de','en']){
    await p.evaluate(l=>window.setupOrder(l,l==='en'),lang);
    await shot('layout-'+lang,['.fut-scopes','.room-sort-bar','.room-editor-side','#position-editor','#save-layout','.tabs .order-tools','.room-card-item .order-tools']);
    await click('#fut-position');
-   await find('.area-frame-options').evaluate(e=>e.open=true);
-   await find('#order-preview').evaluate(e=>e.scrollIntoView({block:'nearest'}));
+   await click('#auto-layout-tab + button');
+   assert.ok(await find('.order-box').evaluate(e=>e.closest('details').open&&e.closest('details').querySelector('#group-cards')&&e.getRootNode().activeElement===e.querySelector('h3')));
+   assert.equal(await find('.area-frame-options .order-box').count(),0);
+   await find('.order-box').evaluate(e=>e.closest('details').scrollIntoView({block:'start'}));
+   if(process.env.ORDER_SHOTS)await p.setViewportSize({width:1440,height:1200});
    await shot('arrange-'+lang,['#position-room','.position-tile [data-resize-axis="xy"]','#auto-fit-frames','#close','.order-box','#order-columns','#order-preview']);
  }
  await p.evaluate(()=>window.setupOrder('de',true));
@@ -2988,6 +3012,7 @@ try{
  await click('#fut-position');
  const pos=()=>p.evaluate(()=>window.manager.layout[1].rooms[0].cards.map(c=>[c.position.x,c.position.y]));
  const before=await pos();
+ await click('#auto-layout-tab + button');
  for(const [n,vertical,accept] of [[1,false,false],[1,false,true],[2,false,true],[2,true,true]]){
    await find('#order-columns').evaluate((e,n)=>e.value=n,n);
    await find('#order-direction').evaluate((e,v)=>e.value=v?'columns':'rows',vertical);
@@ -3080,6 +3105,20 @@ try{
    const input=(s,v)=>{const f=q(s);f.value=v;for(const e of ['input','change'])f.dispatchEvent(new Event(e,{bubbles:true}));};
    const check=(v,name)=>{if(!v)throw Error(name);};
    const c={id:'btn',type:'custom',variant:'ha-native',title:'Button',custom_config:{type:'button',name:'Original',card_mod:{style:'/* kept */'}}};
+   const trv={"type": "custom:appliance-card", "card_mod": {"style": "ha-card {\n  background: transparent !important;\n  background:#D8C4A3 !important;\n  color:#172B2B !important;\n  border:1px solid #E1CBB0 !important;\n  border-radius:16px !important;\n  box-shadow:0 3px 7px #65492D20 !important;\n  --primary-text-color:#172B2B !important\n;--secondary-text-color:#68513C !important;\n}\n"}, "appliance": "appliance-trv-card", "entity": "climate.test_trv", "name": "Testzimmer", "illustration_size": 100, "transparent": true, "illustration_transparent": false, "preset_entity": "climate.test_trv", "entity_temperature": "sensor.test_temperature", "entity_window": "binary_sensor.test_window", "entity_humidity": "sensor.test_humidity", "entity_battery": "sensor.test_battery", "show_temperature": true, "show_humidity": false, "show_child_lock": false, "show_radiator": false, "minimal": false, "animations": false, "show_presets": false, "show_hvac_modes": false, "hold_action": {"action": "none"}, "model": "sonoff_trvzb", "grid_options": {"rows": 6, "columns": 6}, "entity_valve_position": "sensor.test_valve", "icon": "mdi:sofa", "header": "name"};
+   const defaults=m.cardModDefaults(trv.card_mod.style).values;
+   check(defaults.bg==='#d8c4a3'&&defaults.text==='#172b2b'&&defaults.primary===defaults.text&&defaults.secondary==='#68513c','TRV color cascade');
+   check(defaults.stroke===1&&defaults.line==='solid'&&defaults.border==='#e1cbb0'&&defaults.radius===16,'TRV border');
+   check(defaults.shadow==='#65492d'&&defaults.shadowAlpha===32&&defaults.dx===0&&defaults.dy===3&&defaults.blur===7,'TRV shadow');
+   const wrapper=document.createElement('appliance-card');
+   const inner=wrapper.appendChild(document.createElement('appliance-trv-card'));
+   const surface=inner.attachShadow({mode:'open'}).appendChild(document.createElement('ha-card'));
+   check(m.cardModSurface(wrapper)===surface,'TRV wrapper');
+   const child=wrapper.appendChild(document.createElement('hui-button-card'));
+   child.attachShadow({mode:'open'}).appendChild(document.createElement('ha-card'));
+   check(m.cardModSurface(wrapper)===surface,'Nested unrelated card');
+   check(m.cardModDefaults('ha-card{background:#ff0000!important}ha-card{background-color:blue}').values.bg==='#ff0000','Important cascade');
+   check(m.releaseChecklist('2.1.3').length===6,'Missing checklist');
    const initial=JSON.stringify(c);
    const open=()=>m.editDesign(c,()=>{});
    open();input('#d-external-mode','card-mod');
@@ -3110,6 +3149,17 @@ try{
    c.custom_config.name='Target';
    open();await wait(600);q('#d-template').value='0';q('#d-template-load').click();q('#d-save').click();
    check(c.custom_config.name==='Target'&&c.custom_config.card_mod.style===css,'Apply template');
+   c.custom_config=trv;c.design={};open();input('#d-external-mode','card-mod');await wait(700);
+   check(q('[data-hex]').value==='#D8C4A3','TRV prefill');
+   input('[data-hex]','#00897B');input('[data-mod=transparent]',30);q('#d-save').click();
+   const changed=c.custom_config.card_mod.style;
+   check(changed.startsWith(trv.card_mod.style)&&changed.split('/* Rotapfel */')[1].trim()==='ha-card { background: rgba(0,137,123,0.7) !important; }','TRV targeted patch');
+   open();await wait(600);input('[data-mod=entity]',"sensor.invalid'");q('[data-mod=condition]').click();q('#d-save').click();
+   check(q('#d-cancel')&&c.custom_config.card_mod.style===changed,'Unsafe entity accepted');
+   input('[data-mod=entity]','sensor.example');input('[data-mod=comparison]','gt');input('[data-mod=threshold]',12.5);q('#d-save').click();
+   check(c.custom_config.card_mod.style.includes("is_number(states('sensor.example'))")&&c.custom_config.card_mod.style.includes('> 12.5'),'Numeric guard');
+   open();q('#d-reset').click();q('#d-save').click();
+   check(JSON.stringify(c.custom_config)===JSON.stringify(trv),'TRV source reset');
  });
  await p.close();
  console.log('Browser: FUT08 delayed module, color and font controls, template isolation, repeated save, cancel and reset');

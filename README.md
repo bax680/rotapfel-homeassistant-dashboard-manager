@@ -42,7 +42,7 @@ Gib (1) den **Dashboard-Namen** ein, wähle (2) das **Standard-Geräteprofil**, 
 
 ![Positionierungsfläche](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position.png)
 
-Öffne unter **05 · Bereichsrahmen** die **Kartenreihenfolge** (5). Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab.
+Öffne unter **03 · Kartengruppen & Kartenreihenfolge** die **Kartenreihenfolge** (5). Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab.
 
 Wähle (1) den Raum oder die direkten Tab-Karten. Ziehe eine Karte an ihren Platz und ändere ihre Größe am Rand oder (2) am Eckgriff. Die Kontur folgt der sichtbaren Karte. Beim Öffnen bleiben die gespeicherten Kartenmaße erhalten. Mit (3) **Rahmen automatisch anpassen** passt du die Kartenrahmen und die zugehörigen Bereichsrahmen an.
 
@@ -55,6 +55,10 @@ Wähle eine oder mehrere Karten aus und öffne **Bereichsrahmen**. Lege unter **
 3. Prüfe die **Live-Vorschau** (4) und klicke auf **Übernehmen** (5). Bestätige gegebenenfalls auch den Karteneditor.
 
 ![Card-Mod mit Farbeingabe, Transparenz und Live-Vorschau](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/card-mod-de.png)
+
+Aktiviere unter **Zustandsfarbe** die Bedingung (1). Wähle die Entität (2) und den Vergleich (3). Gib für einen Zahlenvergleich den Grenzwert (4) ein und wähle die Trefferfarbe (5). Bei Ein/Aus entfällt der Grenzwert.
+
+![Zustandsfarbe mit Sensorgrenzwert](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/state-de.png)
 
 ### Beschriftung des Bereichsrahmens
 
@@ -120,7 +124,7 @@ Open **Edit layout**. Use **+ Tab** if you need a tab. Select direct tab cards o
 
 ![Positioning canvas](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-position-en.png)
 
-Open **Card order** (5) under **05 · Area frames**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview.
+Open **Card order** (5) under **03 · Card groups & card order**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview.
 
 Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 
@@ -133,6 +137,10 @@ Select one or more cards and open **Area frames**. Under **New frame**, choose a
 3. Check the **Live preview** (4) and select **Apply** (5). If you opened the designer from the card editor, confirm the editor too.
 
 ![Card-mod color, transparency and live preview](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/card-mod-en.png)
+
+Under **State color**, enable the condition (1). Choose the entity (2) and comparison (3). For numeric comparisons, enter the threshold (4). Pick the match color (5). On/off needs no threshold.
+
+![State color with a sensor threshold](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/state-en.png)
 
 ### Area frame label
 

@@ -1,9 +1,9 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.1.2';
+const ROTAPFEL_FRONTEND_VERSION = '2.1.3';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '1';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'];
+const ROTAPFEL_FRONTEND_ALPHA = '3';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -900,6 +900,14 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(version==='2.1.3')return [
+      ['order',this.t('Kartenreihenfolge','Card order'),this.t('Öffne die Liste aus 02. Sortiere ohne Rahmen und teste zwei Spalten.','Open the list from 02. Sort without a frame and try two columns.'),this.t('03 öffnet sich. Erst die bestätigte Anordnung bewegt Karten.','03 opens. Only confirming the arrangement moves cards.')],
+      ['trv',this.t('TRV öffnen','Open TRV'),this.t('Öffne das Card-Mod-Design einer Appliance-TRV mit vorhandenem CSS.','Open card-mod design for an Appliance TRV with existing CSS.'),this.t('Die Regler zeigen die erkannten Farben, den Rand und Schatten.','Controls show detected colors, border and shadow.')],
+      ['surface',this.t('Nur Hintergrund ändern','Change only the background'),this.t('Wähle #00897B und 30 % Transparenz. Speichere zweimal und öffne erneut.','Select #00897B and 30% transparency. Save twice and reopen.'),this.t('Die Farbe stimmt. Text und Rand bleiben erhalten.','Color matches. Text and border are preserved.')],
+      ['state',this.t('Zustandsfarbe','State color'),this.t('Wähle eine Entität und aktiviere die Bedingung. Wechsle Ein/Aus und prüfe einen Sensorgrenzwert.','Choose an entity and enable the condition. Toggle on/off and try a sensor threshold.'),this.t('Die Farbe wechselt ohne Neuladen und fällt bei unbekanntem Zustand zurück.','Color changes without reloading and reverts on unknown state.')],
+      ['reset',this.t('Wiederherstellen','Restore'),this.t('Sichere eine Kopie. Setze das Design zurück und prüfe das CSS.','Back up a copy. Reset the design and inspect the CSS.'),this.t('Der ursprüngliche Stil ist wieder vorhanden.','The original style is restored.')],
+      ['optional',this.t('Optionale Erweiterung','Optional extension'),this.t('Prüfe Energy Cockpit und eine native Karte ohne Card-Mod.','Check Energy Cockpit and a native card without card-mod.'),this.t('Hinweis und Rotapfel-Design bleiben verfügbar. Die Geometrie bleibt gleich.','Guidance and Rotapfel design remain available. Geometry stays unchanged.')]
+    ];
     if(version==='2.1.2')return [
       ['availability',this.t('Card-Mod prüfen','Check card-mod'),this.t('Öffne Design mit und ohne Card-Mod. Prüfe erneut nach dem Laden.','Open Design with and without card-mod. Recheck after loading.'),this.t('Ohne Erweiterung erscheint der HACS-Link. Die Karte bleibt erhalten.','Without the extension the HACS link appears and the card is preserved.')],
       ['color',this.t('Kartenfarbe','Card color'),this.t('Setze #00897B und 30 % Transparenz. Prüfe die Vorschau.','Set #00897B and 30% transparency. Inspect the preview.'),this.t('RGB 0, 137, 123 und Alpha 0,7. Text bleibt deckend.','RGB 0, 137, 123 and alpha 0.7. Text stays opaque.')],
@@ -914,7 +922,7 @@ class RotapfelDashboardManager extends HTMLElement {
       ["dialogs",this.t("Dialoge","Dialogs"),this.t("Öffne Konfiguration und Design. Wechsle das HA-Farbprofil.","Open configuration and design. Switch the HA color profile."),this.t("Eingaben bleiben lesbar und die Karte behält ihr Design.","Inputs remain legible and the card retains its design.")],
       ["first",this.t("Erste Karte","First card"),this.t("Füge im leeren Tab und Raum eine Vorlage ein. Speichere und öffne erneut.","Insert a template in an empty tab and room. Save and reopen."),this.t("Beide Karten sind bearbeitbar. Abbrechen fügt keine Karte hinzu.","Both cards can be edited. Cancel adds no card.")],
       ["sequence",this.t("Kartenreihenfolge","Card order"),this.t("Ziehe eine Kachel, nutze Pfeile und gib Position 1 ein. Speichere und öffne erneut.","Drag a tile, use arrows and enter position 1. Save and reopen."),this.t("Die Reihenfolge bleibt erhalten, die Positionen bleiben gleich.","Order persists without moving placed cards.")],
-      ["columns",this.t("Anordnung","Arrangement"),this.t("Teste unter 05 auf dem Smartphone eine und zwei Spalten. Brich ab, übernimm und mache rückgängig.","Under 05 on a phone try one and two columns. Cancel, apply and undo."),this.t("Zeilenweise stehen 1 und 2 nebeneinander oder bei einer Spalte untereinander. Rückgängig stellt alles wieder her.","Row order places 1 and 2 side by side or vertically for one column. Undo restores everything.")],
+      ["columns",this.t("Anordnung","Arrangement"),this.t("Teste unter 03 auf dem Smartphone eine und zwei Spalten. Brich ab, übernimm und mache rückgängig.","Under 03 on a phone try one and two columns. Cancel, apply and undo."),this.t("Zeilenweise stehen 1 und 2 nebeneinander oder bei einer Spalte untereinander. Rückgängig stellt alles wieder her.","Row order places 1 and 2 side by side or vertically for one column. Undo restores everything.")],
       ["tabs",this.t("Haupttabs","Main tabs"),this.t("Verschiebe Tabs mit Pfeilen und Ziehen. Speichere und aktualisiere die Veröffentlichung.","Move tabs by arrow and drag. Save and update the publication."),this.t("Reihenfolge und Inhalte stimmen in Vorschau und Dashboard überein.","Order and content match in preview and dashboard.")],
       ["rooms",this.t("Raumtabs","Room tabs"),this.t("Tausche zwei Räume eines Tabs. Prüfe Raumleiste und zweiten Tab.","Swap two rooms in one tab. Check the room bar and another tab."),this.t("Nur die gewählten Räume wechseln die Reihenfolge. Direkte Karten bleiben separat.","Only the selected rooms change order. Direct cards remain separate.")]
     ];
@@ -1436,7 +1444,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1457,7 +1465,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -2772,16 +2780,18 @@ class RotapfelDashboardManager extends HTMLElement {
       position:sticky;bottom:0;z-index:2;background:var(--card-background-color,#fff);padding-block:6px
     }
     .editor-card-preview-stage>.editor-card-preview-surface,.editor-card-preview-stage>div:not([style*="absolute"]){margin-inline:auto}
+    .mod-designer label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;white-space:normal}
+    .mod-designer input[type=checkbox]{flex:0 0 auto;width:20px;margin:0}
     .mod-designer details{border-top:1px solid var(--divider-color,#8999a8);padding:10px 0}
     .mod-designer summary{font-weight:bold;cursor:pointer}
     .mod-designer .mod-rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
     .mod-designer button[data-default]{padding:4px 9px;min-height:28px;font-size:12px}
     .mod-designer input[type=checkbox]{width:auto}
-    .mod-designer [data-conflict]:not(:empty){border-left:4px solid #d67e2e;padding:10px}
+    .design-dialog [data-conflict]:not(:empty){border-left:4px solid #d67e2e;padding:10px}
     @media(max-width:760px){
-      .design-dialog .editor-card-preview-grid:has(.mod-designer){grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+      .design-dialog .editor-card-preview-grid:has(.mod-designer){grid-template-rows:minmax(0,1fr) auto;overflow:hidden;align-items:stretch}
       .design-dialog .editor-card-preview-grid:has(.mod-designer)>div{overflow:auto;min-height:0}
-      .design-dialog .editor-card-preview-grid:has(.mod-designer)>#d-preview{max-height:34vh}
+      .design-dialog .editor-card-preview-grid:has(.mod-designer)>#d-preview{max-height:34vh;position:static}
     }
     .design-dialog{display:flex;flex-direction:column}
     .design-dialog>.editor-card-preview-grid{min-height:0;overflow:auto;align-content:start}
@@ -3159,7 +3169,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -4185,9 +4195,11 @@ class RotapfelDashboardManager extends HTMLElement {
             field.setCustomValidity(this.t('Ganze Zahl von 1 bis ','Whole number from 1 to ')+items.length);
             field.reportValidity();return;
           }
+          // Rebuilding the table can synchronously blur the field and fire change again.
+          if(n!==i+1)field.onchange=null;
           move(i,n-1);
         };
-        field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();field.onchange();}};
+        field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();field.onchange?.();}};
         tools.prepend(field);
       }
       if(row.matches('button')){
@@ -4475,7 +4487,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const initial=(c,i)=>{const w=clamp(Number(c.position?.w ?? Math.round(this.design(c).width*width/4)),76,width),h=Math.max(60,Number(c.position?.h ?? this.design(c).height));return {x:clamp(Number(c.position?.x ?? ((i%3)*Math.min(400,Math.floor(width/3)))),0,width-w),y:Math.max(0,Number(c.position?.y ?? (Math.floor(i/3)*160))),w,h};};
     const positions=new Map(cards.map(({c},i)=>[c.id,initial(c,i)]));
     const overlay=document.createElement('div');overlay.className='rotapfel-position-overlay';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--primary-background-color,#fff);color:var(--primary-text-color,#222);display:flex;flex-direction:column;box-sizing:border-box';
-    overlay.innerHTML=`<div class="position-tools" style="padding:10px 16px;margin:0;border-bottom:1px solid #9995"><strong>${this.t("Positionierungsfläche","Positioning canvas")} · ${this.esc(tab.name)}</strong><label style="margin:0;display:flex;align-items:center;gap:6px">${this.t("Raum","Room")} <select id="position-room" style="width:auto;max-width:220px">${rooms.map(r=>`<option value="${this.esc(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${this.esc(r.name)}</option>`).join('')}</select></label><span id="position-height-label">${width} × ${height} CSS-px</span><button id="position-test-toggle" type="button" class="secondary" aria-pressed="false">${this.t("▶ Testen","▶ Test")}</button><button id="position-mobile-options" type="button" class="secondary" aria-expanded="false" aria-controls="position-options-panel">${this.t("⚙ Kartenoptionen","⚙ Card options")}</button><button id="position-nav-toggle" type="button" class="secondary" aria-expanded="false">${this.t("☰ Navigation","☰ Navigation")}</button><button id="position-touch-mode" type="button" class="secondary" aria-pressed="false">${this.t("↕ Scrollen","↕ Scroll")}</button><button id="position-mobile-select" type="button" class="secondary" aria-pressed="false">${this.t("☑ Karten auswählen","☑ Select cards")}</button><button id="position-mobile-select-all" type="button" class="secondary">${this.t("Alle auswählen","Select all")}</button><span id="position-test-hint" class="muted" hidden>${this.t("Live-Test: Bedienung steuert echte Home-Assistant-Geräte.","Live test: Actions control real Home Assistant devices.")}</span><label style="margin:0"><input id="snap" type="checkbox" style="width:auto;display:inline"> ${this.t("Raster","Grid")}</label><label style="margin:0"><input id="magnet" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Magnet","Snap")}</label><label style="margin:0;display:flex;align-items:center;gap:4px">${this.t("Raster","Grid")} <select id="snap-size" style="width:auto"><option value="5">5 px</option><option value="10" selected>10 px</option><option value="20">20 px</option></select></label><label style="margin:0"><input id="snap-guides" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Hilfslinien","Guides")}</label><span class="muted" title="${this.t("Während des Ziehens Alt/Option gedrückt halten, um das Einrasten vorübergehend auszuschalten","Hold Alt/Option while dragging to temporarily disable snapping")}">${this.t("Alt/Option = frei","Alt/Option = free move")}</span><button id="auto-fit-frames" class="secondary" title="${this.t("Kartenrahmen auf tatsächliche Kartengröße anpassen","Fit frames to actual card sizes")}">${this.t("Rahmen automatisch anpassen","Fit frame automatically")}</button><span class="muted" id="multi-count">${this.t("0 Karten ausgewählt","0 cards selected")}</span><button id="close" class="secondary" style="margin-left:auto">${this.t("Zurück zum Layout-Editor","Back to layout editor")}</button></div><div class="position-editor-body"><div class="position-canvas-pane"><div class="position-workspace" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${cards.map(({c,room})=>this.renderCanvasTile(c,room,positions.get(c.id),true)).join('')}</div></div><aside class="position-options-pane" id="position-options-panel"><h3 style="margin:0">${this.t("Kartenoptionen","Card options")}</h3><label class="position-zoom">${this.t("Ansicht","View")} <select id="position-zoom"><option value="fit">${this.t("Einpassen","Fit")}</option>${[50,75,100].map(value=>`<option value="${value}">${value} %</option>`).join('')}</select></label><div class="position-editor-actions"><button id="undo-position" class="secondary" disabled>${this.t("↶ Rückgängig","↶ Undo")}</button><button id="redo-position" class="secondary" disabled>${this.t("↷ Wiederholen","↷ Redo")}</button></div><div class="position-selection-sticky"><strong>${this.t("Kartenauswahl","Card selection")}</strong><label>${this.t("Karte","Card")}<select id="selected">${cards.map(({c,room})=>`<option value="${this.esc(c.id)}">${this.esc(room.name)} – ${this.esc(c.title)}</option>`).join('')}</select></label><div class="position-global-buttons"><button class="secondary" id="select-all-cards">${this.t("Alle Karten auswählen","Select all cards")}</button><button class="secondary" id="clear-multi">${this.t("Auswahl aufheben","Clear selection")}</button><p class="muted" id="align-hint">${this.t("Karten mit Cmd/Strg oder im Touch-Auswahlmodus auswählen.","Select cards with Cmd/Ctrl or in touch selection mode.")}</p></div><p class="muted" id="selection-summary" aria-live="polite"></p></div><details class="position-section" name="rotapfel-position-options" open><summary>${this.t("01 · Position, Größe & Rahmen","01 · Position, size & frame")}</summary>${[['x',this.t("X-Position","X position")],['y',this.t("Y-Position","Y position")],['w',this.t("Breite","Width")],['h',this.t("Höhe","Height")]].map(([k,label])=>`<label>${label} (px)<input type="number" id="pos-${k}" min="0" step="1"></label>`).join('')}<button id="apply-pos">${this.t("Position und Größe übernehmen","Apply position and size")}</button><button id="fit-active-frame" class="secondary" type="button">${this.t("Rahmen anpassen – aktive Karte","Fit frame – active card")}</button><button id="fit-selected-frames" class="secondary" type="button">${this.t("Rahmen anpassen – Auswahl","Fit frames – selection")}</button><button id="reset-native-size" class="secondary" type="button">${this.t("Auf Standardgröße zurücksetzen","Reset to default size")}</button><p class="muted">${this.t("Karte ziehen; am rechten Rand Breite, am unteren Rand Höhe oder an der Ecke beide Maße ändern. Änderungen anschließend im Layout-Editor speichern.","Drag the card to move it. Resize from the right edge, bottom edge or corner. Save afterward in the layout editor.")}</p><p class="muted">${this.t("Mindestens zwei Karten mit Cmd/Strg auswählen. Referenz ist die erste ausgewählte Karte.","Select at least two cards with Cmd/Ctrl. The first selected card is the reference.")}</p><div class="align-grid"><button class="secondary" data-bulk-size="width">${this.t("Gleiche Breite","Match width")}</button><button class="secondary" data-bulk-size="height">${this.t("Gleiche Höhe","Match height")}</button><button class="secondary" data-bulk-size="both">${this.t("Gleiche Größe","Match size")}</button></div><label>${this.t("Gemeinsam proportional skalieren (%)","Scale together proportionally (%)")}<input id="bulk-scale-percent" aria-label="${this.t('Größe der ausgewählten Karten in Prozent','Selected card size in percent')}" type="number" min="10" max="300" step="5" value="110"></label><button class="secondary" id="bulk-scale-apply">${this.t("Auswahl skalieren","Scale selection")}</button><p class="muted" id="bulk-size-hint">${this.t("Mindestens zwei Karten auswählen.","Select at least two cards.")}</p><div class="align-tools"><strong>${this.t("Ideale Kartengröße","Ideal card size")}</strong><p class="muted">${this.t("Profilbreite nutzen und die Höhe auf den benötigten Karteninhalt begrenzen. Keine automatische Neupositionierung.","Use the profile width and fit the height to the card content. Positions are preserved.")}</p><div class="align-grid"><button class="secondary" id="ideal-size-selected">${this.t("Ideale Größe – Auswahl","Ideal size – selection")}</button><button class="secondary" id="ideal-size-all">${this.t("Ideale Größe – alle Karten","Ideal size – all cards")}</button></div><p class="muted" id="ideal-size-result">${this.t("Gilt nur für den aktuellen Raum und das aktive Geräteprofil.","Applies only to the current room and active device profile.")}</p></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("02 · Anordnen, Ausrichten & Verteilen","02 · Arrange, align & distribute")}</summary><label><input id="auto-push-cards" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Nachbarkarten beim Verschieben automatisch weiterschieben","Automatically push neighboring cards while moving")}</label><p class="muted">${this.t("Aktiv: Nachbarkarten weichen aus. Inaktiv: Sie bleiben an ihrer Position.","Enabled: neighboring cards move aside. Disabled: they stay in place.")}</p><label>${this.t("Abstand für Anordnung und Verteilung (px)","Arrangement and distribution spacing (px)")} <input id="fixed-card-gap" type="number" min="0" max="200" step="1" value="8" style="width:76px"></label><div class="position-auto-layout-subsection" style="border-top:1px solid #9995;margin-top:14px;padding-top:10px"><strong>${this.t("Automatische Anordnung","Automatic arrangement")}</strong><div class="auto-layout-tools" style="border-top:1px solid #9995;padding-top:12px;display:grid;gap:7px"><label><input id="auto-dissolve-groups" type="checkbox" style="width:auto;display:inline"> ${this.t("Gruppen auflösen","Dissolve groups")}</label><label style="display:flex;align-items:center;gap:8px">${this.t("Anordnung innerhalb der Gruppen","Arrangement within groups")} <select id="auto-group-direction" style="width:auto"><option value="keep">${this.t("Bisherige Anordnung beibehalten","Keep existing arrangement")}</option><option value="horizontal">${this.t("Horizontal (nebeneinander)","Horizontal (side by side)")}</option><option value="vertical">${this.t("Vertikal (untereinander)","Vertical (stacked)")}</option></select></label><label style="display:flex;align-items:center;gap:8px">${this.t("Flächennutzung","Use of space")} <select id="auto-space-mode" style="width:auto"><option value="compact">${this.t("Enge Positionierung","Compact placement")}</option><option value="wide">${this.t("Großflächig verteilen","Spread across available space")}</option></select></label><span class="muted">${this.t("Verwendet den Abstand für Anordnung und Verteilung","Uses arrangement and distribution spacing")}</span><button class="secondary" id="auto-layout-selection">${this.t("Auswahl automatisch anordnen","Arrange selection automatically")}</button><button class="secondary" id="auto-layout-tab">${this.t("Alle Karten automatisch anordnen","Arrange all cards automatically")}</button><span class="muted">${this.t("Wähle, ob Karten innerhalb einer Gruppe ihre bisherigen Abstände behalten oder horizontal/vertikal neu angeordnet werden. Gruppen haben Vorrang, Einzelkarten füllen freie Bereiche. Kartengrößen bleiben erhalten.","Keep existing spacing within groups, or rearrange them horizontally or vertically. Groups go first, then individual cards fill the gaps. Card sizes are preserved.")}</span></div></div><div class="align-tools"><strong>${this.t("Verteilen / Abstände","Distribute / space")}</strong><label>${this.t("Verteilungsmodus","Distribution mode")}<select id="distribution-mode"><option value="distribute">${this.t("Gleichmäßig verteilen","Distribute evenly")}</option><option value="fixed">${this.t("Fester Abstand","Fixed spacing")}</option></select></label><div id="distribution-fixed" hidden><label>${this.t("Ausrichtung","Alignment")} <select id="fixed-gap-alignment" style="width:auto"><option value="start">${this.t("Oben / Links","Top / Left")}</option><option value="center">${this.t("Mittig","Center")}</option><option value="end">${this.t("Unten / Rechts","Bottom / Right")}</option></select></label></div><div class="align-grid"><button class="secondary" data-distribution-axis="x">${this.t("Horizontal verteilen","Distribute horizontally")}</button><button class="secondary" data-distribution-axis="y">${this.t("Vertikal verteilen","Distribute vertically")}</button></div></div><p class="muted">${this.t("Strg/Cmd + Klick: mehrere Karten auswählen. Umschalt + Klick: Bereich auswählen.","Ctrl/Cmd + click selects multiple cards. Shift + click selects a range.")}</p><div class="align-tools"><div class="align-grid"><button class="secondary" data-align="left">${this.t("Links","Left")}</button><button class="secondary" data-align="hcenter">${this.t("Horizontal mittig","Center horizontally")}</button><button class="secondary" data-align="right">${this.t("Rechts","Right")}</button><button class="secondary" data-align="top">${this.t("Oben","Top")}</button><button class="secondary" data-align="vcenter">${this.t("Vertikal mittig","Center vertically")}</button><button class="secondary" data-align="bottom">${this.t("Unten","Bottom")}</button></div></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("03 · Kartengruppen","03 · Card groups")}</summary><p class="muted">${this.t("Mehrere Karten mit Strg/Cmd auswählen, gruppieren und anschließend durch Ziehen einer Gruppenkarte gemeinsam verschieben. Größen bleiben individuell.","Select multiple cards with Ctrl/Cmd, group them, then drag any member to move them together. Each card keeps its size.")}</p><div class="align-grid"><button class="secondary" id="group-cards">${this.t("Auswahl gruppieren","Group selection")}</button><button class="secondary" id="ungroup-cards">${this.t("Gruppe auflösen","Ungroup")}</button><button class="secondary" id="ungroup-all-cards">${this.t("Alle Gruppen auflösen","Ungroup all")}</button></div><p class="muted" id="group-status">${this.t("Keine Gruppe ausgewählt","No group selected")}</p></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("04 · Ebenenverwaltung","04 · Layer order")}</summary><p class="muted">${this.t("Höhere Ebenen liegen vor niedrigeren. Änderungen gelten für die ausgewählte Karte und können rückgängig gemacht werden.","Higher layers appear in front. Changes apply to the selected card and can be undone.")}</p><div class="align-grid"><button class="secondary" id="layer-back">${this.t("Ganz nach hinten","Send to back")}</button><button class="secondary" id="layer-down">${this.t("Eine Ebene zurück","Send backward")}</button><button class="secondary" id="layer-up">${this.t("Eine Ebene vor","Bring forward")}</button><button class="secondary" id="layer-front">${this.t("Ganz nach vorne","Bring to front")}</button></div></details></aside></div>`;
+    overlay.innerHTML=`<div class="position-tools" style="padding:10px 16px;margin:0;border-bottom:1px solid #9995"><strong>${this.t("Positionierungsfläche","Positioning canvas")} · ${this.esc(tab.name)}</strong><label style="margin:0;display:flex;align-items:center;gap:6px">${this.t("Raum","Room")} <select id="position-room" style="width:auto;max-width:220px">${rooms.map(r=>`<option value="${this.esc(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${this.esc(r.name)}</option>`).join('')}</select></label><span id="position-height-label">${width} × ${height} CSS-px</span><button id="position-test-toggle" type="button" class="secondary" aria-pressed="false">${this.t("▶ Testen","▶ Test")}</button><button id="position-mobile-options" type="button" class="secondary" aria-expanded="false" aria-controls="position-options-panel">${this.t("⚙ Kartenoptionen","⚙ Card options")}</button><button id="position-nav-toggle" type="button" class="secondary" aria-expanded="false">${this.t("☰ Navigation","☰ Navigation")}</button><button id="position-touch-mode" type="button" class="secondary" aria-pressed="false">${this.t("↕ Scrollen","↕ Scroll")}</button><button id="position-mobile-select" type="button" class="secondary" aria-pressed="false">${this.t("☑ Karten auswählen","☑ Select cards")}</button><button id="position-mobile-select-all" type="button" class="secondary">${this.t("Alle auswählen","Select all")}</button><span id="position-test-hint" class="muted" hidden>${this.t("Live-Test: Bedienung steuert echte Home-Assistant-Geräte.","Live test: Actions control real Home Assistant devices.")}</span><label style="margin:0"><input id="snap" type="checkbox" style="width:auto;display:inline"> ${this.t("Raster","Grid")}</label><label style="margin:0"><input id="magnet" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Magnet","Snap")}</label><label style="margin:0;display:flex;align-items:center;gap:4px">${this.t("Raster","Grid")} <select id="snap-size" style="width:auto"><option value="5">5 px</option><option value="10" selected>10 px</option><option value="20">20 px</option></select></label><label style="margin:0"><input id="snap-guides" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Hilfslinien","Guides")}</label><span class="muted" title="${this.t("Während des Ziehens Alt/Option gedrückt halten, um das Einrasten vorübergehend auszuschalten","Hold Alt/Option while dragging to temporarily disable snapping")}">${this.t("Alt/Option = frei","Alt/Option = free move")}</span><button id="auto-fit-frames" class="secondary" title="${this.t("Kartenrahmen auf tatsächliche Kartengröße anpassen","Fit frames to actual card sizes")}">${this.t("Rahmen automatisch anpassen","Fit frame automatically")}</button><span class="muted" id="multi-count">${this.t("0 Karten ausgewählt","0 cards selected")}</span><button id="close" class="secondary" style="margin-left:auto">${this.t("Zurück zum Layout-Editor","Back to layout editor")}</button></div><div class="position-editor-body"><div class="position-canvas-pane"><div class="position-workspace" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${cards.map(({c,room})=>this.renderCanvasTile(c,room,positions.get(c.id),true)).join('')}</div></div><aside class="position-options-pane" id="position-options-panel"><h3 style="margin:0">${this.t("Kartenoptionen","Card options")}</h3><label class="position-zoom">${this.t("Ansicht","View")} <select id="position-zoom"><option value="fit">${this.t("Einpassen","Fit")}</option>${[50,75,100].map(value=>`<option value="${value}">${value} %</option>`).join('')}</select></label><div class="position-editor-actions"><button id="undo-position" class="secondary" disabled>${this.t("↶ Rückgängig","↶ Undo")}</button><button id="redo-position" class="secondary" disabled>${this.t("↷ Wiederholen","↷ Redo")}</button></div><div class="position-selection-sticky"><strong>${this.t("Kartenauswahl","Card selection")}</strong><label>${this.t("Karte","Card")}<select id="selected">${cards.map(({c,room})=>`<option value="${this.esc(c.id)}">${this.esc(room.name)} – ${this.esc(c.title)}</option>`).join('')}</select></label><div class="position-global-buttons"><button class="secondary" id="select-all-cards">${this.t("Alle Karten auswählen","Select all cards")}</button><button class="secondary" id="clear-multi">${this.t("Auswahl aufheben","Clear selection")}</button><p class="muted" id="align-hint">${this.t("Karten mit Cmd/Strg oder im Touch-Auswahlmodus auswählen.","Select cards with Cmd/Ctrl or in touch selection mode.")}</p></div><p class="muted" id="selection-summary" aria-live="polite"></p></div><details class="position-section" name="rotapfel-position-options" open><summary>${this.t("01 · Position, Größe & Rahmen","01 · Position, size & frame")}</summary>${[['x',this.t("X-Position","X position")],['y',this.t("Y-Position","Y position")],['w',this.t("Breite","Width")],['h',this.t("Höhe","Height")]].map(([k,label])=>`<label>${label} (px)<input type="number" id="pos-${k}" min="0" step="1"></label>`).join('')}<button id="apply-pos">${this.t("Position und Größe übernehmen","Apply position and size")}</button><button id="fit-active-frame" class="secondary" type="button">${this.t("Rahmen anpassen – aktive Karte","Fit frame – active card")}</button><button id="fit-selected-frames" class="secondary" type="button">${this.t("Rahmen anpassen – Auswahl","Fit frames – selection")}</button><button id="reset-native-size" class="secondary" type="button">${this.t("Auf Standardgröße zurücksetzen","Reset to default size")}</button><p class="muted">${this.t("Karte ziehen; am rechten Rand Breite, am unteren Rand Höhe oder an der Ecke beide Maße ändern. Änderungen anschließend im Layout-Editor speichern.","Drag the card to move it. Resize from the right edge, bottom edge or corner. Save afterward in the layout editor.")}</p><p class="muted">${this.t("Mindestens zwei Karten mit Cmd/Strg auswählen. Referenz ist die erste ausgewählte Karte.","Select at least two cards with Cmd/Ctrl. The first selected card is the reference.")}</p><div class="align-grid"><button class="secondary" data-bulk-size="width">${this.t("Gleiche Breite","Match width")}</button><button class="secondary" data-bulk-size="height">${this.t("Gleiche Höhe","Match height")}</button><button class="secondary" data-bulk-size="both">${this.t("Gleiche Größe","Match size")}</button></div><label>${this.t("Gemeinsam proportional skalieren (%)","Scale together proportionally (%)")}<input id="bulk-scale-percent" aria-label="${this.t('Größe der ausgewählten Karten in Prozent','Selected card size in percent')}" type="number" min="10" max="300" step="5" value="110"></label><button class="secondary" id="bulk-scale-apply">${this.t("Auswahl skalieren","Scale selection")}</button><p class="muted" id="bulk-size-hint">${this.t("Mindestens zwei Karten auswählen.","Select at least two cards.")}</p><div class="align-tools"><strong>${this.t("Ideale Kartengröße","Ideal card size")}</strong><p class="muted">${this.t("Profilbreite nutzen und die Höhe auf den benötigten Karteninhalt begrenzen. Keine automatische Neupositionierung.","Use the profile width and fit the height to the card content. Positions are preserved.")}</p><div class="align-grid"><button class="secondary" id="ideal-size-selected">${this.t("Ideale Größe – Auswahl","Ideal size – selection")}</button><button class="secondary" id="ideal-size-all">${this.t("Ideale Größe – alle Karten","Ideal size – all cards")}</button></div><p class="muted" id="ideal-size-result">${this.t("Gilt nur für den aktuellen Raum und das aktive Geräteprofil.","Applies only to the current room and active device profile.")}</p></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("02 · Anordnen, Ausrichten & Verteilen","02 · Arrange, align & distribute")}</summary><label><input id="auto-push-cards" type="checkbox" checked style="width:auto;display:inline"> ${this.t("Nachbarkarten beim Verschieben automatisch weiterschieben","Automatically push neighboring cards while moving")}</label><p class="muted">${this.t("Aktiv: Nachbarkarten weichen aus. Inaktiv: Sie bleiben an ihrer Position.","Enabled: neighboring cards move aside. Disabled: they stay in place.")}</p><label>${this.t("Abstand für Anordnung und Verteilung (px)","Arrangement and distribution spacing (px)")} <input id="fixed-card-gap" type="number" min="0" max="200" step="1" value="8" style="width:76px"></label><div class="position-auto-layout-subsection" style="border-top:1px solid #9995;margin-top:14px;padding-top:10px"><strong>${this.t("Automatische Anordnung","Automatic arrangement")}</strong><div class="auto-layout-tools" style="border-top:1px solid #9995;padding-top:12px;display:grid;gap:7px"><label><input id="auto-dissolve-groups" type="checkbox" style="width:auto;display:inline"> ${this.t("Gruppen auflösen","Dissolve groups")}</label><label style="display:flex;align-items:center;gap:8px">${this.t("Anordnung innerhalb der Gruppen","Arrangement within groups")} <select id="auto-group-direction" style="width:auto"><option value="keep">${this.t("Bisherige Anordnung beibehalten","Keep existing arrangement")}</option><option value="horizontal">${this.t("Horizontal (nebeneinander)","Horizontal (side by side)")}</option><option value="vertical">${this.t("Vertikal (untereinander)","Vertical (stacked)")}</option></select></label><label style="display:flex;align-items:center;gap:8px">${this.t("Flächennutzung","Use of space")} <select id="auto-space-mode" style="width:auto"><option value="compact">${this.t("Enge Positionierung","Compact placement")}</option><option value="wide">${this.t("Großflächig verteilen","Spread across available space")}</option></select></label><span class="muted">${this.t("Verwendet den Abstand für Anordnung und Verteilung","Uses arrangement and distribution spacing")}</span><button class="secondary" id="auto-layout-selection">${this.t("Auswahl automatisch anordnen","Arrange selection automatically")}</button><button class="secondary" id="auto-layout-tab">${this.t("Alle Karten automatisch anordnen","Arrange all cards automatically")}</button><span class="muted">${this.t("Wähle, ob Karten innerhalb einer Gruppe ihre bisherigen Abstände behalten oder horizontal/vertikal neu angeordnet werden. Gruppen haben Vorrang, Einzelkarten füllen freie Bereiche. Kartengrößen bleiben erhalten.","Keep existing spacing within groups, or rearrange them horizontally or vertically. Groups go first, then individual cards fill the gaps. Card sizes are preserved.")}</span></div></div><div class="align-tools"><strong>${this.t("Verteilen / Abstände","Distribute / space")}</strong><label>${this.t("Verteilungsmodus","Distribution mode")}<select id="distribution-mode"><option value="distribute">${this.t("Gleichmäßig verteilen","Distribute evenly")}</option><option value="fixed">${this.t("Fester Abstand","Fixed spacing")}</option></select></label><div id="distribution-fixed" hidden><label>${this.t("Ausrichtung","Alignment")} <select id="fixed-gap-alignment" style="width:auto"><option value="start">${this.t("Oben / Links","Top / Left")}</option><option value="center">${this.t("Mittig","Center")}</option><option value="end">${this.t("Unten / Rechts","Bottom / Right")}</option></select></label></div><div class="align-grid"><button class="secondary" data-distribution-axis="x">${this.t("Horizontal verteilen","Distribute horizontally")}</button><button class="secondary" data-distribution-axis="y">${this.t("Vertikal verteilen","Distribute vertically")}</button></div></div><p class="muted">${this.t("Strg/Cmd + Klick: mehrere Karten auswählen. Umschalt + Klick: Bereich auswählen.","Ctrl/Cmd + click selects multiple cards. Shift + click selects a range.")}</p><div class="align-tools"><div class="align-grid"><button class="secondary" data-align="left">${this.t("Links","Left")}</button><button class="secondary" data-align="hcenter">${this.t("Horizontal mittig","Center horizontally")}</button><button class="secondary" data-align="right">${this.t("Rechts","Right")}</button><button class="secondary" data-align="top">${this.t("Oben","Top")}</button><button class="secondary" data-align="vcenter">${this.t("Vertikal mittig","Center vertically")}</button><button class="secondary" data-align="bottom">${this.t("Unten","Bottom")}</button></div></div></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("03 · Kartengruppen & Kartenreihenfolge","03 · Card groups & card order")}</summary><p class="muted">${this.t("Mehrere Karten mit Strg/Cmd auswählen, gruppieren und anschließend durch Ziehen einer Gruppenkarte gemeinsam verschieben. Größen bleiben individuell.","Select multiple cards with Ctrl/Cmd, group them, then drag any member to move them together. Each card keeps its size.")}</p><div class="align-grid"><button class="secondary" id="group-cards">${this.t("Auswahl gruppieren","Group selection")}</button><button class="secondary" id="ungroup-cards">${this.t("Gruppe auflösen","Ungroup")}</button><button class="secondary" id="ungroup-all-cards">${this.t("Alle Gruppen auflösen","Ungroup all")}</button></div><p class="muted" id="group-status">${this.t("Keine Gruppe ausgewählt","No group selected")}</p></details><details class="position-section" name="rotapfel-position-options"><summary>${this.t("04 · Ebenenverwaltung","04 · Layer order")}</summary><p class="muted">${this.t("Höhere Ebenen liegen vor niedrigeren. Änderungen gelten für die ausgewählte Karte und können rückgängig gemacht werden.","Higher layers appear in front. Changes apply to the selected card and can be undone.")}</p><div class="align-grid"><button class="secondary" id="layer-back">${this.t("Ganz nach hinten","Send to back")}</button><button class="secondary" id="layer-down">${this.t("Eine Ebene zurück","Send backward")}</button><button class="secondary" id="layer-up">${this.t("Eine Ebene vor","Bring forward")}</button><button class="secondary" id="layer-front">${this.t("Ganz nach vorne","Bring to front")}</button></div></details></aside></div>`;
     const style=document.createElement('style');style.textContent='.rotapfel-position-overlay .position-tile{touch-action:none}.rotapfel-position-overlay .position-tile .external-card-preview{height:100%!important;min-height:0!important;overflow:hidden!important;padding:0!important;position:relative!important}.rotapfel-position-overlay .position-tile .external-card-slot{pointer-events:none!important;overflow:visible!important;max-height:none!important}.rotapfel-position-overlay .position-tile .external-card-slot>*{pointer-events:none!important}.rotapfel-position-overlay .position-tile .card-preview{height:100%;min-height:0!important;box-sizing:border-box}.rotapfel-position-overlay .position-drag-handle{position:absolute;top:0;left:0;right:28px;height:19px;z-index:6;cursor:grab;touch-action:none;background:transparent}.rotapfel-position-overlay .position-resize-edge{position:absolute;z-index:5;background:transparent}.rotapfel-position-overlay .position-resize-right{right:0;top:12%;height:76%;width:10px;cursor:ew-resize}.rotapfel-position-overlay .position-resize-bottom{bottom:0;left:12%;width:76%;height:10px;cursor:ns-resize}.rotapfel-position-overlay .position-resize{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 49%,#009ac4 50%);z-index:5}.rotapfel-position-overlay aside label{display:block;margin:12px 0}.rotapfel-position-overlay aside input,.rotapfel-position-overlay aside select{width:100%;box-sizing:border-box}.rotapfel-position-overlay .align-tools{display:grid;gap:9px;margin:12px 0;padding:10px 0;border-top:1px solid #9995;border-bottom:1px solid #9995}.rotapfel-position-overlay .align-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.rotapfel-position-overlay .align-grid button{font-size:11px;padding:7px 4px;white-space:normal}.rotapfel-position-overlay .align-tools strong{font-size:12px}';style.textContent+='\n.rotapfel-position-overlay .position-selection-sticky{position:sticky;top:0;z-index:25;background:var(--card-background-color,#fff);padding:8px 10px;border:1px solid #9995;border-radius:9px}.rotapfel-position-overlay .position-selection-sticky .muted{margin:4px 0}.rotapfel-position-overlay .position-selection-sticky #align-hint{grid-column:1/-1}';style.textContent+='\n.rotapfel-position-overlay .position-editor-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);flex:1;min-height:0;overflow:hidden}.rotapfel-position-overlay .position-canvas-pane{min-width:0;min-height:0;overflow:auto;padding:12px;box-sizing:border-box;background:#8882;position:relative}.rotapfel-position-overlay .position-workspace{transform-origin:top left}.rotapfel-position-overlay .position-options-pane{min-width:0;min-height:0;overflow-y:auto;border-left:1px solid #9995;padding:18px 20px;box-sizing:border-box}.rotapfel-position-overlay .position-options-pane .align-grid{gap:9px}.rotapfel-position-overlay .position-options-pane .align-grid button{font-size:13px;padding:11px 9px;min-height:43px}.rotapfel-position-overlay .position-options-pane .align-tools{gap:14px}.rotapfel-position-overlay .position-options-pane .align-tools strong{font-size:14px}.rotapfel-position-overlay .position-options-pane button{white-space:normal}.rotapfel-position-overlay .position-options-pane input[type=checkbox]{width:auto}.rotapfel-position-overlay .position-tools{flex-shrink:0}@media(max-width:800px){.rotapfel-position-overlay .position-options-pane{padding:10px}.rotapfel-position-overlay .position-options-pane .align-grid{grid-template-columns:1fr}}';style.textContent+='\n.rotapfel-position-overlay .position-section{border:1px solid #9995;border-radius:9px;margin:12px 0;overflow:hidden;padding:0 12px 10px}.rotapfel-position-overlay .position-section:not([open]){padding-bottom:0}.rotapfel-position-overlay .position-section>summary{cursor:pointer;font-weight:700;font-size:14px;padding:13px 2px;user-select:none}.rotapfel-position-overlay .position-section>summary:hover{color:var(--primary-color,#009ac4)}.rotapfel-position-overlay .position-global-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rotapfel-position-overlay .position-global-buttons button{min-height:42px}.rotapfel-position-overlay .position-editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.rotapfel-position-overlay .position-editor-actions button{min-height:40px}';style.textContent+='\n.rotapfel-position-overlay .position-tile.position-collision{border:3px solid #e53935!important}';
     style.textContent+=`
 .rotapfel-position-overlay .position-card-layer{position:absolute;inset:0;z-index:0;pointer-events:none}
@@ -5716,15 +5728,16 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         <option value="columns">${this.t("Spaltenweise","By column")}</option></select></label>
       <p class="muted">${this.t("Sortieren ändert nur die Reihenfolge. Abstand und Gruppenauflösung aus 02 gelten auch hier.","Sorting only changes order. Spacing and group dissolution from 02 also apply here.")}</p>
       <button id="order-preview">${this.t("Anordnung prüfen","Preview arrangement")}</button>`;
-    frameOptions.querySelector('summary').after(orderBox);
+    const groupSection=overlay.querySelector('#group-cards').closest('details');
+    groupSection.querySelector('summary').after(orderBox);
     const showOrder=document.createElement('button');
     showOrder.className='secondary';
-    showOrder.textContent=this.t("05 · Kartenreihenfolge","05 · Card order");
+    showOrder.textContent=this.t("03 · Kartenreihenfolge","03 · Card order");
     overlay.querySelector('#auto-layout-tab').after(showOrder);
     showOrder.onclick=()=>{
-      frameOptions.open=true;
+      groupSection.open=true;
       orderBox.querySelector('h3').focus();
-      orderBox.scrollIntoView({block:'nearest'});
+      orderBox.scrollIntoView({block:'start'});
     };
     const renderOrder=()=>{
       const table=orderBox.querySelector('#order-table');
@@ -6427,7 +6440,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(keepPreviewOpen){this.shadowRoot.querySelector('#fut-room-preview')?.showModal();this._applyPreviewZoom?.();}
     });
     root.querySelectorAll('.room-collapsible').forEach(section=>section.addEventListener('toggle',()=>{
-      if(!section.open)return;
+      if(!section.isConnected||!section.open)return;
       const rid=section.dataset.room;
       this._activeRoomByTab={...(this._activeRoomByTab||{}),[t.id]:rid};
       // Switch preview without rebuilding the expanded editor or losing focus.
@@ -6723,7 +6736,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       'recorder/get_statistics_metadata','recorder/statistic_during_period',
       'config/entity_registry/list','config/device_registry/list','config/area_registry/list',
       'config/entity_registry/get','config/entity_registry/get_entries','lovelace/resources','get_panels']);
-    const subscribeReads=new Set(['weather/subscribe_forecast','render_template','subscribe_entities',
+    const subscribeReads=new Set(['calendar/event/subscribe','weather/subscribe_forecast','render_template','subscribe_entities',
       'recorder/statistics_during_period','energy/get_prefs']);
     // Keep connection-based display subscriptions separate from service calls.
     if(hass.connection){
@@ -6908,9 +6921,10 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
               contentRedraw.disconnect();
               if(host)observeRotapfelCardRedraw(contentRedraw,host,element);
             },height);
-            const scale=Math.min(1,(stage.clientWidth||visibleWidth)/visibleWidth);
-            surface.style.transform=`scale(${scale})`;
             const contentHeight=tile?.offsetHeight||height;
+            const maxHeight=editor==='design'&&window.innerWidth<=760?Math.max(90,window.innerHeight*0.34-110):Infinity;
+            const scale=Math.min(1,(stage.clientWidth||visibleWidth)/visibleWidth,maxHeight/contentHeight);
+            surface.style.transform=`scale(${scale})`;
             surface.style.height=contentHeight+'px';
             frame.style.height=Math.ceil(contentHeight*scale)+'px';
           };
@@ -7306,8 +7320,80 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     };
   }
   // Probe only the mounted card. Card-mod uses "$" to cross a shadow boundary.
+  // Parse a detached sheet. Never mount imported CSS or evaluate template expressions.
+  cardModDefaults(style){
+    const css=typeof style==='string'?style:style?.['.'];
+    const values={},custom=new Set();
+    if(!css)return {values,custom};
+    if(typeof css!=='string'||/\{[{%#]/.test(css)||typeof CSSStyleSheet!=='function'){
+      custom.add('CSS');return {values,custom};
+    }
+    const sheet=new CSSStyleSheet(),resolved=document.createElement('span').style;
+    try{sheet.replaceSync(css);}catch{custom.add('CSS');return {values,custom};}
+    for(const rule of sheet.cssRules){
+      if(rule.selectorText!=='ha-card'){custom.add(rule.selectorText||'CSS');continue;}
+      for(const name of rule.style){
+        const priority=rule.style.getPropertyPriority(name);
+        if(priority||!resolved.getPropertyPriority(name))
+          resolved.setProperty(name,rule.style.getPropertyValue(name),priority);
+      }
+    }
+    const hex=channels=>'#'+channels.map(n=>Math.round(n).toString(16).padStart(2,'0')).join('');
+    const color=(key,text,alpha)=>{
+      if(!text)return;
+      const probe=document.createElement('span').style;
+      probe.color=text.trim();
+      const parts=probe.color.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/);
+      if(!parts||(!alpha&&parts[4])){custom.add(key);return;}
+      values[key]=hex(parts.slice(1,4).map(Number));
+      if(alpha)values[alpha]=Math.round(100*(1-Number(parts[4]??1)));
+    };
+    const px=(key,v)=>{
+      if(!v)return;
+      if(/^-?\d+px$/.test(v))values[key]=parseInt(v,10);
+      else custom.add(key);
+    };
+    if(resolved.backgroundImage&&!['none','initial'].includes(resolved.backgroundImage))custom.add('background');
+    color('bg',resolved.backgroundColor,'transparent');
+    if(values.bg)values.paint=true;
+    for(const [key,name] of [['text','color'],['primary','--primary-text-color'],['secondary','--secondary-text-color'],['border','border-color']])
+      color(key,resolved.getPropertyValue(name));
+    for(const [key,name] of [['stroke','borderWidth'],['radius','borderRadius'],['font','fontSize'],['margin','margin'],['padding','padding']])
+      px(key,resolved[name]);
+    if(resolved.borderStyle){
+      if(['solid','dotted','dashed','double'].includes(resolved.borderStyle))values.line=resolved.borderStyle;
+      else custom.add('border-style');
+    }
+    const shadow=resolved.boxShadow;
+    if(shadow){
+      const parts=shadow.match(/^(rgba?\([^)]+\)) (-?\d+px) (-?\d+px) (\d+px)(?: 0px)?$/);
+      if(parts){
+        color('shadow',parts[1],'shadowAlpha');
+        for(const [i,key] of ['dx','dy','blur'].entries())px(key,parts[i+2]);
+        values.shadowAlpha=Math.round(255*(1-values.shadowAlpha/100));
+        const alpha=parts[1].match(/, ([\d.]+)\)$/);
+        if(parts[1].startsWith('rgba')&&alpha)values.shadowAlpha=Math.round(255*Number(alpha[1]));
+      }else custom.add('box-shadow');
+    }
+    return {values,custom};
+  }
+
+  // Follow transparent component wrappers, never cross a Lovelace card collection.
+  cardModSurface(host){
+    const visited=new Set(),found=new Set();
+    const walk=(el,depth)=>{
+      if(!el||depth>8||visited.has(el))return;
+      visited.add(el);
+      if(el.localName==='ha-card'){found.add(el);return;}
+      if(el!==host&&el.localName.endsWith('-card')&&!el.localName.startsWith('appliance-')&&!el.localName.startsWith('ac-impl-'))return;
+      for(const child of [...el.children,...(el.shadowRoot?.children||[])])walk(child,depth+1);
+    };
+    walk(host,0);
+    return found.size===1?[...found][0]:null;
+  }
+
   cardModTargets(host){
-    const type=host?.localName, root=host?.shadowRoot;
+    const type=host?.localName,surface=this.cardModSurface(host),root=surface?.getRootNode();
     const targets={};
     const add=(id,name,selector,path='.')=>{
       let roots=[root];
@@ -7316,9 +7402,19 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       }
       if(roots.some(r=>r.querySelector(selector)))targets[id]={name,path,selector};
     };
-    if(type==='energy-cockpit-flow-card'||!root?.querySelector('ha-card'))return targets;
+    if(!surface||!root.host)return targets;
     add('surface',this.t('Kartenfläche','Card surface'),'ha-card');
     add('heading',this.t('Überschrift','Heading'),'.card-header .name');
+    if(type==='appliance-card'||type==='appliance-trv-card'){
+      add('roomName',this.t('Raumname','Room name'),'.head .title');
+      add('setpoint',this.t('Solltemperatur','Target temperature'),'.set > b');
+    }
+    if(type==='calendar-card-pro')add('eventTitle',this.t('Termintitel','Event title'),'.event-title:not(.empty-day-title)');
+    if(type==='ha-forecast-card')add('forecastTemperature',this.t('Wettertemperatur','Weather temperature'),'.header .temperature');
+    if(type==='appliance-washer-card')add('washerName',this.t('Gerätename','Appliance name'),'.head .info .name');
+    if(type==='hui-thermostat-card'){
+      add('temperature',this.t('Temperatur','Temperature'),'.primary-state','ha-state-control-climate-temperature $');
+    }
     if(type==='hui-button-card'){
       add('button',this.t('Button-Beschriftung','Button label'),'ha-card > span:not(.state)');
       add('state',this.t('Zustand','State'),'ha-card > span.state');
@@ -7393,6 +7489,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const controls=panel.querySelector('[data-controls]'),status=panel.querySelector('[data-status]');
     const warn=panel.querySelector('[data-conflict]');
     panel.after(warn);
+    const imported=this.cardModDefaults(previous?previous.base:config.card_mod?.style);
+    const defaults=imported.values;
     const initial=structuredClone(card.design?.modValues||{});
     let values=structuredClone(initial),targets={},signature='',available=false;
     const showError=e=>{warn.textContent=e.message;};
@@ -7402,7 +7500,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       ${slider?`<input type="range" min="${min}" max="${max}" value="${value}" data-slider="${key}">`:''}
       <input type="number" min="${min}" max="${max}" value="${value}" data-mod="${key}"></label>`;
     const choices=(key,label,options)=>`<label>${label}<select data-mod="${key}">${Object.entries(options).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>`;
-    const reset=(key)=>`<button type="button" class="secondary" data-default="${key}">${t('Standard','Default')}</button>`;
+    const reset=(key,title='')=>`<button type="button" class="secondary" data-default="${key}">${this.esc(title||t('Abschnitt','Section'))} ↺ ${t('Standard','Default')}</button>`;
     const fields=()=>[...controls.querySelectorAll('[data-mod]')];
     const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
     const sync=hex=>{
@@ -7411,19 +7509,34 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       rgb(hex).forEach((v,i)=>controls.querySelectorAll('[data-rgb]')[i].value=v);
     };
     const draw=()=>{
+      const preset={...defaults,...values};
       controls.innerHTML=`<details open><summary>${t('Kartenfläche','Card surface')}</summary>
         ${check('paint',t('Eigener Hintergrund','Custom background'))}
         ${color('bg',t('Farbe','Color'),'#00897b')}
         <label>HEX<input data-hex pattern="#[a-fA-F0-9]{6}" required maxlength="7"></label>
         <div class="mod-rgb">${['R','G','B'].map(k=>`<label>${k}<input type="number" data-rgb required min="0" max="255"></label>`).join('')}</div>
         ${number('transparent',t('Transparenz (%)','Transparency (%)'),0,100,0,true)}
-        ${check('gradient',t('Farbverlauf','Gradient'))}${color('end',t('Zielfarbe','End color'),'#16324a')}${reset('paint')}
+        ${check('gradient',t('Farbverlauf','Gradient'))}${color('end',t('Zielfarbe','End color'),'#16324a')}${reset('paint',t('Hintergrund','Background'))}
+        </details><details><summary>${t('Text der Karte','Card text')}</summary>
+        ${color('text',t('Textfarbe','Text color'),'#172b2b')}
+        ${color('primary',t('Primärfarbe','Primary color'),'#172b2b')}
+        ${color('secondary',t('Sekundärfarbe','Secondary color'),'#68513c')}
+        ${number('font',t('Schriftgröße (px)','Font size (px)'),8,96,16,true)}
+        </details><details><summary>${t('Zustandsfarbe','State color')}</summary>
+        ${check('condition',t('Hintergrund bei Bedingung ändern','Change background when matched'))}
+        <label>${t('Entität','Entity')}<input data-mod="entity" list="mod-entities" placeholder="sensor.example"></label>
+        <datalist id="mod-entities">${Object.keys(this._hass?.states||{}).map(id=>'<option value="'+this.esc(id)+'"></option>').join('')}</datalist>
+        ${choices('comparison',t('Vergleich','Comparison'),{on:t('Ein','On'),off:t('Aus','Off'),gt:'>',lt:'<',ge:'≥',le:'≤',eq:'='})}
+        ${number('threshold',t('Grenzwert','Threshold'),-1000000000,1000000000,0)}
+        ${color('matched',t('Trefferfarbe','Match color'),'#00897b')}
+        <p>${t('Sonst bleibt der normale Hintergrund erhalten, auch bei fehlenden oder ungültigen Werten.','Otherwise the normal background remains, including for unavailable or invalid values.')}</p>
         </details><details><summary>${t('Rahmen, Schatten und Abstände','Border, shadow and spacing')}</summary>
         ${color('border',t('Rahmenfarbe','Border color'),'#64748b')}
         ${number('stroke',t('Stärke (px)','Width (px)'),0,24,1)}
         ${choices('line',t('Linie','Line'),{solid:t('Durchgezogen','Solid'),dashed:t('Gestrichelt','Dashed'),dotted:t('Gepunktet','Dotted'),double:t('Doppelt','Double')})}
         ${number('radius',t('Radius (px)','Radius (px)'),0,120,12)}
         ${color('shadow',t('Schattenfarbe','Shadow color'),'#364353')}
+        ${number('shadowAlpha',t('Schattendeckkraft (0–255)','Shadow opacity (0–255)'),0,255,255)}
         ${number('dx','X (px)',-60,60,0)}${number('dy','Y (px)',-60,60,3)}${number('blur',t('Unschärfe (px)','Blur (px)'),0,100,10)}
         ${number('padding',t('Innenabstand (px)','Padding (px)'),0,80,0)}${number('margin',t('Außenabstand (px)','Margin (px)'),0,80,0)}
         ${CSS.supports('backdrop-filter','blur(1px)')?number('glass',t('Glasunschärfe bei Transparenz (px)','Glass blur with transparency (px)'),0,40,0):''}
@@ -7438,35 +7551,57 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
             +check(k+'italic',t('Kursiv','Italic'))
             +choices(k+'align',t('Ausrichtung','Alignment'),{left:t('Links','Left'),center:t('Mittig','Center'),right:t('Rechts','Right')})
             +check(k+'hide',t('Ausblenden','Hide'))}
-          ${reset(k)}</details>`);
+          ${reset(k,target.name)}</details>`);
       }
       controls.insertAdjacentHTML('beforeend',`<details><summary>${t('Erweitert · Eigenes CSS','Advanced · Custom CSS')}</summary>
        <label>${t('CSS-Eigenschaften für ha-card ohne Selektor oder Klammern','CSS declarations for ha-card without selector or braces')}
-       <textarea data-mod="manual" rows="5" placeholder="letter-spacing: 1px;"></textarea></label>${reset('manual')}</details>`);
+       <textarea data-mod="manual" rows="5" placeholder="letter-spacing: 1px;"></textarea></label>${reset('manual','CSS')}</details>`);
       for(const f of fields()){
         const k=f.dataset.mod;
-        if(Object.hasOwn(values,k))f[f.type==='checkbox'?'checked':'value']=values[k];
+        if(k==='threshold')f.step='any';
+        if(Object.hasOwn(preset,k))f[f.type==='checkbox'?'checked':'value']=preset[k];
         if(f.type==='number')f.required=true;
         const slider=controls.querySelector('[data-slider="'+k+'"]');
         if(slider)slider.value=f.value;
-        if(k!=='paint'&&k!=='manual'&&k!=='bg')f.closest('label').insertAdjacentHTML('afterend',reset(k));
+        if(k!=='paint'&&k!=='manual'&&k!=='bg'){
+          const label=f.closest('label');
+          label.insertAdjacentHTML('afterend',reset(k,(f.type==='checkbox'?label.lastChild:label.firstChild).textContent.trim()));
+        }
       }
-      sync(values.bg||'#00897b');
+      sync(preset.bg||'#00897b');
     };
     const inspect=()=>{
       const host=overlay.querySelector('#d-preview [data-editor-preview-card][data-mounted="1"]')?.firstElementChild;
       const ready=!!customElements.get('card-mod');
       const next=this.cardModTargets(host);
-      if(!host&&signature&&available===ready)return;
+      if(!host&&signature&&available&&ready&&Object.keys(targets).length){
+        status.textContent=t('Vorschau lädt …','Preview loading…');return;
+      }
       const key=JSON.stringify([ready,next]);
+      const surface=this.cardModSurface(host);
+      const measured=surface&&getComputedStyle(surface).backgroundColor;
+      const uncertain=t('Wirkung unbestätigt. Du kannst Grundwerte ausprobieren und mit Übernehmen speichern.','Effect unconfirmed. Try basic settings and choose Apply to save.');
+      if(ready){
+        status.textContent=(!host?t('Vorschau lädt …','Preview loading…'):!surface||!measured||measured==='rgba(0, 0, 0, 0)'?uncertain:
+          t('Kartenfläche erkannt. Prüfe die Wirkung in der Vorschau.','Card surface detected. Check the preview for the effect.'))+
+          (imported.custom.size?' '+t('Individuell: ','Custom: ')+[...imported.custom].join(', '):'');
+      }
       if(key===signature)return;
       signature=key;available=ready;targets=next;
       panel.querySelector('[data-install]').hidden=ready;
-      controls.hidden=!ready||!targets.surface;
-      status.textContent=!ready?t('Card-Mod fehlt. Installiere es bei Bedarf in HACS und lade den Browser neu. Gespeicherte Regeln bleiben erhalten.','Card-mod is unavailable. Optionally install it in HACS and reload. Saved rules are retained.'):
-        !targets.surface?t('Keine bestätigte ha-card-Fläche in der Vorschau.','No verified ha-card surface in the preview.'):
-        t('Nur erkannte Ziele sind verfügbar. Die Position und Größe des Layouts bleiben erhalten.','Only detected targets are available. Layout position and dimensions stay unchanged.');
-      if(!controls.hidden)draw();
+      controls.hidden=!ready;
+      if(!ready)status.textContent=t('Card-Mod fehlt. Installiere es bei Bedarf in HACS und lade den Browser neu. Gespeicherte Regeln bleiben erhalten.','Card-mod is unavailable. Optionally install it in HACS and reload. Saved rules are retained.');
+      if(ready){
+        const open=[...controls.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent);
+        const all=[...controls.querySelectorAll('input,select,textarea')];
+        const invalid=all.filter(f=>!f.validity.valid).map(f=>[all.indexOf(f),f.value]);
+        draw();
+        for(const d of controls.querySelectorAll('details'))if(open.includes(d.querySelector('summary').textContent))d.open=true;
+        for(const [id,value] of invalid){
+          const field=controls.querySelectorAll('input,select,textarea')[id];
+          if(field)field.value=value;
+        }
+      }
     };
     const update=()=>{
       panel.hidden=mode.value!=='card-mod';
@@ -7509,39 +7644,58 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       refresh();
     };
     const patch=()=>{
-      if(!available||!targets.surface)throw Error(status.textContent);
+      if(!available)throw Error(status.textContent);
       const invalid=controls.querySelector(':invalid');
       if(invalid){invalid.closest('details').open=true;invalid.reportValidity();throw Error(t('Prüfe HEX, RGB und Zahlenbereiche.','Check HEX, RGB and numeric ranges.'));}
       const rules={};
       const missing=t('Das Design enthält nicht verfügbare Ziele. Prüfe den Kartentyp oder setze das Design zurück.','Unavailable design targets. Check the card type or reset the design.');
       for(const k of Object.keys(values)){
         const field=fields().find(f=>f.dataset.mod===k);
-        if(!field||String(field.type==='checkbox'?field.checked:field.value)!==String(values[k]))throw Error(missing);
+        if(!field)throw Error(missing);
+        const current=field.type==='checkbox'?field.checked:field.type==='number'?field.valueAsNumber:field.value;
+        if(current!==values[k])throw Error(missing);
       }
-      const v=values,has=(...keys)=>keys.some(k=>Object.hasOwn(v,k));
+      const v={...defaults,...values},has=(...keys)=>keys.some(k=>Object.hasOwn(values,k));
       const add=(id,props)=>{
         if(!props.length)return;
-        const {selector,path}=targets[id];
+        const {selector,path}=targets[id]||{selector:'ha-card',path:'.'};
         rules[path]=(rules[path]||'')+selector+' { '+props.join(' !important; ')+' !important; }\n';
       };
       const box=[];
-      if(v.paint){
+      for(const [key,name] of [['text','color'],['primary','--primary-text-color'],['secondary','--secondary-text-color']])
+        if(has(key))box.push(name+': '+v[key]);
+      if(has('font'))box.push('font-size: '+v.font+'px');
+      if(v.paint&&has('paint','bg','transparent','gradient','end')){
         const rgba=hex=>'rgba('+rgb(hex).join(',')+','+(100-(v.transparent??0))/100+')';
         const start=rgba(v.bg||'#00897b');
         box.push('background: '+(v.gradient?'linear-gradient(135deg,'+start+','+rgba(v.end||'#16324a')+')':start));
       }
-      if(has('stroke','line','border'))box.push('border: '+(v.stroke??1)+'px '+(v.line||'solid')+' '+(v.border||'#64748b'));
+      if(has('stroke'))box.push('border-width: '+v.stroke+'px');
+      if(has('line')||has('stroke')&&!v.line)box.push('border-style: '+(v.line||'solid'));
+      if(has('border'))box.push('border-color: '+v.border);
       if(has('radius'))box.push('border-radius: '+v.radius+'px');
-      if(has('shadow','dx','dy','blur'))box.push('box-shadow: '+(v.dx??0)+'px '+(v.dy??3)+'px '+(v.blur??10)+'px '+(v.shadow||'#364353'));
+      if(has('shadow','dx','dy','blur','shadowAlpha')&&imported.custom.has('box-shadow'))
+        throw Error(t('Individuellen Schatten im CSS bearbeiten.','Edit the custom shadow in CSS.'));
+      if(has('shadow','dx','dy','blur','shadowAlpha'))box.push('box-shadow: '+(v.dx??0)+'px '+(v.dy??3)+'px '+(v.blur??10)+'px '+(v.shadow||'#364353')+(v.shadowAlpha??255).toString(16).padStart(2,'0'));
       if(has('glass'))box.push('backdrop-filter: blur('+v.glass+'px)');
       for(const prop of ['padding','margin'])if(has(prop))box.push(prop+': '+v[prop]+'px');
       if(v.manual?.trim()){
         const style=document.createElement('div').style;
         style.cssText=v.manual;
-        if(!style.length||/[{}@]|url\s*\(|\/\*/i.test(v.manual))throw Error(t('Nur gültige lokale CSS-Eigenschaften ohne URLs verwenden.','Use valid local CSS declarations without URLs.'));
+        if(!style.length||/[{}@<>]|url\s*\(|\/\*/i.test(v.manual))throw Error(t('Nur gültige lokale CSS-Eigenschaften ohne URLs verwenden.','Use valid local CSS declarations without URLs.'));
         for(const key of style)box.push(key+': '+style.getPropertyValue(key));
       }
       add('surface',box);
+      if(v.condition){
+        const op=v.comparison||'on',entity=v.entity||'';
+        if(!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(entity))
+          throw Error(t('Wähle eine gültige Entität.','Choose a valid entity.'));
+        const state="states('"+entity+"')";
+        const compare={gt:'>',lt:'<',ge:'>=',le:'<=',eq:'=='};
+        const expression=['on','off'].includes(op)?state+" == '"+op+"'":
+          'is_number('+state+') and ('+state+' | float(0)) '+compare[op]+' '+Number(v.threshold??0);
+        rules['.']=(rules['.']||'')+'{% if '+expression+' %}ha-card { background: '+(v.matched||'#00897b')+' !important; }{% endif %}\n';
+      }
       for(const id of Object.keys(targets)){
         const k=id+'/',props=[];
         if(has(k+'size')){
@@ -7559,7 +7713,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const build=design=>{
       warn.textContent='';
       const active=mode.value==='card-mod';
-      if(active&&available&&targets.surface&&controls.querySelector(':invalid'))patch();
+      if(active&&available&&controls.querySelector(':invalid'))patch();
       if(active&&card.design?.external_mode==='card-mod'&&JSON.stringify(values)===JSON.stringify(initial)){
         if(previous&&JSON.stringify(config.card_mod?.style)!==JSON.stringify(previous.output))this.cardModResult(config,previous,null);
         return {...card,design};
@@ -7579,13 +7733,17 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       template(){
         if(mode.value!=='card-mod')return undefined;
         patch();
-        const {manual,...visual}=values;
+        const {manual,entity,condition,comparison,threshold,matched,...visual}=values;
+        if(visual.paint){
+          visual.bg??=defaults.bg||'#00897b';
+          visual.transparent??=defaults.transparent??0;
+        }
         return structuredClone(visual);
       },
       load(visual){
         if(!visual){values={};if(targets.surface)draw();return;}
         inspect();
-        if(!available||!targets.surface)throw Error(status.textContent);
+        if(!available)throw Error(status.textContent);
         const old=values;
         values=structuredClone(visual);
         try{draw();patch();}catch(e){values=old;draw();throw e;}
