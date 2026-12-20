@@ -40,7 +40,7 @@ Für die erste Karte nutzt du **Vorlage im Tab** oder im gewählten Raum **Gespe
 
 ![Positionierungsfläche](assets/wall-panel-position.png)
 
-Öffne unter **03 · Kartengruppen & Kartenreihenfolge** die **Kartenreihenfolge** (5). Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab. Über 02 erreichst du dieselbe Liste. Bei zwei Spalten stehen 1 und 2 zeilenweise nebeneinander, spaltenweise untereinander (bei vier Karten). Gruppen bleiben zusammen, sofern du sie unter 02 nicht auflöst. Bei Platzmangel wird keine Teilanordnung übernommen. Mit **Rückgängig** stellst du die vorherige Anordnung wieder her.
+Klappe unter **02 · Anordnen, Ausrichten & Verteilen** die **Kartenreihenfolge** (5) auf. Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab. Bei zwei Spalten stehen 1 und 2 zeilenweise nebeneinander, spaltenweise untereinander (bei vier Karten). Gruppen bleiben zusammen, sofern du sie unter 02 nicht auflöst. Bei Platzmangel wird keine Teilanordnung übernommen. Mit **Rückgängig** stellst du die vorherige Anordnung wieder her.
 
 Wähle (1) den Raum oder die direkten Tab-Karten. Ziehe eine Karte an ihren Platz und ändere ihre Größe am Rand oder (2) am Eckgriff. Die Kontur folgt der sichtbaren Karte. Beim Öffnen bleiben die gespeicherten Kartenmaße erhalten. Mit (3) **Rahmen automatisch anpassen** passt du die Kartenrahmen und die zugehörigen Bereichsrahmen an.
 
@@ -161,6 +161,8 @@ Aktiviere unter **Zustandsfarbe** die Bedingung (1). Wähle die Entität (2) und
 ![Zustandsfarbe mit Sensorgrenzwert](assets/state-de.png)
 
 Eindeutige Werte aus vorhandenem CSS erscheinen beim Öffnen, auch bei einer Appliance-TRV. Die letzte gleichrangige Deklaration gewinnt. Werte mit `!important` haben Vorrang. Individuelle Regeln prüfst du im Karteneditor. Ändere nur die gewünschten Werte. Mit dem beschrifteten Standardknopf setzt du eine Einstellung zurück. **Auf Standard zurücksetzen** stellt das ursprüngliche CSS wieder her. Konflikte mit manuell geändertem CSS musst du zuerst im Karteneditor klären.
+
+Bei der Appliance-TRV wirkt **Schriftgröße** auch auf die Texte in den Kacheln. Unter **Kachelbeschriftungen**, **Kachelwerte** und **Kacheleinheiten** kannst du jeweils eine eigene Größe festlegen. Diese hat Vorrang. Die **Solltemperatur** bleibt separat einstellbar.
 
 Die Trefferfarbe ersetzt den Kartenhintergrund nur bei erfüllter Bedingung. Bei unbekannten oder nicht verfügbaren Zuständen sowie ungültigen Messwerten gilt der normale Hintergrund. Designvorlagen übernehmen keine Bindung an die ausgewählte Entität.
 

@@ -40,7 +40,7 @@ For the first card, use **Template in tab** or **Saved templates** in the select
 
 ![Positioning canvas](assets/wall-panel-position-en.png)
 
-Open **Card order** (5) under **03 · Card groups & card order**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview. Section 02 links to the same list. With four cards and two columns, 1 and 2 sit side by side in row order or one above the other in column order. Groups stay together unless dissolved in 02. If space runs out, no partial arrangement is applied. Use **Undo** to restore the previous arrangement.
+Expand **Card order** (5) under **02 · Arrange, align & distribute**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview. With four cards and two columns, 1 and 2 sit side by side in row order or one above the other in column order. Groups stay together unless dissolved in 02. If space runs out, no partial arrangement is applied. Use **Undo** to restore the previous arrangement.
 
 Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 
@@ -161,6 +161,8 @@ Under **State color**, enable the condition (1). Choose the entity (2) and compa
 ![State color with a sensor threshold](assets/state-en.png)
 
 The designer reads identifiable CSS settings when you open a card, including an Appliance TRV. The last declaration of equal priority wins. Declarations with `!important` take priority. Review custom rules in the card editor. Change only the settings you need. Use the named default button to revert one setting. **Reset to defaults** restores the original CSS. Resolve conflicts with manually changed CSS in the card editor first.
+
+For an Appliance TRV, **Font size** also applies to the text in the tiles. Set individual sizes under **Tile labels**, **Tile values** and **Tile units** to override it. **Target temperature** uses a separate setting.
 
 The match color replaces the background only while the condition holds. Unknown or unavailable states and invalid readings leave the normal background in place. Design templates omit the selected entity binding.
 
