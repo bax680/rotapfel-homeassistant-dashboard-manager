@@ -25,7 +25,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.1.1"
+VERSION = "2.1.2"
 RELEASE_CHANNEL = "alpha"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
@@ -493,6 +493,19 @@ class RotapfelView(HomeAssistantView):
                 seen.add(frame_id)
                 if not isinstance(frame.get("label"), str) or len(frame["label"]) > 80:
                     return False
+                for key in ("showLabel", "inheritLabel"):
+                    if key in frame and type(frame[key]) is not bool:
+                        return False
+                for key in ("labelColor", "labelFill"):
+                    if key in frame and (not isinstance(frame[key], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", frame[key])):
+                        return False
+                if frame.get("labelAlign", "left") not in ("left", "center", "right"):
+                    return False
+                if frame.get("labelWeight", "400") not in ("400", "500", "600", "700", "800"):
+                    return False
+                for key, low, high in (("labelSize", 10, 40), ("fillOpacity", 0, 100)):
+                    if key in frame and (type(frame[key]) is not int or not low <= frame[key] <= high):
+                        return False
                 color = frame.get("color")
                 if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
                     return False
