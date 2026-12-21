@@ -150,13 +150,13 @@ Im Editor scrollst du auf breiten Bildschirmen durch die Einstellungen, während
 
 ### Karte oder Rahmen gestalten
 
-1. Öffne **Design bearbeiten** in den Kartenoptionen oder im Karteneditor. Wähle **Card-Mod-Design** (1) für die Karte selbst oder **Rotapfel-Design** für den äußeren Rahmen.
+1. Öffne **Design bearbeiten** in den Kartenoptionen oder im Karteneditor. Wähle **Individuelles Design** (1). Für dieses Beispiel benötigst du Card-Mod und eine unterstützte Karte. Aktiviere **Eigener Hintergrund**.
 2. Gib bei **HEX** (2) `#00897B` ein. Die RGB-Felder zeigen 0, 137 und 123. Stelle die Transparenz (3) auf 30 %. Die Schrift bleibt deckend.
 3. Prüfe die **Live-Vorschau** (4) und klicke auf **Übernehmen** (5). Bestätige gegebenenfalls auch den Karteneditor.
 
 ![Card-Mod mit Farbeingabe, Transparenz und Live-Vorschau](assets/card-mod-de.png)
 
-Aktiviere unter **Zustandsfarbe** die Bedingung (1). Wähle die Entität (2) und den Vergleich (3). Gib für einen Zahlenvergleich den Grenzwert (4) ein und wähle die Trefferfarbe (5). Bei Ein/Aus entfällt der Grenzwert.
+Unter **Zustandsfarbe** kannst du den Hintergrund (1), die Schrift (6) und das Symbol (7) einzeln ändern. Wähle Entität (2) und Vergleich (3), bei Zahlen auch den Grenzwert (4). Lege die Trefferfarbe (5) für den Hintergrund fest. Prüfe den Wechsel in der Vorschau.
 
 ![Zustandsfarbe mit Sensorgrenzwert](assets/state-de.png)
 
@@ -167,6 +167,10 @@ Bei der Appliance-TRV wirkt **Schriftgröße** auch auf die Texte in den Kacheln
 Die Trefferfarbe ersetzt den Kartenhintergrund nur bei erfüllter Bedingung. Bei unbekannten oder nicht verfügbaren Zuständen sowie ungültigen Messwerten gilt der normale Hintergrund. Designvorlagen übernehmen keine Bindung an die ausgewählte Entität.
 
 Auch bei unbestätigter Wirkung kannst du Grundfarben, Schrift, Rand, Schatten oder eigenes CSS ausprobieren und mit **Übernehmen** speichern. Kontrolliere die Vorschau und das veröffentlichte Dashboard. Energy Cockpit kann eigene Hintergrundregeln verwenden. Für den äußeren Rahmen steht weiterhin das Rotapfel-Design zur Verfügung.
+
+**Bestehendes Design behalten.** Rotapfel erhält deinen äußeren Rahmen auch ohne Card-Mod. Wenn die Karte eine einfache Übernahme unterstützt, kannst du Farbe, Transparenz und Rundung auf der Kartenfläche ausprobieren. Vergleiche die Vorschau und wähle **Übernehmen** oder **Abbrechen**. Bei eigenen Regeln oder Schatten bleibt die bisherige Fläche erhalten. Mit **Home Assistant Standard** kannst du die Rotapfel-Gestaltung zurücksetzen. Prüfe vor dem Speichern auch eigenes CSS.
+
+**Schriftkontrast.** Auf einer deckenden einfarbigen Fläche wählt der automatische Kontrast Schwarz oder Weiß. Eigene Schriftfarben haben Vorrang. Bei Transparenz oder Verlauf bleibt die bisherige Farbe erhalten. Wechselt die Entität zu einem ungültigen Wert, gilt wieder das Grunddesign. Die Karte kann eigene Farben vorgeben.
 
 Card-Mod ist optional. Fehlt es, folge dem Installationslink und prüfe erneut. Detailregler hängen vom Kartentyp ab. Bei Entitäten kannst du zum Beispiel die Bezeichnung vergrößern, bei einem Button seine Beschriftung. Wähle **Standard** neben einem Wert, um ihn zurückzusetzen. Der erweiterte Bereich akzeptiert lokale CSS-Eigenschaften wie `letter-spacing: 1px;`. Bei Konflikten prüfe vorhandene Regeln im Karteneditor. Vorlagen übertragen die grafischen Einstellungen auf kompatible Karten. Entitäten und eigenes CSS bleiben bei der jeweiligen Karte.
 

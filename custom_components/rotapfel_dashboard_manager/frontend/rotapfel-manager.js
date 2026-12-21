@@ -1,9 +1,9 @@
 import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.1.4';
+const ROTAPFEL_FRONTEND_VERSION = '2.1.5';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '4';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4'];
+const ROTAPFEL_FRONTEND_ALPHA = '5';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -900,6 +900,16 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
+    if(version==='2.1.5')return [
+      ['legacy',this.t('Altbestand','Existing cards'),this.t('Öffne eine gestaltete Karte. Ändere die Farbe und brich ab.','Open a styled card. Change its color and cancel.'),this.t('Design, CSS und Position bleiben gleich.','Design, CSS and position stay unchanged.')],
+      ['design',this.t('Gemeinsamer Designer','Unified designer'),this.t('Öffne das individuelle Design im Karteneditor und in den Kartenoptionen.','Open Custom design from the card editor and card options.'),this.t('Beide zeigen dieselben Werkzeuge. Ohne Card-Mod bleibt Rotapfel verfügbar.','Both show the same tools. Rotapfel remains available without card-mod.')],
+      ['transfer',this.t('Vorschau','Preview'),this.t('Übertrage einen einfachen Rotapfel-Hintergrund zur Vorschau und bestätige erst nach dem Vergleich.','Preview transferring a simple Rotapfel background and compare before applying.'),this.t('Die Fläche erscheint einmal. Unsichere Übernahmen sind gesperrt.','The surface appears once. Unsafe transfers are blocked.')],
+      ['trv',this.t('TRV und Reihenfolge','TRV and card order'),this.t('Prüfe vier TRV-Schriftgrößen und öffne die Reihenfolge in 02.','Check four TRV font sizes and expand card order in 02.'),this.t('Einzelgrößen haben Vorrang. 03 bleibt geschlossen.','Individual sizes take priority. 03 stays closed.')],
+      ['state',this.t('Zustandsfarben','State colors'),this.t('Teste an einem Button Hintergrund, Schrift und Symbol zuerst einzeln, dann gemeinsam. Schalte ein und aus.','Try background, text and icon separately on a button, then together. Switch on and off.'),this.t('Nur gewählte Farben wechseln ohne Neuladen und kehren zurück.','Only selected colors change and revert without a reload.')],
+      ['threshold',this.t('Grenzwert','Threshold'),this.t('Prüfe größer 20 mit 19, 20, 21 und unbekanntem Zustand.','Test greater than 20 with 19, 20, 21 and an unknown state.'),this.t('Nur 21 löst die Farbe aus.','Only 21 triggers the color.')],
+      ['contrast',this.t('Kontrast','Contrast'),this.t('Aktiviere Kontrast auf heller und dunkler deckender Fläche. Wähle dann eine eigene Textfarbe.','Enable contrast on light and dark solid backgrounds, then pick a text color.'),this.t('Eigene Textfarbe hat Vorrang.','Explicit text color takes precedence.')],
+      ['save',this.t('Wiederöffnen','Reopen'),this.t('Speichere zweimal, sichere und veröffentliche eine Kopie.','Save twice, back up and publish a copy.'),this.t('Keine doppelten Regeln. Größe und Position bleiben erhalten.','No duplicate rules. Size and position stay unchanged.')]
+    ];
     if(version==='2.1.4')return [
       ['order',this.t('Kartenreihenfolge','Card order'),this.t('Klappe in 02 die Kartenreihenfolge auf, zu und wieder auf.','Expand, collapse and reopen Card order in section 02.'),this.t('Die Liste bleibt in 02. Abschnitt 03 bleibt geschlossen.','The list stays in 02. Section 03 stays closed.')],
       ['arrange',this.t('Anordnung prüfen','Preview arrangement'),this.t('Sortiere vier Karten ohne Gruppe in zwei Spalten. Brich die Vorschau ab und bestätige sie beim zweiten Versuch.','Sort four ungrouped cards into two columns. Cancel the preview, then try again and confirm.'),this.t('Erst nach der Bestätigung bewegen sich die Karten in zwei Spalten.','Cards move into two columns only after confirmation.')],
@@ -1451,7 +1461,7 @@ class RotapfelDashboardManager extends HTMLElement {
     ];
   }
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1472,7 +1482,7 @@ class RotapfelDashboardManager extends HTMLElement {
         <legend>${e(title)}</legend><p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -2792,6 +2802,10 @@ class RotapfelDashboardManager extends HTMLElement {
     .mod-designer details{border-top:1px solid var(--divider-color,#8999a8);padding:10px 0}
     .mod-designer summary{font-weight:bold;cursor:pointer}
     .mod-designer .mod-rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .design-dialog [hidden]{display:none!important}
+    .design-choice{padding:10px 12px;border:1px solid var(--divider-color,#9995);border-radius:12px;margin-bottom:12px}
+    .design-choice>label{display:grid;gap:6px;font-weight:600}
+    .design-choice select{width:100%;min-width:0}
     .mod-designer button[data-default]{padding:4px 9px;min-height:28px;font-size:12px}
     .mod-designer input[type=checkbox]{width:auto}
     .design-dialog [data-conflict]:not(:empty){border-left:4px solid #d67e2e;padding:10px}
@@ -3176,7 +3190,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -7480,10 +7494,13 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
 
   mountCardModDesigner(card,overlay,refresh){
     const t=this.t.bind(this),mode=overlay.querySelector('#d-external-mode');
+    const choice=overlay.querySelector('#d-design-mode'),transfer=overlay.querySelector('#d-transfer');
+    const legacy=()=>mode.value==='wrapper';
+    const energy=card.custom_config?.type==='custom:energy-cockpit-flow-card';
     const config=card.custom_config||{},previous=card.design?.modSource;
     const panel=document.createElement('section');
     panel.className='mod-designer';
-    mode.parentElement.after(panel);
+    transfer.after(panel);
     panel.innerHTML=`<p data-status role="status"></p><div data-install>
       <a href="https://github.com/hacs/integration" target="_blank" rel="noopener">HACS</a> ·
       <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=thomasloven&repository=lovelace-card-mod&category=plugin" target="_blank" rel="noopener">Card-Mod ↗</a>
@@ -7495,7 +7512,20 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const imported=this.cardModDefaults(previous?previous.base:config.card_mod?.style);
     const defaults=imported.values;
     const initial=structuredClone(card.design?.modValues||{});
-    let values=structuredClone(initial),targets={},signature='',available=false;
+    let values=structuredClone(initial),targets={},signature='',inspectedMode='',available=false;
+    const transferable=()=>available&&targets.surface&&!energy&&!config.card_mod&&!previous
+      &&['appliance-card','appliance-trv-card','appliance-washer-card','hui-button-card','hui-entities-card','hui-sensor-card','hui-thermostat-card','mushroom-entity-card','calendar-card-pro','ha-forecast-card'].includes(overlay.querySelector('#d-preview [data-editor-preview-card]')?.firstElementChild?.localName)
+      &&Number(overlay.querySelector('#d-border_width').value)===0&&overlay.querySelector('#d-shadow').value==='none';
+    const transferHint=overlay.querySelector('#d-transfer-hint');
+    const describe=()=>{
+      const can=transferable();
+      transfer.hidden=!legacy()||!can;
+      overlay.querySelector('#d-trial').hidden=!legacy()||!available||!!previous||card.design?.external_mode==='wrapper'||can;
+      transferHint.hidden=!legacy();
+      if(legacy())transferHint.textContent=can?
+        t('Rotapfel erhält Fläche und Rahmen. Übertrage Farbe, Transparenz und Rundung zur Vorschau. Erst Übernehmen speichert.','Rotapfel retains the surface and frame. Preview transferring color, transparency and radius. Only Apply saves changes.'):
+        t('Rotapfel erhält die Fläche. Ohne eindeutiges Ziel oder bei eigenen Regeln, Innenrand oder Schatten bleibt das bestehende Design erhalten.','Rotapfel retains the surface. Existing styles stay in place for uncertain targets, custom rules, inset borders or shadows.');
+    };
     const showError=e=>{warn.textContent=e.message;};
     const color=(key,label,fallback)=>`<label>${label}<input type="color" data-mod="${key}" value="${fallback}"></label>`;
     const check=(key,label)=>`<label><input type="checkbox" data-mod="${key}"> ${label}</label>`;
@@ -7532,6 +7562,12 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         ${choices('comparison',t('Vergleich','Comparison'),{on:t('Ein','On'),off:t('Aus','Off'),gt:'>',lt:'<',ge:'≥',le:'≤',eq:'='})}
         ${number('threshold',t('Grenzwert','Threshold'),-1000000000,1000000000,0)}
         ${color('matched',t('Trefferfarbe','Match color'),'#00897b')}
+        ${check('conditionText',t('Schrift bei Bedingung ändern','Change text when matched'))}
+        ${color('matchedText',t('Schriftfarbe bei Treffer','Matched text color'),'#ffffff')}
+        ${check('conditionIcon',t('Symbol bei Bedingung ändern','Change icon when matched'))}
+        ${color('matchedIcon',t('Symbolfarbe bei Treffer','Matched icon color'),'#ffb300')}
+        ${check('contrast',t('Automatischer Schriftkontrast','Automatic text contrast'))}
+        <p>${t('Kontrast nur bei eindeutiger, deckender Fläche. Bei Durchsicht, Verlauf oder eigener Schriftfarbe bleibt die Schrift erhalten. Manche Karten bestimmen Farben selbst.','Contrast applies to known solid backgrounds only. Transparent surfaces, gradients and explicit text colors retain the text style. Some cards control their own colors.')}</p>
         <p>${t('Sonst bleibt der normale Hintergrund erhalten, auch bei fehlenden oder ungültigen Werten.','Otherwise the normal background remains, including for unavailable or invalid values.')}</p>
         </details><details><summary>${t('Rahmen, Schatten und Abstände','Border, shadow and spacing')}</summary>
         ${color('border',t('Rahmenfarbe','Border color'),'#64748b')}
@@ -7572,25 +7608,33 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         }
       }
       sync(preset.bg||'#00897b');
+      // Keep surface ownership exclusive. A legacy frame can still use supported text and icon targets.
+      if(legacy()){
+        for(const key of ['paint','border','manual'])controls.querySelector('[data-mod="'+key+'"]').closest('details').hidden=true;
+        for(const key of ['condition','matched','contrast']){
+          controls.querySelector('[data-mod="'+key+'"]').closest('label').hidden=true;
+          controls.querySelector('[data-default="'+key+'"]')?.setAttribute('hidden','');
+        }
+      }
     };
     const inspect=()=>{
       const host=overlay.querySelector('#d-preview [data-editor-preview-card][data-mounted="1"]')?.firstElementChild;
       const ready=!!customElements.get('card-mod');
       const next=this.cardModTargets(host);
-      if(!host&&signature&&available&&ready&&Object.keys(targets).length){
+      if(!host&&signature&&available&&ready&&Object.keys(targets).length&&inspectedMode===mode.value){
         status.textContent=t('Vorschau lädt …','Preview loading…');return;
       }
-      const key=JSON.stringify([ready,next]);
+      const key=JSON.stringify([ready,next,mode.value]);
       const surface=this.cardModSurface(host);
       const measured=surface&&getComputedStyle(surface).backgroundColor;
       const uncertain=t('Wirkung unbestätigt. Du kannst Grundwerte ausprobieren und mit Übernehmen speichern.','Effect unconfirmed. Try basic settings and choose Apply to save.');
       if(ready){
-        status.textContent=(!host?t('Vorschau lädt …','Preview loading…'):!surface||!measured||measured==='rgba(0, 0, 0, 0)'?uncertain:
+        status.textContent=(!host?t('Vorschau lädt …','Preview loading…'):energy||!surface||!measured||measured==='rgba(0, 0, 0, 0)'?uncertain:
           t('Kartenfläche erkannt. Prüfe die Wirkung in der Vorschau.','Card surface detected. Check the preview for the effect.'))+
           (imported.custom.size?' '+t('Individuell: ','Custom: ')+[...imported.custom].join(', '):'');
       }
-      if(key===signature)return;
-      signature=key;available=ready;targets=next;
+      if(key===signature){describe();return;}
+      signature=key;inspectedMode=mode.value;available=ready;targets=next;describe();
       panel.querySelector('[data-install]').hidden=ready;
       controls.hidden=!ready;
       if(!ready)status.textContent=t('Card-Mod fehlt. Installiere es bei Bedarf in HACS und lade den Browser neu. Gespeicherte Regeln bleiben erhalten.','Card-mod is unavailable. Optionally install it in HACS and reload. Saved rules are retained.');
@@ -7607,8 +7651,10 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       }
     };
     const update=()=>{
-      panel.hidden=mode.value!=='card-mod';
-      overlay.querySelector('#d-background_transparent').closest('details').hidden=!panel.hidden;
+      choice.value=mode.value==='original'?'original':'individual';
+      panel.hidden=choice.value==='original';
+      overlay.querySelector('#d-background_transparent').closest('details').hidden=mode.value==='card-mod';
+      describe();
       if(panel.hidden)return;
       overlay.querySelector('#d-preview details').open=true;inspect();
     };
@@ -7618,6 +7664,33 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(!panel.hidden){const late=!available&&customElements.get('card-mod');inspect();if(late)refresh();}
     },400);
     mode.addEventListener('change',update);
+    let preferred=mode.value==='original'?null:mode.value;
+    const route=value=>{
+      mode.value=value;
+      mode.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    choice.onchange=()=>{
+      if(choice.value==='original'){
+        if(mode.value!=='original')preferred=mode.value;
+        route('original');return;
+      }
+      const host=overlay.querySelector('#d-preview [data-editor-preview-card]')?.firstElementChild;
+      const supported=this.cardModSurface(host)&&!energy&&!card.design?.background_transparent;
+      route(preferred||(customElements.get('card-mod')&&(supported||config.card_mod)?'card-mod':'wrapper'));
+    };
+    overlay.querySelector('#d-trial').onclick=()=>{
+      preferred='card-mod';route(preferred);
+    };
+    transfer.onclick=()=>{
+      if(!transferable())return;
+      const field=key=>overlay.querySelector('#d-'+key);
+      const radius=field('radius_mode').value;
+      values={...values,paint:true,bg:field('bg').value,
+        transparent:field('background_transparent').checked?Number(field('background_transparency').value):100-Number(field('opacity').value)};
+      if(radius!=='auto')values.radius=radius==='square'?0:Number(field('radius').value);
+      preferred='card-mod';route(preferred);
+    };
+    overlay.querySelector('#d-wrapper-options').addEventListener('input',describe);
     controls.onclick=e=>{
       const key=e.target.dataset.default;if(!key)return;
       for(const k of Object.keys(values))if(k===key||key.endsWith('/')&&k.startsWith(key)||key==='paint'&&['bg','gradient','end','transparent'].includes(k))delete values[k];
@@ -7689,7 +7762,17 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         for(const key of style)box.push(key+': '+style.getPropertyValue(key));
       }
       add('surface',box);
-      if(v.condition){
+      const explicitText=has('text','primary')||defaults.text||defaults.primary||imported.custom.has('text')||imported.custom.has('primary')||/color\s*:/i.test(v.manual||'');
+      const textRules=hex=>'color: '+hex+' !important; --primary-text-color: '+hex+' !important;';
+      const auto=v.contrast&&!explicitText;
+      const foreground=hex=>{
+        const linear=rgb(hex).map(n=>n/255).map(n=>n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4);
+        const luminance=linear[0]*0.2126+linear[1]*0.7152+linear[2]*0.0722;
+        return luminance>0.1791288?'#000000':'#ffffff';
+      };
+      if(auto&&v.paint&&v.bg&&!v.gradient&&!v.transparent&&!imported.custom.has('background'))
+        rules['.']=(rules['.']||'')+'ha-card { '+textRules(foreground(v.bg))+' }\n';
+      if(v.condition||v.conditionText||v.conditionIcon){
         const op=v.comparison||'on',entity=v.entity||'';
         if(!/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(entity))
           throw Error(t('Wähle eine gültige Entität.','Choose a valid entity.'));
@@ -7697,7 +7780,14 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         const compare={gt:'>',lt:'<',ge:'>=',le:'<=',eq:'=='};
         const expression=['on','off'].includes(op)?state+" == '"+op+"'":
           'is_number('+state+') and ('+state+' | float(0)) '+compare[op]+' '+Number(v.threshold??0);
-        rules['.']=(rules['.']||'')+'{% if '+expression+' %}ha-card { background: '+(v.matched||'#00897b')+' !important; }{% endif %}\n';
+        const bg=v.matched||'#00897b',icon=v.matchedIcon||'#ffb300';
+        const props=[];
+        if(v.condition)props.push('background: '+bg+' !important;');
+        if(v.conditionText)props.push(textRules(v.matchedText||'#ffffff'));
+        else if(v.condition&&auto)props.push(textRules(foreground(bg)));
+        if(v.conditionIcon)props.push('--state-icon-color: '+icon+' !important;');
+        const iconRule=v.conditionIcon&&targets.icon?' '+targets.icon.selector+' { color: '+icon+' !important; }':'';
+        rules['.']=(rules['.']||'')+'{% if '+expression+' %}ha-card { '+props.join(' ')+' }'+iconRule+'{% endif %}\n';
       }
       for(const id of Object.keys(targets)){
         const k=id+'/',props=[];
@@ -7718,16 +7808,18 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     };
     const build=design=>{
       warn.textContent='';
-      const active=mode.value==='card-mod';
+      const active=mode.value==='card-mod'||legacy()&&(!!previous||Object.keys(values).length>0);
+      if(legacy()&&active&&['paint','bg','condition','contrast','manual','stroke','border','line','radius','shadow','shadowAlpha','dx','dy','blur','padding','margin','glass'].some(k=>Object.hasOwn(values,k)))
+        throw Error(t('Flächenkonflikt. Die vorhandene Gestaltung bleibt erhalten.','Surface conflict. Existing styling is preserved.'));
       if(active&&available&&controls.querySelector(':invalid'))patch();
-      if(active&&card.design?.external_mode==='card-mod'&&JSON.stringify(values)===JSON.stringify(initial)){
+      if(active&&card.design?.external_mode===mode.value&&JSON.stringify(values)===JSON.stringify(initial)){
         if(previous&&JSON.stringify(config.card_mod?.style)!==JSON.stringify(previous.output))this.cardModResult(config,previous,null);
         return {...card,design};
       }
       const result=this.cardModResult(config,previous,active&&Object.keys(values).length?patch():null);
       delete design.modSource;delete design.modValues;
       if(active){
-        design.background_transparent=false;
+        if(!legacy())design.background_transparent=false;
         if(result.source){
           design.modValues=structuredClone(values);design.modSource=result.source;
         }
@@ -7737,9 +7829,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     return {update,showError,build,
       reset(){values={};draw();update();},
       template(){
-        if(mode.value!=='card-mod')return undefined;
+        if(mode.value==='original'||legacy()&&!Object.keys(values).length)return undefined;
         patch();
-        const {manual,entity,condition,comparison,threshold,matched,...visual}=values;
+        const {manual,entity,condition,comparison,threshold,matched,conditionText,conditionIcon,matchedText,matchedIcon,...visual}=values;
         if(visual.paint){
           visual.bg??=defaults.bg||'#00897b';
           visual.transparent??=defaults.transparent??0;
@@ -7783,12 +7875,17 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const selected=(v,expected)=>v===expected?'selected':'';
     overlay.innerHTML=`<div class="design-dialog" style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:16px;width:min(800px,96vw);max-height:92vh;overflow:hidden;box-sizing:border-box">
       <h2 style="margin:0 0 8px">${this.t("Design bearbeiten","Edit design")} · ${this.esc(c.title)}</h2>
-      <p class="muted">${external?this.t("Rotapfel gestaltet den äußeren Rahmen. Card-Mod gestaltet die Karte selbst.","Rotapfel styles the outer frame. Card-mod styles the card itself."):this.t("Rotapfel-Karte: Farben, Text und Kartenrahmen können angepasst werden.","Rotapfel card: Adjust colors, text and frame.")}</p>
       <div class="editor-card-preview-grid">
       <div>
-      ${external?`<div style="border:1px solid var(--divider-color,#9995);border-radius:10px;padding:12px;margin:12px 0"><strong>${this.t("Externe Karte · Design","External card design")}</strong>
-        <p class="muted">${this.t("Vorhandenes CSS bleibt erhalten. Eigene CSS-Eingaben werden nicht in Vorlagen übertragen.","Existing CSS is preserved. Custom CSS input is excluded from templates.")}</p>
-        <label>${this.t("Gestaltung","Styling")}<select id="d-external-mode"><option value="original" ${selected(externalMode,'original')}>${this.t("Home-Assistant-Standard","Home Assistant default")}</option><option value="wrapper" ${selected(externalMode,'wrapper')}>${this.t("Rotapfel-Design","Rotapfel design")}</option><option value="card-mod" ${selected(externalMode,'card-mod')}>${this.t("Card-Mod-Design","Card-mod design")}</option></select></label>
+      ${external?`<div class="design-choice">
+        <label>${this.t("Gestaltung","Styling")}<select id="d-design-mode">
+          <option value="original">${this.t("Home Assistant Standard","Home Assistant default")}</option>
+          <option value="individual">${this.t("Individuelles Design","Custom design")}</option>
+        </select></label>
+        <input type="hidden" id="d-external-mode" value="${this.esc(externalMode)}">
+        <button type="button" class="secondary" id="d-trial" hidden>${this.t("Kartenfläche statt Außenrahmen ausprobieren","Try the card surface instead of the outer frame")}</button>
+        <p class="muted" id="d-transfer-hint" hidden></p>
+        <button type="button" class="secondary" id="d-transfer" hidden>${this.t("Fläche mit Card-Mod vorab ansehen","Preview surface with card-mod")}</button>
       </div>`:''}
       <div id="d-wrapper-options" style="display:${external&&externalMode!=='wrapper'?'none':'block'}"><details open><summary><strong>${external?this.t("Äußerer Rahmen & Farben","Outer frame and colors"):this.t("Hintergrund & Farben","Background and colors")}</strong></summary>
         ${[['bg',external?this.t("Containerhintergrund","Container background"):this.t("Hintergrund","Background"),x.bg],['fg',this.t("Schrift","Text"),x.fg],['accent',this.t("Akzent","Accent"),x.accent],['border_color',this.t("Rahmenfarbe","Border color"),color(original.border_color,'#64748b')]].map(([key,label,val])=>`<label class="color-row"><span>${label}</span><input type="color" id="d-${key}" value="${val}"><span id="v-${key}">${val}</span></label>`).join('')}
@@ -7843,6 +7940,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       border_width:num(el('border_width').value,0,12,0),radius:num(el('radius').value,0,48,12),
       shadow:el('shadow').value,font_size:num(el('font_size').value,10,32,14),text_align:el('text_align').value
     });
+    const opened=read();
     const mod=external?this.mountCardModDesigner(c,overlay,()=>preview()):null;
     const draft=()=>{
       const design=read();
@@ -7933,10 +8031,24 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     el('save').onclick=()=>{
       try{
         const result=draft();
-        c.design=result.design;
+        // A no-op edit must not fill in defaults, clamp old dimensions or add a design object.
+        for(const [key,value] of Object.entries(opened)){
+          if(['modSource','modValues'].includes(key))continue;
+          if(result.design[key]===value){
+            if(Object.hasOwn(original,key))result.design[key]=original[key];
+            else delete result.design[key];
+          }
+        }
+        // Imported Lovelace cards may have no design. The first edit must provide
+        // all five mandatory fields without normalising untouched existing designs.
+        if(JSON.stringify(result.design)!==JSON.stringify(original)){
+          for(const key of ['width','height','bg','fg','accent'])result.design[key]??=opened[key];
+          c.design=result.design;
+        }
         if(mod)c.custom_config=result.custom_config;
       }catch(e){mod.showError(e);return;}
-      if(!external)c.display={...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
+      if(!external&&(el('show-name').checked!==(originalDisplay.show_name!==false)||el('show-id').checked!==(originalDisplay.show_entity_id===true)))
+        c.display={...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
       overlay.remove();change();
     };
     preview();
