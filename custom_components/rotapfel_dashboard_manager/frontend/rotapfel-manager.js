@@ -1,9 +1,9 @@
-import {loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
+import {scaleRotapfelNavigation,rotapfelSurfaceOverflow,loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.1.6';
+const ROTAPFEL_FRONTEND_VERSION = '2.1.7';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '6';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6'];
+const ROTAPFEL_FRONTEND_ALPHA = '7';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -902,19 +902,19 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
-    if(version==='2.1.6')return [
-      ['update',this.t('HACS-Angebot','HACS update'),this.t('2.1.5 und Vorabversionen in HACS','2.1.5 and pre-releases in HACS'),this.t('Öffne HACS vor manueller Auswahl.','Open HACS before manual selection.'),this.t('Prüfe Rotapfel und dann die Manager-Übersicht.','Check Rotapfel and then the manager overview.'),this.t('2.1.6 wird automatisch angeboten. Notiere eine manuelle Auswahl getrennt.','2.1.6 is offered automatically. Record manual selection separately.')],
-      ['legacy',this.t('Altbestand','Existing style'),this.t('Kopie einer gestalteten Karte','A copy of a styled card'),this.t('Öffne Kartenoptionen → Design bearbeiten → Individuelles Design.','Open Card options → Edit design → Custom design.'),this.t('Ändere die Farbe und wähle Abbrechen.','Change the color and cancel.'),this.t('CSS, Farbe und Position bleiben gleich.','CSS, color and position stay unchanged.')],
-      ['transfer',this.t("Fläche übernehmen","Transfer surface"),this.t("Card-Mod geladen. Fehlt es, wähle „Nicht anwendbar“ mit Grund.","Card-mod loaded. If absent, choose “Not applicable” and explain why."),this.t("Wähle Testdashboard erstellen und bestätige. Öffne in Studio 216 die Karte „03 Studio“ → Kartenoptionen → Design bearbeiten → Fläche mit Card-Mod vorab ansehen. Brich ab und prüfe das unveränderte Original.","Select Create test dashboard and confirm. In Studio 216 select “03 Studio” → Card options → Edit design → Preview surface with card-mod. Cancel and check the original."),this.t("Öffne die Vorschau erneut, wähle Übernehmen, speichere das Layout und öffne das Design wieder. Zurück über Dashboard-Übersicht → Änderungen testen. Entferne erst nach Test 04 bei Bedarf nur deine Testkopie über ihre Dashboard-Aktionen → Löschen.","Preview again, apply, save the layout and reopen the design. Return via dashboard overview → Test changes. Only after test 04, optionally delete just your test copy via its dashboard actions → Delete."),this.t("Eine Fläche mit #418888, 20 % Transparenz und 16 px Rundung.","One surface with #418888, 20% transparency and 16 px radius.")],
-      ['guard',this.t("Geschützte Fläche","Protected surface"),this.t("Studio 216 aus Test 03 mit Card-Mod","Studio 216 from test 03 with card-mod"),this.t("Öffne „04 Studio“ → Kartenoptionen → Design bearbeiten.","Select “04 Studio” → Card options → Edit design."),this.t("Prüfe den Hinweis bei „Fläche mit Card-Mod vorab ansehen“. Behalte den Schatten und brich ab.","Read the hint next to “Preview surface with card-mod”. Keep the shadow and cancel."),this.t("Die sichtbare Aktion ist wegen des Schattens gesperrt. Genau das ist richtig.","The visible action is disabled because of the shadow. This is the intended protection.")],
-      ['resize',this.t('Kartenkante','Card edge'),this.t('Testkopie mit Custom Card','Test copy with a custom card'),this.t('Öffne Positionierung → Einpassen. Ziehe waagerecht, senkrecht und diagonal.','Open positioning → Fit. Drag horizontally, vertically and diagonally.'),this.t('Wähle zweimal Rahmen automatisch anpassen.','Select automatic frame fitting twice.'),this.t('Kante folgt der sichtbaren Karte ohne weiteres Schrumpfen.','Outline follows the visible card without repeated shrinking.')],
+    if(['2.1.6','2.1.7'].includes(version))return [
+      ['update',this.t('HACS-Angebot','HACS update'),(version==='2.1.7'?'2.1.6':'2.1.5')+this.t(' und Vorabversionen in HACS',' and pre-releases in HACS'),this.t('Öffne HACS vor manueller Auswahl.','Open HACS before manual selection.'),this.t('Prüfe Rotapfel und dann die Manager-Übersicht.','Check Rotapfel and then the manager overview.'),version+this.t(' wird automatisch angeboten. Notiere eine manuelle Auswahl getrennt.',' is offered automatically. Record manual selection separately.')],
+      ['legacy',this.t('Altbestand','Existing style'),this.t('Kopie einer gestalteten Karte','A copy of a styled card'),this.t('Wähle Design oder Karte konfigurieren → Design bearbeiten → Individuelles Design.','Select Design or Configure card → Edit design → Custom design.'),this.t('Ändere die Farbe und wähle Abbrechen.','Change the color and cancel.'),this.t('CSS, Farbe und Position bleiben gleich. Bei Platzmeldung Aktion, Profil und freie Fläche notieren.','CSS, color and position stay unchanged. For space warnings record action, profile and free space.')],
+      ['transfer',this.t("Fläche übernehmen","Transfer surface"),this.t("Card-Mod geladen. Fehlt es, wähle „Nicht anwendbar“ mit Grund.","Card-mod loaded. If absent, choose “Not applicable” and explain why."),this.t("Wähle Testdashboard erstellen und bestätige. Öffne in Studio 216 die Karte „03 Studio“ → Design → Fläche mit Card-Mod vorab ansehen. Prüfe die inaktiven Außenwerte und wähle Zurück zum Außenrahmen. Brich ab und prüfe das unveränderte Original.","Select Create test dashboard and confirm. In Studio 216 select “03 Studio” → Design → Preview surface with card-mod. Check the inactive outer settings and select Back to outer frame. Cancel and check the original."),this.t("Öffne die Vorschau erneut, wähle Übernehmen, speichere das Layout und öffne das Design wieder. Zurück über Dashboard-Übersicht → Änderungen testen. Entferne erst nach Test 04 bei Bedarf nur deine Testkopie über ihre Dashboard-Aktionen → Löschen.","Preview again, apply, save the layout and reopen the design. Return via dashboard overview → Test changes. Only after test 04, optionally delete just your test copy via its dashboard actions → Delete."),this.t("Eine Fläche mit #418888, 20 % Transparenz und 16 px Rundung.","One surface with #418888, 20% transparency and 16 px radius.")],
+      ['guard',this.t("Geschützte Fläche","Protected surface"),this.t("Studio 216 aus Test 03 mit Card-Mod","Studio 216 from test 03 with card-mod"),this.t("Öffne „04 Studio“ → Design.","Select “04 Studio” → Design."),this.t("Prüfe den Hinweis bei „Fläche mit Card-Mod vorab ansehen“. Behalte den Schatten und brich ab.","Read the hint next to “Preview surface with card-mod”. Keep the shadow and cancel."),this.t("Die sichtbare Aktion ist wegen des Schattens gesperrt. Genau das ist richtig.","The visible action is disabled because of the shadow. This is the intended protection.")],
+      ['resize',this.t('Kartenkante','Card edge'),this.t('Testkopie mit Custom Card','Test copy with a custom card'),this.t('Öffne Positionierung → Einpassen. Ziehe waagerecht, senkrecht und diagonal.','Open positioning → Fit. Drag horizontally, vertically and diagonally.'),this.t('Prüfe zuerst die Kanten nach dem Loslassen. Wähle erst dann zweimal Rahmen automatisch anpassen und gehe zurück.','Check edges on release first. Only then select Fit frame automatically twice and go back.'),this.t('Kante folgt der sichtbaren Karte ohne weiteres Schrumpfen.','Outline follows the visible card without repeated shrinking.')],
       ['area',this.t('Bereichsrahmen','Area frame'),this.t('Oben links belegt, freie Fläche rechts','Occupied top left and free space on the right'),this.t('Wähle eine Karte und in 05 Rahmen um ausgewählte Karten.','Select a card and frame the selection in 05.'),this.t('Vergrößere und verkleinere die Karte.','Enlarge and shrink the card.'),this.t('Der Bereich folgt mit Abstand und Beschriftung. Bei Platzmangel bleibt alles unverändert.','The area follows with padding and label. Insufficient space leaves everything unchanged.')],
       ['push',this.t('Gemeinsam ausweichen','Move together'),this.t('Bereich mit Karten, automatisches Schieben aktiv','Area with cards and automatic pushing enabled'),this.t('Vergrößere eine andere Karte bis in den Bereich.','Enlarge an outside card into the area.'),this.t('Prüfe Abstände und wähle Rückgängig.','Check spacing and select Undo.'),this.t('Rahmen und Mitglieder weichen gemeinsam aus und kehren zusammen zurück.','Frame and members move and return together.')],
-      ['state',this.t("Schaltzustand","On/off state"),this.t("Testbutton mit Card-Mod. Keine produktiven Geräte verwenden.","Test button with card-mod. Use no production devices."),this.t("Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Schalter. Nenne ihn Studio Licht. Notiere seine tatsächliche Entitäts-ID. Wähle diese unter Design bearbeiten → Zustandsfarbe → Entität, Vergleich Ein.","Settings → Devices & services → Helpers → Create helper → Toggle. Name it Studio Light. Note its actual entity ID. Select that ID under Edit design → State color → Entity, comparison On."),this.t("Aktiviere nur Schrift #FFFABC und Symbol #119933. Schalte in einem zweiten HA-Fenster unter Helfer ein und aus. Die Vorschau ist nicht bedienbar. Brich danach ab und lösche unter Helfer nur den eigenen Testhelfer.","Enable only text #FFFABC and icon #119933. Switch on and off in Helpers in another HA window. The preview is read-only. Cancel and delete only your own test helper in Helpers."),this.t("Ein färbt Schrift und Symbol, Aus stellt beide zurück. Der Hintergrund bleibt gleich.","On changes text and icon, Off restores both. The background stays unchanged.")],
+      ['state',this.t("Schaltzustand","On/off state"),this.t("Testbutton und eigene Appliance mit Card-Mod. Typ und Variante notieren. Keine produktiven Geräte verwenden.","Test button and your own appliance with card-mod. Record type and variant. Use no production devices."),this.t("Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Schalter. Nenne ihn Studio Licht. Notiere seine tatsächliche Entitäts-ID. Wähle diese unter Design bearbeiten → Zustandsfarbe → Entität, Vergleich Ein.","Settings → Devices & services → Helpers → Create helper → Toggle. Name it Studio Light. Note its actual entity ID. Select that ID under Edit design → State color → Entity, comparison On."),this.t("Teste Schrift #FFFABC und Symbol #119933 einzeln und zusammen. Prüfe Kachelsymbole bei TRV, LED-Streifen oder Pelletofen. Bei reinen Bildern begründe „Nicht anwendbar“. Schalte in einem zweiten HA-Fenster unter Helfer ein und aus. Die Vorschau ist nicht bedienbar. Brich danach ab und lösche unter Helfer nur den eigenen Testhelfer.","Test text #FFFABC and icon #119933 separately and together. Check tile icons on a TRV, LED strip or pellet stove. For artwork alone explain “Not applicable”. Switch on and off in Helpers in another HA window. The preview is read-only. Cancel and delete only your own test helper in Helpers."),this.t("Ein färbt Schrift und unterstützte Symbole. Feste Bilder bleiben unverändert, Aus stellt beide zurück. Der Hintergrund bleibt gleich.","On changes text and supported icons. Fixed images stay unchanged, Off restores both. The background stays unchanged.")],
       ['threshold',this.t("Zahlengrenze","Threshold"),this.t("Testbutton mit Card-Mod, keine Heizung","Test button with card-mod, no heating controls"),this.t("Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Zahl. Studio Zahl, 0 bis 30, Schrittweite 1. Notiere die tatsächliche Entitäts-ID. Unter Design bearbeiten → Zustandsfarbe diese Entität und nur Hintergrund #993322 wählen.","Settings → Devices & services → Helpers → Create helper → Number. Studio Number, 0 to 30, step 1. Note the assigned entity ID. Under Edit design → State color choose that ID and only background #993322."),this.t("Vergleich > und Grenzwert 20 fest lassen. Stelle nur den Helfer in einem zweiten HA-Fenster unter Helfer auf 19 → 20 → 21 → 19. Brich im Designer ab und lösche unter Helfer nur deinen Testhelfer.","Keep comparison > and threshold 20 fixed. In another HA window set only the number in Helpers to 19 → 20 → 21 → 19. Cancel the design and delete only your test helper in Helpers."),this.t("Nur 21 färbt den Hintergrund. Bei 19 kehrt er ohne Neuladen zurück.","Only 21 colors the background. At 19 it reverts without reloading.")],
       ['mobile',this.t('Schmale Ansicht','Narrow view'),this.t('Smartphone oder schmales Fenster','Phone or narrow window'),this.t('Öffne den Designer im Hochformat und ändere eine Farbe.','Open the designer in portrait and change a color.'),this.t('Wechsle ins Querformat und aktiviere den HA-Dunkelmodus.','Rotate to landscape and enable HA dark mode.'),this.t('Entwurf bleibt sichtbar, Übernehmen und Abbrechen sind erreichbar.','Draft remains visible and Apply and Cancel stay accessible.')],
-      ['dial',this.t("Thermostatskala","Thermostat dial"),this.t("Native HA-Thermostatkarte mit Testentität und Card-Mod. Fehlt die Skala im Designer, begründe „Nicht anwendbar“.","Native HA thermostat with a test entity and card-mod. If dial controls are missing, explain “Not applicable”."),this.t("Notiere den Sollwert. Öffne auf einer Kopie Kartenoptionen → Design bearbeiten → Individuelles Design → Thermostatskala. Skalenhintergrund #8844EE und aktiver Bogen #00CC66.","Note the setpoint. On a copy open Card options → Edit design → Custom design → Thermostat dial. Dial track #8844EE and active arc #00CC66."),this.t("Prüfe die Vorschau, übernimm und speichere. Öffne erneut, setze die Testgestaltung auf Standard zurück und speichere.","Check preview, apply and save. Reopen, reset the test design to default and save."),this.t("Violette Spur und grüner Bogen bleiben bis zum Reset. Sollwert unverändert.","Purple track and green arc persist until reset. Setpoint unchanged.")],
-      ['appliances',this.t("Appliance-Karten","Appliance cards"),this.t("Testkopien mit Card-Mod. Notiere je Variante Ergebnis oder fehlende Voraussetzung. Fehlen alle, begründe „Nicht anwendbar“.","Test copies with card-mod. Record the result or missing requirement per variant. If all are missing, explain “Not applicable”."),this.t("Öffne jeweils Kartenoptionen → Design bearbeiten → Individuelles Design. A Kaminofen → Gerätetitel 27 px. B Videotürklingel → Gerätetitel 27 px. C Waschmaschine → Gerätename 27 px. D TRV → Beschriftung 15, Wert 22, Einheit 13 und Solltemperaturschrift 19 px.","For each, open Card options → Edit design → Custom design. A Wood stove → Device title 27 px. B Video doorbell → Device title 27 px. C Washer → Appliance name 27 px. D TRV → label 15, value 22, unit 13 and setpoint text 19 px."),this.t("Je Karte Vorschau prüfen, übernehmen, speichern, erneut öffnen und die Testgestaltung auf Standard zurücksetzen. Speichere und notiere A–D im Bemerkungsfeld.","For each card check preview, apply, save, reopen and reset the test design to default. Save and record A–D in Remarks."),this.t("Nur die gewählten Texte ändern sich und bleiben bis zum Reset erhalten.","Only the selected text changes and persists until reset.")],
+      ['dial',this.t("Thermostatskala","Thermostat dial"),this.t("Native HA-Thermostatkarte mit Testentität und Card-Mod. Fehlt die Skala im Designer, begründe „Nicht anwendbar“.","Native HA thermostat with a test entity and card-mod. If dial controls are missing, explain “Not applicable”."),this.t("Notiere den Sollwert. Öffne auf einer Kopie Design → Individuelles Design → Thermostatskala. Skalenhintergrund #8844EE und aktiver Bogen #00CC66.","Note the setpoint. On a copy open Design → Custom design → Thermostat dial. Dial track #8844EE and active arc #00CC66."),this.t("Prüfe die Vorschau, übernimm und speichere. Öffne erneut, setze die Testgestaltung auf Standard zurück und speichere.","Check preview, apply and save. Reopen, reset the test design to default and save."),this.t("Violette Spur und grüner Bogen bleiben bis zum Reset. Sollwert unverändert.","Purple track and green arc persist until reset. Setpoint unchanged.")],
+      ['appliances',this.t("Appliance-Karten","Appliance cards"),this.t("Testkopien mit Card-Mod. Notiere je Variante Ergebnis oder fehlende Voraussetzung. Fehlen alle, begründe „Nicht anwendbar“.","Test copies with card-mod. Record the result or missing requirement per variant. If all are missing, explain “Not applicable”."),this.t("Öffne jeweils Design → Individuelles Design. A Pelletofen → Gerätename oder Kaminofen → Gerätetitel 27 px. B Kompakte Videotürklingel → Gerätetitel 27 px. Prüfe die ganze Zeile. C Waschmaschine → Gerätename 27 px. D TRV → Raumname 27, Beschriftung 15, Wert 22, Einheit 13 und Solltemperaturschrift 19 px.","For each, open Design → Custom design. A Pellet stove → Appliance name or wood stove → Device title 27 px. B Compact video doorbell → Device title 27 px. Check the entire line. C Washer → Appliance name 27 px. D TRV → room name 27, label 15, value 22, unit 13 and setpoint text 19 px."),this.t("Je Karte Vorschau prüfen, übernehmen, speichern, erneut öffnen und die Testgestaltung auf Standard zurücksetzen. Speichere und notiere Typ und Variante A–D im Bemerkungsfeld.","For each card check preview, apply, save, reopen and reset the test design to default. Save and record type and variant A–D in Remarks."),this.t("Nur die gewählten Texte ändern sich und bleiben bis zum Reset erhalten.","Only the selected text changes and persists until reset.")],
     ].map(([id,title,pre,one,two,expected])=>[id,title,
       this.t('Voraussetzung','Prerequisite')+' – '+pre+'\n1. '+one+'\n2. '+two,
       expected+'\n'+this.t('Zurück über Dashboard-Übersicht → Optionen → Änderungen testen. Bei fehlender Voraussetzung „Nicht anwendbar“ wählen und begründen.','Return via dashboard overview → Options → Test changes. If a prerequisite is missing, choose Not applicable and explain why.')]);
@@ -1487,7 +1487,7 @@ class RotapfelDashboardManager extends HTMLElement {
       design:{width:2,height:110,bg:'#418888',fg:'#ffffff',accent:'#334455',external_mode:'wrapper',
         radius_mode:'custom',radius:16,opacity:80,border_width:0,shadow:i?'soft':'none'}
     }));
-    return {format:'rotapfel-dashboard-backup',schema_version:1,manager_version:'2.1.6',
+    return {format:'rotapfel-dashboard-backup',schema_version:1,manager_version:ROTAPFEL_FRONTEND_VERSION,
       dashboard:{name:'Studio 216',profile:'desktop',layoutProfile:'desktop',theme:'light',deviceProfiles:{},
         canvas:{mode:'fixed',width:1000,height:800,columns:12,gap:0},
         tabs:[{id:uid(),name:'Studio',rooms:[{id:uid(),name:'Studio',cards}]}]}};
@@ -1552,7 +1552,7 @@ class RotapfelDashboardManager extends HTMLElement {
       img.alt=title;box.append(img);details.append(summary,zoom,box);
       dialog.querySelector('[data-check="'+id+'"] label').before(details);
       details.ontoggle=()=>{
-        if(details.open&&!img.hasAttribute('src'))img.src='/rotapfel_dashboard_manager/frontend/2.1.6/check-'+file+'-'+t('de','en')+'.png';
+        if(details.open&&!img.hasAttribute('src'))img.src='/rotapfel_dashboard_manager/frontend/'+ROTAPFEL_FRONTEND_VERSION+'/check-'+file+'-'+t('de','en')+'.png';
       };
       zoom.onclick=()=>{
         const large=box.classList.toggle('large');
@@ -1564,7 +1564,7 @@ class RotapfelDashboardManager extends HTMLElement {
   }
 
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
@@ -1573,7 +1573,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const previewDiagnostic=this._lastPreviewDiagnostic;
     const bugFields=[['title',t('Titel','Title')],['area',t('Bereich','Area')],['description',t('Beschreibung','Description')],['steps',t('Schritte zum Nachstellen','Steps to reproduce')],['expected',t('Erwartetes Verhalten','Expected behavior')],['observed',t('Tatsächliches Verhalten','Actual behavior')],['evidence',t('Bemerkungen','Remarks')]];
     const statuses={unchecked:t('Nicht geprüft','Not tested'),passed:t('Bestanden','Passed'),failed:t('Fehlgeschlagen','Failed')};
-    if(checklist&&version==='2.1.6')statuses.na=t('Nicht anwendbar','Not applicable');
+    if(checklist&&['2.1.6','2.1.7'].includes(version))statuses.na=t('Nicht anwendbar','Not applicable');
     const destination='https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues';
     const dialog=document.createElement('dialog');
     dialog.classList.add('feedback-dialog');
@@ -1584,11 +1584,11 @@ class RotapfelDashboardManager extends HTMLElement {
       <p>${t('Die Meldung ist nach dem Absenden öffentlich. Prüfe die Angaben und sende sie selbst auf GitHub ab.',
         'Your issue becomes public after submission. Review the details and submit it yourself on GitHub.')}</p>
       ${checklist?steps.map(([id,title,action,expected],index)=>`<fieldset data-check="${id}">
-        <legend>${version==='2.1.6'?String(index+1).padStart(2,'0')+' · ':''}${e(title)}</legend>
-        ${version==='2.1.6'&&id==='transfer'?'<button type="button" id="studio-create"></button><p role="status" id="studio-status"></p>':''}<p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
+        <legend>${['2.1.6','2.1.7'].includes(version)?String(index+1).padStart(2,'0')+' · ':''}${e(title)}</legend>
+        ${['2.1.6','2.1.7'].includes(version)&&id==='transfer'?'<button type="button" id="studio-create"></button><p role="status" id="studio-status"></p>':''}<p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -1642,7 +1642,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const showFailures=()=>{
       for(const [id] of steps){
         const remark=inputs(id+'-remark');
-        const needsReason=inputs(id).value==='na'||(id==='appliances'&&version==='2.1.6'&&inputs(id).value!=='unchecked');
+        const needsReason=inputs(id).value==='na'||(id==='appliances'&&['2.1.6','2.1.7'].includes(version)&&inputs(id).value!=='unchecked');
         remark.required=needsReason;
         remark.placeholder=needsReason?t('Bitte begründen','Please give a reason'):'';
         remark.setCustomValidity(needsReason&&!remark.value.trim()?remark.placeholder:'');
@@ -1650,7 +1650,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(field)field.closest('label').hidden=inputs(id).value!=='failed'&&!field.value;
       }
     };
-    if(checklist&&version==='2.1.6'){
+    if(checklist&&['2.1.6','2.1.7'].includes(version)){
       this.setupStudio(dialog,persist,storageKey);
       this.checklistPictures(dialog);
     }
@@ -1741,7 +1741,7 @@ class RotapfelDashboardManager extends HTMLElement {
       handoff.replaceChildren();
       const saved=persist();
       const data=draft(),details=diagnosis();
-      if(version==='2.0.14a5'||version==='2.1.6'){
+      if(version==='2.0.14a5'||['2.1.6','2.1.7'].includes(version)){
         const suspect=values().filter(item=>item.status==='passed'&&(item.failure.trim()||
           /\b(fehler|fehlgeschlagen|scheitert|error|failed|failure)\b/i.test(item.remark)));
         if(suspect.length&&!confirm(t('Ein bestandener Prüfpunkt enthält einen Fehlerhinweis. Trotzdem an GitHub übergeben?','A passed check also reports an error. Continue to GitHub anyway?')+
@@ -3321,7 +3321,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -4137,6 +4137,20 @@ class RotapfelDashboardManager extends HTMLElement {
   }
   // Move cards only when necessary, preserving the current order and positions.
   // The frame fit must never silently introduce an overlap.
+  // One surface and coordinate system for the visual frame and explicit layout fit.
+  positionSurface(tile,slot,measured){
+    if(!measured)return null;
+    const face=measured.localName==='ha-card'?measured:this.cardModSurface(slot.firstElementChild);
+    const edge=face?.isConnected&&face.offsetWidth&&face.offsetHeight?face:measured;
+    const frame=tile.getBoundingClientRect(),surface=edge.getBoundingClientRect();
+    const zoomX=frame.width/tile.offsetWidth,zoomY=frame.height/tile.offsetHeight;
+    if(!zoomX||!zoomY||!surface.width||!surface.height)return null;
+    const overflow=rotapfelSurfaceOverflow(edge);
+    const scale=Number(slot.dataset.fitScale)||1;
+    return {frame,zoomX,zoomY,edge,extraW:overflow.x*scale,extraH:overflow.y*scale,
+      left:(surface.left-frame.left)/zoomX,top:(surface.top-frame.top)/zoomY,
+      right:(surface.right-frame.left)/zoomX,bottom:(surface.bottom-frame.top)/zoomY};
+  }
   autoFitExternalFrames(tab,overlay,positions,update,onlyCardId=null,preserveVisible=false){
     const tiles=[...overlay.querySelectorAll('.position-tile[data-id]')];
     const all=(tab.rooms||[]).flatMap(r=>r.cards||[]);
@@ -4155,17 +4169,14 @@ class RotapfelDashboardManager extends HTMLElement {
       if(preserveVisible){
         const measured=measureRotapfelCard(slot.firstElementChild);
         if(!measured)continue;
-        const frame=tile.getBoundingClientRect();
-        const stage=slot.getBoundingClientRect();
-        const face=measured.surface.localName==='ha-card'?measured.surface:this.cardModSurface(slot.firstElementChild);
-        const surface=(face||measured.surface).getBoundingClientRect();
-        const zoomX=frame.width/tile.offsetWidth,zoomY=frame.height/tile.offsetHeight;
-        if(!zoomX||!zoomY||!surface.width||!surface.height)continue;
+        const bounds=this.positionSurface(tile,slot,measured.surface);
+        if(!bounds)continue;
+        const {frame,zoomX,zoomY}=bounds,stage=slot.getBoundingClientRect();
         const borderRight=tile.offsetWidth-tile.clientWidth-tile.clientLeft;
         const borderBottom=tile.offsetHeight-tile.clientHeight-tile.clientTop;
         // The layout uses whole CSS pixels. Ignore sub-pixel rounding noise.
-        const visibleW=this.minimumFrameWidth(Math.ceil((surface.right-frame.left)/zoomX+borderRight-.05));
-        const visibleH=this.minimumFrameHeight(Math.ceil((surface.bottom-frame.top)/zoomY+borderBottom-.05));
+        const visibleW=this.minimumFrameWidth(Math.ceil(bounds.right+bounds.extraW+borderRight-.05));
+        const visibleH=this.minimumFrameHeight(Math.ceil(bounds.bottom+bounds.extraH+borderBottom-.05));
         const w=old.w-visibleW>2?visibleW:old.w;
         const h=old.h-visibleH>2?visibleH:old.h;
         if(w===old.w&&h===old.h)continue;
@@ -4797,20 +4808,11 @@ class RotapfelDashboardManager extends HTMLElement {
       const surface=slot.dataset.mounted==='1'&&(
         observed?.isConnected&&observed!==host?observed:measureRotapfelCard(host)?.surface);
       // A host can retain the staging dimensions while its inner card reflows.
-      const face=surface&&surface.localName!=='ha-card'?this.cardModSurface(host):null;
-      const edge=face?.isConnected&&face.offsetWidth&&face.offsetHeight?face:surface;
-      if(edge?.isConnected){
-        // Use the manual fit's surface, even if a Custom Card replaced
-        // its root between observation and this layout pass.
-        const bounds=tile.getBoundingClientRect(),visible=edge.getBoundingClientRect();
-        const scale=bounds.width/position.w;
-        if(scale>0&&visible.width>0&&visible.height>0){
-          const left=Math.max(0,(visible.left-bounds.left)/scale);
-          const top=Math.max(0,(visible.top-bounds.top)/scale);
-          const right=Math.min(position.w,(visible.right-bounds.left)/scale);
-          const bottom=Math.min(position.h,(visible.bottom-bounds.top)/scale);
-          if(right>left&&bottom>top)visibleCardInsets.set(id,{left,top,w:right-left,h:bottom-top});
-        }
+      const bounds=surface&&this.positionSurface(tile,slot,surface);
+      if(bounds){
+        const left=Math.max(0,bounds.left),top=Math.max(0,bounds.top);
+        const right=Math.min(position.w,bounds.right),bottom=Math.min(position.h,bounds.bottom);
+        if(right>left&&bottom>top)visibleCardInsets.set(id,{left,top,w:right-left,h:bottom-top,card:bounds.edge.localName==='ha-card',extraW:bounds.extraW,extraH:bounds.extraH});
       }
       const inset=visibleCardInsets.get(id);
       if(!inset)return null;
@@ -4832,6 +4834,11 @@ class RotapfelDashboardManager extends HTMLElement {
         // The tile is the saved staging rectangle. Paint its border on the
         // measured surface, including when the card is not selected.
         tile.toggleAttribute('data-inset',inset);
+        // Keep the staging size for responsive cards. Trim only surplus paint
+        // and pointer hits, never the card itself or a multi-card container.
+        const paint=visibleCardInsets.get(id);
+        const trim=paint?.card&&Math.max(left,top,right,bottom)>2;
+        tile.style.clipPath=trim?'inset('+[top,right-paint.extraW,bottom-paint.extraH,left].map(n=>Math.max(0,n-1)+'px').join(' ')+')':'';
         if(inset)tile.style.setProperty('--surface-inset',
           [top,right,bottom,left].map(n=>(n-tile.clientLeft)+'px').join(' '));
         const handles=[
@@ -4849,9 +4856,10 @@ class RotapfelDashboardManager extends HTMLElement {
     const heightLabel=overlay.querySelector('#position-height-label');
     const presentation=this.presentationFor({canvas:this.canvas,tabs:this.layout},tab);
     const german=this.t('de','en')==='de';
-    const compactNavigation=this._deviceLayoutProfile==='iphone';
+    const compactNavigation=()=>this._deviceLayoutProfile==='iphone'||(presentation.scaleNavigationWithCanvas===true&&
+      window.matchMedia('(max-width: 767px), (max-width: 870px) and (pointer: coarse)').matches);
     const navigation=renderRotapfelNavigation(presentation,{
-      german,preview:true,wide:!compactNavigation&&width>=870,
+      german,preview:true,wide:!compactNavigation()&&width>=870,
       showSidebar:canShowRotapfelSidebar(this._hass,presentation,location.search)
     });
     const roomTabs=renderRotapfelRoomTabs(rotapfelNavigationRooms(tab.rooms||[]),activeRoom?.id,presentation,{german,onRoom:id=>{
@@ -4864,7 +4872,7 @@ class RotapfelDashboardManager extends HTMLElement {
     preview.className='position-navigation-preview';
     const navigationLayout=document.createElement('div');
     navigationLayout.className='rotapfel-navigation-layout';
-    navigationLayout.toggleAttribute('data-compact',compactNavigation);
+    navigationLayout.toggleAttribute('data-compact',compactNavigation());
     const navigationSurface=document.createElement('div');
     navigationSurface.className='rotapfel-navigation-surface';
     if(roomTabs)navigationLayout.append(roomTabs);
@@ -4888,7 +4896,15 @@ class RotapfelDashboardManager extends HTMLElement {
     }
     overlay.append(navStyle);
     const navigationObstacles=()=>measureRotapfelNavigationObstacles(canvasWorkspace,[navigation,roomTabs]);
-    const clearsNavigation=q=>navigationObstacles().every(obstacle=>!this.rectanglesOverlap(q,obstacle,0));
+    const clearsNavigation=(q,previous)=>navigationObstacles().every(obstacle=>{
+      if(!this.rectanglesOverlap(q,obstacle,0))return true;
+      // Let a manual edit retreat from a legacy collision. No new part of
+      // either bar may be covered, even if the total overlap would be smaller.
+      if(!previous||q.w>previous.w||q.h>previous.h)return false;
+      return Math.max(q.x,obstacle.x)>=previous.x&&Math.max(q.y,obstacle.y)>=previous.y&&
+        Math.min(q.x+q.w,obstacle.x+obstacle.w)<=previous.x+previous.w&&
+        Math.min(q.y+q.h,obstacle.y+obstacle.h)<=previous.y+previous.h;
+    });
     const refreshCanvasHeight=()=>{
       const bottom=dynamicHeight||height<displayHeight?Math.max(height,...[...positions.values(),...areaFrames].map(q=>q.y+q.h+(dynamicHeight?16:0))):height;
       canvasWorkspace.style.height=Math.ceil(bottom)+'px';
@@ -5098,9 +5114,12 @@ class RotapfelDashboardManager extends HTMLElement {
       const zoom=zoomControl.value;
       const scaledWidth=zoom==='fit'?fittedWidth:Math.ceil(width*Number(zoom)/100)+4;
       preview.style.width=scaledWidth+'px';
+      const compact=compactNavigation();
+      navigationLayout.toggleAttribute('data-compact',compact);
       workspaceScale=zoom==='fit'?Math.min((navigationSurface?.clientWidth||fittedWidth)/width,1):Number(zoom)/100;
       canvasWorkspace.style.transform=`scale(${workspaceScale})`;
-      const roomHeight=!compactNavigation&&roomTabs?roomTabs.offsetHeight+12:0;
+      scaleRotapfelNavigation(presentation,navigationLayout,navigation,roomTabs,width,workspaceScale);
+      const roomHeight=!compact&&roomTabs?roomTabs.getBoundingClientRect().height+12:0;
       height=Math.max(1,displayHeight-Math.ceil(roomHeight/(zoom==='fit'?workspaceScale:Math.min(fittedWidth/width,1))));
       refreshCanvasHeight();
     };
@@ -5216,7 +5235,8 @@ class RotapfelDashboardManager extends HTMLElement {
       const previous=observedSurfaces.get(slot);
       if(previous===next)return;
       if(previous&&previous!==host)positionObserver.unobserve(previous);
-      if(next&&next!==host)positionObserver.observe(next);
+      // Late card-mod borders can change the outer edge without changing content size.
+      if(next&&next!==host)positionObserver.observe(next,{box:'border-box'});
       observedSurfaces.set(slot,next);
     };
     const observeCardHost=slot=>{
@@ -5422,8 +5442,8 @@ class RotapfelDashboardManager extends HTMLElement {
         y:dynamicHeight?Math.max(0,Math.round(q.y)):clamp(Math.round(q.y),0,Math.max(0,height-finalH)),
         w,h:finalH
       };
-      if(!applyingLayoutBatch&&!clearsNavigation(v))return false;
       const previous=positions.get(c.id);
+      if(!applyingLayoutBatch&&!clearsNavigation(v,previous))return false;
       positions.set(c.id,v);
       c.position={...c.position,...v};
       if(q.frameFit)c.position.frameFit=q.frameFit;
@@ -6378,10 +6398,11 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       const after=positions.get(card.id);
       if(!before||!after||(before.w===after.w&&before.h===after.h)
         ||!String(card.custom_config?.type||'').startsWith('custom:'))return;
-      if(card.custom_config.type==='custom:energy-cockpit-flow-card'){
-        // Energy Cockpit already observes size changes. Replacing the host
-        // after a resize briefly paints a new surface with the old scale.
-          fitPositionCards();
+      const type=card.custom_config.type;
+      if(type==='custom:energy-cockpit-flow-card'||type==='custom:appliance-card'||type==='custom:simple-thermostat'){
+        // These hosts reflow in place. Remounting discards the styled surface
+        // and briefly measures an unstyled replacement before card-mod loads.
+        fitPositionCards();
         return;
       }
       const slot=tileFor(card.id)?.querySelector('.external-card-slot');
@@ -6423,7 +6444,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           const fixed=!!this.editingProfiles()[this._deviceLayoutProfile||'fire_hd']?.fixed;
           const gap=fixedGap();
           const overlaps=(a,b)=>this.rectanglesOverlap(a,b,this.collisionTolerance());
-          const inside=v=>v.x>=0&&v.y>=0&&v.x+v.w<=width&&(!fixed||v.y+v.h<=height)&&clearsNavigation(v);
+          const inside=(v,id)=>v.x>=0&&v.y>=0&&v.x+v.w<=width&&(!fixed||v.y+v.h<=height)&&
+            clearsNavigation(v,movingIds.has(id)?positions.get(id):undefined);
           // Recompute from the pointer-down layout on every move. This prevents
           // displaced cards from accumulating offsets or needing another drag.
           const base=start.pushBase||new Map([...positions].map(([id,v])=>[id,{...v}]));
@@ -6432,7 +6454,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           for(const original of start.groupStart.values()){minDx=Math.max(minDx,-original.x);maxDx=Math.min(maxDx,width-original.w-original.x);minDy=Math.max(minDy,-original.y);if(fixed)maxDy=Math.min(maxDy,height-original.h-original.y);}
           const dx=clamp(intended.x-start.q.x,minDx,maxDx),dy=clamp(intended.y-start.q.y,minDy,maxDy);
           if(resizing){next.set(start.c.id,{...start.q,w:Math.max(76,Math.min(width-start.q.x,Math.round(q.w))),h:Math.max(60,Math.min(fixed?height-start.q.y:Infinity,Math.round(q.h)))});}else for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
-          if([...movingIds].some(id=>!inside(next.get(id))))return;
+          if([...movingIds].some(id=>!inside(next.get(id),id)))return;
           if(resizing){
             const frame=areaFrames.find(item=>item.members.includes(start.c.id));
             if(frame){
@@ -6480,7 +6502,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           if(ev.type!=='pointerup')return;
           if(!finished.historyCaptured&&!finished.resizeAxis){if(!selectedIds.has(finished.c.id))selectCard(finished.c.id);return;}
           if(!finished.historyCaptured)return;
-          scheduleFit();
+          if(finished.resizeAxis)fitPositionCards();else scheduleFit();
           if(finished.resizeAxis)refreshResizedCard(finished.c,finished.q);
         };
         el.addEventListener('pointerup',finishResize);
@@ -7590,7 +7612,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     add('surface',this.t('Kartenfläche','Card surface'),'ha-card');
     add('heading',this.t('Überschrift','Heading'),'.card-header .name');
     if(type==='appliance-card'||type==='appliance-trv-card'){
-      add('roomName',this.t('Raumname','Room name'),'.head .title');
+      add('roomName',this.t('Raumname','Room name'),'.head .title:not(#wstitle):not(#dbtitle)');
       add('setpoint',this.t('Solltemperatur','Target temperature'),'.set > b');
       if(targets.setpoint){
         add('tileLabel',this.t('Kachelbeschriftungen','Tile labels'),'.tile .l .lbl');
@@ -7598,13 +7620,26 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         add('tileUnit',this.t('Kacheleinheiten','Tile units'),'.tile > .v > small');
       }
     }
+    if(type.startsWith('appliance-')){
+      // Only label glyphs, never controls, camera images or appliance artwork.
+      add('applianceIcons',this.t('Kachelsymbole','Tile icons'),
+        '.set ha-icon, .tile .l ha-icon, ha-card .tile .lbl ha-icon[icon]');
+      // Several appliances create all optional tiles up front, even when hidden.
+      if(targets.applianceIcons&&surface.isConnected&&
+          ![...surface.querySelectorAll(targets.applianceIcons.selector)].some(icon=>
+            icon.offsetWidth&&icon.offsetHeight&&getComputedStyle(icon).visibility==='visible')){
+        delete targets.applianceIcons;
+      }
+    }
     if(type==='calendar-card-pro')add('eventTitle',this.t('Termintitel','Event title'),'.event-title:not(.empty-day-title)');
     if(type==='ha-forecast-card')add('forecastTemperature',this.t('Wettertemperatur','Weather temperature'),'.header .temperature');
     if(['appliance-wood-stove-card','appliance-video-doorbell-card','appliance-card'].includes(type)){
       add('applianceTitle',this.t('Gerätetitel','Device title'),'.head > :is(#wstitle,#dbtitle)');
-      if(targets.applianceTitle&&targets.roomName)delete targets.applianceTitle;
+      if(targets.applianceTitle&&root.querySelector('.compact .head > #dbtitle')){
+        targets.applianceTitle.compactTitle=true;
+      }
     }
-    if(type==='appliance-washer-card')add('washerName',this.t('Gerätename','Appliance name'),'.head .info .name');
+    if(['appliance-washer-card','appliance-pellet-stove-card','appliance-card'].includes(type))add('washerName',this.t('Gerätename','Appliance name'),'.head .info .name');
     if(type==='hui-thermostat-card'){
       add('temperature',this.t('Temperatur','Temperature'),'.primary-state','ha-state-control-climate-temperature $');
       const dial=root.querySelector('ha-state-control-climate-temperature')?.shadowRoot?.querySelector('ha-control-circular-slider');
@@ -7680,7 +7715,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const config=card.custom_config||{},previous=card.design?.modSource;
     const panel=document.createElement('section');
     panel.className='mod-designer';
-    transfer.after(panel);
+    transfer.after(overlay.querySelector('#d-layer'),overlay.querySelector('#d-back-wrapper'),panel);
     panel.innerHTML=`<p data-status role="status"></p><div data-install>
       <a href="https://github.com/hacs/integration" target="_blank" rel="noopener">HACS</a> ·
       <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=thomasloven&repository=lovelace-card-mod&category=plugin" target="_blank" rel="noopener">Card-Mod ↗</a>
@@ -7774,7 +7809,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         ${CSS.supports('backdrop-filter','blur(1px)')?number('glass',t('Glasunschärfe bei Transparenz (px)','Glass blur with transparency (px)'),0,40,0):''}
         </details>`;
       for(const [id,target] of Object.entries(targets)){
-        if(id==='surface')continue;
+        if(id==='surface'||id==='applianceIcons')continue;
         const k=id+'/';
         if(id==='dial'){
           controls.insertAdjacentHTML('beforeend',`<details><summary>${this.esc(target.name)}</summary>
@@ -7807,6 +7842,25 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         }
       }
       sync(preset.bg||'#00897b');
+      if(config.type?.startsWith('custom:appliance')){
+        if(!targets.applianceIcons){
+          const toggle=controls.querySelector('[data-mod=conditionIcon]');
+          for(const k of ['conditionIcon','matchedIcon']){
+            const input=controls.querySelector('[data-mod="'+k+'"]');
+            input.disabled=true;
+            const reset=controls.querySelector('[data-default="'+k+'"]');
+            if(reset)reset.disabled=true;
+          }
+          const hint=document.createElement('p');
+          hint.textContent=t('Kein färbbares Symbol erkannt. Gerätebilder und feste Illustrationen bleiben unverändert.','No colorable icon detected. Device images and fixed illustrations stay unchanged.');
+          toggle.closest('label').after(hint);
+        }
+        if(!targets.applianceTitle&&!targets.roomName&&!targets.washerName){
+          const hint=document.createElement('p');
+          hint.textContent=t('Kein Gerätetitel erkannt. Prüfe Kopfzeile und Kartenvariante.','No device title detected. Check the header and card variant.');
+          controls.append(hint);
+        }
+      }
       // Keep surface ownership exclusive. A legacy frame can still use supported text and icon targets.
       if(legacy()){
         for(const key of ['paint','border','manual'])controls.querySelector('[data-mod="'+key+'"]').closest('details').hidden=true;
@@ -7822,6 +7876,11 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       const next=this.cardModTargets(host);
       if(!host&&signature&&available&&ready&&Object.keys(targets).length&&inspectedMode===mode.value){
         describe();status.textContent=t('Vorschau lädt …','Preview loading…');return;
+      }
+      // Alpha 6 treated a device title on a generic host as a room name.
+      // Keep its saved keys for old cards, but label the single control correctly.
+      if(next.applianceTitle&&!next.roomName&&Object.keys(values).some(k=>k.startsWith('roomName/'))&&!Object.keys(values).some(k=>k.startsWith('applianceTitle/'))){
+        next.roomName=next.applianceTitle;delete next.applianceTitle;
       }
       const key=JSON.stringify([ready,next,mode.value]);
       const surface=this.cardModSurface(host);
@@ -7840,6 +7899,10 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(ready){
         const open=[...controls.querySelectorAll('details[open]')].map(d=>d.querySelector('summary').textContent);
         const all=[...controls.querySelectorAll('input,select,textarea')];
+        const active=overlay.getRootNode().activeElement;
+        const focus=all.includes(active)?active.dataset.mod:null;
+        const scroll=controls.closest('.editor-card-preview-grid > div')||controls;
+        const offset=scroll.scrollTop;
         const invalid=all.filter(f=>!f.validity.valid).map(f=>[all.indexOf(f),f.value]);
         draw();
         for(const d of controls.querySelectorAll('details'))if(open.includes(d.querySelector('summary').textContent))d.open=true;
@@ -7847,12 +7910,24 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           const field=controls.querySelectorAll('input,select,textarea')[id];
           if(field)field.value=value;
         }
+        if(focus)fields().find(f=>f.dataset.mod===focus)?.focus({preventScroll:true});
+        scroll.scrollTop=offset;
       }
     };
+    let beforeTransfer=null;
+    const back=overlay.querySelector('#d-back-wrapper');
     const update=()=>{
       choice.value=mode.value==='original'?'original':'individual';
       panel.hidden=choice.value==='original';
-      overlay.querySelector('#d-background_transparent').closest('details').hidden=mode.value==='card-mod';
+      const outer=overlay.querySelector('#d-wrapper-options');
+      const inactive=mode.value==='card-mod';
+      outer.style.display=panel.hidden?'none':'block';
+      outer.disabled=inactive;
+      const hint=overlay.querySelector('#d-layer');
+      hint.hidden=!inactive;
+      hint.textContent=beforeTransfer?t('Vorschau der Kartenfläche. Der Außenrahmen ist inaktiv. Zurück stellt deine Eingaben wieder her.','Card surface preview. The outer frame is inactive. Back restores your inputs.'):
+        t('Die Kartenfläche ist aktiv. Die Werte des Außenrahmens werden nicht zusätzlich angewendet.','The card surface is active. Outer frame settings are not applied on top.');
+      back.hidden=!inactive||!beforeTransfer;
       describe();
       if(panel.hidden)return;
       overlay.querySelector('#d-preview details').open=true;inspect();
@@ -7883,11 +7958,17 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     transfer.onclick=()=>{
       if(!legacy()||transferBlocker())return;
       const field=key=>overlay.querySelector('#d-'+key);
+      beforeTransfer=structuredClone(values);
       const radius=field('radius_mode').value;
       values={...values,paint:true,bg:field('bg').value,
         transparent:field('background_transparent').checked?Number(field('background_transparency').value):100-Number(field('opacity').value)};
       if(radius!=='auto')values.radius=radius==='square'?0:Number(field('radius').value);
       preferred='card-mod';route(preferred);
+    };
+    back.onclick=()=>{
+      if(!beforeTransfer)return;
+      values=beforeTransfer;beforeTransfer=null;preferred='wrapper';route(preferred);
+      transfer.focus({preventScroll:true});
     };
     overlay.querySelector('#d-wrapper-options').addEventListener('input',describe);
     controls.onclick=e=>{
@@ -7984,8 +8065,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         if(v.condition)props.push('background: '+bg+' !important;');
         if(v.conditionText)props.push(textRules(v.matchedText||'#ffffff'));
         else if(v.condition&&auto)props.push(textRules(foreground(bg)));
-        if(v.conditionIcon)props.push('--state-icon-color: '+icon+' !important;');
-        const iconRule=v.conditionIcon&&targets.icon?' '+targets.icon.selector+' { color: '+icon+' !important; }':'';
+        if(v.conditionIcon&&!targets.applianceIcons)props.push('--state-icon-color: '+icon+' !important;');
+        const glyph=targets.applianceIcons||targets.icon;
+        const iconRule=v.conditionIcon&&glyph?' '+glyph.selector+' { color: '+icon+' !important; }':'';
         rules['.']=(rules['.']||'')+'{% if '+expression+' %}ha-card { '+props.join(' ')+' }'+iconRule+'{% endif %}\n';
       }
       for(const id of Object.keys(targets)){
@@ -8000,6 +8082,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
           props.push('font-size: '+v.font+'px');
         if(has(k+'size')){
           props.push('font-size: '+v[k+'size']+'px');
+          // Compact doorbells otherwise clip a larger font to a fixed 16px line.
+          if(targets[id].compactTitle&&v[k+'size']>12)props.push('line-height: 1.3');
           if(id==='icon')for(const key of ['--mdc-icon-size','width','height'])props.push(key+': '+v[k+'size']+'px');
         }
         for(const [field,prop] of [['color','color'],['weight','font-weight'],['align','text-align']])
@@ -8031,7 +8115,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       return {...card,custom_config:result.config,design};
     };
     return {update,showError,build,
-      reset(){values={};draw();update();},
+      reset(){beforeTransfer=null;values={};draw();update();},
       template(){
         if(mode.value==='original'||legacy()&&!Object.keys(values).length)return undefined;
         patch();
@@ -8091,7 +8175,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         <p class="muted" id="d-transfer-hint" hidden></p>
         <button type="button" class="secondary" id="d-transfer" hidden>${this.t("Fläche mit Card-Mod vorab ansehen","Preview surface with card-mod")}</button>
       </div>`:''}
-      <div id="d-wrapper-options" style="display:${external&&externalMode!=='wrapper'?'none':'block'}"><details open><summary><strong>${external?this.t("Äußerer Rahmen & Farben","Outer frame and colors"):this.t("Hintergrund & Farben","Background and colors")}</strong></summary>
+      ${external?`<p class="muted" id="d-layer" hidden></p><button type="button" class="secondary" id="d-back-wrapper" hidden>${this.t('Zurück zum Außenrahmen','Back to outer frame')}</button>`:''}
+      <fieldset id="d-wrapper-options" style="border:0;padding:0;margin:0;min-width:0;display:${external&&externalMode!=='wrapper'?'none':'block'}"><details open><summary><strong>${external?this.t("Äußerer Rahmen & Farben","Outer frame and colors"):this.t("Hintergrund & Farben","Background and colors")}</strong></summary>
         ${[['bg',external?this.t("Containerhintergrund","Container background"):this.t("Hintergrund","Background"),x.bg],['fg',this.t("Schrift","Text"),x.fg],['accent',this.t("Akzent","Accent"),x.accent],['border_color',this.t("Rahmenfarbe","Border color"),color(original.border_color,'#64748b')]].map(([key,label,val])=>`<label class="color-row"><span>${label}</span><input type="color" id="d-${key}" value="${val}"><span id="v-${key}">${val}</span></label>`).join('')}
         <label>${this.t("Deckkraft ohne Transparenzschalter","Opacity with transparency off")} <input type="range" id="d-opacity" min="0" max="100" value="${num(original.opacity,0,100,100)}"><span id="v-opacity"></span></label>
       </details>
@@ -8105,7 +8190,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         <label>${this.t("Eckenrundung (px)","Corner radius (px)")}<input type="number" id="d-radius" min="0" max="48" value="${num(original.radius,0,48,12)}"></label>
         <label>${this.t("Schatten","Shadow")}<select id="d-shadow"><option value="none" ${selected(original.shadow||'none','none')}>${this.t("Kein Schatten","No shadow")}</option><option value="soft" ${selected(original.shadow,'soft')}>${this.t("Dezent","Subtle")}</option><option value="strong" ${selected(original.shadow,'strong')}>${this.t("Stark","Strong")}</option></select></label>
       </details>
-      </div>
+      </fieldset>
       <details open><summary><strong>${this.t("Hintergrundtransparenz","Background transparency")}</strong></summary>
         <label><input id="d-background_transparent" type="checkbox" ${original.background_transparent===true?'checked':''}>${this.t("Hintergrundtransparenz verwenden","Use background transparency")}</label>
         <label>${this.t("Transparenz (%)","Transparency (%)")}<input id="d-background_transparency" type="number" min="0" max="100" step="1" value="${num(original.background_transparency,0,100,0)}"></label>
@@ -8160,7 +8245,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       overlay.querySelector('#v-opacity').textContent=d.opacity+' %';
     };
     mod?.update();
-    if(external)el('external-mode').addEventListener('change',()=>{el('wrapper-options').style.display=el('external-mode').value==='wrapper'?'block':'none';});
+
     overlay.querySelectorAll('input,select').forEach(input=>{input.addEventListener('input',preview);input.addEventListener('change',preview);});
     el('cancel').onclick=()=>overlay.remove();
     el('reset').onclick=()=>{

@@ -2135,6 +2135,15 @@ try{
        const controls=manager.measurePlacementNavigation(tab,first.width,550,room,profile);
        if(!second||[first,second].some(plan=>controls.some(q=>!manager.rectanglesClear(plan.position,q,8)))
          ||!manager.rectanglesClear(first.position,second.position,8))throw Error('Placement overlaps in '+profile);
+       const old=thermostat.position;
+       thermostat.position={x:0,y:0,w:manager.deviceProfiles[profile].width,h:550};
+       const snapshot=JSON.stringify(tab);
+       if(manager.planNewCard(room,custom,{w:155,h:100})||JSON.stringify(tab)!==snapshot)throw Error('Full fixed profile must stay unchanged');
+       manager.deviceProfiles[profile].fixed=false;
+       const expanded=manager.planNewCard(room,custom,{w:155,h:100});
+       if(!expanded||expanded.position.y<550||JSON.stringify(tab)!==snapshot)throw Error('Variable placement must plan below occupied space');
+       manager.deviceProfiles[profile].fixed=true;
+       thermostat.position=old;
        placement[profile]=controls.length;
        custom.position=second.position;
      }
@@ -2517,6 +2526,10 @@ try{
        const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
        const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
        const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
+       const rect=tile.getBoundingClientRect();
+       if(rect.bottom-surface.bottom>6||rect.right-surface.right>6){
+         if(!tile.style.clipPath)throw Error('Surplus card background and hit area');
+       }
        const outlineDelta=['left','top','right','bottom'].map(key=>outline[key]-surface[key]);
        const manualFitCleared=!manager.layout[0].rooms[0].cards[0].position.frameFit;
        manager._positionEditor.close();
@@ -3160,12 +3173,35 @@ try{
    check(defaults.bg==='#d8c4a3'&&defaults.text==='#172b2b'&&defaults.primary===defaults.text&&defaults.secondary==='#68513c','TRV color cascade');
    check(defaults.stroke===1&&defaults.line==='solid'&&defaults.border==='#e1cbb0'&&defaults.radius===16,'TRV border');
    check(defaults.shadow==='#65492d'&&defaults.shadowAlpha===32&&defaults.dx===0&&defaults.dy===3&&defaults.blur===7,'TRV shadow');
+   // The manual fit must reserve visible overflow, just as restored scaling does.
+   const tile=document.createElement('div');
+   tile.className='position-tile';tile.dataset.id='overflow';
+   tile.style.cssText='position:fixed;left:0;top:0;width:400px;height:400px;transform:scale(.6)';
+   tile.innerHTML='<div class="external-card-slot" data-fit-width="338" data-fit-height="345" data-fit-scale="1" style="width:320px"><div><ha-card style="display:block;width:320px;height:345px"><div style="width:338px;height:30px"></div></ha-card></div></div>';
+   const stage=document.createElement('div');
+   stage.append(tile);document.body.append(stage);
+   const item={id:'overflow'},tab={rooms:[{cards:[item]}]};
+   const positions=new Map([[item.id,{x:0,y:0,w:400,h:400}]]);
+   const apply=(_,r)=>{positions.set(item.id,r);tile.style.width=r.w+'px';tile.style.height=r.h+'px';};
+   const fit=()=>m.autoFitExternalFrames(tab,stage,positions,apply,item.id,true);
+   check(fit()===1&&positions.get(item.id).w===338&&fit()===0,'Preserve overflowing controls without manual fit drift');
+   tile.querySelector('ha-card').style.overflow='hidden';
+   check(fit()===1&&positions.get(item.id).w===320,'Ignore intentionally hidden overflow');
+   stage.remove();
    const wrapper=document.createElement('appliance-card');
    const inner=wrapper.appendChild(document.createElement('appliance-trv-card'));
    const surface=inner.attachShadow({mode:'open'}).appendChild(document.createElement('ha-card'));
    check(m.cardModSurface(wrapper)===surface,'TRV wrapper');
    surface.innerHTML='<div class="set"><b>21</b></div><div class="tile"><div class="l"><span class="lbl">Temperature</span></div><div class="v">20<small>°C</small></div></div>';
+   surface.querySelector('.set').append(document.createElement('ha-icon'));
    const targets=m.cardModTargets(wrapper);
+   check(surface.querySelector(targets.applianceIcons.selector),'Thermostat icon');
+   for(const id of ['wstitle','dbtitle','washer']){
+     const host=document.createElement('appliance-card');
+     host.attachShadow({mode:'open'}).innerHTML='<ha-card><div class="head">'+(id==='washer'?'<div class="info"><span class="name">Name</span></div>':'<div class="title" id="'+id+'">Title</div>')+'</div></ha-card>';
+     const found=m.cardModTargets(host);
+     check(!found.roomName&&found[id==='washer'?'washerName':'applianceTitle'],'Distinct device title '+id);
+   }
    for(const id of ['tileLabel','tileValue','tileUnit','setpoint'])
      check(surface.querySelector(targets[id].selector),'TRV '+id);
    const child=wrapper.appendChild(document.createElement('hui-button-card'));
@@ -3173,6 +3209,8 @@ try{
    check(m.cardModSurface(wrapper)===surface,'Nested unrelated card');
    check(m.cardModDefaults('ha-card{background:#ff0000!important}ha-card{background-color:blue}').values.bg==='#ff0000','Important cascade');
    check(m.releaseChecklist('2.1.3').length===6,'Missing checklist');
+   const alpha7=m.releaseChecklist('2.1.7');
+   check(alpha7.length===12&&alpha7[0][3].includes('2.1.7')&&alpha7[2][2].includes('Studio 216'),'Alpha 7 checklist');
    const alpha6=m.releaseChecklist('2.1.6');
    check(alpha6.length===12&&alpha6.every(row=>row[2].includes('1. ')&&row[2].includes('2. ')&&row[3]),'Alpha 6 checklist');
    check(alpha6[2][2].includes('Studio 216')&&alpha6[3][0]==='guard','Separate transfer tests');
@@ -3238,6 +3276,23 @@ try{
    check(c.custom_config.card_mod.style===tileStyle,'Repeated TRV size save');
    open();q('#d-reset').click();q('#d-save').click();
    check(JSON.stringify(c.custom_config)===JSON.stringify(trv),'Reset TRV sizes');
+   const wall={id:'wall',type:'custom',variant:'ha-native',design:{},custom_config:{type:'custom:appliance-card',appliance:'appliance-video-doorbell-card',card_mod:{style:'/* manual */'}}};
+   const mark=document.createElement('ha-card');
+   mark.className='compact';
+   mark.innerHTML='<div class="head"><div class="title" id="dbtitle">Door</div></div><div class="tile" hidden><div class="l"><ha-icon style="display:block;width:12px;height:12px"></ha-icon></div></div>';
+   window.loadCardHelpers=async()=>({createCardElement:()=>{
+     const host=document.createElement('appliance-card');
+     host.appendChild(document.createElement('appliance-video-doorbell-card')).attachShadow({mode:'open'}).innerHTML=mark.outerHTML;
+     return host;
+   }});
+   m.editDesign(wall,()=>{});input('#d-external-mode','card-mod');await wait(700);
+   check(q('[data-mod=conditionIcon]').disabled,'Hidden tile is not a visible icon');
+   input('[data-mod="applianceTitle/size"]',27);q('#d-save').click();
+   check(wall.custom_config.card_mod.style.startsWith('/* manual */')&&wall.custom_config.card_mod.style.includes('line-height: 1.3 !important'),'Compact title height');
+   mark.querySelector('.tile').hidden=false;
+   m.editDesign(wall,()=>{});await wait(700);
+   check(!q('[data-mod=conditionIcon]').disabled,'Visible tile supports icon color');
+   q('#d-cancel').click();
    window.loadCardHelpers=originalHelpers;
    const offered=(state,version)=>m.availableUpdate.call({_installedVersion:'2.1.5',_hass:{states:{
      'update.rotapfel_dashboard_manager':{state,attributes:{latest_version:version}}
@@ -3254,6 +3309,10 @@ try{
    check(!q('#d-transfer').hidden&&!q('#d-transfer').disabled,'Safe transfer');
    q('#d-transfer').click();await wait(450);
    check(q('[data-hex]').value==='#112233'&&q('[data-mod=transparent]').value==='30','Transfer preview');
+   check(q('#d-wrapper-options').disabled&&q('#d-wrapper-options').offsetHeight&&!q('#d-layer').hidden,'Inactive outer settings must remain visible');
+   q('#d-back-wrapper').click();
+   check(!q('#d-wrapper-options').disabled&&q('#d-bg').value==='#112233'&&q('#d-opacity').value==='70','Keep outer values on return');
+   q('#d-transfer').click();
    q('#d-cancel').click();check(JSON.stringify(legacy)===original,'Cancel changed legacy');
    await edit(legacy);q('#d-save').click();check(JSON.stringify(legacy)===original,'No-op changed legacy');
    await edit(legacy);q('#d-transfer').click();q('#d-save').click();

@@ -50,7 +50,7 @@ Wähle eine oder mehrere Karten aus und öffne **Bereichsrahmen**. Lege unter **
 
 ### Karte oder Rahmen gestalten
 
-1. Öffne **Design bearbeiten** in den Kartenoptionen oder im Karteneditor. Wähle **Individuelles Design** (1). Für dieses Beispiel benötigst du Card-Mod und eine unterstützte Karte. Aktiviere **Eigener Hintergrund**.
+1. Wähle **Design** oder **Karte konfigurieren → Design bearbeiten**. Wähle **Individuelles Design** (1). Für dieses Beispiel benötigst du Card-Mod und eine unterstützte Karte. Aktiviere **Eigener Hintergrund**.
 2. Gib bei **HEX** (2) `#00897B` ein. Die RGB-Felder zeigen 0, 137 und 123. Stelle die Transparenz (3) auf 30 %. Die Schrift bleibt deckend.
 3. Prüfe die **Live-Vorschau** (4) und klicke auf **Übernehmen** (5). Bestätige gegebenenfalls auch den Karteneditor.
 
@@ -62,7 +62,7 @@ Bild A zeigt die Farbeingabe. In B wählst du das individuelle Design (1) und ö
 
 In Vorabversionen öffnest du **Änderungen testen** in der Dashboard-Übersicht (E). Begründe **Nicht anwendbar** im Bemerkungsfeld. Vergleiche beim Vergrößern der linken Karte mit automatischem Ausweichen die Bilder F und G. Bei ausreichend Platz bewegen sich Bereich und beide Karten gemeinsam.
 
-Unter **Optionen → Änderungen testen** kannst du in 2.1.6 die Beispielbilder aufklappen und vergrößern. Wähle in Test 03 **Testdashboard erstellen**. Die unveröffentlichte Kopie „Studio 216“ öffnet sich direkt. Teste mit geladenem Card-Mod an **03 Studio** die Übernahme und an **04 Studio** die Sperre wegen des Schattens. Kehre zur Übersicht und zur Prüfliste zurück. **Testdashboard öffnen** führt im selben Browser wieder zur Kopie. Lösche bei Bedarf ausschließlich die eigene Kopie in der Übersicht. Schalter und Zahlenhelfer legst du für die Farbtests selbst in Home Assistant an und entfernst sie danach wieder.
+Unter **Optionen → Änderungen testen** kannst du in 2.1.7 die Beispielbilder aufklappen und vergrößern. Wähle in Test 03 **Testdashboard erstellen**. Die unveröffentlichte Kopie „Studio 216“ öffnet sich direkt. Wähle die Karte und **Design** oder **Karte konfigurieren → Design bearbeiten**. Über **Zurück zum Außenrahmen** verlässt du die Übernahmevorschau ohne Verlust der Eingaben. Bei festen Gerätebildern ist die Symbolfarbe gesperrt. Teste mit geladenem Card-Mod an **03 Studio** die Übernahme und an **04 Studio** die Sperre wegen des Schattens. Kehre zur Übersicht und zur Prüfliste zurück. **Testdashboard öffnen** führt im selben Browser wieder zur Kopie. Lösche bei Bedarf ausschließlich die eigene Kopie in der Übersicht. Schalter und Zahlenhelfer legst du für die Farbtests selbst in Home Assistant an und entfernst sie danach wieder.
 
 Unter **Zustandsfarbe** kannst du den Hintergrund (1), die Schrift (6) und das Symbol (7) einzeln ändern. Wähle Entität (2) und Vergleich (3), bei Zahlen auch den Grenzwert (4). Lege die Trefferfarbe (5) für den Hintergrund fest. Prüfe den Wechsel in der Vorschau.
 
@@ -140,7 +140,7 @@ Select one or more cards and open **Area frames**. Under **New frame**, choose a
 
 ### Style a card or frame
 
-1. Open **Edit design** from the card options or card editor. Select **Custom design** (1). This example requires card-mod and a supported card. Enable **Custom background**.
+1. Choose **Design** or **Configure card → Edit design**. Select **Custom design** (1). This example requires card-mod and a supported card. Enable **Custom background**.
 2. Enter `#00897B` under **HEX** (2). The RGB fields show 0, 137 and 123. Set transparency (3) to 30%. Text remains opaque.
 3. Check the **Live preview** (4) and select **Apply** (5). If you opened the designer from the card editor, confirm the editor too.
 
@@ -152,7 +152,7 @@ Panel A shows the color controls. In B, select the custom design (1) and open th
 
 In pre-releases, open **Test changes** in the dashboard overview (E). Give a reason in the comment field for **Not applicable**. Compare F and G when enlarging the left card with automatic displacement enabled. If there is enough room, the frame moves together with both cards.
 
-In 2.1.6, expand and enlarge examples under **Options → Test changes**. In test 03, select **Create test dashboard**. The unpublished “Studio 216” copy opens immediately. With card-mod loaded, try the transfer on **03 Studio** and check the shadow protection on **04 Studio**. Return to the overview and checklist. **Open test dashboard** returns to the copy in the same browser. If needed, delete only your own copy from the overview. Create and remove your own toggle and number helpers in Home Assistant for the color tests.
+Select the card and choose **Design** or **Configure card → Edit design**. **Back to outer frame** leaves the transfer preview and keeps your inputs. Fixed device illustrations cannot be tinted. In 2.1.7, expand and enlarge examples under **Options → Test changes**. In test 03, select **Create test dashboard**. The unpublished “Studio 216” copy opens immediately. With card-mod loaded, try the transfer on **03 Studio** and check the shadow protection on **04 Studio**. Return to the overview and checklist. **Open test dashboard** returns to the copy in the same browser. If needed, delete only your own copy from the overview. Create and remove your own toggle and number helpers in Home Assistant for the color tests.
 
 Under **State color**, switch the background (1), text (6) and icon (7) independently. Choose the entity (2) and comparison (3). For numbers, enter the threshold (4). Set the background match color (5). Check the change in the preview.
 
