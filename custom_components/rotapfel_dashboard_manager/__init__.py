@@ -25,7 +25,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.1.5"
+VERSION = "2.1.6"
 RELEASE_CHANNEL = "alpha"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
@@ -249,7 +249,11 @@ async def async_setup(hass, config):
             f"{FRONTEND_PATH}/{filename}",
             str(Path(__file__).parent / "frontend" / filename),
             cache_headers=False,
-        ) for filename in ("rotapfel-manager.js", "rotapfel-canvas-card.js")),
+        ) for filename in ("rotapfel-manager.js", "rotapfel-canvas-card.js", *(
+            f"check-{step}-{lang}.png"
+            for step in ("studio", "ready", "preview", "guard", "push", "state", "threshold", "dial", "appliances")
+            for lang in ("de", "en")
+        ))),
         StaticPathConfig(
             f"/{DOMAIN}/rotapfel-manager.js",
             str(Path(__file__).parent / "frontend" / "rotapfel-manager.js"),
@@ -493,7 +497,7 @@ class RotapfelView(HomeAssistantView):
                 seen.add(frame_id)
                 if not isinstance(frame.get("label"), str) or len(frame["label"]) > 80:
                     return False
-                for key in ("showLabel", "inheritLabel"):
+                for key in ("showLabel", "inheritLabel", "autoFit"):
                     if key in frame and type(frame[key]) is not bool:
                         return False
                 for key in ("labelColor", "labelFill"):

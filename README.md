@@ -56,6 +56,14 @@ Wähle eine oder mehrere Karten aus und öffne **Bereichsrahmen**. Lege unter **
 
 ![Card-Mod mit Farbeingabe, Transparenz und Live-Vorschau](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/card-mod-de.png)
 
+**Bestehende Fläche prüfen.** Bei einem Rotapfel-Außenrahmen zeigt **Fläche mit Card-Mod vorab ansehen**, ob du die Fläche übernehmen kannst. Ist die Schaltfläche deaktiviert, lies den Grund direkt daneben. Behalte eigene CSS-Regeln und gestalte den Außenrahmen weiter. Bei 80 % Deckkraft zeigt die Vorschau 20 % Transparenz. **Abbrechen** verwirft den Versuch.
+
+Bild A zeigt die Farbeingabe. In B wählst du das individuelle Design (1) und öffnest die Vorschau (2). In C erklärt der Hinweis (1), warum die Aktion (2) bei einem Schatten gesperrt bleibt. In D prüfst du Farbe (1) und Transparenz (2) vor **Übernehmen** (3).
+
+In Vorabversionen öffnest du **Änderungen testen** in der Dashboard-Übersicht (E). Begründe **Nicht anwendbar** im Bemerkungsfeld. Vergleiche beim Vergrößern der linken Karte mit automatischem Ausweichen die Bilder F und G. Bei ausreichend Platz bewegen sich Bereich und beide Karten gemeinsam.
+
+Unter **Optionen → Änderungen testen** kannst du in 2.1.6 die Beispielbilder aufklappen und vergrößern. Wähle in Test 03 **Testdashboard erstellen**. Die unveröffentlichte Kopie „Studio 216“ öffnet sich direkt. Teste mit geladenem Card-Mod an **03 Studio** die Übernahme und an **04 Studio** die Sperre wegen des Schattens. Kehre zur Übersicht und zur Prüfliste zurück. **Testdashboard öffnen** führt im selben Browser wieder zur Kopie. Lösche bei Bedarf ausschließlich die eigene Kopie in der Übersicht. Schalter und Zahlenhelfer legst du für die Farbtests selbst in Home Assistant an und entfernst sie danach wieder.
+
 Unter **Zustandsfarbe** kannst du den Hintergrund (1), die Schrift (6) und das Symbol (7) einzeln ändern. Wähle Entität (2) und Vergleich (3), bei Zahlen auch den Grenzwert (4). Lege die Trefferfarbe (5) für den Hintergrund fest. Prüfe den Wechsel in der Vorschau.
 
 ![Zustandsfarbe mit Sensorgrenzwert](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/state-de.png)
@@ -137,6 +145,14 @@ Select one or more cards and open **Area frames**. Under **New frame**, choose a
 3. Check the **Live preview** (4) and select **Apply** (5). If you opened the designer from the card editor, confirm the editor too.
 
 ![Card-mod color, transparency and live preview](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/card-mod-en.png)
+
+**Check an existing surface.** For a Rotapfel frame, **Preview surface with card-mod** shows whether a transfer is available. If disabled, read the reason beside the button. Keep any custom CSS and continue editing the outer frame. At 80% opacity the preview shows 20% transparency. **Cancel** discards the preview.
+
+Panel A shows the color controls. In B, select the custom design (1) and open the preview (2). In C, the hint (1) explains why a shadow disables the action (2). In D, check color (1) and transparency (2) before selecting **Apply** (3).
+
+In pre-releases, open **Test changes** in the dashboard overview (E). Give a reason in the comment field for **Not applicable**. Compare F and G when enlarging the left card with automatic displacement enabled. If there is enough room, the frame moves together with both cards.
+
+In 2.1.6, expand and enlarge examples under **Options → Test changes**. In test 03, select **Create test dashboard**. The unpublished “Studio 216” copy opens immediately. With card-mod loaded, try the transfer on **03 Studio** and check the shadow protection on **04 Studio**. Return to the overview and checklist. **Open test dashboard** returns to the copy in the same browser. If needed, delete only your own copy from the overview. Create and remove your own toggle and number helpers in Home Assistant for the color tests.
 
 Under **State color**, switch the background (1), text (6) and icon (7) independently. Choose the entity (2) and comparison (3). For numbers, enter the threshold (4). Set the background match color (5). Check the change in the preview.
 
