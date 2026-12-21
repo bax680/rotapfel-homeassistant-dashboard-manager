@@ -94,17 +94,25 @@ export function rotapfelFrameFit(value){
   return {stageWidth:value.stageWidth,scale:value.scale,insetX:value.insetX,insetY:value.insetY};
 }
 
+// A visible child may extend past the card's border box. Manual fitting and
+// restoring a saved scale must reserve exactly the same space for it.
+export function rotapfelSurfaceOverflow(surface){
+  const style=getComputedStyle(surface);
+  return {
+    x:style.overflowX==='visible'?Math.max(0,surface.scrollWidth-surface.offsetWidth):0,
+    y:style.overflowY==='visible'?Math.max(0,surface.scrollHeight-surface.offsetHeight):0
+  };
+}
+
 // Keep the saved layout width, but cap the scale at the currently visible bounds.
 export function fitStoredRotapfelScale(frameFit,stage,surface,width,height){
   if(!surface)return frameFit.scale;
   const stageRect=stage.getBoundingClientRect(),cardRect=surface.getBoundingClientRect();
   const zoom=stageRect.width/stage.offsetWidth;
   if(!zoom||!cardRect.width||!cardRect.height)return frameFit.scale;
-  const style=getComputedStyle(surface);
-  const right=(cardRect.right-stageRect.left)/zoom
-    +(style.overflowX==='visible'?Math.max(0,surface.scrollWidth-surface.offsetWidth):0);
-  const bottom=(cardRect.bottom-stageRect.top)/zoom
-    +(style.overflowY==='visible'?Math.max(0,surface.scrollHeight-surface.offsetHeight):0);
+  const overflow=rotapfelSurfaceOverflow(surface);
+  const right=(cardRect.right-stageRect.left)/zoom+overflow.x;
+  const bottom=(cardRect.bottom-stageRect.top)/zoom+overflow.y;
   const fit=calculateRotapfelFit(right,bottom,width,height);
   return fit?Math.min(frameFit.scale,fit.scale):frameFit.scale;
 }
@@ -389,6 +397,18 @@ function rotapfelHomeAssistantMain(element){
   return null;
 }
 
+export function scaleRotapfelNavigation(settings,navigationLayout,navigation,roomTabs,width,scale){
+  if(settings?.scaleNavigationWithCanvas===true){
+    const compact=navigationLayout.hasAttribute('data-compact');
+    for(const bar of [navigation,roomTabs]){
+      if(!bar)continue;
+      bar.style.zoom=compact?'':String(scale);
+      const side=bar.dataset.position==='left'||bar.dataset.position==='right';
+      bar.style.maxWidth=compact?'':(side?width*.35:width)+'px';
+    }
+  }
+}
+
 export function measureRotapfelNavigationObstacles(canvas,controls){
   const bounds=canvas.getBoundingClientRect();
   const scale=bounds.width/canvas.offsetWidth;
@@ -662,15 +682,7 @@ class RotapfelCanvasCard extends HTMLElement {
       const scale=Math.min(1,(surface.clientWidth||width)/width);
       // New imports measure navigation in profile pixels. Keep overlays in
       // those same units when the card canvas scales to the Lovelace viewport.
-      if(this._config.presentation?.scaleNavigationWithCanvas===true){
-        const compact=navigationLayout.hasAttribute('data-compact');
-        for(const bar of [navigation,roomTabs]){
-          if(!bar)continue;
-          bar.style.zoom=compact?'':String(scale);
-          const side=bar.dataset.position==='left'||bar.dataset.position==='right';
-          bar.style.maxWidth=compact?'':(side?width*.35:width)+'px';
-        }
-      }
+      scaleRotapfelNavigation(this._config.presentation,navigationLayout,navigation,roomTabs,width,scale);
       canvas.style.transform=`scale(${scale})`;
       const expandable=!(dims.fixed??(profile!=='iphone'));
       const effectiveHeight=expandable?Math.max(height,maxBottom+16):height;
