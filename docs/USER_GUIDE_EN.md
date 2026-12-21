@@ -156,6 +156,14 @@ On a wide display, scroll through the settings while the preview stays alongside
 
 ![Card-mod color, transparency and live preview](assets/card-mod-en.png)
 
+**Check an existing surface.** For a Rotapfel frame, **Preview surface with card-mod** shows whether a transfer is available. If disabled, read the reason beside the button. Keep any custom CSS and continue editing the outer frame. At 80% opacity the preview shows 20% transparency. **Cancel** discards the preview.
+
+Panel A shows the color controls. In B, select the custom design (1) and open the preview (2). In C, the hint (1) explains why a shadow disables the action (2). In D, check color (1) and transparency (2) before selecting **Apply** (3).
+
+In pre-releases, open **Test changes** in the dashboard overview (E). Give a reason in the comment field for **Not applicable**. Compare F and G when enlarging the left card with automatic displacement enabled. If there is enough room, the frame moves together with both cards.
+
+In 2.1.6, expand and enlarge examples under **Options → Test changes**. In test 03, select **Create test dashboard**. The unpublished “Studio 216” copy opens immediately. With card-mod loaded, try the transfer on **03 Studio** and check the shadow protection on **04 Studio**. Return to the overview and checklist. **Open test dashboard** returns to the copy in the same browser. If needed, delete only your own copy from the overview. Create and remove your own toggle and number helpers in Home Assistant for the color tests.
+
 Under **State color**, switch the background (1), text (6) and icon (7) independently. Choose the entity (2) and comparison (3). For numbers, enter the threshold (4). Set the background match color (5). Check the change in the preview.
 
 ![State color with a sensor threshold](assets/state-en.png)

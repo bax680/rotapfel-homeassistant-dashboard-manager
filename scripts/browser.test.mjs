@@ -1874,7 +1874,7 @@ try{
      m.mountExternalCard=async slot=>{
        const host=document.createElement('div');
        host.style.cssText='display:block;width:320px;height:200px';
-       host.attachShadow({mode:'open'}).innerHTML='<ha-card style="display:block;width:160px;height:110px"></ha-card>';
+       host.attachShadow({mode:'open'}).innerHTML='<div class="container" style="width:320px;height:200px"><ha-card style="display:block;width:160px;height:110px"></ha-card></div>';
        slot.replaceChildren(host);
        slot.dataset.mounted='1';
      };
@@ -2809,6 +2809,44 @@ try{
      const alpha4=urls.at(-1);
      check(alpha4.searchParams.get('version')==='2.0.16.4'&&alpha4.searchParams.get('remarks').includes('Styled at creation'),'Wrong Alpha 4 handoff');
      await close();
+     manager._installedVersion='2.1.6';
+     manager.render();
+     find('#project-feedback').click();
+     check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===12,'Alpha 6 checklist size');
+     const studio=manager.studioBackup(),second=manager.studioBackup();
+     const samples=studio.dashboard.tabs[0].rooms[0].cards;
+     check(studio.dashboard.tabs[0].id!==second.dashboard.tabs[0].id&&samples.length===2&&
+       samples[0].design.shadow==='none'&&samples[1].design.shadow==='soft'&&
+       samples.every(c=>c.design.bg==='#418888'&&c.design.opacity===80&&c.design.radius===16&&
+         !c.design.border_width&&!c.custom_config.card_mod&&c.custom_config.tap_action.action==='none'),'Studio sample');
+     const yes=window.confirm,api=manager.api;
+     let writes=0;
+     try{
+       manager.api=async()=>{writes++;throw Error('offline');};
+       window.confirm=()=>false;
+       await find('#studio-create').onclick();
+       check(!writes,'Cancellation wrote a dashboard');
+       window.confirm=()=>true;
+       await Promise.all([find('#studio-create').onclick(),find('#studio-create').onclick()]);
+       check(writes===1&&!find('#studio-create').disabled&&find('#studio-status').textContent,'Studio retry');
+     }finally{window.confirm=yes;manager.api=api;}
+     const pictures=manager.shadowRoot.querySelectorAll('.feedback-dialog img');
+     check(pictures.length===9&&[...pictures].every(img=>img.alt),'Missing examples');
+     pictures[0].onerror();
+     check(find('[data-check=transfer]').textContent.includes('#418888'),'Image failure hid steps');
+     const skipped=find('[name=transfer]');
+     skipped.value='na';skipped.dispatchEvent(new Event('input',{bubbles:true}));
+     const reason=find('[name=transfer-remark]');
+     check(!reason.validity.valid,'Missing reason accepted');
+     reason.value='No module in Studio';reason.dispatchEvent(new Event('input',{bubbles:true}));
+     await close();
+     find('#project-feedback').click();
+     check(find('[name=transfer]').value==='na'&&find('[name=transfer-remark]').value==='No module in Studio','Reason lost');
+     find('#feedback-submit').click();
+     const report216=urls.at(-1);
+     check(report216.searchParams.get('results').includes('Not applicable: 1')&&report216.searchParams.get('results').includes('Passed: 0'),'Wrong counters');
+     check(report216.searchParams.get('remarks').includes('No module in Studio'),'Missing reason in report');
+     await close();
      manager._installedVersion='2.0.16.6';
      manager.render();
      find('#project-feedback').click();
@@ -3135,6 +3173,9 @@ try{
    check(m.cardModSurface(wrapper)===surface,'Nested unrelated card');
    check(m.cardModDefaults('ha-card{background:#ff0000!important}ha-card{background-color:blue}').values.bg==='#ff0000','Important cascade');
    check(m.releaseChecklist('2.1.3').length===6,'Missing checklist');
+   const alpha6=m.releaseChecklist('2.1.6');
+   check(alpha6.length===12&&alpha6.every(row=>row[2].includes('1. ')&&row[2].includes('2. ')&&row[3]),'Alpha 6 checklist');
+   check(alpha6[2][2].includes('Studio 216')&&alpha6[3][0]==='guard','Separate transfer tests');
    const alpha4=m.releaseChecklist('2.1.4');
    check(alpha4.map(step=>step[0]).join(',')==='order,arrange,font,sizes,reopen','Alpha 4 checklist');
    check(alpha4.every(step=>step.length===4&&step.every(Boolean))&&alpha4[0][2].includes('02')&&alpha4[2][2].includes('18'),'Alpha 4 instructions');
@@ -3198,6 +3239,11 @@ try{
    open();q('#d-reset').click();q('#d-save').click();
    check(JSON.stringify(c.custom_config)===JSON.stringify(trv),'Reset TRV sizes');
    window.loadCardHelpers=originalHelpers;
+   const offered=(state,version)=>m.availableUpdate.call({_installedVersion:'2.1.5',_hass:{states:{
+     'update.rotapfel_dashboard_manager':{state,attributes:{latest_version:version}}
+   }}});
+   check(offered('on','2.1.6')==='2.1.6' && !offered('off','2.1.6') && !offered('on','2.1.5')
+     && !offered('unavailable','2.1.6'),'Only show an active HACS offer for a different version');
    check(m.releaseChecklist('2.1.5').length===8,'Alpha 5 checklist');
    const legacy={type:'custom',id:'legacy',variant:'ha-native',title:'Legacy',custom_config:{type:'button',entity:'light.demo'},
      position:{x:50,y:90,w:315,h:125},design:{width:2,height:110,bg:'#112233',fg:'#ffffff',accent:'#778899',external_mode:'wrapper',radius_mode:'custom',radius:14,opacity:70,future:true}};
@@ -3205,15 +3251,24 @@ try{
    const edit=async card=>{m.editDesign(card,()=>{});await wait(700);};
    await edit(legacy);
    check(q('#d-design-mode').options.length===2&&q('#d-design-mode').value==='individual','Unified styling');
-   check(!q('#d-transfer').hidden,'Safe transfer');
+   check(!q('#d-transfer').hidden&&!q('#d-transfer').disabled,'Safe transfer');
    q('#d-transfer').click();await wait(450);
    check(q('[data-hex]').value==='#112233'&&q('[data-mod=transparent]').value==='30','Transfer preview');
    q('#d-cancel').click();check(JSON.stringify(legacy)===original,'Cancel changed legacy');
    await edit(legacy);q('#d-save').click();check(JSON.stringify(legacy)===original,'No-op changed legacy');
    await edit(legacy);q('#d-transfer').click();q('#d-save').click();
    check(legacy.design.external_mode==='card-mod'&&legacy.design.future&&legacy.custom_config.card_mod.style.includes('rgba(17,34,51,0.7)')&&legacy.custom_config.card_mod.style.includes('14px'),'Transfer');
+   for(const style of ['/* keep */ ha-card { background:var(--custom) !important; }',{'.':'{{ states("sensor.test") }}'}]){
+     const protectedCard=JSON.parse(original);
+     protectedCard.custom_config.card_mod={style};
+     const snapshot=JSON.stringify(protectedCard);
+     await edit(protectedCard);
+     check(!q('#d-transfer').hidden&&q('#d-transfer').disabled&&q('#d-transfer-hint').textContent,'Explain protected rule');
+     q('#d-transfer').click();q('#d-cancel').click();
+     check(JSON.stringify(protectedCard)===snapshot,'Protected style changed');
+   }
    const unsafe=JSON.parse(original);unsafe.design.shadow='soft';
-   await edit(unsafe);check(q('#d-transfer').hidden,'Unsafe transfer');
+   await edit(unsafe);check(!q('#d-transfer').hidden&&q('#d-transfer').disabled&&/shadow|Schatten/i.test(q('#d-transfer-hint').textContent),'Unsafe transfer must explain the shadow');
    input('[data-mod="button/size"]',24);q('#d-save').click();
    check(unsafe.design.external_mode==='wrapper'&&unsafe.design.shadow==='soft'&&!unsafe.custom_config.card_mod.style.includes('background'),'Duplicate surface');
    const fresh={...legacy,custom_config:{type:'button',entity:'light.studio'}};delete fresh.design;

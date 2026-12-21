@@ -156,6 +156,14 @@ Im Editor scrollst du auf breiten Bildschirmen durch die Einstellungen, während
 
 ![Card-Mod mit Farbeingabe, Transparenz und Live-Vorschau](assets/card-mod-de.png)
 
+**Bestehende Fläche prüfen.** Bei einem Rotapfel-Außenrahmen zeigt **Fläche mit Card-Mod vorab ansehen**, ob du die Fläche übernehmen kannst. Ist die Schaltfläche deaktiviert, lies den Grund direkt daneben. Behalte eigene CSS-Regeln und gestalte den Außenrahmen weiter. Bei 80 % Deckkraft zeigt die Vorschau 20 % Transparenz. **Abbrechen** verwirft den Versuch.
+
+Bild A zeigt die Farbeingabe. In B wählst du das individuelle Design (1) und öffnest die Vorschau (2). In C erklärt der Hinweis (1), warum die Aktion (2) bei einem Schatten gesperrt bleibt. In D prüfst du Farbe (1) und Transparenz (2) vor **Übernehmen** (3).
+
+In Vorabversionen öffnest du **Änderungen testen** in der Dashboard-Übersicht (E). Begründe **Nicht anwendbar** im Bemerkungsfeld. Vergleiche beim Vergrößern der linken Karte mit automatischem Ausweichen die Bilder F und G. Bei ausreichend Platz bewegen sich Bereich und beide Karten gemeinsam.
+
+Unter **Optionen → Änderungen testen** kannst du in 2.1.6 die Beispielbilder aufklappen und vergrößern. Wähle in Test 03 **Testdashboard erstellen**. Die unveröffentlichte Kopie „Studio 216“ öffnet sich direkt. Teste mit geladenem Card-Mod an **03 Studio** die Übernahme und an **04 Studio** die Sperre wegen des Schattens. Kehre zur Übersicht und zur Prüfliste zurück. **Testdashboard öffnen** führt im selben Browser wieder zur Kopie. Lösche bei Bedarf ausschließlich die eigene Kopie in der Übersicht. Schalter und Zahlenhelfer legst du für die Farbtests selbst in Home Assistant an und entfernst sie danach wieder.
+
 Unter **Zustandsfarbe** kannst du den Hintergrund (1), die Schrift (6) und das Symbol (7) einzeln ändern. Wähle Entität (2) und Vergleich (3), bei Zahlen auch den Grenzwert (4). Lege die Trefferfarbe (5) für den Hintergrund fest. Prüfe den Wechsel in der Vorschau.
 
 ![Zustandsfarbe mit Sensorgrenzwert](assets/state-de.png)
