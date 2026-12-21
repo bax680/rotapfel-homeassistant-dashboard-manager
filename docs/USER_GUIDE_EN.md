@@ -150,13 +150,13 @@ On a wide display, scroll through the settings while the preview stays alongside
 
 ### Style a card or frame
 
-1. Open **Edit design** from the card options or card editor. Select **Card-mod design** (1) for the card itself or **Rotapfel design** for its outer frame.
+1. Open **Edit design** from the card options or card editor. Select **Custom design** (1). This example requires card-mod and a supported card. Enable **Custom background**.
 2. Enter `#00897B` under **HEX** (2). The RGB fields show 0, 137 and 123. Set transparency (3) to 30%. Text remains opaque.
 3. Check the **Live preview** (4) and select **Apply** (5). If you opened the designer from the card editor, confirm the editor too.
 
 ![Card-mod color, transparency and live preview](assets/card-mod-en.png)
 
-Under **State color**, enable the condition (1). Choose the entity (2) and comparison (3). For numeric comparisons, enter the threshold (4). Pick the match color (5). On/off needs no threshold.
+Under **State color**, switch the background (1), text (6) and icon (7) independently. Choose the entity (2) and comparison (3). For numbers, enter the threshold (4). Set the background match color (5). Check the change in the preview.
 
 ![State color with a sensor threshold](assets/state-en.png)
 
@@ -167,6 +167,10 @@ For an Appliance TRV, **Font size** also applies to the text in the tiles. Set i
 The match color replaces the background only while the condition holds. Unknown or unavailable states and invalid readings leave the normal background in place. Design templates omit the selected entity binding.
 
 If the effect is unconfirmed, you can still try basic colors, text, borders, shadows or local CSS and save with **Apply**. Check both the preview and the published dashboard. Energy Cockpit may control its own background. Rotapfel design remains available for the outer frame.
+
+**Keep existing styling.** Rotapfel keeps your outer frame even without card-mod. If a simple transfer is available, preview the color, transparency and corner radius on the card surface. Compare the preview and select **Apply** or **Cancel**. Custom rules or shadows keep the existing surface in place. Select **Home Assistant default** to reset Rotapfel styling. Check any custom CSS before saving.
+
+**Text contrast.** Automatic contrast selects black or white on a solid opaque background. Explicit text colors take priority. Transparent backgrounds and gradients keep the previous text color. If the entity value becomes invalid, the base style applies again. Cards can override colors internally.
 
 Card-mod is optional. If missing, follow the installation link and check again. Detail controls depend on the card type. For example, enlarge an entity label or the text on a button independently. Use **Default** beside a value to reset it. The advanced section accepts local CSS declarations such as `letter-spacing: 1px;`. Review existing rules in the card editor if a conflict appears. Templates transfer visual settings to compatible cards. Entities and custom CSS stay with each card.
 

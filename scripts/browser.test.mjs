@@ -3198,6 +3198,45 @@ try{
    open();q('#d-reset').click();q('#d-save').click();
    check(JSON.stringify(c.custom_config)===JSON.stringify(trv),'Reset TRV sizes');
    window.loadCardHelpers=originalHelpers;
+   check(m.releaseChecklist('2.1.5').length===8,'Alpha 5 checklist');
+   const legacy={type:'custom',id:'legacy',variant:'ha-native',title:'Legacy',custom_config:{type:'button',entity:'light.demo'},
+     position:{x:50,y:90,w:315,h:125},design:{width:2,height:110,bg:'#112233',fg:'#ffffff',accent:'#778899',external_mode:'wrapper',radius_mode:'custom',radius:14,opacity:70,future:true}};
+   const original=JSON.stringify(legacy);
+   const edit=async card=>{m.editDesign(card,()=>{});await wait(700);};
+   await edit(legacy);
+   check(q('#d-design-mode').options.length===2&&q('#d-design-mode').value==='individual','Unified styling');
+   check(!q('#d-transfer').hidden,'Safe transfer');
+   q('#d-transfer').click();await wait(450);
+   check(q('[data-hex]').value==='#112233'&&q('[data-mod=transparent]').value==='30','Transfer preview');
+   q('#d-cancel').click();check(JSON.stringify(legacy)===original,'Cancel changed legacy');
+   await edit(legacy);q('#d-save').click();check(JSON.stringify(legacy)===original,'No-op changed legacy');
+   await edit(legacy);q('#d-transfer').click();q('#d-save').click();
+   check(legacy.design.external_mode==='card-mod'&&legacy.design.future&&legacy.custom_config.card_mod.style.includes('rgba(17,34,51,0.7)')&&legacy.custom_config.card_mod.style.includes('14px'),'Transfer');
+   const unsafe=JSON.parse(original);unsafe.design.shadow='soft';
+   await edit(unsafe);check(q('#d-transfer').hidden,'Unsafe transfer');
+   input('[data-mod="button/size"]',24);q('#d-save').click();
+   check(unsafe.design.external_mode==='wrapper'&&unsafe.design.shadow==='soft'&&!unsafe.custom_config.card_mod.style.includes('background'),'Duplicate surface');
+   const fresh={...legacy,custom_config:{type:'button',entity:'light.studio'}};delete fresh.design;
+   await edit(fresh);q('#d-save').click();check(!fresh.design,'Unchanged imported config');
+   await edit(fresh);input('#d-design-mode','individual');await wait(600);
+   input('[data-hex]','#ffffff');q('[data-mod=contrast]').click();
+   input('[data-mod=entity]','sensor.studio');input('[data-mod=comparison]','ge');input('[data-mod=threshold]',20);
+   q('[data-mod=conditionText]').click();q('[data-mod=conditionIcon]').click();
+   input('[data-mod=matchedText]','#001122');input('[data-mod=matchedIcon]','#00cc11');
+   window.prompt=()=>'Color test';q('#d-template-save').click();await wait(100);
+   check(!JSON.stringify(templates.at(-1)).includes('sensor.studio')&&!templates.at(-1).design.modValues.conditionText,'Template leaked condition');
+   q('#d-save').click();
+   const style=fresh.custom_config.card_mod.style;
+   check(fresh.design.width===2&&fresh.design.height===110&&fresh.design.accent&&fresh.design.bg&&fresh.design.fg,'Imported design mandatory fields');
+   check(style.includes('#000000')&&style.includes('#001122')&&style.includes('#00cc11')&&style.includes('>= 20')&&!style.split('{% if')[1].includes('background:'),'Independent conditional colors');
+   await edit(fresh);q('[data-default=conditionText]').click();input('[data-mod=text]','#112233');q('#d-save').click();
+   check(!fresh.custom_config.card_mod.style.includes('#001122')&&fresh.custom_config.card_mod.style.includes('#00cc11')&&!fresh.custom_config.card_mod.style.includes('#000000'),'Individual reset and priority');
+   const nested={card_mod:{style:{'.':'/* custom */','span $':'{{ existing }}'},other:true}};
+   const patched=m.cardModResult(nested,null,{'.':'ha-card {color:red}'});
+   check(JSON.stringify(m.cardModResult(patched.config,patched.source,null).config)===JSON.stringify(nested),'Preserve CSS branches');
+   let conflict=false;try{m.cardModResult(nested,null,{'span $':'x'})}catch{conflict=true}
+   check(conflict,'Preserve template');
+
  });
  await p.close();
  console.log('Browser: FUT08 delayed module, color and font controls, template isolation, repeated save, cancel and reset');
