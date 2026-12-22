@@ -352,6 +352,7 @@ export function applyRotapfelNativeTransparency(card,config,design){
 }
 
 export function renderRotapfelRoomTabs(rooms,activeRoom,settings,{german,onRoom}={}){
+  rooms=rooms.filter(room=>!room.hidden&&room.showInNavigation!==false);
   if(settings?.showRoomTabs===false||!rooms.length)return;
   const nav=document.createElement('nav');
   nav.className='rotapfel-room-tabs';
@@ -371,7 +372,7 @@ export function renderRotapfelRoomTabs(rooms,activeRoom,settings,{german,onRoom}
   return nav;
 }
 
-function roomRoutes(rooms){
+export function roomRoutes(rooms){
   const used=new Set(),routes=new Map();
   for(const room of rooms){
     const base=String(room.name||'room').toLowerCase().normalize('NFKD')
@@ -449,6 +450,7 @@ export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,sh
     nav.append(menu);
   }
   const appendTab=tab=>{
+    if(tab.hidden)return;
     if(!preview&&(tab.visible===false||Array.isArray(tab.visible)&&!tab.visible.some(item=>item.user===userId)))return;
     if(typeof tab?.path!=='string'||!/^[a-z0-9_-]+$/i.test(tab.path))return;
     const link=document.createElement(preview?'span':'a');
@@ -473,7 +475,7 @@ export function renderRotapfelNavigation(cfg,{german,preview=false,wide=false,sh
   };
   if(cfg.backPath)appendTab({path:cfg.backPath,label:german?'Zurück':'Back',icon:'mdi:arrow-left'});
   if(nav.dataset.mode!=='none'&&Array.isArray(cfg.tabs))cfg.tabs.forEach(appendTab);
-  if(nav.childElementCount)return nav;
+  if(nav.childElementCount&&(!cfg.tabs?.some(tab=>tab.hidden)||nav.querySelector('.rotapfel-tab-item')))return nav;
 }
 
 class RotapfelCanvasCard extends HTMLElement {
@@ -492,9 +494,10 @@ class RotapfelCanvasCard extends HTMLElement {
     const roomPath=config.presentation?.roomPath||new URLSearchParams(location.search).get('raum');
     const routes=roomRoutes(rooms);
     const selected=rooms.find(room=>routes.get(room.id)===roomPath);
-    this._activeRoomId=selected?.id??rooms[0]?.id??null;
+    this._activeRoomId=selected?.id??rooms.find(room=>!room.hidden)?.id??rooms[0]?.id??null;
     if(!this.shadowRoot)this.attachShadow({mode:'open'});
     this._render();
+    if(this.isConnected)this._watchIdle();
   }
   set hass(hass){
     const firstHass=!this._hass;
@@ -506,6 +509,19 @@ class RotapfelCanvasCard extends HTMLElement {
       presentation?.tabs?.some(tab=>Array.isArray(tab.visible)));
     if(this._config&&(this._language!==rotapfelCardLanguage(hass)||userSensitive))this._render();
     else if(firstHass&&this._backgroundLayer)this._setBackground(this._backgroundLayer,this._config?.presentation?.background);
+    if((firstHass||userChanged)&&presentation?.tabs?.some(t=>t.hidden)){
+      const url=new URL(location.href);
+      const current=presentation.tabs.find(t=>t.path===presentation.path);
+      if(!url.pathname.split('/')[2]&&!url.searchParams.has('rotapfel_tab')&&!url.searchParams.has('raum')&&current?.hidden){
+        const first=presentation.tabs.find(t=>!t.hidden&&(t.visible==null||t.visible===true||
+          Array.isArray(t.visible)&&t.visible.some(v=>v.user===hass.user?.id)));
+        if(first&&/^[a-z0-9_-]+$/i.test(first.path)){
+          url.pathname='/'+url.pathname.split('/')[1]+'/'+first.path;
+          history.replaceState(history.state,'',url);
+          window.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:true}}));
+        }
+      }
+    }
     if(kioskChanged)this._applyChrome();
     this._syncSidebarMenu?.();
     for(const tile of this._visibilityTiles||[])tile.hidden=!rotapfelCardVisible(tile._rotapfelItem.visibility,hass);
@@ -514,10 +530,73 @@ class RotapfelCanvasCard extends HTMLElement {
   getCardSize(){return 8;}
   connectedCallback(){
     this._panelPath=location.pathname.split('/')[1];
-    this._onRoute=()=>{this._applyChrome();this._syncSidebarMenu?.();};
+    this._onRoute=()=>{
+      this._applyChrome();this._syncSidebarMenu?.();
+      if(location.pathname.split('/')[1]!==this._panelPath)this._stopIdle?.();
+    };
     window.addEventListener('location-changed',this._onRoute);
     window.addEventListener('popstate',this._onRoute);
-    if(this._config)this._render();
+    if(this._config){this._render();this._watchIdle();}
+  }
+  _watchIdle(){
+    this._stopIdle?.();
+    const cfg=this._config.presentation, idle=cfg?.idleReturn;
+    const duration=idle?.delay*idle?.unit*1000;
+    if(!idle?.enabled||!(duration>=1000&&duration<=2147483647))return;
+    const events=new AbortController(), pointers=new Set(), dialogs=new Set();
+    let timer;
+    const stop=this._stopIdle=()=>{clearTimeout(timer);events.abort();};
+    const schedule=()=>{
+      clearTimeout(timer);
+      if(!pointers.size&&!dialogs.size)timer=setTimeout(restore,duration);
+    };
+    const restore=()=>{
+      if(!this.isConnected||location.pathname.split('/')[1]!==this._panelPath)return stop();
+      let active=document.activeElement;
+      while(active?.shadowRoot?.activeElement)active=active.shadowRoot.activeElement;
+      if(active?.matches('input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit]),textarea,select,[contenteditable=true]')||document.querySelector('dialog[open]'))return schedule();
+      const allowed=cfg.tabs.filter(t=>t.visible==null||t.visible===true||
+        (Array.isArray(t.visible)&&this._hass?.user?.id&&t.visible.some(v=>v.user===this._hass.user.id)));
+      const target=allowed.find(t=>t.id===idle.tabId)||allowed.find(t=>!t.hidden);
+      if(!target||!/^[a-z0-9_-]+$/i.test(target.path))return;
+      const url=new URL(location.href);
+      const room=cfg.showRoomTabs!==false&&target.id===idle.tabId&&idle.roomId&&Object.hasOwn(target.roomPaths||{},idle.roomId)?target.roomPaths[idle.roomId]:null;
+      if(target.path===cfg.path){
+        const rooms=rotapfelNavigationRooms(this._config.rooms||[]);
+        const id=room?idle.roomId:(rooms.find(r=>!r.hidden)||rooms[0])?.id;
+        if(!id||id===this._activeRoomId||cfg.showRoomTabs===false)return;
+        this._activeRoomId=id;
+        this._render();
+      }
+      url.searchParams.delete('raum');
+      if(cfg.shared&&!cfg.sharedPath)url.searchParams.set('rotapfel_tab',target.path);
+      else{
+        url.pathname='/'+(cfg.sharedPath||this._panelPath)+'/'+target.path;
+        url.searchParams.delete('rotapfel_tab');
+      }
+      if(room){
+        if(cfg.sharedPath)url.pathname+='/'+encodeURIComponent(room);
+        else url.searchParams.set('raum',room);
+      }
+      history.replaceState(history.state,'',url);
+      window.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:true}}));
+      clearTimeout(timer);
+    };
+    for(const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','touchcancel','click','keydown','input','wheel','scroll','focusout','dialog-opened','dialog-closed','blur','popstate','location-changed']){
+      window.addEventListener(type,event=>{
+        if(location.pathname.split('/')[1]!==this._panelPath)return stop();
+        if(type==='blur'&&event.target===window)pointers.clear();
+        if(type==='scroll'&&event.target?.nodeType===1&&event.target.matches('.canvas'))return;
+        if(type==='touchstart')pointers.add('touch');
+        if((type==='touchend'||type==='touchcancel')&&!event.touches?.length)pointers.delete('touch');
+        if(type==='pointerdown')pointers.add(event.pointerId);
+        if(type==='pointerup'||type==='pointercancel')pointers.delete(event.pointerId);
+        if(type==='dialog-opened')dialogs.add(event.detail?.dialog);
+        if(type==='dialog-closed')dialogs.delete(event.detail?.dialog);
+        schedule();
+      },{capture:true,passive:true,signal:events.signal});
+    }
+    schedule();
   }
   _applyChrome(){
     for(const style of this._chromeStyles||[])style.remove();
@@ -763,6 +842,7 @@ class RotapfelCanvasCard extends HTMLElement {
     renderCards();requestAnimationFrame(fit);
   }
   disconnectedCallback(){
+    this._stopIdle?.();
     this._clearBackgroundObjectUrl();
     window.removeEventListener('location-changed',this._onRoute);
     window.removeEventListener('popstate',this._onRoute);
