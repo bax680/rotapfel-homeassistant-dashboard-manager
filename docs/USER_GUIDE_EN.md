@@ -230,6 +230,7 @@ See the [area frame walkthrough](#create-and-style-an-area-frame) for both creat
 - Select multiple cards to distribute horizontally or vertically and align against the reference card. Groups keep relative geometry in **Keep existing arrangement** mode. Automatic placement accounts for blocks, obstacles and bounds. A failed search leaves positions unchanged. Reduce spacing, choose fewer cards, enlarge the canvas or arrange manually. A failed bounded search does not prove mathematical impossibility. **Dissolve groups** is off by default. Enable it to arrange affected cards individually. Cancel or Undo restores positions and group memberships.
 - Select an area frame by its border, label, or handle. **Fit frame to cards** fits around its grouped cards and leaves room for the label. **Distribute cards horizontally in frame** and **Distribute cards vertically in frame** center cards across the chosen axis. Free space between cards and to the usable inner edges is even, subject to pixel rounding. A single card is centered. When pushing is enabled, another frame can move with its cards. The configured spacing applies between the outer edges.
 - Save a card to the library and insert one or multiple templates as independent copies. Layout templates contain tabs, rooms and geometry. Design templates hold visual and display settings. Verify the current profile and data before applying. Incompatible legacy formats are not automatically migrated.
+- Choose **Save to card library**. For a matching name (ignoring case and surrounding spaces), **Update** replaces the template with the current configuration and design. Previously inserted cards keep their settings. **Cancel** or Esc leaves the template unchanged. Use another name for a second template.
 
 ## Preview, navigation and publication
 
@@ -269,6 +270,7 @@ A project archive is limited to 8 MiB. Its Rotapfel backgrounds are limited to 4
 ## Report tester feedback
 
 - In prereleases, open **Options → Test changes** from the dashboard overview. Choose results, add optional remarks and select **Open test report on GitHub**. If GitHub is missing any details, use **Copy report** and paste it into the form. The checklist is saved locally.
+- Remarks are optional for **Passed**. Explain **Not applicable**. If your account has a local 2.1.9 draft in this browser, choose **Open 2.1.9 draft** in the 2.1.10 checklist. Copy, export and the GitHub form retain the original version. You do not need to resubmit an existing report.
 - In Stable, choose **Options → Report a bug**. Enter the title, area, description, reproduction steps, expected and actual behavior, and optional remarks. Select **Open bug report on GitHub**, review the transfer, and submit the issue yourself. For long reports use **Copy report**.
 
 Submit either form yourself using a GitHub account. The resulting issue is public.
