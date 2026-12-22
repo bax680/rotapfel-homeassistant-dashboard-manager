@@ -10,6 +10,7 @@ import os
 import stat
 import yaml
 import re
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 from io import BytesIO
@@ -25,7 +26,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.1.8"
+VERSION = "2.1.9"
 RELEASE_CHANNEL = "alpha"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
@@ -1730,8 +1731,20 @@ class RotapfelView(HomeAssistantView):
                     ):
                         raise web.HTTPBadRequest(text=message("Ungültige Veröffentlichungsdaten", "Invalid publication"))
                     path = publication["url_path"]
-                    expected = "rotapfel-" + re.sub(r"[^a-z0-9]", "", target["id"].lower())[:20]
-                    if path != expected:
+                    legacy_path = "rotapfel-" + re.sub(r"[^a-z0-9]", "", target["id"].lower())[:20]
+                    name = unicodedata.normalize("NFKD", target["name"].lower())
+                    name = re.sub(r"[\u0300-\u036f]", "", name)
+                    slug = (re.sub(r"[^a-z0-9]+", "-", name).strip("-") or "tab")[:48].rstrip("-")
+                    named_path = "rotapfel-" + slug
+                    valid_name = isinstance(path, str) and re.fullmatch(
+                        re.escape(named_path) + r"(?:-(?:[2-9]|[1-9][0-9]+))?", path
+                    )
+                    stored = target.get("publication") or {}
+                    if stored.get("url_path") and stored.get("owner_key"):
+                        valid_path = publication == stored
+                    else:
+                        valid_path = path == legacy_path or valid_name
+                    if not valid_path or path == "rotapfel-control":
                         raise web.HTTPBadRequest(text=message("Ungültiger Veröffentlichungspfad", "Invalid publication path"))
                     for other in dashboards:
                         if other is not target and (other.get("publication") or {}).get("url_path") == path:

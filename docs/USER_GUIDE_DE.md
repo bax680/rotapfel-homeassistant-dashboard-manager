@@ -55,6 +55,13 @@ Unter **Navigation** in der **Dashboard-Darstellung** kannst du die Rückkehr na
 
 In **05 · Bereichsrahmen** siehst du **Vorhandener Rahmen** erst nach Anlegen des ersten Rahmens im Bereich. Das Designprofil stimmt den Hintergrund und die Beschriftung der Kartenformulare aufeinander ab.
 
+### Dashboard- und Tab-Links
+
+Bei einer neuen Veröffentlichung wird der Dashboard-Name Teil der Adresse. Ein Beispiel ist `/rotapfel-mein-zuhause/ubersicht?raum=wohnzimmer`. Rotapfel setzt bei Namenskonflikten eine Zahl hinter den Pfad. Bereits veröffentlichte Dashboard-Adressen bleiben auch nach einer Umbenennung gültig. Soll ein bestehendes Dashboard einen neuen Pfad bekommen, entferne die Veröffentlichung bewusst und veröffentliche das Layout erneut. Passe danach Lesezeichen und Kartenaktionen an, die auf die alte Adresse verweisen.
+
+Im Layouteditor zeigt **URL-Pfad des Tabs nach Veröffentlichung** den Pfad für den aktuellen Tab. Mit **Pfad kopieren** übernimmst du ihn in die Zwischenablage. Bei einem neuen Dashboard kann ein bereits belegter Name den vorgeschlagenen Pfad ändern.
+
+
 ### Weitere Schritte im Editor
 
 1. **Bereiche** links bestimmt, welche Karten du bearbeitest.

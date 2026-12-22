@@ -55,6 +55,13 @@ Under **Navigation** in **Dashboard appearance**, enable idle return. For exampl
 
 In **05 · Area frames**, **Existing frame** appears after you create the first frame in that area. The design profile pairs form labels with matching backgrounds.
 
+### Dashboard and tab links
+
+When you publish a dashboard for the first time, its name becomes part of the address. For example, `/rotapfel-my-home/overview?raum=living-room`. Rotapfel adds a number if the path is taken. Published dashboard addresses remain valid after a dashboard rename. To give an existing dashboard a new path, explicitly remove its publication and publish the layout again. Update any bookmarks or card actions that point to the old address.
+
+In the layout editor, **Tab URL path after publishing** shows the path for the current tab. Choose **Copy path** to copy it. A name already in use may change the proposed path for a new dashboard.
+
+
 ### More editor controls
 
 1. **Areas** on the left determines which cards you edit.
