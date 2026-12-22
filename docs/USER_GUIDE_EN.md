@@ -5,26 +5,57 @@
 ## Installation and setup
 
 1. **Requirement: Home Assistant Core 2026.11.3 or later.** Use HACS, administrator access, and a current browser. Use a desktop or notebook for full editing. Fire HD and iPhone are primarily for viewing and operation.
-2. Create a complete Home Assistant backup before updating. Add the public Rotapfel repository to HACS if necessary and install the integration. Restart Home Assistant and reload the browser frontend after installation or upgrade.
+2. Create a complete Home Assistant backup before updating. Search for Rotapfel Dashboard Control Manager in HACS and install the integration. Restart Home Assistant and reload the browser frontend after installation or upgrade.
 3. Add Rotapfel under **Settings → Devices & services → Add integration**. Open the manager. Choose the automatic HA language or explicitly select German or English. Administrators manage and publish layouts. Publications appear as native HA dashboards.
 
 ## Walkthrough · From wall panel draft to publication
 
-### 1. Create a dashboard
+### 1. Install and open
 
-![Dashboard management](assets/area-frame-en.png)
+You need Home Assistant Core 2026.11.3 or later, an administrator account and HACS. Open **HACS** in the sidebar and search for **Rotapfel Dashboard Control Manager**. Open the result and confirm **Download**. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and set up Rotapfel. Open **Rotapfel Control** in the sidebar.
 
-Choose (1) **+ Create dashboard**. The dashboard tile then offers (2) **Edit layout** and (3) **Publish**. **More** contains actions for this dashboard. Open **Options** for imports, project backups and **Report a bug**.
+![1. Install and open](assets/area-frame-en.png)
 
-![New dashboard](assets/wall-panel-create-en.png)
+### 2. Create a dashboard
 
-Enter (1) the **Dashboard name**, select (2) the **Default device profile**, such as Fire HD, and click (3) **Save**.
+Click **+ Create dashboard**. Enter **My home**, choose a **Default device profile** such as **Fire HD**, then click **Save**. Choose **Edit layout** on the new tile.
 
-### 2. Add cards
+![2. Create a dashboard](assets/wall-panel-create-en.png)
 
-Open **Edit layout**. Use **+ Tab** if you need a tab. Select direct tab cards or create a room with **+ Room**.
+### 3. Add your first card
 
-![The three layout editor columns](assets/layout-overview-en.png)
+Click **+ Tab** and name the tab **Home**. Open **Tab actions → + Card in tab**. Search for **sensor**, select the built-in Home Assistant **Sensor** card and click **Add card**. Choose an existing temperature sensor and click **Apply**. The tile under **Direct tab cards** now shows the reading.
+
+![3. Add your first card](assets/layout-overview-en.png)
+
+### 4. Position the card
+
+Choose **Position cards →**. Drag the card into place. Drag its bottom right corner to resize it. Click **Back to layout editor**.
+
+![4. Position the card](assets/wall-panel-position-en.png)
+
+### 5. Save and publish
+
+Click **Save layout**, then **← Overview**. Choose **Publish** on **My home**. Select **Access** and confirm with **Publish**. Choose **More → Open** to see your card on the new dashboard. After later edits, save the layout and choose **Update publication** in the overview.
+
+![5. Save and publish](assets/wall-panel-publish-en.png)
+
+## Multiple cards and navigation
+
+Check tiles under **Cards** or use **Select all**. Use Tab and Space to check individual tiles. Sorting preserves the selection. Switching areas clears it.
+
+- **Copy selection** stores an independent snapshot until you copy again. Change destinations and choose **Paste cards**. Use **Paste in tab** if the direct area does not yet exist.
+- **Duplicate selection** selects the new copies. **Move selection** asks for a tab and destination. Insufficient space leaves the draft unchanged.
+- **Delete selected cards** affects only checked cards. **Delete all cards from room** keeps the room. Under **Tab actions**, **Delete all cards from tab** initially covers direct cards only. Explicitly include rooms if needed and check the total.
+- **Undo** and **Redo** apply to a whole operation. Use them before other edits. Save the layout and update the publication separately.
+
+Under **Tab actions** or **Room actions** you can remove entries from the corresponding bar. They stay selectable in the editor with a “hidden” marker. Direct links still work. Hiding an entry provides no access protection. Empty bars disappear.
+
+Under **Navigation** in **Dashboard appearance**, enable idle return. For example, choose 2 minutes, the Home tab and optionally a room. Interaction restarts the countdown in that browser. Explicitly selected hidden targets remain accessible. With room tabs off, the combined view stays intact. Save and check the test publication.
+
+In **05 · Area frames**, **Existing frame** appears after you create the first frame in that area. The design profile pairs form labels with matching backgrounds.
+
+### More editor controls
 
 1. **Areas** on the left determines which cards you edit.
 2. In **Cards** in the middle, choose **+ Add card**. Configure a card and select its tile. Thumbnails preserve the card’s proportions.
@@ -34,25 +65,17 @@ Open **Edit layout**. Use **+ Tab** if you need a tab. Select direct tab cards o
 6. Drag tabs and rooms or use the arrows. From the overview choose **More → Reorder tabs and rooms**.
 7. Drag a card, use the arrows or enter a position starting at 1. Free placements stay as they are.
 
-For the first card, use **Template in tab** or **Saved templates** in the selected room. Check the destination and confirm placement. Each room and the direct tab cards have separate orders. Save the layout after sorting.
+For more cards, use **Template in tab** or **Saved templates** in the selected room. Check the destination and confirm placement. Each room and the direct tab cards have separate orders. Save the layout after sorting.
 
-### 3. Position cards and frames
+### Position cards and frames
 
-![Positioning canvas](assets/wall-panel-position-en.png)
+
 
 Expand **Card order** (5) under **02 · Arrange, align & distribute**. Choose columns and direction (6), then **Preview arrangement** (7). Confirm or cancel the preview. With four cards and two columns, 1 and 2 sit side by side in row order or one above the other in column order. Groups stay together unless dissolved in 02. If space runs out, no partial arrangement is applied. Use **Undo** to restore the previous arrangement.
 
 Select (1) the room or direct tab cards. Drag a card into place and resize it by an edge or (2) the corner handle. The outline follows the visible card. Opening the canvas preserves saved card dimensions. Use (3) **Fit frame automatically** to fit card frames and their associated area frames.
 
 Select one or more cards and open **Area frames**. Under **New frame**, choose a label and style, then click **Frame selected cards**. Drag the handle to move the group. The frame accounts for all members, padding and the label. Empty frames remain freely adjustable. Choose (4) **Back to layout editor**.
-
-### 4. Save and publish
-
-Click **Save layout**, then **← Overview**. Click **Publish** on the same dashboard.
-
-![Publishing access](assets/wall-panel-publish-en.png)
-
-Select (1) **Access** and confirm with (2) **Publish**. Use **More → Open** to view the dashboard. For later changes, click **Save layout**, return via **← Overview**, then choose **Update publication** and confirm.
 
 When you enlarge a card, an occupied area frame can move aside with all its members. If space runs out, the last valid arrangement stays in place. Check the edges after loading, particularly for custom cards, and use **Fit frame automatically** if needed.
 

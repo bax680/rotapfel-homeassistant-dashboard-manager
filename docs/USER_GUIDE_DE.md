@@ -5,26 +5,57 @@
 ## Installation und Einrichtung
 
 1. **Voraussetzung: Home Assistant Core 2026.11.3 oder neuer.** Verwende HACS, Zugang als Administrator und einen aktuellen Browser. Desktop oder Notebook eignen sich zur vollständigen Bearbeitung. Fire HD und iPhone dienen primär zur Darstellung und Bedienung.
-2. Erstelle vor einem Update eine vollständige Home-Assistant-Sicherung. Füge bei Bedarf das öffentliche Rotapfel-Repository in HACS hinzu und installiere die Integration. Nach Installation oder Update Home Assistant neu starten und die Browseransicht neu laden.
+2. Erstelle vor einem Update eine vollständige Home-Assistant-Sicherung. Suche in HACS nach Rotapfel Dashboard Control Manager und installiere die Integration. Nach Installation oder Update Home Assistant neu starten und die Browseransicht neu laden.
 3. Füge Rotapfel unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** hinzu. Öffne den Verwaltungsbereich. Wähle die Sprache automatisch aus den HA-Einstellungen oder explizit DE/EN. Administratoren verwalten und veröffentlichen. Veröffentlichungen erscheinen als native HA-Dashboards.
 
 ## Praxisbeispiel · Vom Wandpanel-Entwurf zur Veröffentlichung
 
-### 1. Dashboard anlegen
+### 1. Installieren und öffnen
 
-![Dashboard-Verwaltung](assets/area-frame-de.png)
+Du brauchst Home Assistant Core ab 2026.11.3, ein Administratorkonto und HACS. Öffne **HACS** in der Seitenleiste und suche nach **Rotapfel Dashboard Control Manager**. Öffne den Treffer und bestätige **Herunterladen**. Starte Home Assistant neu. Wähle **Einstellungen → Geräte & Dienste → Integration hinzufügen** und richte Rotapfel ein. Öffne **Rotapfel Control** in der Seitenleiste.
 
-Wähle (1) **+ Dashboard erstellen**. Auf der Kachel findest du später (2) **Layout bearbeiten** und (3) **Veröffentlichen**. **Mehr** enthält die Aktionen für dieses Dashboard. Unter **Optionen** findest du Import, Projektsicherung und **Fehler melden**.
+![1. Installieren und öffnen](assets/area-frame-de.png)
 
-![Neues Dashboard](assets/wall-panel-create.png)
+### 2. Dashboard anlegen
 
-Gib (1) den **Dashboard-Namen** ein, wähle (2) das **Standard-Geräteprofil**, etwa Fire HD, und klicke auf (3) **Speichern**.
+Klicke auf **+ Dashboard erstellen**. Gib **Mein Zuhause** ein, wähle dein **Standard-Geräteprofil**, etwa **Fire HD**, und klicke auf **Speichern**. Wähle auf der neuen Kachel **Layout bearbeiten**.
 
-### 2. Karten einfügen
+![2. Dashboard anlegen](assets/wall-panel-create.png)
 
-Öffne **Layout bearbeiten** und lege bei Bedarf mit **+ Tab** einen Tab an. Wähle die direkten Tab-Karten oder lege mit **+ Raum** einen Raum an.
+### 3. Erste Karte hinzufügen
 
-![Drei Spalten im Layouteditor](assets/layout-overview-de.png)
+Lege mit **+ Tab** den Tab **Home** an. Öffne **Tab-Aktionen → + Karte im Tab**. Suche nach **sensor**, wähle die eingebaute Home-Assistant-Karte **Sensor** und klicke auf **Karte hinzufügen**. Wähle einen vorhandenen Temperatursensor und klicke auf **Übernehmen**. Unter **Direkte Tab-Karten** erscheint die Kachel mit dem Messwert.
+
+![3. Erste Karte hinzufügen](assets/layout-overview-de.png)
+
+### 4. Karte positionieren
+
+Öffne **Karten positionieren →**. Ziehe die Karte an die gewünschte Stelle. Ziehe an der unteren rechten Ecke, um die Größe zu ändern. Klicke auf **Zurück zum Layout-Editor**.
+
+![4. Karte positionieren](assets/wall-panel-position.png)
+
+### 5. Speichern und veröffentlichen
+
+Klicke auf **Layout speichern** und **← Übersicht**. Wähle bei **Mein Zuhause** die Schaltfläche **Veröffentlichen**. Wähle den **Zugriff** und bestätige mit **Veröffentlichen**. Über **Mehr → Öffnen** siehst du die Karte auf dem neuen Dashboard. Speichere spätere Änderungen und wähle **Veröffentlichung aktualisieren** in der Übersicht.
+
+![5. Speichern und veröffentlichen](assets/wall-panel-publish.png)
+
+## Mehrere Karten und Navigation
+
+Markiere die Kästchen in **Karten** oder nutze **Alle auswählen**. Mit Tab und Leertaste kannst du einzelne Kacheln markieren. Sortieren erhält die Auswahl. Ein Bereichswechsel hebt sie auf.
+
+- **Auswahl kopieren** merkt sich eine unabhängige Kopie bis zum nächsten Kopieren. Wechsle das Ziel und wähle **Karten einfügen**. Falls der direkte Bereich noch fehlt, wähle **Im Tab einfügen**.
+- **Auswahl duplizieren** markiert die neuen Kopien. **Auswahl verschieben** fragt nach Tab und Zielbereich. Fehlt Platz, bleibt der Entwurf unverändert.
+- **Ausgewählte Karten löschen** betrifft nur die markierten Karten. **Alle Karten aus Raum löschen** erhält den Raum. Unter **Tab-Aktionen** leert **Alle Karten aus Tab löschen** zunächst nur den direkten Bereich. Schließe Räume ausdrücklich ein und kontrolliere die Gesamtzahl.
+- **Rückgängig** und **Wiederholen** gelten jeweils für den gesamten Vorgang. Nutze sie vor anderen Bearbeitungen. Speichere das Layout und aktualisiere die Veröffentlichung separat.
+
+Unter **Tab-Aktionen** oder **Raumaktionen** kannst du einzelne Einträge aus der jeweiligen Leiste nehmen. Im Editor bleiben sie mit dem Zusatz „ausgeblendet“ wählbar. Direktlinks funktionieren weiterhin. Ausblenden schützt keine Inhalte. Ohne sichtbare Einträge entfällt die Leiste.
+
+Unter **Navigation** in der **Dashboard-Darstellung** kannst du die Rückkehr nach Inaktivität einschalten. Wähle zum Beispiel 2 Minuten, Tab Home und optional einen Raum. Die Frist beginnt bei Bedienung neu und gilt je Browser. Ein bewusst gewähltes verborgenes Ziel bleibt erreichbar. Ohne Raumleiste bleibt die Gesamtansicht. Speichere und kontrolliere die Testveröffentlichung.
+
+In **05 · Bereichsrahmen** siehst du **Vorhandener Rahmen** erst nach Anlegen des ersten Rahmens im Bereich. Das Designprofil stimmt den Hintergrund und die Beschriftung der Kartenformulare aufeinander ab.
+
+### Weitere Schritte im Editor
 
 1. **Bereiche** links bestimmt, welche Karten du bearbeitest.
 2. Unter **Karten** in der Mitte wählst du **+ Karte hinzufügen**. Konfiguriere eine Karte und wähle ihre Kachel. Die Miniatur zeigt die Karte proportional verkleinert.
@@ -34,25 +65,17 @@ Gib (1) den **Dashboard-Namen** ein, wähle (2) das **Standard-Geräteprofil**, 
 6. Ziehe Tabs und Räume an die gewünschte Stelle oder nutze die Pfeile. In der Übersicht führt **Mehr → Tabs und Räume sortieren** hierher.
 7. Ziehe eine Karte, nutze die Pfeile oder gib die gewünschte Nummer ab 1 ein. Freie Positionen bleiben erhalten.
 
-Für die erste Karte nutzt du **Vorlage im Tab** oder im gewählten Raum **Gespeicherte Vorlagen**. Prüfe das Ziel und bestätige den Einfügevorschlag. Direkte Tab-Karten und jeder Raum haben ihre eigene Reihenfolge. Speichere das Layout nach dem Sortieren.
+Für weitere Karten kannst du **Vorlage im Tab** oder im gewählten Raum **Gespeicherte Vorlagen** nutzen. Prüfe das Ziel und bestätige den Einfügevorschlag. Direkte Tab-Karten und jeder Raum haben ihre eigene Reihenfolge. Speichere das Layout nach dem Sortieren.
 
-### 3. Karten und Rahmen positionieren
+### Karten und Rahmen positionieren
 
-![Positionierungsfläche](assets/wall-panel-position.png)
+
 
 Klappe unter **02 · Anordnen, Ausrichten & Verteilen** die **Kartenreihenfolge** (5) auf. Wähle Spaltenzahl und Richtung (6), dann **Anordnung prüfen** (7). Bestätige die Vorschau oder brich ab. Bei zwei Spalten stehen 1 und 2 zeilenweise nebeneinander, spaltenweise untereinander (bei vier Karten). Gruppen bleiben zusammen, sofern du sie unter 02 nicht auflöst. Bei Platzmangel wird keine Teilanordnung übernommen. Mit **Rückgängig** stellst du die vorherige Anordnung wieder her.
 
 Wähle (1) den Raum oder die direkten Tab-Karten. Ziehe eine Karte an ihren Platz und ändere ihre Größe am Rand oder (2) am Eckgriff. Die Kontur folgt der sichtbaren Karte. Beim Öffnen bleiben die gespeicherten Kartenmaße erhalten. Mit (3) **Rahmen automatisch anpassen** passt du die Kartenrahmen und die zugehörigen Bereichsrahmen an.
 
 Wähle eine oder mehrere Karten aus und öffne **Bereichsrahmen**. Lege unter **Neuer Rahmen** Beschriftung und Stil fest und klicke auf **Rahmen um ausgewählte Karten**. Ziehe den Rahmen am Griff, um die Gruppe zu verschieben. Ein belegter Rahmen berücksichtigt alle Mitglieder, Innenabstand und Beschriftung. Ein leerer Rahmen bleibt frei einstellbar. Wähle (4) **Zurück zum Layout-Editor**.
-
-### 4. Speichern und veröffentlichen
-
-Klicke auf **Layout speichern** und dann auf **← Übersicht**. Klicke beim selben Dashboard auf **Veröffentlichen**.
-
-![Zugriff bei Veröffentlichung](assets/wall-panel-publish.png)
-
-Wähle (1) **Zugriff** und bestätige mit (2) **Veröffentlichen**. Öffne das Dashboard über **Mehr → Öffnen**. Nach späteren Änderungen wähle **Layout speichern**, kehre über **← Übersicht** zurück und bestätige **Veröffentlichung aktualisieren**.
 
 Beim Vergrößern einer Karte kann ein belegter Bereichsrahmen mit allen Mitgliedern ausweichen. Fehlt der Platz, bleibt die letzte gültige Anordnung erhalten. Prüfe nach dem Laden besonders bei Custom Cards die Kanten und verwende bei Bedarf **Rahmen automatisch anpassen**.
 
