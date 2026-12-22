@@ -1598,10 +1598,11 @@ try{
    manager.mountExternalCards=()=>{};
    manager.updateExternalCards=()=>{};
    let native,config;
+   const occupied={id:'foreign',url_path:'rotapfel-copy'};
    const resources=[{url:'/local/rotapfel-thermostat.js',type:'module'}];
    manager._hass={selectedLanguage:'en',states:{},callWS:async message=>{
      switch(message.type){
-       case 'lovelace/dashboards/list':return native?[native]:[];
+       case 'lovelace/dashboards/list':return native?[occupied,native]:[occupied];
        case 'lovelace/dashboards/create':return native={id:'native',url_path:message.url_path,title:message.title};
        case 'lovelace/resources':return resources;
        case 'lovelace/config':if(!config)throw {code:'config_not_found'};return config;
@@ -1665,6 +1666,7 @@ try{
    const target=manager.items.find(item=>item.id==='copy');
    manager.choosePublicationAccess=async()=> 'admin';
    await manager.runPublicationAction(target,'publish',manager.publicationPath(target),null);
+   if(native.url_path!=='rotapfel-copy-2'||config.views[0].path!=='home')throw Error('Readable publication path was not saved');
    const button=(key)=>root.querySelector(`[data-id="copy"] [data-action="${key}"]`).textContent.trim();
    manager.render();
    assertLabels('Edit layout','Rename Dashboard','Rename Dashboard');
@@ -1701,6 +1703,7 @@ try{
    click('#save');
    await new Promise(requestAnimationFrame);
    const renamed=manager.items.find(item=>item.id==='copy');
+   if(manager.publicationPath(renamed)!=='rotapfel-copy-2')throw Error('Rename changed a published path');
    if(renamed.name!=='Wandpanel neu'||renamed.profile!=='iphone'||renamed.layoutProfile!=='iphone'||
       root.querySelector('[data-id="copy"] strong').textContent!=='Wandpanel neu')throw Error('Rename did not persist or changed device profile');
    manager._hass.selectedLanguage='en';

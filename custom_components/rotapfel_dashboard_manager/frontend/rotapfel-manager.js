@@ -1,9 +1,9 @@
 import {roomRoutes,scaleRotapfelNavigation,rotapfelSurfaceOverflow,loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.1.8';
+const ROTAPFEL_FRONTEND_VERSION = '2.1.9';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
 const ROTAPFEL_FRONTEND_ALPHA = '7';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8'];
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -934,10 +934,13 @@ class RotapfelDashboardManager extends HTMLElement {
     if(['1.0.0','2.0.13','2.0.14','2.0.15','2.1.0','2.2.0'].includes(version))return 'issue';
     return null;
   }
-  combinedChecklist(){
+  combinedChecklist(version='2.1.8'){
     const prior=this.releaseChecklist('2.1.7');
-    prior[0][2]=this.t('Voraussetzung – HACS mit Vorabversionen.\n1. Notiere deine Ausgangsversion und prüfe das automatische Angebot.\n2. Installiere 2.1.8 und öffne die Übersicht.','Prerequisite – HACS with pre-releases.\n1. Record your starting version and check the automatic offer.\n2. Install 2.1.8 and open the overview.');
-    prior[0][3]=this.t('2.1.8 erscheint. Notiere eine manuelle Auswahl getrennt.','2.1.8 appears. Record manual selection separately.')+prior[0][3].slice(prior[0][3].indexOf('\n'));
+    prior[0][2]=this.t(
+      `Voraussetzung – HACS mit Vorabversionen.\n1. Notiere deine Ausgangsversion und prüfe das automatische Angebot.\n2. Installiere ${version} und öffne die Übersicht.`,
+      `Prerequisite – HACS with pre-releases.\n1. Record your starting version and check the automatic offer.\n2. Install ${version} and open the overview.`);
+    const returnHint=prior[0][3].slice(prior[0][3].indexOf('\n'));
+    prior[0][3]=version+' '+this.t('erscheint. Notiere eine manuelle Auswahl getrennt.','appears. Record manual selection separately.')+returnHint;
     const setup=this.t('Testkopie mit drei Tabs A–C und Räumen 1–3, je drei Karten. Für Navigation eine separate Testveröffentlichung verwenden.','Test copy with tabs A–C and rooms 1–3, three cards each. Use a separate test publication for navigation.');
     const extra=[
       ['weather',this.t("Wetterdialog","Weather dialog"),this.t("Stelle HA hell und den Editor dunkel.","Set HA light and the editor dark."),this.t("Öffne Wettervorhersage → Karte konfigurieren → Täglich.","Open Weather forecast → Configure card → Daily."),this.t("Name, Entität und Fußleiste sind lesbar.","Name, entity and footer are legible.")],
@@ -971,11 +974,29 @@ class RotapfelDashboardManager extends HTMLElement {
       ['checkSafari',this.t("Safari","Safari"),this.t("Öffne die Testkopie mit Safari. Notiere Browser und HA-Version.","Open the test copy with Safari. Record browser and HA version."),this.t("Wechsle von A zu C. Ziehe die Karte 50 px breiter.","Switch from A to C. Widen the card by 50 px."),this.t("Vorschau, Auswahl und Griffe stimmen nach dem Laden überein.","Preview, selection and handles align after loading.")],
       ['checkEdge',this.t("Edge","Edge"),this.t("Öffne die Testkopie mit Edge. Notiere Browser und HA-Version.","Open the test copy with Edge. Record browser and HA version."),this.t("Wechsle von A zu C. Ziehe die Karte 50 px breiter.","Switch from A to C. Widen the card by 50 px."),this.t("Vorschau, Auswahl und Griffe stimmen nach dem Laden überein.","Preview, selection and handles align after loading.")]
     ].map(([id,title,one,two,expected])=>[id,title,setup+'\n1. '+one+'\n2. '+two,expected+prior[0][3].slice(prior[0][3].indexOf('\n'))]);
-    return [...prior,...extra];
+    if(version==='2.1.8')return [...prior,...extra];
+    const replaceSteps=(id,one,two)=>{
+      extra.find(row=>row[0]===id)[2]=setup+'\n1. '+one+'\n2. '+two;
+    };
+    replaceSteps("copy",this.t("Wähle zwei Karten im Ausgangsbereich und lege einen leeren Testraum in Tab C an. Kopiere die Auswahl.","Select two cards in the source area and create an empty test room in tab C. Copy the selection."),this.t("Füge im direkten Kartenbereich von B und im leeren Testraum von C ein.","Paste into the direct card area of B and the empty test room of C."));
+    replaceSteps("hidden",this.t("Wähle B und Raum 2 ausdrücklich als Startziel. Blende beide aus und aktualisiere die Testveröffentlichung.","Explicitly choose B and room 2 as the start destination. Hide both and update the test publication."),this.t("Öffne A, warte die eingestellte Dauer ab und prüfe das Ziel mit einem berechtigten Konto.","Open A, wait the configured duration and check the target with an authorized account."));
+    replaceSteps("managerReturn",this.t("Wähle die Manager-Leiste und stelle 30 Sekunden, Tab A und Raum 1 ein. Aktualisiere die Testveröffentlichung.","Choose the manager strip and set 30 seconds, tab A and room 1. Update the test publication."),this.t("Öffne B. Scrolle nach 20 Sekunden. Prüfe nach 15 und dann 30 Sekunden seit dem Scrollen.","Open B. Scroll after 20 seconds. Check 15 and then 30 seconds after scrolling."));
+    replaceSteps("roomReturn",this.t("Stelle die Rückkehr auf A, Raum 1 und 30 Sekunden. Aktiviere die Raumleiste und aktualisiere die Testveröffentlichung.","Set return to A, room 1 and 30 seconds. Enable the room bar and update the test publication."),this.t("Öffne in A nur Raum 3. Scrolle nach 20 Sekunden. Prüfe 15 und 30 Sekunden nach dem Scrollen.","In A, open only room 3. Scroll after 20 seconds. Check 15 and 30 seconds after scrolling."));
+    replaceSteps("barReturn",this.t("Wähle die Navigationsleiste und stelle 30 Sekunden, Tab A und Raum 1 ein. Aktualisiere die Testveröffentlichung.","Choose the navigation bar and set 30 seconds, tab A and room 1. Update the test publication."),this.t("Öffne B. Scrolle nach 20 Sekunden. Prüfe 15 und 30 Sekunden nach dem Scrollen.","Open B. Scroll after 20 seconds. Check 15 and 30 seconds after scrolling."));
+    const current=[
+      ["namedUrl",this.t("Lesbare Dashboard-URLs","Readable dashboard URLs"),this.t("Lege ein Testdashboard „Küche und Garten“ mit Tab „Übersicht“ und Raum „Wohnzimmer“ an. Veröffentliche es.","Create and publish a test dashboard named “Kitchen and garden” with an “Overview” tab and a “Living room” room."),this.t("Öffne den Raum über den Direktlink. Veröffentliche eine gleichnamige Kopie.","Open the room using its direct link. Publish a copy with the same name."),this.t("Der Pfad verwendet Dashboard- und Tab-Namen sowie den Raum als Parameter, etwa /rotapfel-kuche-und-garten/ubersicht?raum=wohnzimmer. Die Kopie erhält einen freien Pfad.","The path uses dashboard and tab names and the room query parameter, for example /rotapfel-kitchen-and-garden/overview?raum=living-room. The copy gets a free path.")],
+      ["copyTabPath",this.t("Tab-Pfad kopieren","Copy tab path"),this.t("Öffne das veröffentlichte Testdashboard im Layouteditor und wechsle zwischen zwei Tabs.","Open the published test dashboard in the layout editor and switch between two tabs."),this.t("Klicke beim Ziel-Tab auf „Pfad kopieren“. Füge den Pfad hinter die Adresse deiner HA-Instanz ein.","Click “Copy path” on the target tab. Paste the path after your HA instance address."),this.t("Der angezeigte Pfad wechselt mit dem Tab. Der kopierte Pfad öffnet den gewählten Tab.","The displayed path follows the selected tab. The copied path opens that tab.")],
+      ["keepUrl",this.t("Bestehende URL erhalten","Preserve existing URL"),this.t("Kopiere den bisherigen Link eines vor 2.1.9 veröffentlichten Testdashboards. Benenne das Dashboard im Manager um.","Copy the link of a test dashboard published before 2.1.9. Rename the dashboard in the manager."),this.t("Aktualisiere die Veröffentlichung am bestehenden Pfad und öffne das Lesezeichen erneut.","Update the existing publication and reopen the bookmark."),this.t("Die bisherige URL öffnet weiterhin dasselbe Dashboard und zeigt die Aktualisierung.","The old URL still opens the same dashboard and shows the update.")],
+      ["duplicateSelection",this.t("Auswahl nach Duplizierung","Selection after duplication"),this.t("Hake eine Karte an und dupliziere sie über die Kartenoptionen.","Check one card and duplicate it from the card options."),this.t("Markiere anschließend zwei Karten und wähle „Auswahl duplizieren“.","Then check two cards and use “Duplicate selection”."),this.t("Die Einzelkopie erhält Haken, Rahmen und Optionen. Bei der Mehrfachkopie sind nur die Kopien angehakt und keine Einzeloptionen aktiv.","The single copy receives the checkmark, outline and options. For a batch, only the copies are checked and no individual card options are active.")],
+      ["trvPicker",this.t("Dunkler Entitätswähler und Appliance-TRV","Dark entity picker and Appliance TRV"),this.t("Stelle HA hell und den Layouteditor dunkel. Öffne den Entitätswähler der Wetterkarte und dann der Appliance-TRV-Karte.","Set HA to light and the layout editor to dark. Open the entity picker on the weather card and then on the Appliance TRV card."),this.t("Suche eine Entität und wechsle Auswahl, Mauszeiger und Tastaturfokus. Prüfe Beschriftung, Entitäts-ID und Vorschau. Notiere die Kartenversion.","Search for an entity and change the selection, hover and keyboard focus. Check labels, entity IDs and preview. Record the card version."),this.t("Alle sichtbaren Einträge bleiben lesbar, auch die markierte Zeile. Die Vorschau behält ihre Farben. Fehlt Appliance-TRV, nenne dies im Bericht.","All visible options remain readable, including the selected row. The preview keeps its colors. Note in the report if Appliance TRV is unavailable.")],
+      ["touchWallPanel",this.t("WallPanel auf einem Touchgerät","WallPanel on a touch device"),this.t("Öffne eine reale WallPanel-Testkopie auf deinem Touchgerät und notiere Browser, HA-Version und Displaygröße.","Open a real WallPanel test copy on your touch device and record the browser, HA version and display size."),this.t("Wechsle die Räume, tippe zwei Karten an und ziehe eine Karte bei Einpassen und 100 %.","Switch rooms, tap two cards and drag one card at Fit and at 100%."),this.t("Bedienung, Auswahl und Leisten bleiben nach Zoom- und Raumwechsel korrekt.","Input, selection and navigation bars stay correct after zoom and room changes.")],
+      ["homeAccess",this.t("Navigation mit mehreren Benutzern","Navigation with multiple users"),this.t("Öffne dieselbe Testveröffentlichung mit einem berechtigten und einem eingeschränkten Konto.","Open the same test publication with an authorized account and a restricted account."),this.t("Prüfe Direktlinks, ausgeblendete Leistenlinks und Rückkehr nach Inaktivität.","Check direct links, hidden navigation links and idle return."),this.t("Ausblenden ändert keine Berechtigung. Die Rückkehr navigiert nur zu einem zulässigen Ziel.","Hiding an entry does not change permissions. Idle return goes only to an allowed target.")]
+    ].map(([id,title,one,two,expected])=>[id,title,setup+'\n1. '+one+'\n2. '+two,expected+returnHint]);
+    return [...prior,...extra,...current];
   }
   releaseChecklist(version=this._installedVersion){
     // Add an explicit entry for each subsequent prerelease and its changes.
-    if(version==='2.1.8')return this.combinedChecklist();
+    if(['2.1.8','2.1.9'].includes(version))return this.combinedChecklist(version);
     if(['2.1.6','2.1.7'].includes(version))return [
       ['update',this.t('HACS-Angebot','HACS update'),(version==='2.1.7'?'2.1.6':'2.1.5')+this.t(' und Vorabversionen in HACS',' and pre-releases in HACS'),this.t('Öffne HACS vor manueller Auswahl.','Open HACS before manual selection.'),this.t('Prüfe Rotapfel und dann die Manager-Übersicht.','Check Rotapfel and then the manager overview.'),version+this.t(' wird automatisch angeboten. Notiere eine manuelle Auswahl getrennt.',' is offered automatically. Record manual selection separately.')],
       ['legacy',this.t('Altbestand','Existing style'),this.t('Kopie einer gestalteten Karte','A copy of a styled card'),this.t('Wähle Design oder Karte konfigurieren → Design bearbeiten → Individuelles Design.','Select Design or Configure card → Edit design → Custom design.'),this.t('Ändere die Farbe und wähle Abbrechen.','Change the color and cancel.'),this.t('CSS, Farbe und Position bleiben gleich. Bei Platzmeldung Aktion, Profil und freie Fläche notieren.','CSS, color and position stay unchanged. For space warnings record action, profile and free space.')],
@@ -1638,16 +1659,19 @@ class RotapfelDashboardManager extends HTMLElement {
   }
 
   openProjectFeedback(kind){
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9'].includes(this._installedVersion);
     if(!testingBug&&kind!==this.feedbackKind())return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=this._installedVersion;
     const haVersion=this._hass?.config?.version||t('Unbekannt','Unknown');
     const steps=checklist?this.releaseChecklist():[];
+    const sections=['2.1.8','2.1.9'].includes(version)
+      ? {0:'A · 2.1.7',12:'B · 2.1.8',...(version==='2.1.9'?{42:'C · 2.1.9'}:{})}
+      : {};
     const previewDiagnostic=this._lastPreviewDiagnostic;
     const bugFields=[['title',t('Titel','Title')],['area',t('Bereich','Area')],['description',t('Beschreibung','Description')],['steps',t('Schritte zum Nachstellen','Steps to reproduce')],['expected',t('Erwartetes Verhalten','Expected behavior')],['observed',t('Tatsächliches Verhalten','Actual behavior')],['evidence',t('Bemerkungen','Remarks')]];
     const statuses={unchecked:t('Nicht geprüft','Not tested'),passed:t('Bestanden','Passed'),failed:t('Fehlgeschlagen','Failed')};
-    if(checklist&&['2.1.6','2.1.7','2.1.8'].includes(version))statuses.na=t('Nicht anwendbar','Not applicable');
+    if(checklist&&['2.1.6','2.1.7','2.1.8','2.1.9'].includes(version))statuses.na=t('Nicht anwendbar','Not applicable');
     const destination='https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues';
     const dialog=document.createElement('dialog');
     dialog.classList.add('feedback-dialog');
@@ -1657,12 +1681,12 @@ class RotapfelDashboardManager extends HTMLElement {
       ${testingBug?`<p>${t('Verwende Testdaten und sende auf GitHub kein Test-Issue ab.','Use sample data and do not submit a test issue on GitHub.')}</p>`:''}
       <p>${t('Die Meldung ist nach dem Absenden öffentlich. Prüfe die Angaben und sende sie selbst auf GitHub ab.',
         'Your issue becomes public after submission. Review the details and submit it yourself on GitHub.')}</p>
-      ${checklist?steps.map(([id,title,action,expected],index)=>`${version==='2.1.8'&&(index===0||index===12)?'<h3>'+(index===0?'A · 2.1.7':'B · 2.1.8')+'</h3>':''}<fieldset data-check="${id}">
-        <legend>${['2.1.6','2.1.7','2.1.8'].includes(version)?String(index+1).padStart(2,'0')+' · ':''}${e(title)}</legend>
-        ${['2.1.6','2.1.7','2.1.8'].includes(version)&&id==='transfer'?'<button type="button" id="studio-create"></button><p role="status" id="studio-status"></p>':''}<p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
+      ${checklist?steps.map(([id,title,action,expected],index)=>`${sections[index]?'<h3>'+sections[index]+'</h3>':''}<fieldset data-check="${id}">
+        <legend>${['2.1.6','2.1.7','2.1.8','2.1.9'].includes(version)?String(index+1).padStart(2,'0')+' · ':''}${e(title)}</legend>
+        ${['2.1.6','2.1.7','2.1.8','2.1.9'].includes(version)&&id==='transfer'?'<button type="button" id="studio-create"></button><p role="status" id="studio-status"></p>':''}<p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -1704,7 +1728,7 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const counter=document.createElement('p');
     const count=()=>{counter.textContent=values().filter(v=>v.status!=='unchecked').length+' / '+steps.length+' '+t('bewertet','rated');};
-    if(checklist&&version==='2.1.8'){
+    if(checklist&&['2.1.8','2.1.9'].includes(version)){
       status.before(counter);
       form.addEventListener('change',count);
     }
@@ -1722,7 +1746,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const showFailures=()=>{
       for(const [id] of steps){
         const remark=inputs(id+'-remark');
-        const needsReason=inputs(id).value==='na'||(id==='appliances'&&['2.1.6','2.1.7','2.1.8'].includes(version)&&inputs(id).value!=='unchecked');
+        const needsReason=inputs(id).value==='na'||(id==='appliances'&&['2.1.6','2.1.7','2.1.8','2.1.9'].includes(version)&&inputs(id).value!=='unchecked');
         remark.required=needsReason;
         remark.placeholder=needsReason?t('Bitte begründen','Please give a reason'):'';
         remark.setCustomValidity(needsReason&&!remark.value.trim()?remark.placeholder:'');
@@ -1730,7 +1754,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(field)field.closest('label').hidden=inputs(id).value!=='failed'&&!field.value;
       }
     };
-    if(checklist&&['2.1.6','2.1.7','2.1.8'].includes(version)){
+    if(checklist&&['2.1.6','2.1.7','2.1.8','2.1.9'].includes(version)){
       this.setupStudio(dialog,persist,storageKey);
       this.checklistPictures(dialog);
     }
@@ -1745,7 +1769,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(!data.results)return {};
       const counts=Object.entries(statuses).map(([id,label])=>
         label+': '+data.results.filter(item=>item.status===id).length).join(' · ');
-      const rows=data.results.map((item,i)=>`${data.version==='2.1.8'?(i===0?'A · 2.1.7\n':i===12?'B · 2.1.8\n':''):''}${i+1}. ${item.title||item.id} — ${statuses[item.status]}`);
+      const rows=data.results.map((item,i)=>`${data.version===version&&sections[i]?sections[i]+'\n':''}${i+1}. ${item.title||item.id} — ${statuses[item.status]}`);
       const remarks=data.results.flatMap((item,i)=>[
         ...(item.remark?[`#${i+1} ${t('Bemerkung','Remark')}: ${item.remark}`]:[]),
         ...(item.failure?[`#${i+1} ${t('Fehler','Failure')}: ${item.failure}`]:[])
@@ -1822,7 +1846,7 @@ class RotapfelDashboardManager extends HTMLElement {
       handoff.replaceChildren();
       const saved=persist();
       const data=draft(),details=diagnosis();
-      if(version==='2.0.14a5'||['2.1.6','2.1.7','2.1.8'].includes(version)){
+      if(version==='2.0.14a5'||['2.1.6','2.1.7','2.1.8','2.1.9'].includes(version)){
         const suspect=values().filter(item=>item.status==='passed'&&(item.failure.trim()||
           /\b(fehler|fehlgeschlagen|scheitert|error|failed|failure)\b/i.test(item.remark)));
         if(suspect.length&&!confirm(t('Ein bestandener Prüfpunkt enthält einen Fehlerhinweis. Trotzdem an GitHub übergeben?','A passed check also reports an error. Continue to GitHub anyway?')+
@@ -2559,11 +2583,43 @@ class RotapfelDashboardManager extends HTMLElement {
     this.shadowRoot.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
     alert(this.t("Lovelace-YAML wurde heruntergeladen.\n\nErforderliche Ressource: /rotapfel_dashboard_manager/rotapfel-canvas-card.js (JavaScript-Modul).\n\nDer Export registriert noch kein Dashboard in der Seitenleiste.","Lovelace YAML downloaded.\n\nRequired resource: /rotapfel_dashboard_manager/rotapfel-canvas-card.js (JavaScript module).\n\nRegister the dashboard separately to add it to the sidebar.")+(warnings.length?this.t("\n\nHinweise:\n","\n\nNotes:\n")+warnings.join('\n'):''));
   }
-  publicationPath(d){
-    return 'rotapfel-'+d.id.replace(/[^a-z0-9]/gi,'').slice(0,20).toLowerCase();
+  publicationPath(d, nativeDashboards=[]){
+    if(this.isCurrentPublication(d))return d.publication.url_path;
+    const slug=this.tabSlug({name:d.name||'dashboard'}).slice(0,48).replace(/-+$/,'');
+    const base='rotapfel-'+slug;
+    const paths=new Set(['rotapfel-control',...nativeDashboards.map(item=>item.url_path)]);
+    for(const item of this.items||[])if(item.publication?.url_path)paths.add(item.publication.url_path);
+    let path=base;
+    for(let suffix=2;paths.has(path);suffix++)path=base+'-'+suffix;
+    return path;
   }
   isCurrentPublication(d){
-    return d.publication?.url_path===this.publicationPath(d);
+    const path=d.publication?.url_path;
+    return Boolean(d.publication?.owner_key&&/^rotapfel-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path||''));
+  }
+  tabPublicationPath(d,tab){
+    return '/'+this.publicationPath(d)+'/'+this.tabRoutes(d.tabs||[]).get(tab.id);
+  }
+  renderTabPublicationPath(tab){
+    const dashboard=this.items?.find(item=>item.id===this.editing);
+    if(!dashboard)return '';
+    const path=this.tabPublicationPath({...dashboard,tabs:this.layout},tab);
+    const label=this.t('URL-Pfad des Tabs nach Veröffentlichung','Tab URL path after publishing');
+    return `<div class="editor-actions"><label>${label}<input id="tab-url-path" value="${this.esc(path)}" readonly></label>
+      <button type="button" class="secondary" id="copy-tab-url">${this.t('Pfad kopieren','Copy path')}</button>
+      <span id="copy-tab-url-status" role="status"></span></div>`;
+  }
+  async copyTabPublicationPath(root){
+    const field=root.querySelector('#tab-url-path');
+    const status=root.querySelector('#copy-tab-url-status');
+    try{
+      await navigator.clipboard.writeText(field.value);
+      status.textContent=this.t('Pfad kopiert.','Path copied.');
+    }catch{
+      field.focus();
+      field.select();
+      status.textContent=this.t('Der Pfad ist markiert. Du kannst ihn manuell kopieren.','The path is selected. You can copy it manually.');
+    }
   }
   async findPublication(path){
     const dashboards=await this._hass.callWS({type:'lovelace/dashboards/list'});
@@ -2705,6 +2761,10 @@ class RotapfelDashboardManager extends HTMLElement {
     const requiresAdmin=mode==='admin'||mode==='original'&&(d.tabs||[]).some(tab=>tab.lovelaceImport?.adminOnly);
 
     await this.withPublicationLease(d,async(mutate,checkpoint,rules,cards)=>{
+      if(!stored&&action==='publish'){
+        const dashboards=await this._hass.callWS({type:'lovelace/dashboards/list'});
+        path=this.publicationPath(d,dashboards);
+      }
       const target=await this.findPublication(path);
       if(stored&&(stored.url_path!==path||!stored.owner_key)){
         if(action==='remove'&&confirm(this.t("Nur die alte Rotapfel-Verknüpfung lösen? Das Home-Assistant-Dashboard bleibt bestehen.","Remove the old Rotapfel link? The Home Assistant dashboard is preserved."))){
@@ -3333,11 +3393,13 @@ class RotapfelDashboardManager extends HTMLElement {
     .batch-actions button{font-size:.87em;padding:6px}
     .embedded-controls,dialog,.design-dialog,.editor-card-preview-grid~.actions{
       --field-bg:#fff;--field-fg:#17212b;--field-help:#405469;--field-edge:#667889;
-      --field-accent:#00658a;--field-error:#b00020;color-scheme:light
+      --field-accent:#00658a;--field-error:#b00020;
+      --field-hover:#edf2f7;--field-selected:#dceef6;--field-muted:#526479;color-scheme:light
     }
     :host([data-manager-dark]) :is(.embedded-controls,dialog,.design-dialog,.editor-card-preview-grid~.actions){
       --field-bg:#192936;--field-fg:#f3f8fc;--field-help:#c4d6e5;--field-edge:#92adbf;
-      --field-accent:#72deff;--field-error:#ffabab;color-scheme:dark
+      --field-accent:#72deff;--field-error:#ffabab;
+      --field-hover:#263c4d;--field-selected:#304b60;--field-muted:#9fb6c8;color-scheme:dark
     }
     .embedded-controls{
       display:block;min-width:0;color:var(--field-fg);background:var(--field-bg);
@@ -3353,9 +3415,23 @@ class RotapfelDashboardManager extends HTMLElement {
       --ha-color-text-primary:var(--field-fg);--ha-color-text-secondary:var(--field-help);
       --ha-color-on-surface-normal:var(--field-fg);--ha-color-on-surface-quiet:var(--field-help);
       --ha-color-surface-default:var(--field-bg);--ha-color-surface-raised:var(--field-bg);
-      --ha-color-fill-neutral-quiet-resting:var(--field-bg);--ha-color-fill-neutral-quiet-hover:var(--field-bg);
+      --ha-color-fill-neutral-quiet-resting:var(--field-bg);
+      --ha-color-fill-neutral-quiet-hover:var(--field-hover);
+      --ha-color-fill-neutral-quiet-active:var(--field-selected);
+      --ha-color-fill-neutral-normal-hover:var(--field-hover);
+      --ha-color-fill-neutral-normal-active:var(--field-selected);
+      --ha-color-fill-primary-quiet-resting:var(--field-selected);
+      --ha-color-fill-primary-quiet-hover:var(--field-selected);
+      --ha-color-on-primary-quiet:var(--field-fg);
+      --ha-color-on-neutral-normal:var(--field-fg);--ha-color-on-neutral-quiet:var(--field-help);
+      --ha-color-text-disabled:var(--field-muted);--disabled-text-color:var(--field-muted);
+      --ha-list-item-active-background:var(--field-selected);
+      --ha-combo-box-item-start-color:var(--field-help);--ha-combo-box-item-end-color:var(--field-help);
+      --wa-color-neutral-fill-quiet:var(--field-hover);--wa-color-neutral-on-quiet:var(--field-help);
+      --wa-color-brand-fill-quiet:var(--field-selected);--wa-color-brand-on-quiet:var(--field-fg);
+      --code-editor-background-color:var(--field-bg);--code-editor-gutter-color:var(--field-help);
       --ha-color-border-neutral-normal:var(--field-edge);--ha-color-border-neutral-quiet:var(--field-edge);
-      --ha-color-form-background:var(--field-bg);--ha-color-form-background-hover:var(--field-bg);--ha-color-form-background-disabled:var(--field-bg);
+      --ha-color-form-background:var(--field-bg);--ha-color-form-background-hover:var(--field-hover);--ha-color-form-background-disabled:var(--field-bg);
       --ha-color-border-neutral-loud:var(--field-edge);--wa-color-surface-default:var(--field-bg);
       --wa-form-control-label-color:var(--field-fg);--wa-form-control-value-color:var(--field-fg);--wa-form-control-hint-color:var(--field-help);
       --wa-form-control-background-color:var(--field-bg);--wa-form-control-border-color:var(--field-edge);--wa-form-control-activated-color:var(--field-accent);
@@ -3442,7 +3518,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
-    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8'].includes(this._installedVersion)){
+    if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
       bugTest.className='secondary';
@@ -4047,6 +4123,7 @@ class RotapfelDashboardManager extends HTMLElement {
       return;
     }
     room.cards=room.cards.filter(card=>!cards.includes(card));
+    for(const card of cards)this._batchIds?.delete(card.id);
     for(const item of before){
       if(item.position===undefined)delete item.card.position;
       else item.card.position=item.position;
@@ -4534,6 +4611,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const selectedRoom=(t.rooms||[]).find(r=>r.id===this._activeRoomByTab?.[t.id])||t.rooms?.find(r=>r.showInNavigation!==false)||t.rooms?.[0];const key=JSON.stringify([this.editing?.id??this.editing,t.id,selectedRoom?.id]);
     if(this._batchKey!==key){this._batchKey=key;this._batchIds=new Set();}
     const cv=this.effectiveCanvas(t),fixed=cv.mode==='fixed',cols=cv.columns||12;return `<section class="layout-band layout-band-tabs"><div class="toolbar layout-section-heading">${this.renderTabSelector()}<div class="editor-actions" aria-label="${this.t("Tab-Aktionen","Tab actions")}"><button class="secondary" id="dashboard-navigation-settings">${this.t("Navigation","Navigation")}</button><button class="editor-primary" id="position-editor">${this.t("Karten positionieren →","Position cards →")}</button><details class="editor-action-menu"><summary>${this.t("Tab-Aktionen","Tab actions")}</summary><div class="editor-menu-items">${this.navigationToggle(t,true)}<button class="secondary" id="empty-tab">${this.t('Alle Karten aus Tab löschen','Delete all cards from tab')}</button><button id="add-tab-card">${this.t("+ Karte im Tab","+ Card in tab")}</button><button class="secondary" id="tab-canvas">${this.t("Tab-Maße / Raster","Tab dimensions / grid")}</button><button class="secondary" id="tab-appearance">${this.t("Tab-Darstellung","Tab appearance")}</button><button class="secondary" id="duplicate-tab">${this.t("Tab duplizieren","Duplicate tab")}</button><button class="secondary" id="rename-tab">${this.t("Tab umbenennen","Rename tab")}</button><button class="secondary layout-action-danger" id="remove-tab">${this.t("Tab löschen","Delete tab")}</button></div></details></div></div>
+    ${this.renderTabPublicationPath(t)}
     </section>
     <div class="fut-layout-grid">
       <aside class="fut-scopes layout-band"><h3>${this.t("Bereiche","Areas")}</h3>
@@ -4712,7 +4790,7 @@ class RotapfelDashboardManager extends HTMLElement {
     if(insert){
       this.tabId=tabId;
       this._activeRoomByTab={...this._activeRoomByTab,[tabId]:roomId};
-      this._selectedCards={...this._selectedCards,[roomId]:cards[0].id};
+      this._selectedCards={...this._selectedCards,[roomId]:op==='duplicate'&&cards.length>1?null:cards[0].id};
       this._batchKey=JSON.stringify([this.editing?.id??this.editing,tabId,roomId]);
     }
     change();
@@ -4724,7 +4802,7 @@ class RotapfelDashboardManager extends HTMLElement {
   renderRoomEditor(r,isActive=false){
     const e=s=>this.esc(s),cards=r.cards||[],sort=this._roomSort?.[r.id]||'position';
     const ordered=[...cards];if(sort==='az')ordered.sort((a,b)=>a.title.localeCompare(b.title,'de'));if(sort==='za')ordered.sort((a,b)=>b.title.localeCompare(a.title,'de'));
-    const selectedId=this._selectedCards?.[r.id];const active=cards.find(c=>c.id===selectedId)||cards[0];
+    const selectedId=this._selectedCards?.[r.id];const active=selectedId===null?null:cards.find(c=>c.id===selectedId)||cards[0];
     const info=active?this.design(active):null;
     return `<details class="room room-collapsible" data-room="${e(r.id)}" ${isActive?'open':''}><summary class="room-summary"><span class="room-disclosure" aria-hidden="true"></span><strong>${e(r.name)}</strong><span class="muted">${cards.length} ${cards.length===1?this.t("Karte","card"):this.t("Karten","cards")} · ${isActive?this.t("Aktiver Raum","Active room"):this.t("Aufklappen zum Bearbeiten","Expand to edit")}</span></summary>
       <div class="room-editor layout-band layout-band-cards"><div><div class="room-sort-bar"><strong>${this.t("Karten","Cards")} (${cards.length})</strong><select class="room-sort" aria-label="${this.t("Karten sortieren","Sort cards")}"><option value="position" ${sort==='position'?'selected':''}>${this.t("Reihenfolge","Order")}</option><option value="az" ${sort==='az'?'selected':''}>Name A–Z</option><option value="za" ${sort==='za'?'selected':''}>Name Z–A</option></select></div><div class="editor-actions room-management"><button data-room-action="add-type">${this.t("+ Karte hinzufügen","+ Add card")}</button><button class="secondary" data-room-action="library">${this.t("Gespeicherte Vorlagen","Saved templates")}</button><button class="secondary" data-room-action="paste" ${this._cardClipboard?'':'disabled'}>${this._cardClipboard?.length>1?this.t('Karten einfügen','Paste cards')+' ('+this._cardClipboard.length+')':this.t("Karte einfügen","Paste card")}</button><details class="editor-action-menu"><summary>${this.t("Raumaktionen","Room actions")}</summary><div class="editor-menu-items">${r.id===this.tabId+'-direct'?'':this.navigationToggle(r,false)}<button class="secondary" data-room-action="rename">${this.t("Umbenennen","Rename")}</button><button class="secondary" data-room-action="duplicate">${this.t("Raum duplizieren","Duplicate room")}</button><button class="secondary" data-room-action="transfer">${this.t("In anderen Tab…","Move to another tab…")}</button><button class="secondary layout-action-danger" data-room-action="remove">${this.t("Löschen","Delete")}</button></div></details></div>${this.batchToolbar(r)}<div class="room-card-list">${ordered.map(c=>`<div class="room-card-item ${active?.id===c.id?'selected':''}" data-card="${e(c.id)}" title="${e(c.title)}" role="button" tabindex="0" aria-pressed="${active?.id===c.id}"><div class="room-card-head"><input type="checkbox" data-toggle aria-label="${this.t("Karte auswählen","Select card")} · ${e(c.title)}" ${this._batchIds?.has(c.id)?'checked':''}><span><strong>${e(c.title)}</strong><br><span class="muted">${e(this.cardKindLabel(c))}</span></span></div><div class="room-card-thumbnail">${this.renderPreview(c)}</div><div class="room-card-meta">${this.design(c).width}/4 ${this.t("Spalten","columns")} · ${this.cardHeightLabel(c)}</div></div>`).join('')}</div>${!cards.length?`<p class="muted">${this.t("Noch keine Karten. Füge oben eine Karte hinzu.","No cards yet. Add a card above.")}</p>`:''}</div>
@@ -6933,6 +7011,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{this.tabId=b.dataset.tab;this.render();});
     const t=this.layout.find(x=>x.id===this.tabId);if(!t)return;
     this.bindLayoutOrder(root,t,change);
+    root.querySelector('#copy-tab-url')?.addEventListener('click',()=>this.copyTabPublicationPath(root));
     root.querySelectorAll('[data-fut-scope]').forEach(button=>button.onclick=()=>{
       this._activeRoomByTab={...(this._activeRoomByTab||{}),[t.id]:button.dataset.futScope};
       this.render();
@@ -6989,7 +7068,10 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       else if(a==='transfer'){this.openCardTransferDialog(t,r,c);}
       else if(a==='save-library'){this.saveCardToLibrary(c);}
       else if(a==='copy'){this._cardClipboard=JSON.parse(JSON.stringify(c));this.render();}
-      else if(a==='duplicate'){const copy=JSON.parse(JSON.stringify(c));copy.id=this.uid();delete copy.groupId;copy.title=(c.title||this.t("Karte","Card"))+this.t(" (Kopie)"," (Copy)");delete copy.position;delete copy.deviceLayouts;const size=this.cardPositions(t,this.effectiveCanvas(t),r).find(p=>p.c===c);this.previewCardInsertion(r,copy,change,size);}else if(a==='remove'){if(confirm(this.t(`Karte „${c.title}“ entfernen?`,`Remove card “${c.title}”?`))){r.cards=r.cards.filter(x=>x!==c);this._selectedCards={...(this._selectedCards||{}),[r.id]:r.cards[0]?.id};change();}}
+      else if(a==='duplicate'){const copy=JSON.parse(JSON.stringify(c));copy.id=this.uid();delete copy.groupId;copy.title=(c.title||this.t("Karte","Card"))+this.t(" (Kopie)"," (Copy)");delete copy.position;delete copy.deviceLayouts;const size=this.cardPositions(t,this.effectiveCanvas(t),r).find(p=>p.c===c);this.previewCardInsertion(r,copy,()=>{
+        this._batchIds=new Set([copy.id]);
+        change();
+      },size);}else if(a==='remove'){if(confirm(this.t(`Karte „${c.title}“ entfernen?`,`Remove card “${c.title}”?`))){r.cards=r.cards.filter(x=>x!==c);this._selectedCards={...(this._selectedCards||{}),[r.id]:r.cards[0]?.id};change();}}
       else if(a==='left'||a==='right'){const i=r.cards.indexOf(c),j=i+(a==='left'?-1:1);if(j>=0&&j<r.cards.length){r.cards.splice(i,1);r.cards.splice(j,0,c);change();}}
     });
   }
