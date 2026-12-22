@@ -2230,7 +2230,7 @@ try{
    let applies=0,actions=0;
    manager._hass={selectedLanguage:'en',states:{'light.test':{entity_id:'light.test',state:'on'},'light.second':{entity_id:'light.second',state:'off'}},
      callService:async()=>actions++,
-     callWS:async message=>message.type==='get_states'?['states fixture']:actions++,
+     callWS:async message=>message.type==='get_states'?['states fixture']:message.type==='lovelace/resources'?[]:actions++,
      callApi:async(method,path)=>method==='GET'&&path==='states/light.test'?'state fixture':actions++,
      localize:()=> 'Light',
      formatEntityName(entity){return this.states[entity.entity_id].entity_id;}};
