@@ -6,6 +6,16 @@ The quick guide starts in German. Scroll down for the English version.
 
 ## Deutsch
 
+Mit dem Rotapfel Dashboard Control Manager platzierst du Karten in Home Assistant frei auf der gewünschten Fläche. Du kannst zum Beispiel eine große Wetterkarte links und mehrere kleine Lichtschalter direkt daneben anordnen. Die Karten dürfen sich Kante an Kante berühren. Beim Einfügen kannst du den Abstand auf **0 px** setzen. Raster und Hilfslinien helfen dir bei der Ausrichtung.
+
+**Weitere Funktionen**
+
+- Dashboards für Smartphone, Tablet und Wandpanel gestalten
+- Tabs, Räume und Navigationsleisten einrichten
+- Karten in Bereichsrahmen gruppieren und als Vorlagen wiederverwenden
+- Farben und Hintergrundbilder anpassen
+- Dashboards importieren, sichern und wiederherstellen
+
 [Ausführliche Benutzeranleitung](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_DE.md)
 
 ### 1. Installieren und öffnen
@@ -39,6 +49,16 @@ Klicke auf **Layout speichern** und **← Übersicht**. Wähle bei **Mein Zuhaus
 ![5. Speichern und veröffentlichen](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/wall-panel-publish.png)
 
 ## English
+
+Rotapfel Dashboard Control Manager lets you place cards freely on your Home Assistant dashboard. For example, you can put a large weather card on the left and a group of small light switches right beside it. Cards can sit edge to edge. Set the spacing to **0 px** to insert cards without a gap. Use the optional grid and alignment guides to line them up.
+
+**More features**
+
+- Design dashboards for phones, tablets and wall panels
+- Set up tabs, rooms and navigation bars
+- Group cards in area frames and reuse cards as templates
+- Customize colors and background images
+- Import, back up and restore dashboards
 
 [Full user guide](https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/blob/main/docs/USER_GUIDE_EN.md)
 
