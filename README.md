@@ -20,7 +20,7 @@ Mit dem Rotapfel Dashboard Control Manager platzierst du Karten in Home Assistan
 
 ### 1. Installieren und öffnen
 
-Du brauchst Home Assistant Core ab 2026.11.3, ein Administratorkonto und HACS. Öffne **HACS** in der Seitenleiste und suche nach **Rotapfel Dashboard Control Manager**. Öffne den Treffer und bestätige **Herunterladen**. Starte Home Assistant neu. Wähle **Einstellungen → Geräte & Dienste → Integration hinzufügen** und richte Rotapfel ein. Öffne **Rotapfel Control** in der Seitenleiste.
+Du brauchst Home Assistant Core ab 2026.11.3, ein Administratorkonto und HACS. Öffne **HACS / Marketplace** und suche nach **Rotapfel Dashboard Control Manager**. Öffne den Treffer und bestätige **Herunterladen**. Starte Home Assistant neu. Wähle **Einstellungen → Geräte & Dienste → Integration hinzufügen** und richte Rotapfel ein. Öffne **Rotapfel Control** in der Seitenleiste.
 
 ![1. Installieren und öffnen](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/area-frame-de.png)
 
@@ -64,7 +64,7 @@ Rotapfel Dashboard Control Manager lets you place cards freely on your Home Assi
 
 ### 1. Install and open
 
-You need Home Assistant Core 2026.11.3 or later, an administrator account and HACS. Open **HACS** in the sidebar and search for **Rotapfel Dashboard Control Manager**. Open the result and confirm **Download**. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and set up Rotapfel. Open **Rotapfel Control** in the sidebar.
+You need Home Assistant Core 2026.11.3 or later, an administrator account and HACS. Open **HACS / Marketplace** and search for **Rotapfel Dashboard Control Manager**. Open the result and confirm **Download**. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and set up Rotapfel. Open **Rotapfel Control** in the sidebar.
 
 ![1. Install and open](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/area-frame-en.png)
 

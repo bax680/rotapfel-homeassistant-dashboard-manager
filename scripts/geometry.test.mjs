@@ -1065,3 +1065,20 @@ test('FUT08 retains source CSS, unknown options and nested templates across save
     assert.throws(()=>m.cardModResult({card_mod:{style}},null,patch),/conflict/);
   }
 });
+
+test('Fractional pointer deltas keep both resize guides at the exact peer edges',()=>{
+  const a=source.indexOf('const magnetize='), b=source.indexOf('let workspaceScale=',a);
+  assert.ok(a>=0 && b>a);
+  const guideX={style:{}},guideY={style:{}};
+  const snapPosition=vm.runInNewContext(source.slice(a,b)+'\nsnapPosition',{
+    workspaceScale:0.83,guideX,guideY,showMagnetFeedback(){},
+    overlay:{querySelector:id=>({checked:id!=='#snap'})}
+  });
+  const result=snapPosition({x:150,y:150,w:190.1,h:190.1},'xy',false,
+    [{x:250,y:250,w:100,h:100}],q=>({...q,w:Math.round(q.w),h:Math.round(q.h)}));
+  assert.equal(result.w,200);
+  assert.equal(result.h,200);
+  for(const guide of [guideX,guideY])assert.equal(guide.style.display,'block');
+  assert.equal(guideX.style.left,'350px');
+  assert.equal(guideY.style.top,'350px');
+});

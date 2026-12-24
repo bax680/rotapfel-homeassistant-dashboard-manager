@@ -93,7 +93,8 @@ try{
  });
  assert.deepEqual(result,{same:true,height:'100%',text:'Off'});
  console.log('Browser: native preview identity and fitted style preserved');
- await page.evaluate(async()=>{
+ const setupEditor=target=>target.evaluate(async()=>{
+  await import('/rotapfel-manager.js');
   const C=customElements.get('rotapfel-dashboard-manager');
   const m=new C();
   if(!m.shadowRoot)m.attachShadow({mode:'open'});
@@ -111,6 +112,7 @@ try{
   window.testManager=m;
   window.testCards=cards;
  });
+ await setupEditor(page);
  page.on('dialog',d=>d.accept());
  const editor=page.locator('rotapfel-dashboard-manager .rotapfel-position-overlay');
  const tile=id=>editor.locator('.position-tile[data-id="'+id+'"]');
@@ -190,9 +192,10 @@ try{
    const box=await edge.boundingBox();
    const x=box.x+box.width/2,y=box.y+box.height/2;
    await page.mouse.move(x,y);await page.mouse.down();
-   await page.mouse.move(x+(axis==='x'?20:0),y+(axis==='y'?15:0),{steps:5});
+   await page.mouse.move(x+(axis==='x'?20:9),y+(axis==='y'?15:8),{steps:5});
    await page.mouse.up();
    const after=(await geometry()).stored[0];
+   assert.deepEqual([after.x,after.y],[before.x,before.y]);
    assert.ok(after[axis==='x'?'w':'h']>before[axis==='x'?'w':'h']);
    assert.equal(after[axis==='x'?'h':'w'],before[axis==='x'?'h':'w']);
    await checkFrames({a:green,b:blue});
@@ -659,6 +662,25 @@ try{
    assert.equal(await liveCard.locator('.rotapfel-tabs').evaluate(nav=>getComputedStyle(nav).position),'absolute');
    assert.equal(await liveCard.locator('.rotapfel-tab-item').first().isVisible(),true);
  }
+ const priorViewport=page.viewportSize();
+ for(const height of [900,530,900]){
+   await page.setViewportSize({width:1024,height});
+   await page.evaluate(()=>window.setSidebarFixture('bottom',{},'fire_hd'));
+   await page.waitForFunction(()=>{
+     const root=window.liveCanvas.shadowRoot;
+     const view=root.querySelector('.viewport').getBoundingClientRect();
+     return Math.abs(view.bottom-innerHeight)<=1&&root.querySelector('.tile');
+   });
+   const bounds=await liveCard.evaluate(card=>{
+     const root=card.shadowRoot,box=s=>root.querySelector(s).getBoundingClientRect();
+     return {bottom:box('.rotapfel-tabs').bottom,inside:box('.canvas').bottom<=box('.viewport').bottom+1,
+       profileHeight:root.querySelector('.canvas').offsetHeight};
+   });
+   assert.ok(Math.abs(bounds.bottom-height)<=1&&bounds.inside);
+   assert.equal(bounds.profileHeight,600);
+ }
+ await page.setViewportSize(priorViewport);
+ await page.evaluate(()=>window.setSidebarFixture('right',{},'desktop'));
  console.log('Browser: AP11 native drawer events, preferences, all navigation positions and wide layouts verified');
 
  const navColors=await page.evaluate(async()=>{
@@ -1777,7 +1799,7 @@ try{
    else if(kind!=='foreign')assert.match(prompt,/Only the Dashboard Manager entry/);
  }
 
- const frameFixture=async (room,outsider=false)=>page.evaluate(([room,outsider])=>{
+ const frameFixture=async (room,outsider=false,target=page)=>target.evaluate(([room,outsider])=>{
    const m=window.testManager;
    m._positionEditor?.close();
    m._deviceLayoutProfile='desktop';
@@ -1950,7 +1972,7 @@ try{
  console.log('Browser: member resize grows and shrinks tab and room frames atomically and stops at the canvas edge');
  const assertCenteredDistribution=(state,frame,axis,previous)=>{
    const [length,cross,crossLength]=axis==='x'?['w','y','h']:['h','x','w'];
-   const inner={x:frame.x+10,y:frame.y+30,w:frame.w-20,h:frame.h-40};
+   const inner={x:frame.x+2,y:frame.y+22,w:frame.w-4,h:frame.h-24};
    const cards=state.cards.slice(1).map(card=>card.position);
    const [first,second]=cards;
    const gaps=[first[axis]-inner[axis],second[axis]-first[axis]-first[length],
@@ -2067,31 +2089,30 @@ try{
  }
 
  await page.setViewportSize({width:360,height:800});
- await frameFixture(true);
- const touch=await page.context().newCDPSession(page);
- await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
- const tap=async locator=>{
-   await locator.scrollIntoViewIfNeeded();
-   const box=await locator.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
-   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- };
+ // Keep touch emulation isolated from the desktop pointer tests.
+ const touchPage=await browser.newPage({viewport:{width:360,height:800},hasTouch:true});
  try{
-   await tap(editor.locator('#position-nav-toggle'));
-   const frameSection=editor.locator('.area-frame-options');
-   await tap(frameSection.locator('summary'));
+   await touchPage.goto('http://127.0.0.1:'+server.address().port);
+   await setupEditor(touchPage);
+   await touchPage.evaluate(()=>{window.testManager._hass.selectedLanguage='de';});
+   await frameFixture(true,false,touchPage);
+   const touchEditor=touchPage.locator('rotapfel-dashboard-manager .rotapfel-position-overlay');
+   const touchState=()=>touchPage.evaluate(()=>window.readFrameFixture());
+   await touchEditor.locator('#position-nav-toggle').tap();
+   const frameSection=touchEditor.locator('.area-frame-options');
+   await frameSection.locator('summary').tap();
    const geometry=await frameSection.locator('.area-frame-existing > .area-frame-actions').evaluate(grid=>{
      const buttons=[...grid.querySelectorAll('button')];
      return {gap:parseFloat(getComputedStyle(grid).gap),height:Math.min(...buttons.map(button=>button.getBoundingClientRect().height)),
        fits:buttons.every(button=>button.scrollWidth<=button.clientWidth&&button.scrollHeight<=button.clientHeight)};
    });
    assert.ok(geometry.gap>=8&&geometry.height>=44&&geometry.fits);
-   const beforeTap=await frameState();
-   await tap(frameSection.locator('[data-frame-action="distribute-x"]'));
-   const afterTap=await frameState();
+   const beforeTap=await touchState();
+   await frameSection.locator('[data-frame-action="distribute-x"]').tap();
+   const afterTap=await touchState();
    assert.notDeepEqual(afterTap,beforeTap);
    assert.deepEqual(afterTap.cards[0].position,{x:350,y:143,w:80,h:65});
- }finally{await touch.detach();}
+ }finally{await touchPage.close();}
  console.log('Browser: legacy deletion, frame-to-frame movement in tab and room, in-frame actions, and atomic group dissolution');
 
  const repairedLayout=await page.evaluate(async()=>{

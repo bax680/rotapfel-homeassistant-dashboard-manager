@@ -638,7 +638,10 @@ class RotapfelCanvasCard extends HTMLElement {
   }
   _render(){
     this._clearBackgroundObjectUrl();
-    if(this._windowResizeHandler)window.removeEventListener('resize',this._windowResizeHandler);
+    if(this._windowResizeHandler){
+      window.removeEventListener('resize',this._windowResizeHandler);
+      window.visualViewport?.removeEventListener('resize',this._windowResizeHandler);
+    }
     this._resizeObserver?.disconnect();
     this._cardFitObservers?.forEach(observer=>observer.disconnect());
     this._cardFitObservers=[];
@@ -758,7 +761,19 @@ class RotapfelCanvasCard extends HTMLElement {
         maxBottom=Math.max(maxBottom,y+h);
       }
       navigation?.toggleAttribute('data-wide',width>=870);
-      const scale=Math.min(1,(surface.clientWidth||width)/width);
+      let scale=Math.min(1,(surface.clientWidth||width)/width);
+      let panelHeight=0;
+      const visual=window.visualViewport;
+      if(profile==='fire_hd'&&dims.fixed!==false&&(!visual||visual.scale===1)){
+        const bounds=viewport.getBoundingClientRect();
+        // Compact navigation occupies grid rows. Overlay bars take no extra height.
+        const bars=Math.max(0,navigationLayout.offsetHeight-surface.offsetHeight);
+        const available=Math.floor((visual?.height||window.innerHeight)-bounds.top-bars);
+        if(bounds.top>=0&&available>0&&surface.clientWidth){
+          panelHeight=available;
+          scale=Math.min(surface.clientWidth/width,available/height);
+        }
+      }
       // New imports measure navigation in profile pixels. Keep overlays in
       // those same units when the card canvas scales to the Lovelace viewport.
       scaleRotapfelNavigation(this._config.presentation,navigationLayout,navigation,roomTabs,width,scale);
@@ -766,7 +781,8 @@ class RotapfelCanvasCard extends HTMLElement {
       const expandable=!(dims.fixed??(profile!=='iphone'));
       const effectiveHeight=expandable?Math.max(height,maxBottom+16):height;
       canvas.style.height=effectiveHeight+'px';
-      surface.style.height=Math.ceil(effectiveHeight*scale)+'px';
+      surface.style.height=(panelHeight||Math.ceil(effectiveHeight*scale))+'px';
+      canvas.style.marginInlineStart=panelHeight?Math.max(0,(surface.clientWidth-width*scale)/2)+'px':'';
       this.style.minHeight='0';
       this.style.height='auto';
       viewport.style.overflowX='hidden';
@@ -774,6 +790,7 @@ class RotapfelCanvasCard extends HTMLElement {
     };
     this._resizeObserver=new ResizeObserver(fit);this._resizeObserver.observe(viewport);
     this._windowResizeHandler=()=>fit();window.addEventListener('resize',this._windowResizeHandler);
+    if(profile==='fire_hd')window.visualViewport?.addEventListener('resize',this._windowResizeHandler);
     requestAnimationFrame(fit);
     this._cards=[];
     this._visibilityTiles=[];
@@ -850,7 +867,13 @@ class RotapfelCanvasCard extends HTMLElement {
     this._syncSidebarMenu=null;
     for(const style of this._chromeStyles||[])style.remove();
     this._chromeStyles=[];
-    if(this._windowResizeHandler)window.removeEventListener('resize',this._windowResizeHandler);this._resizeObserver?.disconnect();this._cardFitObservers?.forEach(observer=>observer.disconnect());}
+    if(this._windowResizeHandler){
+      window.removeEventListener('resize',this._windowResizeHandler);
+      window.visualViewport?.removeEventListener('resize',this._windowResizeHandler);
+    }
+    this._resizeObserver?.disconnect();
+    this._cardFitObservers?.forEach(observer=>observer.disconnect());
+  }
 }
 if(!customElements.get('rotapfel-canvas-card'))customElements.define('rotapfel-canvas-card',RotapfelCanvasCard);
 
