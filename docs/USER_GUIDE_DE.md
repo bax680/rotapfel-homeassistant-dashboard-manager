@@ -50,7 +50,7 @@ Du brauchst Home Assistant Core ab 2026.11.3, HACS, ein Administratorkonto und e
 
 ### Rotapfel installieren und öffnen
 
-1. Öffne **HACS** und suche nach **Rotapfel Dashboard Control Manager**. Öffne den Treffer und wähle **Herunterladen**.
+1. Öffne **HACS / Marketplace** und suche nach **Rotapfel Dashboard Control Manager**. Öffne den Treffer und wähle **Herunterladen**.
 2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle Rotapfel.
 3. Öffne in der Seitenleiste **Rotapfel Control** (1). In der Dashboard-Übersicht kannst du die Sprache von Home Assistant übernehmen oder Deutsch bzw. Englisch wählen.
 
