@@ -5556,7 +5556,11 @@ class RotapfelDashboardManager extends HTMLElement {
       const mx=pick(choicesX),my=pick(choicesY);
       if(applySnap){
         if(axis==='move'){if(mx)q.x+=mx.delta;if(my)q.y+=my.delta;}
-        else{if(mx)q.w+=mx.delta;if(my)q.h+=my.delta;}
+        else{
+          // Derive the size from the target edge to avoid fractional pointer drift.
+          if(mx)q.w=mx.line-q.x;
+          if(my)q.h=my.line-q.y;
+        }
       }
       const show=overlay.querySelector('#snap-guides').checked;
       guideX.style.display=show&&mx?'block':'none';if(mx)guideX.style.left=mx.line+'px';
