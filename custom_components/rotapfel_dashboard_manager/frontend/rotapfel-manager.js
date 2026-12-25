@@ -1,9 +1,9 @@
 import {roomRoutes,scaleRotapfelNavigation,rotapfelSurfaceOverflow,loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.2.2';
+const ROTAPFEL_FRONTEND_VERSION = '2.2.3';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '2';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'];
+const ROTAPFEL_FRONTEND_ALPHA = '3';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1', '2.0.14a2', '2.0.14a3', '2.0.14a4', '2.0.14a5', '2.0.14a6', '2.0.14a7', '2.0.14a8', '2.0.14a9', '2.0.15a1', '2.0.15a2', '2.0.15a3', '2.0.15a4', '2.0.16a1', '2.0.16a2', '2.0.16.3', '2.0.16.4', '2.0.16.5', '2.0.16.6', '2.1.1', '2.1.2', '2.1.3', '2.1.4', '2.1.5', '2.1.6', '2.1.7', '2.1.8', '2.1.9', '2.1.10', '2.2.2', '2.2.3'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -1016,6 +1016,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return [...prior,...extra,...current];
   }
   releaseChecklist(version=this._installedVersion){
+    if(version==='2.2.3')return [['local97',this.t('Kartengriffe','Card handles'),this.t('Ziehe den rechten Griff schnell über die Raumleiste. Prüfe unten und diagonal mit freier Fläche.','Drag the right handle quickly past the room selector. Test bottom and diagonal resizing in free space.'),this.t('Die Karte endet an der Grenze. Die freie Achse bleibt beweglich.','The card stops at the boundary. The free axis still moves.')]];
     if(version==='2.2.2'){
       const t=(de,en)=>this.t(de,en);
       const step=(id,title,pre,one,two,expected)=>[id,title,
@@ -6872,8 +6873,6 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const fitResize=(origin,target,accept)=>{
       const full=accept(target);
       if(full)return full;
-      // A width-only move into a blocked frame keeps the last accepted geometry.
-      if(target.h===origin.h)return null;
       // Shrink first, then find the last valid pixel on each growing axis.
       const candidate={...origin,w:Math.min(origin.w,target.w),h:Math.min(origin.h,target.h)};
       let best=accept(candidate);
@@ -7000,8 +6999,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
             if(frame){
               const {pad,top}=frameInsets(frame);
               const target=next.get(start.c.id);
-              if(target.h===start.q.h){
-                if(!inside(target,start.c.id)){areaResizeBlocked();return;}
+              // A horizontal corner drag must fit the member and its whole frame atomically.
+              if(start.resizeAxis==='xy'&&target.h===start.q.h&&inside(target,start.c.id)){
                 applyMemberResize(start.c,target,frame,start);
                 return;
               }
@@ -7034,6 +7033,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
               units.set(key,f.members.filter(id=>positions.has(id)));
               base.set(key,f);next.set(key,f);
             }
+          }
+          if(resizing&&start.resizeAxis==='xy'&&!push&&[...units.keys()].some(id=>!this.rectanglesClear(next.get(start.c.id),next.get(id),gap))){
+            areaResizeBlocked();return;
           }
           const collide=(a,b,i,j)=>units.has(i)||units.has(j)?!this.rectanglesClear(a,b,gap):
             overlaps(a,b)||(resizing&&!this.rectanglesClear(a,b,gap));
