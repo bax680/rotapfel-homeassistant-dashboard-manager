@@ -1,4 +1,4 @@
-# Rotapfel Dashboard Control Manager
+# Rotapfel Dashboard Manager
 
 ![Rotapfel](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/custom_components/rotapfel_dashboard_manager/brand/icon.png)
 
@@ -6,7 +6,7 @@ The quick guide starts in German. Scroll down for the English version.
 
 ## Deutsch
 
-Mit dem Rotapfel Dashboard Control Manager platzierst du Karten in Home Assistant frei auf der gewünschten Fläche. Du kannst zum Beispiel eine große Wetterkarte links und mehrere kleine Lichtschalter direkt daneben anordnen. Die Karten dürfen sich Kante an Kante berühren. Beim Einfügen kannst du den Abstand auf **0 px** setzen. Raster und Hilfslinien helfen dir bei der Ausrichtung.
+Mit dem Dashboard Manager platzierst du Karten in Home Assistant frei auf der gewünschten Fläche. Du kannst zum Beispiel eine große Wetterkarte links und mehrere kleine Lichtschalter direkt daneben anordnen. Die Karten dürfen sich Kante an Kante berühren. Beim Einfügen kannst du den Abstand auf **0 px** setzen. Raster und Hilfslinien helfen dir bei der Ausrichtung.
 
 **Weitere Funktionen**
 
@@ -20,7 +20,7 @@ Mit dem Rotapfel Dashboard Control Manager platzierst du Karten in Home Assistan
 
 ### 1. Installieren und öffnen
 
-Du brauchst Home Assistant Core ab 2026.11.3, ein Administratorkonto und HACS. Öffne **HACS / Marketplace** und suche nach **Rotapfel Dashboard Control Manager**. Öffne den Treffer und bestätige **Herunterladen**. Starte Home Assistant neu. Wähle **Einstellungen → Geräte & Dienste → Integration hinzufügen** und richte Rotapfel ein. Öffne **Rotapfel Control** in der Seitenleiste.
+Du brauchst Home Assistant Core ab 2026.11.3, ein Administratorkonto und HACS. Öffne **HACS / Marketplace** und suche nach **Rotapfel Dashboard Manager**. Öffne den Treffer und bestätige **Herunterladen**. Starte Home Assistant neu. Wähle **Einstellungen → Geräte & Dienste → Integration hinzufügen** und richte den Dashboard Manager ein. Öffne **Rotapfel Dashboard Manager** in der Seitenleiste.
 
 ![1. Installieren und öffnen](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/area-frame-de.png)
 
@@ -50,7 +50,7 @@ Klicke auf **Layout speichern** und **← Übersicht**. Wähle bei **Mein Zuhaus
 
 ## English
 
-Rotapfel Dashboard Control Manager lets you place cards freely on your Home Assistant dashboard. For example, you can put a large weather card on the left and a group of small light switches right beside it. Cards can sit edge to edge. Set the spacing to **0 px** to insert cards without a gap. Use the optional grid and alignment guides to line them up.
+The Dashboard Manager lets you place cards freely on your Home Assistant dashboard. For example, you can put a large weather card on the left and a group of small light switches right beside it. Cards can sit edge to edge. Set the spacing to **0 px** to insert cards without a gap. Use the optional grid and alignment guides to line them up.
 
 **More features**
 
@@ -64,7 +64,7 @@ Rotapfel Dashboard Control Manager lets you place cards freely on your Home Assi
 
 ### 1. Install and open
 
-You need Home Assistant Core 2026.11.3 or later, an administrator account and HACS. Open **HACS / Marketplace** and search for **Rotapfel Dashboard Control Manager**. Open the result and confirm **Download**. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and set up Rotapfel. Open **Rotapfel Control** in the sidebar.
+You need Home Assistant Core 2026.11.3 or later, an administrator account and HACS. Open **HACS / Marketplace** and search for **Rotapfel Dashboard Manager**. Open the result and confirm **Download**. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and set up the Dashboard Manager. Open **Rotapfel Dashboard Manager** in the sidebar.
 
 ![1. Install and open](https://raw.githubusercontent.com/bax680/rotapfel-homeassistant-dashboard-manager/main/docs/assets/area-frame-en.png)
 

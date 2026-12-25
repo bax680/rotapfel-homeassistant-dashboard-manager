@@ -1,8 +1,8 @@
-# Rotapfel Dashboard Control Manager – User guide
+# Rotapfel Dashboard Manager – User guide
 
 [Deutsche Anleitung](USER_GUIDE_DE.md)
 
-Rotapfel Dashboard Control Manager lets you place cards freely on your Home Assistant dashboard. For example, you can put a large weather card on the left and a group of small light switches right beside it. Cards can sit edge to edge. Set the spacing to **0 px** to insert cards without a gap. Use the optional grid and alignment guides to line them up.
+The Dashboard Manager lets you place cards freely on your Home Assistant dashboard. For example, you can put a large weather card on the left and a group of small light switches right beside it. Cards can sit edge to edge. Set the spacing to **0 px** to insert cards without a gap. Use the optional grid and alignment guides to line them up.
 
 **More features**
 
@@ -48,11 +48,11 @@ Rotapfel Dashboard Control Manager lets you place cards freely on your Home Assi
 
 You need Home Assistant Core 2026.11.3 or later, HACS, an administrator account and a current browser. A desktop or laptop gives you more room to edit.
 
-### Install and open Rotapfel
+### Install and open the Dashboard Manager
 
-1. Open **HACS / Marketplace**, search for **Rotapfel Dashboard Control Manager**, open the result and select **Download**.
-2. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and select Rotapfel.
-3. Open **Rotapfel Control** (1) in the sidebar. In the dashboard overview, use the Home Assistant language or choose German or English.
+1. Open **HACS / Marketplace**, search for **Rotapfel Dashboard Manager**, open the result and select **Download**.
+2. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and select the Dashboard Manager.
+3. Open **Rotapfel Dashboard Manager** (1) in the sidebar. In the dashboard overview, use the Home Assistant language or choose German or English.
 
 ![1. Install and open](assets/area-frame-en.png)
 
@@ -60,7 +60,7 @@ You need Home Assistant Core 2026.11.3 or later, HACS, an administrator account 
 
 Make a full Home Assistant backup first. Install the update through HACS, restart Home Assistant and reload the browser. Keep the existing integration.
 
-If Rotapfel shows different frontend and backend versions after updating, save pending layout edits and choose **Options → Reload frontend**. The overview then shows the checklist for the running pre-release.
+If the Dashboard Manager shows different frontend and backend versions after updating, save pending layout edits and choose **Options → Reload frontend**. The overview then shows the checklist for the running pre-release.
 
 [Back to contents](#contents)
 
@@ -149,7 +149,7 @@ Open **01 · Design & grid → Dashboard dimensions / grid**. Choose **Fixed pix
 
 ## 5. Import existing dashboards
 
-Open **Options → Import HA dashboard** in the overview to create an independent copy. For a Rotapfel JSON file, use [backup recovery](#13-back-up-and-restore).
+Open **Options → Import HA dashboard** in the overview to create an independent copy. For a Dashboard Manager JSON file, use [backup recovery](#13-back-up-and-restore).
 
 ### Import directly from Home Assistant
 
@@ -208,7 +208,7 @@ Under **Tab actions** or **Room actions**, clear **Show in navigation bar** or *
 
 ### Add and configure cards
 
-Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Options → Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Rotapfel cards are excluded. Labels and placeholders are layout aids. In the target room select **+ Add card**, or choose **Tab actions → + Card in tab**. For an existing card choose **Configure card**.
+Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Options → Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Dashboard Manager cards are excluded. Labels and placeholders are layout aids. In the target room select **+ Add card**, or choose **Tab actions → + Card in tab**. For an existing card choose **Configure card**.
 
 Open the original visual editor when available or use YAML/JSON. The code field exposes the full configuration. Unknown nested object fields omitted by a visual editor are retained. Explicitly remove them in YAML/JSON when needed. Formatting and comments are not guaranteed to round-trip. Fix invalid input before applying. Parser errors include line and column when available. An error leaves the last valid configuration intact.
 
@@ -216,7 +216,7 @@ Open the original visual editor when available or use YAML/JSON. The code field 
 
 The card editor and **Edit design** show a live preview. Changes in the visual editor, YAML or JSON, and design settings appear before you apply them. Invalid input keeps the last valid preview visible. **Apply** keeps the draft in the layout. **Cancel** discards it. On narrow screens, expand **Live preview** below the settings.
 
-Card controls are inactive in the preview. Rotapfel provides current entity states and allows selected read requests for states, history, statistics, and calendars. Write requests and service calls from the preview card are blocked. Custom cards that need other data requests may appear incomplete.
+Card controls are inactive in the preview. The Dashboard Manager provides current entity states and allows selected read requests for states, history, statistics, and calendars. Write requests and service calls from the preview card are blocked. Custom cards that need other data requests may appear incomplete.
 
 When a preview fails in a prerelease, open **Technical details** and select **Copy diagnostics**. You can optionally include the displayed diagnostics in the test report and review them on GitHub before submitting.
 
@@ -322,13 +322,13 @@ Open **Position cards → Area frames**. Under **Room**, select a room or **Dire
 
 ![4. Frame and weather card after being moved together](assets/frame-moved-en.png)
 
-**(5)** If the frame hits an edge, a navigation bar or a neighboring card, Rotapfel shows a proposed target frame when possible. **Move and frame** moves the group together. **Cancel** discards the proposal. If there is no room, change the selection or make space.
+**(5)** If the frame hits an edge, a navigation bar or a neighboring card, the Dashboard Manager shows a proposed target frame when possible. **Move and frame** moves the group together. **Cancel** discards the proposal. If there is no room, change the selection or make space.
 
 ![5. Move-and-frame proposal for a card near the edge](assets/frame-space-en.png)
 
 ### Create an empty frame and assign cards
 
-Set the style under **New frame** and select **Add area frame**. Rotapfel looks for an available visible spot. Drag the frame around the cards. **Group cards inside frame** makes fully enclosed cards members. **Existing frame** appears after you create the first frame in that area. There, select a frame and save changes with **Apply area frame**. Use **Fit frame to cards** to restore the padding around the group.
+Set the style under **New frame** and select **Add area frame**. The Dashboard Manager looks for an available visible spot. Drag the frame around the cards. **Group cards inside frame** makes fully enclosed cards members. **Existing frame** appears after you create the first frame in that area. There, select a frame and save changes with **Apply area frame**. Use **Fit frame to cards** to restore the padding around the group.
 
 ### Change the label and color
 
@@ -359,7 +359,7 @@ Choose **Light** or **Dark** under **01 · Design & grid → Design profile**. C
 
 ### Upload a background image
 
-> The image path alone does not grant access to a background uploaded through Rotapfel. Home Assistant requires authentication or a valid short-lived signed link. Keep signed links private. Active Home Assistant users who know the image path can retrieve the image even if they cannot see the dashboard. Dashboard permissions do not separately restrict image access. Choose images that everyone on your installation may see. Images from other sources follow the access rules of their respective source.
+> The image path alone does not grant access to a background uploaded through the Dashboard Manager. Home Assistant requires authentication or a valid short-lived signed link. Keep signed links private. Active Home Assistant users who know the image path can retrieve the image even if they cannot see the dashboard. Dashboard permissions do not separately restrict image access. Choose images that everyone on your installation may see. Images from other sources follow the access rules of their respective source.
 
 1. In the chosen appearance dialog, select **Background → Upload image**. Choose PNG, JPEG or WebP up to 10 MiB. Check the preview and optimized size (up to 640 KiB). Alternatively, select **Browse Home Assistant media** or enter an image path.
 2. Adjust **Image fit** and **Image position**. **Cover** may crop edges, **Contain** may leave space and **Stretch** can distort the image.
@@ -367,7 +367,7 @@ Choose **Light** or **Dark** under **01 · Design & grid → Design profile**. C
 
 ### Style the card frame with card-mod
 
-For external cards, select **Customize outer border and container background**. Under **Corner radius**, **Automatic** follows the accessible card surface. **Custom** uses the entered pixel value. **Square corners** sets the radius to zero. If the card surface is inaccessible, the radius applies to the outer Rotapfel container.
+For external cards, select **Customize outer border and container background**. Under **Corner radius**, **Automatic** follows the accessible card surface. **Custom** uses the entered pixel value. **Square corners** sets the radius to zero. If the card surface is inaccessible, the radius applies to the outer Dashboard Manager container.
 
 1. Choose **Design** or **Configure card → Edit design**. Select **Custom design** (1). This example requires card-mod and a supported card. Enable **Custom background**.
 2. Enter `#00897B` under **HEX** (2). The RGB fields show 0, 137 and 123. Set transparency (3) to 30%. Text remains opaque.
@@ -377,7 +377,7 @@ For external cards, select **Customize outer border and container background**. 
 
 Panel A shows the color controls. In B, select the custom design (1) and open the preview (2). In C, the hint (1) explains why a shadow disables the action (2). In D, check color (1) and transparency (2) before selecting **Apply** (3).
 
-**Check an existing surface.** For a Rotapfel frame, **Preview surface with card-mod** shows whether a transfer is available. If disabled, read the reason beside the button. Keep any custom CSS and continue editing the outer frame. At 80% opacity the preview shows 20% transparency. **Cancel** discards the preview.
+**Check an existing surface.** For a Dashboard Manager frame, **Preview surface with card-mod** shows whether a transfer is available. If disabled, read the reason beside the button. Keep any custom CSS and continue editing the outer frame. At 80% opacity the preview shows 20% transparency. **Cancel** discards the preview.
 
 If an installed resource is still loading, wait for initialization and choose **Check again** if needed. **Back to outer frame** ends the transfer preview. Panels E to G show the feedback entry and an occupied frame moving aside.
 
@@ -397,7 +397,7 @@ The match color replaces the background only while the condition holds. Unknown 
 
 ### Use custom rules and design templates
 
-If the effect is unconfirmed, you can still try basic colors, text, borders, shadows or local CSS and save with **Apply**. Check both the preview and the published dashboard. Energy Cockpit may control its own background. Rotapfel design remains available for the outer frame.
+If the effect is unconfirmed, you can still try basic colors, text, borders, shadows or local CSS and save with **Apply**. Check both the preview and the published dashboard. Energy Cockpit may control its own background. The Dashboard Manager design remains available for the outer frame.
 
 Card-mod is optional. If missing, follow the installation link and check again. Detail controls depend on the card type. For example, enlarge an entity label or the text on a button independently. Use **Default** beside a value to reset it. The advanced section accepts local CSS declarations such as `letter-spacing: 1px;`. Review existing rules in the card editor if a conflict appears. Templates transfer visual settings to compatible cards. Entities and custom CSS stay with each card.
 
@@ -436,7 +436,7 @@ With **Individual buttons**, each visible tab has its own target. Change the tex
 
 In the layout editor, **Tab URL path after publishing** shows the path for the current tab. Choose **Copy path** to copy it. A name already in use may change the proposed path for a new dashboard.
 
-When you publish a dashboard for the first time, its name becomes part of the address. For example, `/rotapfel-my-home/overview?raum=living-room`. Rotapfel adds a number if the path is taken. Published dashboard addresses remain valid after a dashboard rename. To give an existing dashboard a new path, explicitly remove its publication and publish the layout again. Update any bookmarks or card actions that point to the old address.
+When you publish a dashboard for the first time, its name becomes part of the address. For example, `/rotapfel-my-home/overview?raum=living-room`. The Dashboard Manager adds a number if the path is taken. Published dashboard addresses remain valid after a dashboard rename. To give an existing dashboard a new path, explicitly remove its publication and publish the layout again. Update any bookmarks or card actions that point to the old address.
 
 ### Return to Home after inactivity
 
@@ -494,9 +494,9 @@ Use your Home Assistant profile to personalize the sidebar and choose a default 
 
 In the overview choose **More → Back up JSON** for one dashboard or **Options → Back up project** (1) for all dashboards including shared templates and the approval list. Keep the downloaded file safe.
 
-A project archive is limited to 8 MiB. Its Rotapfel backgrounds are limited to 4 MiB of raw data across 64 files, with up to 640 KiB and 8 megapixels per image. PNG, JPEG and WebP without animation are supported. If the archive exceeds the limit, back up individual dashboards.
+A project archive is limited to 8 MiB. Its background images are limited to 4 MiB of raw data across 64 files, with up to 640 KiB and 8 megapixels per image. PNG, JPEG and WebP without animation are supported. If the archive exceeds the limit, back up individual dashboards.
 
-Current Manager backups include the backgrounds uploaded through Rotapfel and used in the exported layout or project. Keep older backups with their corresponding image files. Back up HA entities, external resources, other background files and publication permissions separately. The existing background URL is unsuitable for confidential images. A Manager backup is separate from an HA system backup. Recognizable credential fields cause backup refusal. Review files for secrets before sharing.
+Current Manager backups include the backgrounds uploaded through the Dashboard Manager and used in the exported layout or project. Keep older backups with their corresponding image files. Back up HA entities, external resources, other background files and publication permissions separately. The existing background URL is unsuitable for confidential images. A Manager backup is separate from an HA system backup. Recognizable credential fields cause backup refusal. Review files for secrets before sharing.
 
 ### Import a copy
 

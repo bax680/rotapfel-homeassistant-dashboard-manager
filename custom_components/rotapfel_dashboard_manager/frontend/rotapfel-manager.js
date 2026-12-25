@@ -1,9 +1,9 @@
 import {roomRoutes,scaleRotapfelNavigation,rotapfelSurfaceOverflow,loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.2.1';
+const ROTAPFEL_FRONTEND_VERSION = '2.2.2';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '1';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.1'];
+const ROTAPFEL_FRONTEND_ALPHA = '2';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1','2.0.14a2','2.0.14a3','2.0.14a4','2.0.14a5','2.0.14a6','2.0.14a7','2.0.14a8','2.0.14a9','2.0.15a1','2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -1016,20 +1016,28 @@ class RotapfelDashboardManager extends HTMLElement {
     return [...prior,...extra,...current];
   }
   releaseChecklist(version=this._installedVersion){
-    if(version==='2.2.1'){
+    if(version==='2.2.2'){
       const t=(de,en)=>this.t(de,en);
       const step=(id,title,pre,one,two,expected)=>[id,title,
         t('Voraussetzung – ','Prerequisite – ')+pre+'\n1. '+one+'\n2. '+two,
         expected+'\n'+t('Zurück über Übersicht → Optionen → Änderungen testen.','Return via Overview → Options → Test changes.')];
       return [
-        step('market',t('Installation','Installation'),t('HACS mit Vorabversionen','HACS with pre-releases'),
-          t('Öffne HACS / Marketplace → Rotapfel Dashboard Control Manager.','Open HACS / Marketplace → Rotapfel Dashboard Control Manager.'),
-          t('Lies Schritt 1 auf Deutsch und Englisch und öffne den Manager nach dem Update.','Read step 1 in German and English and open the manager after updating.'),
-          t('Beide nennen HACS / Marketplace. Der Manager zeigt 2.2.1.','Both use HACS / Marketplace. The manager shows 2.2.1.')),
+        step('market',t('Produktname','Product name'),t('HACS mit Vorabversionen','HACS with pre-releases'),
+          t('Prüfe den Produkttitel in HACS / Marketplace und öffne den Manager nach dem Update.','Check the product name in HACS / Marketplace and open the manager after updating.'),
+          t('Vergleiche den Titel im Programm und in den deutschen und englischen Anleitungen.','Compare the name in the app and in the German and English guides.'),
+          t('Der Produkttitel lautet überall Rotapfel Dashboard Manager. Der Manager zeigt 2.2.2.','The product name is Rotapfel Dashboard Manager throughout. The manager shows 2.2.2.')),
+        step('dialog221',t('Prüfliste','Checklist'),t('Manager auf Deutsch und Englisch','Manager in German and English'),
+          t('Öffne Übersicht → Optionen → Änderungen testen und bewerte einen Schritt.','Open Overview → Options → Test changes and rate one step.'),
+          t('Schließe die Prüfliste, öffne sie erneut und wiederhole den Test in der anderen Sprache.','Close and reopen the checklist, then repeat in the other language.'),
+          t('Die Prüfliste öffnet und schließt sich in beiden Sprachen. Die Bewertung bleibt erhalten.','The checklist opens and closes in both languages. The rating is preserved.')),
         step('axes221',t('Kartengriffe','Card handles'),t('Testlayout mit freier Fläche','Test layout with free space'),
           t('Öffne Layout → Positionierungsfläche und schalte Raster und Magnet aus.','Open Layout → Positioning area and disable grid snapping and magnet.'),
-          t('Ziehe rechts und unten jeweils 20 px, dann die Ecke diagonal.','Drag the right and bottom handles by 20 px each, then drag the corner diagonally.'),
-          t('Rechts ändert sich nur die Breite, unten nur die Höhe, an der Ecke beides. X und Y bleiben gleich.','Right changes width only, bottom changes height only, corner changes both. X and Y stay fixed.')),
+          t('Vergrößere und verkleinere die Karte unten, rechts und diagonal über längere Strecken. Setze jeden Griff erneut an.','Enlarge and shrink the card over long distances using the bottom, right and corner handles. Release and drag each handle again.'),
+          t('Die Größe folgt dem Griff kontinuierlich. Rechts ändert sich nur die Breite, unten nur die Höhe, an der Ecke beides. X und Y bleiben gleich.','The size follows the handle continuously. Right changes width only, bottom changes height only, corner changes both. X and Y stay fixed.')),
+        step('limits221',t('Grenzen und Einrasten','Limits and snapping'),t('Karten mit und ohne Bereichsrahmen, automatisches Verschieben aus','Cards inside and outside an area frame, automatic pushing off'),
+          t('Ziehe die Ecke diagonal bis zu einem Hindernis und dann auf der freien Achse weiter. Prüfe beide Richtungen.','Drag the corner diagonally to an obstacle, then continue along the free axis. Test both directions.'),
+          t('Wiederhole den Test bei anderer Skalierung mit Raster und Magnet einzeln und zusammen.','Repeat at another zoom level with grid snapping and magnet enabled separately and together.'),
+          t('Nur die blockierte Achse stoppt. Abstände und Rahmen bleiben gewahrt. Die Kanten rasten an den angezeigten Zielen ein.','Only the blocked axis stops. Gaps and frame boundaries are respected. Edges snap to the indicated targets.')),
         step('area221',t('Bereichsrahmen','Area frame'),t('Zwei verschieden große Karten im geräumigen Rahmen','Two different sizes of card in a roomy frame'),
           t('Öffne Positionierungsfläche → Bereichsrahmen. Verteile horizontal.','Open Positioning area → Area frame. Distribute horizontally.'),
           t('Wähle anschließend die vertikale Verteilung.','Then select vertical distribution.'),
@@ -1517,8 +1525,8 @@ class RotapfelDashboardManager extends HTMLElement {
         this.t('Der Manager öffnet sich einmal in der Seitenleiste und die gespeicherten Dashboards sind vorhanden.',
           'The sidebar lists the manager once and saved dashboards are available.')],
       ['duplicate-entry',this.t('Doppelte Einrichtung prüfen','Check duplicate setup'),
-        this.t('Versuche bei vorhandener Integration, Rotapfel Control erneut hinzuzufügen.',
-          'With the integration installed, try adding Rotapfel Control again.'),
+        this.t('Versuche bei vorhandener Integration, Rotapfel Dashboard Manager erneut hinzuzufügen.',
+          'With the integration installed, try adding Rotapfel Dashboard Manager again.'),
         this.t('Eine Meldung in der gewählten Sprache erklärt, dass die Integration bereits eingerichtet ist.',
           'A translated message explains that the integration is already configured.')]
     ];
@@ -1670,6 +1678,7 @@ class RotapfelDashboardManager extends HTMLElement {
   setupStudio(dialog,persist,key){
     const t=(de,en)=>this.t(de,en);
     const button=dialog.querySelector('#studio-create'),message=dialog.querySelector('#studio-status');
+    if(!button||!message)return;
     const storage=key+':studio';
     let id=this._studioIds?.get(storage);
     try{id??=localStorage.getItem(storage);}catch{}
@@ -1758,7 +1767,7 @@ class RotapfelDashboardManager extends HTMLElement {
     const previewDiagnostic=previous?null:this._lastPreviewDiagnostic;
     const bugFields=[['title',t('Titel','Title')],['area',t('Bereich','Area')],['description',t('Beschreibung','Description')],['steps',t('Schritte zum Nachstellen','Steps to reproduce')],['expected',t('Erwartetes Verhalten','Expected behavior')],['observed',t('Tatsächliches Verhalten','Actual behavior')],['evidence',t('Bemerkungen','Remarks')]];
     const statuses={unchecked:t('Nicht geprüft','Not tested'),passed:t('Bestanden','Passed'),failed:t('Fehlgeschlagen','Failed')};
-    if(checklist&&['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.1'].includes(version))statuses.na=t('Nicht anwendbar','Not applicable');
+    if(checklist&&['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version))statuses.na=t('Nicht anwendbar','Not applicable');
     const destination='https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues';
     const dialog=document.createElement('dialog');
     dialog.classList.add('feedback-dialog');
@@ -1769,11 +1778,11 @@ class RotapfelDashboardManager extends HTMLElement {
       <p>${t('Die Meldung ist nach dem Absenden öffentlich. Prüfe die Angaben und sende sie selbst auf GitHub ab.',
         'Your issue becomes public after submission. Review the details and submit it yourself on GitHub.')}</p>
       ${checklist?steps.map(([id,title,action,expected],index)=>`${sections[index]?'<h3>'+sections[index]+'</h3>':''}<fieldset data-check="${id}">
-        <legend>${['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.1'].includes(version)?String(index+1).padStart(2,'0')+' · ':''}${e(title)}</legend>
-        ${['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.1'].includes(version)&&id==='transfer'?'<button type="button" id="studio-create"></button><p role="status" id="studio-status"></p>':''}<p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
+        <legend>${['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)?String(index+1).padStart(2,'0')+' · ':''}${e(title)}</legend>
+        ${['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)&&id==='transfer'?'<button type="button" id="studio-create"></button><p role="status" id="studio-status"></p>':''}<p>${e(action)}</p><p><strong>${t('Erwartet','Expected')}</strong> ${e(expected)}</p>
         <label>${t('Bewertung','Result')}<select name="${id}">${Object.entries(statuses).map(([key,text])=>`<option value="${key}">${e(text)}</option>`).join('')}</select></label>
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
-        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.1'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
+        ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
       </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
@@ -1815,7 +1824,7 @@ class RotapfelDashboardManager extends HTMLElement {
     };
     const counter=document.createElement('p');
     const count=()=>{counter.textContent=values().filter(v=>v.status!=='unchecked').length+' / '+steps.length+' '+t('bewertet','rated');};
-    if(checklist&&['2.1.8','2.1.9','2.1.10','2.2.1'].includes(version)){
+    if(checklist&&['2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)){
       status.before(counter);
       form.addEventListener('change',count);
     }
@@ -1841,7 +1850,7 @@ class RotapfelDashboardManager extends HTMLElement {
         if(field)field.closest('label').hidden=inputs(id).value!=='failed'&&!field.value;
       }
     };
-    if(checklist&&['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.1'].includes(version)){
+    if(checklist&&steps.some(([id])=>id==='transfer')&&['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)){
       this.setupStudio(dialog,persist,storageKey);
       this.checklistPictures(dialog);
     }
@@ -1939,7 +1948,7 @@ class RotapfelDashboardManager extends HTMLElement {
       handoff.replaceChildren();
       const saved=persist();
       const data=draft(),details=diagnosis();
-      if(version==='2.0.14a5'||['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.1'].includes(version)){
+      if(version==='2.0.14a5'||['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)){
         const suspect=values().filter(item=>item.status==='passed'&&(item.failure.trim()||
           /\b(fehler|fehlgeschlagen|scheitert|error|failed|failure)\b/i.test(item.remark)));
         if(suspect.length&&!confirm(t('Ein bestandener Prüfpunkt enthält einen Fehlerhinweis. Trotzdem an GitHub übergeben?','A passed check also reports an error. Continue to GitHub anyway?')+
@@ -3554,9 +3563,9 @@ class RotapfelDashboardManager extends HTMLElement {
     <button class="secondary" id="fut-overview" aria-current="${d?'false':'page'}">${this.t("Dashboards","Dashboards")}</button>
     <button class="secondary" id="fut-layout" ${d?'':'disabled'} aria-current="${d?'page':'false'}">${this.t("Layouteditor","Layout editor")}</button>
     <button class="secondary" id="fut-position" ${d&&this.layout?.length?'':'disabled'}>${this.t("Positionierung","Positioning")}</button>
-    </header><div class="rotapfel-mobile-header"><button id="rotapfel-ha-menu" aria-label="${this.t("Home Assistant Seitenleiste öffnen","Open Home Assistant sidebar")}" title="${this.t("Home Assistant Menü","Home Assistant menu")}">☰</button><strong>Rotapfel Control Manager</strong></div><main class="${!d?'overview':''}"><div style="font-size:12px;opacity:.75;margin:0 0 12px" title="${this.t("Frontend-Build der installierten Integration","Frontend build of the installed integration")}">Rotapfel Control Manager · Version ${ROTAPFEL_FRONTEND_VERSION}</div>${d?`<div class="top fut-layout-top"><div class="fut-layout-title"><button class="secondary" id="back">${this.t("← Übersicht","← Overview")}</button><h1>${e(d.name)}</h1><div class="muted">${this.t("Layout-Editor","Layout editor")} · ${e(d.profile)} ${this.dirty?this.t("· Ungespeicherte Änderungen","· Unsaved changes"):''}</div></div><div class="fut-editor-primary"><button class="secondary" id="fut-open-preview">${this.t("Vorschau","Preview")}</button><button id="save-layout" ${this.dirty?'':'disabled'}>${this.t("Layout speichern","Save layout")}</button></div></div>
+    </header><div class="rotapfel-mobile-header"><button id="rotapfel-ha-menu" aria-label="${this.t("Home Assistant Seitenleiste öffnen","Open Home Assistant sidebar")}" title="${this.t("Home Assistant Menü","Home Assistant menu")}">☰</button><strong>Rotapfel Dashboard Manager</strong></div><main class="${!d?'overview':''}"><div style="font-size:12px;opacity:.75;margin:0 0 12px" title="${this.t("Frontend-Build der installierten Integration","Frontend build of the installed integration")}">Rotapfel Dashboard Manager · Version ${ROTAPFEL_FRONTEND_VERSION}</div>${d?`<div class="top fut-layout-top"><div class="fut-layout-title"><button class="secondary" id="back">${this.t("← Übersicht","← Overview")}</button><h1>${e(d.name)}</h1><div class="muted">${this.t("Layout-Editor","Layout editor")} · ${e(d.profile)} ${this.dirty?this.t("· Ungespeicherte Änderungen","· Unsaved changes"):''}</div></div><div class="fut-editor-primary"><button class="secondary" id="fut-open-preview">${this.t("Vorschau","Preview")}</button><button id="save-layout" ${this.dirty?'':'disabled'}>${this.t("Layout speichern","Save layout")}</button></div></div>
     <h2 class="fut-visually-hidden">Tabs</h2>${this.layout?.length?this.renderTab():`${this.renderTabSelector()}${this.renderLayoutSettings()}<p class="muted">${this.t("Noch keine Tabs. Lege den ersten Tab an.","No tabs yet. Add a tab to get started.")}</p>`}`:
-    `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Control Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")}</div></div></div><div class="overview-create"><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION}${ROTAPFEL_FRONTEND_CHANNEL==='alpha'?' · Alpha '+ROTAPFEL_FRONTEND_ALPHA:''}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
+    `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Dashboard Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")}</div></div></div><div class="overview-create"><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION}${ROTAPFEL_FRONTEND_CHANNEL==='alpha'?' · Alpha '+ROTAPFEL_FRONTEND_ALPHA:''}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
       <option value="auto">${this.t('Automatisch','Automatic')}</option><option value="de">${this.t("Deutsch","German")}</option><option value="en">English</option>
     </select></label><details class="overview-options"><summary>${this.t("Optionen","Options")}</summary><div class="overview-actions"><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button>${this.feedbackKind()? `<button class="secondary" id="project-feedback">${this.feedbackKind()==='checklist'?this.t("Änderungen testen","Test changes"):this.t("Fehler melden","Report a bug")}</button>`:''}<button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-lovelace">${this.t("HA-Dashboard importieren","Import HA dashboard")}</button><button class="secondary" id="import-dashboard-backup">${this.t("Rotapfel-Sicherung importieren","Import Rotapfel backup")}</button></div></details>${this._installedVersion&&this._installedVersion!==ROTAPFEL_FRONTEND_VERSION?
       `<span role="status">${this.t('Frontend und Backend verwenden unterschiedliche Versionen. Lade das Frontend neu.','Frontend and backend versions differ. Reload the frontend.')}</span>`:''}<input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden></div></div>
@@ -5517,12 +5526,13 @@ class RotapfelDashboardManager extends HTMLElement {
         magnetBadge.style.top=Math.max(0,q.y-38)+'px';
       }
     };
-    const magnetize=(peers,q,axis,applySnap=false)=>{
+    const magnetize=(peers,q,axis,applySnap=false,snapped=new Set())=>{
       // Prefer exact adjacent edges over matching centers or distant edges.
       // Use the unrounded pointer coordinates; grid is only a fallback.
       const threshold=18/Math.max(0.5,workspaceScale||1);
       const overlap=(a,b,c,d)=>Math.min(b,d)-Math.max(a,c)>=-threshold;
       const choicesX=[],choicesY=[];
+      const resizeGap=axis==='move'?0:fixedGap();
       const offer=(list,delta,line,priority)=>{if(Math.abs(delta)<=threshold)list.push({delta,line,priority});};
       for(const p of peers){
         if(axis==='move'){
@@ -5543,11 +5553,13 @@ class RotapfelDashboardManager extends HTMLElement {
             offer(choicesY,delta,line,1);
         }else{
           if(axis.includes('x')){
-            offer(choicesX,p.x-(q.x+q.w),p.x,0);
+            if(overlap(q.y,q.y+q.h,p.y,p.y+p.h))
+              offer(choicesX,p.x-resizeGap-(q.x+q.w),p.x-resizeGap,0);
             offer(choicesX,p.x+p.w-(q.x+q.w),p.x+p.w,1);
           }
           if(axis.includes('y')){
-            offer(choicesY,p.y-(q.y+q.h),p.y,0);
+            if(overlap(q.x,q.x+q.w,p.x,p.x+p.w))
+              offer(choicesY,p.y-resizeGap-(q.y+q.h),p.y-resizeGap,0);
             offer(choicesY,p.y+p.h-(q.y+q.h),p.y+p.h,1);
           }
         }
@@ -5558,8 +5570,8 @@ class RotapfelDashboardManager extends HTMLElement {
         if(axis==='move'){if(mx)q.x+=mx.delta;if(my)q.y+=my.delta;}
         else{
           // Derive the size from the target edge to avoid fractional pointer drift.
-          if(mx)q.w=mx.line-q.x;
-          if(my)q.h=my.line-q.y;
+          if(mx){q.w=mx.line-q.x;snapped.add('w');}
+          if(my){q.h=my.line-q.y;snapped.add('h');}
         }
       }
       const show=overlay.querySelector('#snap-guides').checked;
@@ -5571,10 +5583,11 @@ class RotapfelDashboardManager extends HTMLElement {
       const gridActive=overlay.querySelector('#snap').checked&&!free;
       const magnetActive=overlay.querySelector('#magnet').checked&&!free;
       const keys=axis==='move'?['x','y']:[...axis].map(key=>key==='x'?'w':'h');
-      const aligned=magnetize(peers,{...raw},axis,magnetActive);
+      const snapped=new Set();
+      const aligned=magnetize(peers,{...raw},axis,magnetActive,snapped);
       const q={...raw};
       for(const key of keys){
-        if(magnetActive&&aligned[key]!==raw[key])q[key]=aligned[key];
+        if(magnetActive&&(snapped.has(key)||aligned[key]!==raw[key]))q[key]=aligned[key];
         else if(gridActive)q[key]=snap(raw[key]);
       }
       const result=constrain(q);
@@ -6856,6 +6869,27 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         finishAreaChange();
       }
     };
+    const fitResize=(origin,target,accept)=>{
+      const full=accept(target);
+      if(full)return full;
+      // A width-only move into a blocked frame keeps the last accepted geometry.
+      if(target.h===origin.h)return null;
+      // Shrink first, then find the last valid pixel on each growing axis.
+      const candidate={...origin,w:Math.min(origin.w,target.w),h:Math.min(origin.h,target.h)};
+      let best=accept(candidate);
+      if(!best)return null;
+      for(const key of ['w','h']){
+        let low=candidate[key],high=target[key];
+        while(high-low>=1){
+          const mid=Math.ceil((low+high)/2);
+          const result=accept({...candidate,[key]:mid});
+          if(result){low=mid;best=result;}
+          else high=mid-1;
+        }
+        candidate[key]=low;
+      }
+      return best;
+    };
     const applyMemberResize=(card,candidate,frame,drag)=>{
       pendingAreaResize=null;
       if([...positions].some(([id,q])=>id!==card.id&&this.rectanglesOverlap(candidate,q,0))){
@@ -6960,11 +6994,32 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
             this._insertedCardFits?.delete(start.c);
             next.set(start.c.id,resized);
           }else for(const [id,original] of start.groupStart)next.set(id,{...original,x:original.x+dx,y:original.y+dy});
-          if([...movingIds].some(id=>!inside(next.get(id),id)))return;
+          if(!resizing&&[...movingIds].some(id=>!inside(next.get(id),id)))return;
           if(resizing){
             const frame=areaFrames.find(item=>item.members.includes(start.c.id));
             if(frame){
-              applyMemberResize(start.c,next.get(start.c.id),frame,start);
+              const {pad,top}=frameInsets(frame);
+              const target=next.get(start.c.id);
+              if(target.h===start.q.h){
+                if(!inside(target,start.c.id)){areaResizeBlocked();return;}
+                applyMemberResize(start.c,target,frame,start);
+                return;
+              }
+              const fitted=fitResize(start.q,target,v=>{
+                if(!inside(v,start.c.id))return null;
+                if(frame.autoFit===false&&(v.x<frame.x+pad||v.y<frame.y+top||
+                  v.x+v.w>frame.x+frame.w-pad||v.y+v.h>frame.y+frame.h-pad))return null;
+                for(const [id,peer] of positions){
+                  if(id!==start.c.id&&(!this.rectanglesClear(v,peer,gap)||this.rectanglesOverlap(v,peer,0)))return null;
+                }
+                return v;
+              });
+              if(!fitted){areaResizeBlocked();return;}
+              if(fitted.w!==target.w)guideX.style.display='none';
+              if(fitted.h!==target.h)guideY.style.display='none';
+              const current=positions.get(start.c.id);
+              if(fitted.w===current.w&&fitted.h===current.h)return;
+              applyMemberResize(start.c,fitted,frame,start);
               return;
             }
           }
@@ -6980,10 +7035,22 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
               base.set(key,f);next.set(key,f);
             }
           }
-          const collide=(a,b,i,j)=>units.has(i)||units.has(j)?!this.rectanglesClear(a,b,gap):overlaps(a,b);
-          const solved=solveManualPush(base,next,movingIds,dx,dy,push,inside,collide,gap,units);
+          const collide=(a,b,i,j)=>units.has(i)||units.has(j)?!this.rectanglesClear(a,b,gap):
+            overlaps(a,b)||(resizing&&!this.rectanglesClear(a,b,gap));
+          const solved=resizing?fitResize(start.q,next.get(start.c.id),v=>{
+            if(!inside(v,start.c.id))return null;
+            const trial=new Map(next);
+            trial.set(start.c.id,v);
+            return solveManualPush(base,trial,movingIds,v.w-start.q.w,v.h-start.q.h,push,inside,collide,gap,units);
+          }):solveManualPush(base,next,movingIds,dx,dy,push,inside,collide,gap,units);
           if(!solved&&resizing){areaResizeBlocked();return;}
           if(solved){
+            if(resizing){
+              const fitted=solved.get(start.c.id),target=next.get(start.c.id);
+              if(fitted.w!==target.w)guideX.style.display='none';
+              if(fitted.h!==target.h)guideY.style.display='none';
+              if(!start.historyCaptured&&fitted.w===start.q.w&&fitted.h===start.q.h){areaResizeBlocked();return;}
+            }
             if(!start.historyCaptured){rememberChange();start.historyCaptured=true;}
             resizeStatus.replaceChildren();
             let movedArea=false;

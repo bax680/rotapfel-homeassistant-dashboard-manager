@@ -1,4 +1,4 @@
-"""Rotapfel Dashboard Control Manager administration and publication."""
+"""Rotapfel Dashboard Manager administration and publication."""
 import asyncio
 import base64
 import binascii
@@ -26,7 +26,7 @@ from .const import DOMAIN, STORAGE_KEY, STORAGE_VERSION, PANEL_PATH
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 RELEASE_CHANNEL = "alpha"
 FRONTEND_PATH = f"/{DOMAIN}/frontend/{VERSION}"
 LAYOUT_RESOURCE_URL = f"/{DOMAIN}/rotapfel-canvas-card.js"
@@ -300,7 +300,7 @@ async def async_setup_entry(hass, entry):
         webcomponent_name="rotapfel-dashboard-manager",
         frontend_url_path=PANEL_PATH,
         module_url=MANAGER_MODULE_URL,
-        sidebar_title="Rotapfel Control",
+        sidebar_title="Rotapfel Dashboard Manager",
         sidebar_icon="mdi:food-apple",
         require_admin=True,
         config={},
