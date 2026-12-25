@@ -7028,6 +7028,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
               base.set(key,f);next.set(key,f);
             }
           }
+          if(resizing&&start.resizeAxis==='xy'&&!push&&[...units.keys()].some(id=>!this.rectanglesClear(next.get(start.c.id),next.get(id),gap))){
+            areaResizeBlocked();return;
+          }
           const collide=(a,b,i,j)=>units.has(i)||units.has(j)?!this.rectanglesClear(a,b,gap):
             overlaps(a,b)||(resizing&&!this.rectanglesClear(a,b,gap));
           const solved=resizing?fitResize(start.q,next.get(start.c.id),v=>{
