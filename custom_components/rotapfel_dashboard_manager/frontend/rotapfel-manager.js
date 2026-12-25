@@ -6872,8 +6872,6 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const fitResize=(origin,target,accept)=>{
       const full=accept(target);
       if(full)return full;
-      // A width-only move into a blocked frame keeps the last accepted geometry.
-      if(target.h===origin.h)return null;
       // Shrink first, then find the last valid pixel on each growing axis.
       const candidate={...origin,w:Math.min(origin.w,target.w),h:Math.min(origin.h,target.h)};
       let best=accept(candidate);
@@ -7000,11 +6998,6 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
             if(frame){
               const {pad,top}=frameInsets(frame);
               const target=next.get(start.c.id);
-              if(target.h===start.q.h){
-                if(!inside(target,start.c.id)){areaResizeBlocked();return;}
-                applyMemberResize(start.c,target,frame,start);
-                return;
-              }
               const fitted=fitResize(start.q,target,v=>{
                 if(!inside(v,start.c.id))return null;
                 if(frame.autoFit===false&&(v.x<frame.x+pad||v.y<frame.y+top||
