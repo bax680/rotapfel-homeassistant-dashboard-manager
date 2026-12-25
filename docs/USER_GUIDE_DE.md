@@ -1,8 +1,8 @@
-# Rotapfel Dashboard Control Manager – Benutzeranleitung
+# Rotapfel Dashboard Manager – Benutzeranleitung
 
 [English guide](USER_GUIDE_EN.md)
 
-Mit dem Rotapfel Dashboard Control Manager platzierst du Karten in Home Assistant frei auf der gewünschten Fläche. Du kannst zum Beispiel eine große Wetterkarte links und mehrere kleine Lichtschalter direkt daneben anordnen. Die Karten dürfen sich Kante an Kante berühren. Beim Einfügen kannst du den Abstand auf **0 px** setzen. Raster und Hilfslinien helfen dir bei der Ausrichtung.
+Mit dem Dashboard Manager platzierst du Karten in Home Assistant frei auf der gewünschten Fläche. Du kannst zum Beispiel eine große Wetterkarte links und mehrere kleine Lichtschalter direkt daneben anordnen. Die Karten dürfen sich Kante an Kante berühren. Beim Einfügen kannst du den Abstand auf **0 px** setzen. Raster und Hilfslinien helfen dir bei der Ausrichtung.
 
 **Weitere Funktionen**
 
@@ -48,11 +48,11 @@ Mit dem Rotapfel Dashboard Control Manager platzierst du Karten in Home Assistan
 
 Du brauchst Home Assistant Core ab 2026.11.3, HACS, ein Administratorkonto und einen aktuellen Browser. Am Desktop oder Notebook hast du zum Einrichten am meisten Platz.
 
-### Rotapfel installieren und öffnen
+### Dashboard Manager installieren und öffnen
 
-1. Öffne **HACS / Marketplace** und suche nach **Rotapfel Dashboard Control Manager**. Öffne den Treffer und wähle **Herunterladen**.
-2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle Rotapfel.
-3. Öffne in der Seitenleiste **Rotapfel Control** (1). In der Dashboard-Übersicht kannst du die Sprache von Home Assistant übernehmen oder Deutsch bzw. Englisch wählen.
+1. Öffne **HACS / Marketplace** und suche nach **Rotapfel Dashboard Manager**. Öffne den Treffer und wähle **Herunterladen**.
+2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle den Dashboard Manager.
+3. Öffne in der Seitenleiste **Rotapfel Dashboard Manager** (1). In der Dashboard-Übersicht kannst du die Sprache von Home Assistant übernehmen oder Deutsch bzw. Englisch wählen.
 
 ![1. Installieren und öffnen](assets/area-frame-de.png)
 
@@ -60,7 +60,7 @@ Du brauchst Home Assistant Core ab 2026.11.3, HACS, ein Administratorkonto und e
 
 Sichere zuerst Home Assistant vollständig. Installiere das Update in HACS, starte Home Assistant neu und lade den Browser neu. Die bestehende Integration bleibt eingerichtet.
 
-Zeigt Rotapfel nach einem Update verschiedene Frontend- und Backend-Versionen, speichere offene Layoutänderungen und wähle **Optionen → Frontend neu laden**. In der Übersicht findest du unter **Optionen** je nach Version **Fehler melden** oder **Änderungen testen**.
+Zeigt der Dashboard Manager nach einem Update verschiedene Frontend- und Backend-Versionen, speichere offene Layoutänderungen und wähle **Optionen → Frontend neu laden**. In der Übersicht findest du unter **Optionen** je nach Version **Fehler melden** oder **Änderungen testen**.
 
 [Zurück zum Inhaltsverzeichnis](#inhaltsverzeichnis)
 
@@ -149,7 +149,7 @@ Dein Sensor ist jetzt im neuen Home-Assistant-Dashboard sichtbar. Für spätere 
 
 ## 5. Bestehende Dashboards importieren
 
-Öffne **Optionen → HA-Dashboard importieren** in der Übersicht. Du erhältst eine eigene Kopie. Für eine Rotapfel-JSON-Datei nutze [die Wiederherstellung](#13-sichern-und-wiederherstellen).
+Öffne **Optionen → HA-Dashboard importieren** in der Übersicht. Du erhältst eine eigene Kopie. Für eine JSON-Datei des Dashboard Managers nutze [die Wiederherstellung](#13-sichern-und-wiederherstellen).
 
 ### Direkt aus Home Assistant übernehmen
 
@@ -208,7 +208,7 @@ Unter **Tab-Aktionen** oder **Raumaktionen** entfernst du den Haken bei **In Nav
 
 ### Karten hinzufügen und konfigurieren
 
-Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe Karten über HACS oder die vorgesehenen HA-Ressourcen. Kontrolliere **Einstellungen → Dashboards → Ressourcen** und aktiviere gewünschte Typen unter **Optionen → Custom-Card-Ressourcen** im Manager. Das Abwählen eines Typs entfernt keine installierte Ressource, gespeicherte Karte oder Vorlage. Alte funktionale Rotapfel-Karten werden nicht angeboten. Beschriftungen und Platzhalter sind Layout-Hilfen. Wähle im gewünschten Raum **+ Karte hinzufügen** oder **Tab-Aktionen → + Karte im Tab**. Für eine vorhandene Karte öffne **Karte konfigurieren**.
+Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe Karten über HACS oder die vorgesehenen HA-Ressourcen. Kontrolliere **Einstellungen → Dashboards → Ressourcen** und aktiviere gewünschte Typen unter **Optionen → Custom-Card-Ressourcen** im Manager. Das Abwählen eines Typs entfernt keine installierte Ressource, gespeicherte Karte oder Vorlage. Alte funktionale Karten des Dashboard Managers werden nicht angeboten. Beschriftungen und Platzhalter sind Layout-Hilfen. Wähle im gewünschten Raum **+ Karte hinzufügen** oder **Tab-Aktionen → + Karte im Tab**. Für eine vorhandene Karte öffne **Karte konfigurieren**.
 
 Öffne den grafischen Originaleditor, wenn er zur Verfügung steht. Andernfalls verwende YAML oder JSON. Die Textansicht zeigt die vollständige Konfiguration. Unbekannte verschachtelte Objektfelder, die ein grafischer Editor auslässt, bleiben erhalten. Entferne solche Felder bei Bedarf ausdrücklich in YAML/JSON. Formatierung und Kommentare werden beim Wechsel zwischen den Editoren nicht zugesichert. Ungültige Eingaben korrigieren, bevor du übernimmst. Parserfehler nennen Zeile und Spalte, wenn sie verfügbar sind. Bei einem Fehler bleibt die zuletzt gültige Konfiguration erhalten.
 
@@ -216,7 +216,7 @@ Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe 
 
 Der Karteneditor und **Design bearbeiten** zeigen eine Live-Vorschau. Änderungen im grafischen Editor, in YAML oder JSON und an den Designeinstellungen sind vor dem Übernehmen sichtbar. Bei ungültiger Eingabe bleibt die letzte gültige Vorschau stehen. **Übernehmen** übernimmt den Entwurf ins Layout. **Abbrechen** verwirft ihn. Auf schmalen Bildschirmen kannst du **Live-Vorschau** unter den Einstellungen aufklappen.
 
-Kartenbedienelemente sind in der Vorschau gesperrt. Rotapfel stellt aktuelle Entitätszustände bereit und erlaubt ausgewählte Leseabfragen für Zustände, Verlauf, Statistik und Kalender. Schreibzugriffe und Dienstaufrufe der Vorschaukarte sind gesperrt. Custom Cards mit anderen Datenabfragen können unvollständig erscheinen.
+Kartenbedienelemente sind in der Vorschau gesperrt. Der Dashboard Manager stellt aktuelle Entitätszustände bereit und erlaubt ausgewählte Leseabfragen für Zustände, Verlauf, Statistik und Kalender. Schreibzugriffe und Dienstaufrufe der Vorschaukarte sind gesperrt. Custom Cards mit anderen Datenabfragen können unvollständig erscheinen.
 
 Wenn eine Vorschau in einer Vorabversion fehlschlägt, öffne **Technische Details** und wähle **Diagnose kopieren**. Du kannst die angezeigte Diagnose im Testbericht freiwillig beifügen und vor dem Absenden auf GitHub prüfen.
 
@@ -322,13 +322,13 @@ Für gemeinsames Verschieben ohne sichtbaren Rahmen markiere mehrere Karten und 
 
 ![4. Rahmen und Wetterkarte nach dem gemeinsamen Verschieben](assets/frame-moved-de.png)
 
-**(5)** Wenn der Rahmen am Rand, an einer Leiste oder an einer Nachbarkarte anstößt, zeigt Rotapfel nach Möglichkeit einen passenden Zielrahmen. **Verschieben und einrahmen** übernimmt die Gruppe gemeinsam. **Abbrechen** verwirft den Vorschlag. Bei fehlendem Platz ändere die Auswahl oder schaffe Platz.
+**(5)** Wenn der Rahmen am Rand, an einer Leiste oder an einer Nachbarkarte anstößt, zeigt der Dashboard Manager nach Möglichkeit einen passenden Zielrahmen. **Verschieben und einrahmen** übernimmt die Gruppe gemeinsam. **Abbrechen** verwirft den Vorschlag. Bei fehlendem Platz ändere die Auswahl oder schaffe Platz.
 
 ![5. Vorschlag zum Verschieben und Einrahmen bei zu wenig Platz am Rand](assets/frame-space-de.png)
 
 ### Leeren Rahmen anlegen und Karten zuordnen
 
-Stelle unter **Neuer Rahmen** den Stil ein und wähle **Rahmen hinzufügen**. Rotapfel sucht eine freie sichtbare Stelle. Ziehe den Rahmen um die gewünschten Karten. Mit **Karten im Rahmen gruppieren** werden vollständig umschlossene Karten zu Mitgliedern. Unter **Vorhandener Rahmen** wählst du einen angelegten Rahmen und speicherst Änderungen mit **Rahmen übernehmen**. **Rahmen an Karten anpassen** stellt den Innenabstand zur Gruppe wieder her.
+Stelle unter **Neuer Rahmen** den Stil ein und wähle **Rahmen hinzufügen**. Der Dashboard Manager sucht eine freie sichtbare Stelle. Ziehe den Rahmen um die gewünschten Karten. Mit **Karten im Rahmen gruppieren** werden vollständig umschlossene Karten zu Mitgliedern. Unter **Vorhandener Rahmen** wählst du einen angelegten Rahmen und speicherst Änderungen mit **Rahmen übernehmen**. **Rahmen an Karten anpassen** stellt den Innenabstand zur Gruppe wieder her.
 
 ### Beschriftung und Farbe ändern
 
@@ -361,7 +361,7 @@ Unter **01 · Design & Raster → Designprofil** wählst du **Hell** oder **Dunk
 
 ### Hintergrundbild hochladen
 
-> Für ein über Rotapfel hochgeladenes Hintergrundbild reicht der Bildpfad allein nicht aus. Home Assistant prüft die Anmeldung oder einen kurzzeitig gültigen signierten Link. Gib solche Links nicht weiter. Aktive Home-Assistant-Benutzer mit bekanntem Bildpfad können das Bild auch dann abrufen, wenn sie das Dashboard nicht sehen. Die Dashboard-Freigabe regelt den Bildzugriff nicht separat. Verwende deshalb nur Bilder, die alle Benutzer deiner Installation sehen dürfen. Für Bilder aus anderen Quellen gelten die Zugriffsregeln der jeweiligen Quelle.
+> Für ein über den Dashboard Manager hochgeladenes Hintergrundbild reicht der Bildpfad allein nicht aus. Home Assistant prüft die Anmeldung oder einen kurzzeitig gültigen signierten Link. Gib solche Links nicht weiter. Aktive Home-Assistant-Benutzer mit bekanntem Bildpfad können das Bild auch dann abrufen, wenn sie das Dashboard nicht sehen. Die Dashboard-Freigabe regelt den Bildzugriff nicht separat. Verwende deshalb nur Bilder, die alle Benutzer deiner Installation sehen dürfen. Für Bilder aus anderen Quellen gelten die Zugriffsregeln der jeweiligen Quelle.
 
 1. Öffne in der gewünschten Darstellung **Hintergrund → Bild hochladen**. Wähle PNG, JPEG oder WebP bis 10 MiB. Prüfe die Vorschau und die optimierte Größe (höchstens 640 KiB). Alternativ wähle **Home-Assistant-Medien durchsuchen** oder einen eigenen Bildpfad.
 2. Stelle **Bildfüllung** und **Bildposition** ein. **Ausfüllen** kann Ränder abschneiden, **Einpassen** lässt eventuell Platz, **Strecken** kann verzerren.
@@ -369,7 +369,7 @@ Unter **01 · Design & Raster → Designprofil** wählst du **Hell** oder **Dunk
 
 ### Kartenrahmen und Card-Mod gestalten
 
-Wähle bei externen Karten **Äußeren Rahmen und Containerhintergrund gestalten**. Unter **Eckenrundung** übernimmt **Automatisch** die sichtbare Rundung einer zugänglichen Kartenoberfläche. **Individuell** verwendet den gewählten Pixelwert. **Ohne Rundung** setzt die Rundung auf null. Bei Karten ohne zugängliche Oberfläche bleibt die Rundung auf den äußeren Rotapfel-Container beschränkt.
+Wähle bei externen Karten **Äußeren Rahmen und Containerhintergrund gestalten**. Unter **Eckenrundung** übernimmt **Automatisch** die sichtbare Rundung einer zugänglichen Kartenoberfläche. **Individuell** verwendet den gewählten Pixelwert. **Ohne Rundung** setzt die Rundung auf null. Bei Karten ohne zugängliche Oberfläche bleibt die Rundung auf den äußeren Container des Dashboard Managers beschränkt.
 
 1. Wähle **Design** oder **Karte konfigurieren → Design bearbeiten**. Wähle **Individuelles Design** (1). Für dieses Beispiel benötigst du Card-Mod und eine unterstützte Karte. Aktiviere **Eigener Hintergrund**.
 2. Gib bei **HEX** (2) `#00897B` ein. Die RGB-Felder zeigen 0, 137 und 123. Stelle die Transparenz (3) auf 30 %. Die Schrift bleibt deckend.
@@ -379,7 +379,7 @@ Wähle bei externen Karten **Äußeren Rahmen und Containerhintergrund gestalten
 
 Bild A zeigt die Farbeingabe. In B wählst du das individuelle Design (1) und öffnest die Vorschau (2). In C erklärt der Hinweis (1), warum die Aktion (2) bei einem Schatten gesperrt bleibt. In D prüfst du Farbe (1) und Transparenz (2) vor **Übernehmen** (3).
 
-**Bestehende Fläche prüfen.** Bei einem Rotapfel-Außenrahmen zeigt **Fläche mit Card-Mod vorab ansehen**, ob du die Fläche übernehmen kannst. Ist die Schaltfläche deaktiviert, lies den Grund direkt daneben. Behalte eigene CSS-Regeln und gestalte den Außenrahmen weiter. Bei 80 % Deckkraft zeigt die Vorschau 20 % Transparenz. **Abbrechen** verwirft den Versuch.
+**Bestehende Fläche prüfen.** Bei einem Außenrahmen des Dashboard Managers zeigt **Fläche mit Card-Mod vorab ansehen**, ob du die Fläche übernehmen kannst. Ist die Schaltfläche deaktiviert, lies den Grund direkt daneben. Behalte eigene CSS-Regeln und gestalte den Außenrahmen weiter. Bei 80 % Deckkraft zeigt die Vorschau 20 % Transparenz. **Abbrechen** verwirft den Versuch.
 
 Bei einer installierten, aber noch nicht geladenen Ressource warte auf die Initialisierung und wähle bei Bedarf **Erneut prüfen**. **Zurück zum Außenrahmen** beendet die Übernahmevorschau. Die Bilder E bis G zeigen den Einstieg zur Rückmeldung und wie ein belegter Bereich ausweicht.
 
@@ -399,7 +399,7 @@ Die Trefferfarbe ersetzt den Kartenhintergrund nur bei erfüllter Bedingung. Bei
 
 ### Eigene Regeln und Designvorlagen verwenden
 
-Auch bei unbestätigter Wirkung kannst du Grundfarben, Schrift, Rand, Schatten oder eigenes CSS ausprobieren und mit **Übernehmen** speichern. Kontrolliere die Vorschau und das veröffentlichte Dashboard. Energy Cockpit kann eigene Hintergrundregeln verwenden. Für den äußeren Rahmen steht weiterhin das Rotapfel-Design zur Verfügung.
+Auch bei unbestätigter Wirkung kannst du Grundfarben, Schrift, Rand, Schatten oder eigenes CSS ausprobieren und mit **Übernehmen** speichern. Kontrolliere die Vorschau und das veröffentlichte Dashboard. Energy Cockpit kann eigene Hintergrundregeln verwenden. Für den äußeren Rahmen steht weiterhin das Design des Dashboard Managers zur Verfügung.
 
 Card-Mod ist optional. Fehlt es, folge dem Installationslink und prüfe erneut. Detailregler hängen vom Kartentyp ab. Bei Entitäten kannst du zum Beispiel die Bezeichnung vergrößern, bei einem Button seine Beschriftung. Wähle **Standard** neben einem Wert, um ihn zurückzusetzen. Der erweiterte Bereich akzeptiert lokale CSS-Eigenschaften wie `letter-spacing: 1px;`. Bei Konflikten prüfe vorhandene Regeln im Karteneditor. Vorlagen übertragen die grafischen Einstellungen auf kompatible Karten. Entitäten und eigenes CSS bleiben bei der jeweiligen Karte.
 
@@ -438,7 +438,7 @@ Mit **Einzelne Schaltflächen** erscheint jeder sichtbare Tab als eigenes Ziel. 
 
 Im Layouteditor zeigt **URL-Pfad des Tabs nach Veröffentlichung** den Pfad für den aktuellen Tab. Mit **Pfad kopieren** übernimmst du ihn in die Zwischenablage. Bei einem neuen Dashboard kann ein bereits belegter Name den vorgeschlagenen Pfad ändern.
 
-Bei einer neuen Veröffentlichung wird der Dashboard-Name Teil der Adresse. Ein Beispiel ist `/rotapfel-mein-zuhause/ubersicht?raum=wohnzimmer`. Rotapfel setzt bei Namenskonflikten eine Zahl hinter den Pfad. Bereits veröffentlichte Dashboard-Adressen bleiben auch nach einer Umbenennung gültig. Soll ein bestehendes Dashboard einen neuen Pfad bekommen, entferne die Veröffentlichung bewusst und veröffentliche das Layout erneut. Passe danach Lesezeichen und Kartenaktionen an, die auf die alte Adresse verweisen.
+Bei einer neuen Veröffentlichung wird der Dashboard-Name Teil der Adresse. Ein Beispiel ist `/rotapfel-mein-zuhause/ubersicht?raum=wohnzimmer`. Der Dashboard Manager setzt bei Namenskonflikten eine Zahl hinter den Pfad. Bereits veröffentlichte Dashboard-Adressen bleiben auch nach einer Umbenennung gültig. Soll ein bestehendes Dashboard einen neuen Pfad bekommen, entferne die Veröffentlichung bewusst und veröffentliche das Layout erneut. Passe danach Lesezeichen und Kartenaktionen an, die auf die alte Adresse verweisen.
 
 ### Nach Inaktivität zu Home zurückkehren
 
@@ -496,7 +496,7 @@ Im Home-Assistant-Benutzerprofil kannst du die Seitenleiste persönlich anpassen
 
 Wähle in der Übersicht **Mehr → JSON sichern** für ein Dashboard oder **Optionen → Projekt sichern** (1) für alle Dashboards samt gemeinsamen Vorlagen und Freigabeliste. Bewahre die heruntergeladene Datei sicher auf.
 
-Die Projektsicherung ist auf 8 MiB begrenzt. Enthaltene Rotapfel-Bilder sind zusammen auf 4 MiB Rohdaten und 64 Dateien begrenzt, je Bild auf 640 KiB und 8 Megapixel. PNG, JPEG und WebP ohne Animation werden unterstützt. Sichere bei Platzmangel einzelne Dashboards.
+Die Projektsicherung ist auf 8 MiB begrenzt. Enthaltene Hintergrundbilder sind zusammen auf 4 MiB Rohdaten und 64 Dateien begrenzt, je Bild auf 640 KiB und 8 Megapixel. PNG, JPEG und WebP ohne Animation werden unterstützt. Sichere bei Platzmangel einzelne Dashboards.
 
 Aktuelle Manager-Sicherungen enthalten die verwendeten, im Manager hochgeladenen Hintergrundbilder. Bewahre ältere Sicherungen zusammen mit den zugehörigen Bilddateien auf. Home-Assistant-Entitäten, externe Ressourcen, fremde Hintergrunddateien und Veröffentlichungsrechte separat sichern. Die vorhandene Hintergrund-URL ist keine Freigabe für vertrauliche Bilder. Die Manager-Sicherung ersetzt keine HA-Systemdatensicherung. Dateien mit erkennbaren Zugangsdatenfeldern werden abgelehnt. Prüfe Sicherungen vor Weitergabe selbst auf Geheimnisse.
 

@@ -1,12 +1,12 @@
 {
   "config": {
     "abort": {
-      "already_configured": "Rotapfel Control Manager is already configured."
+      "already_configured": "Rotapfel Dashboard Manager is already configured."
     },
     "step": {
       "user": {
-        "title": "Rotapfel Control Manager",
-        "description": "Set up Rotapfel Control Manager."
+        "title": "Rotapfel Dashboard Manager",
+        "description": "Set up Rotapfel Dashboard Manager."
       }
     }
   }

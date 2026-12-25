@@ -458,7 +458,9 @@ test('ideal size includes every selected card regardless of legacy attributes',a
   const run=vm.runInNewContext('(function(){'+source.slice(start,end)+'return idealSize;}).call(manager)',{manager,positions,cards:[{c:a},{c:b}],selectedIds:new Set(['a','b']),width:500,height:500,dynamicHeight:false,overlay:{isConnected:true,querySelector:()=>result},tab:{},update:c=>changed.push(c.id),rememberChange(){},syncSelection(){},scheduleFit(){},fitPositionCards(){},requestAnimationFrame:fn=>fn()});
   await run(true);assert.deepEqual(changed,['a','b']);assert.equal(a.position.manualSize,true);
 });
-const manualPushSource=source.slice(
+const fitResizeSource=source.slice(source.indexOf('    const fitResize='),source.indexOf('    const applyMemberResize='));
+assert.ok(fitResizeSource.includes('const fitResize='));
+const manualPushSource=fitResizeSource+source.slice(
   source.indexOf('    const solveManualPush='),
   source.indexOf('    const frameOptions=')
 );
@@ -1071,7 +1073,7 @@ test('Fractional pointer deltas keep both resize guides at the exact peer edges'
   assert.ok(a>=0 && b>a);
   const guideX={style:{}},guideY={style:{}};
   const snapPosition=vm.runInNewContext(source.slice(a,b)+'\nsnapPosition',{
-    workspaceScale:0.83,guideX,guideY,showMagnetFeedback(){},
+    workspaceScale:0.83,guideX,guideY,showMagnetFeedback(){},fixedGap:()=>8,
     overlay:{querySelector:id=>({checked:id!=='#snap'})}
   });
   const result=snapPosition({x:150,y:150,w:190.1,h:190.1},'xy',false,

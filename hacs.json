@@ -1,5 +1,5 @@
 {
-  "name": "Rotapfel Dashboard Control Manager",
+  "name": "Rotapfel Dashboard Manager",
   "render_readme": true,
   "homeassistant": "2026.11.3"
 }
