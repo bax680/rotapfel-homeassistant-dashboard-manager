@@ -6998,6 +6998,11 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
             if(frame){
               const {pad,top}=frameInsets(frame);
               const target=next.get(start.c.id);
+              // A horizontal corner drag must fit the member and its whole frame atomically.
+              if(start.resizeAxis==='xy'&&target.h===start.q.h&&inside(target,start.c.id)){
+                applyMemberResize(start.c,target,frame,start);
+                return;
+              }
               const fitted=fitResize(start.q,target,v=>{
                 if(!inside(v,start.c.id))return null;
                 if(frame.autoFit===false&&(v.x<frame.x+pad||v.y<frame.y+top||
