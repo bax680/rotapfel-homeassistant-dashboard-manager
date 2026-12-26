@@ -8051,6 +8051,70 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       else{select.value='__manual__';typeInput.readOnly=false;}
     };
     configInput.addEventListener('input',detectType);
+
+    // Observe the browser's normal paste; never replace clipboard text implicitly.
+    let pasteVersion=0,pendingPaste=null,pastePreview=null;
+    const clearPaste=()=>{
+      pasteVersion++;pendingPaste=null;
+      pastePreview?.remove();pastePreview=null;
+    };
+    configInput.addEventListener('paste',event=>{
+      clearPaste();
+      if(!event.isTrusted||event.defaultPrevented||configInput.selectionStart!==0||configInput.selectionEnd!==configInput.value.length)return;
+      const raw=event.clipboardData?.getData('text/plain');
+      if(!raw||raw.length>100000||/\s/.test(raw)||!/%20/i.test(raw)||!/%0a/i.test(raw)||
+         !/(?:^|%0a)(?:%20)*type(?::|%3a)%20/i.test(raw)||/%(?![0-9a-f]{2})/i.test(raw))return;
+      pendingPaste=raw;
+    });
+    configInput.addEventListener('input',async event=>{
+      const raw=pendingPaste;
+      clearPaste();
+      if(!raw||!event.isTrusted||event.inputType!=='insertFromPaste'||configInput.value!==raw)return;
+      const version=pasteVersion;
+      const current=()=>version===pasteVersion&&overlay.isConnected&&configInput.value===raw;
+      try{
+        await this.api('parse_card_yaml',{yaml:raw});
+        return;
+      }catch(err){
+        const status=err?.status_code??err?.status;
+        if(!current()||(status!=null&&status!==400))return;
+        const diagnostic=this.cardEditorErrorText(err);
+        if(diagnostic!=='Die Konfiguration muss ein YAML-Objekt sein'&&diagnostic!=='Configuration must be a YAML object')return;
+      }
+      let decoded,config;
+      try{
+        decoded=decodeURIComponent(raw).replace(/\r\n/g,'\n');
+        if(!decoded.trim().includes('\n')||/\r|%[0-9a-f]{2}/i.test(decoded))return;
+        const result=await this.api('parse_card_yaml',{yaml:decoded});
+        config=result?.config;
+      }catch{return;}
+      if(!current()||!config||typeof config!=='object'||Array.isArray(config)||typeof config.type!=='string')return;
+      const type=config.type;
+      if(!this.nativeCardTypes().includes(type)&&!/^custom:[a-z0-9_-]+$/i.test(type))return;
+      // Only offer a type that the existing input handler will also recognize.
+      const match=decoded.match(/^[ \t]*type\s*:\s*['"]?((?:custom:)?[a-z0-9_-]+)['"]?[ \t]*(?:#.*)?$/im);
+      if(match?.[1]!==type)return;
+      const panel=document.createElement('section'),hint=document.createElement('p');
+      hint.setAttribute('role','status');
+      hint.textContent=this.t('Prozentkodiertes YAML erkannt. Vorschau der dekodierten Konfiguration:','Percent-encoded YAML detected. Preview of the decoded configuration:');
+      const preview=document.createElement('pre');
+      preview.style.cssText='max-height:14em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';
+      preview.textContent=decoded;
+      const accept=document.createElement('button'),discard=document.createElement('button');
+      accept.type=discard.type='button';discard.className='secondary';
+      accept.textContent=this.t('Dekodierten Text übernehmen','Use decoded text');
+      discard.textContent=this.t('Vorschau verwerfen','Discard preview');
+      accept.onclick=()=>{
+        if(!current()||pastePreview!==panel)return;
+        clearPaste();
+        configInput.value=decoded;
+        configInput.dispatchEvent(new Event('input',{bubbles:true}));
+        configInput.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      discard.onclick=()=>{if(pastePreview===panel)clearPaste();};
+      panel.append(hint,preview,accept,discard);
+      pastePreview=panel;configInput.closest('label').after(panel);
+    });
     const getConfiguredEntity=()=>{
       try{const obj=JSON.parse(configInput.value);if(typeof obj?.entity==='string')return obj.entity;}catch{}
       return configInput.value.match(/^entity:\s*['"]?([a-z_]+\.[a-z0-9_]+)['"]?\s*$/m)?.[1]||'';
