@@ -1,9 +1,9 @@
 import {roomRoutes,scaleRotapfelNavigation,rotapfelSurfaceOverflow,loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.2.4';
+const ROTAPFEL_FRONTEND_VERSION = '2.2.5';
 const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
-const ROTAPFEL_FRONTEND_ALPHA = '4';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1', '2.0.14a2', '2.0.14a3', '2.0.14a4', '2.0.14a5', '2.0.14a6', '2.0.14a7', '2.0.14a8', '2.0.14a9', '2.0.15a1', '2.0.15a2', '2.0.15a3', '2.0.15a4', '2.0.16a1', '2.0.16a2', '2.0.16.3', '2.0.16.4', '2.0.16.5', '2.0.16.6', '2.1.1', '2.1.2', '2.1.3', '2.1.4', '2.1.5', '2.1.6', '2.1.7', '2.1.8', '2.1.9', '2.1.10', '2.2.2', '2.2.3', '2.2.4'];
+const ROTAPFEL_FRONTEND_ALPHA = '5';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1', '2.0.14a2', '2.0.14a3', '2.0.14a4', '2.0.14a5', '2.0.14a6', '2.0.14a7', '2.0.14a8', '2.0.14a9', '2.0.15a1', '2.0.15a2', '2.0.15a3', '2.0.15a4', '2.0.16a1', '2.0.16a2', '2.0.16.3', '2.0.16.4', '2.0.16.5', '2.0.16.6', '2.1.1', '2.1.2', '2.1.3', '2.1.4', '2.1.5', '2.1.6', '2.1.7', '2.1.8', '2.1.9', '2.1.10', '2.2.2', '2.2.3', '2.2.4', '2.2.5'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -1016,6 +1016,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return [...prior,...extra,...current];
   }
   releaseChecklist(version=this._installedVersion){
+    if(version==='2.2.5')return [['project2-2-5',this.t('Projektänderung','Project change'),this.t('Füge eine prozentkodierte Karte ein. Prüfe Abbrechen, Übernehmen und erneutes Öffnen.','Paste a percent-encoded card. Check cancel, accept and reopen.'),this.t('Nur die bestätigte Vorschau ersetzt die Eingabe. Klartext bleibt erhalten.','Only the confirmed preview replaces the input. Plain text stays unchanged.')]];
     if(version==='2.2.4')return [['local99',this.t('Auftrag 99','Task 99'),this.t('Verschiebe die Karte direkt nach dem Öffnen. Ziehe ohne vorherige Rahmenanpassung rechts, unten und diagonal in beide Richtungen. Speichere und lade neu.','Move the card just after opening. Without fitting the frame first, drag the right, bottom and corner handles both ways. Save and reload.'),this.t('Die Karte folgt dem Griff bis zur zulässigen Grenze. Position und Größe bleiben nach dem Speichern erhalten.','The card follows each handle up to the allowed boundary. Position and size persist after saving.')]];
     if(version==='2.2.3')return [['local97',this.t('Kartengriffe','Card handles'),this.t('Ziehe den rechten Griff schnell über die Raumleiste. Prüfe unten und diagonal mit freier Fläche.','Drag the right handle quickly past the room selector. Test bottom and diagonal resizing in free space.'),this.t('Die Karte endet an der Grenze. Die freie Achse bleibt beweglich.','The card stops at the boundary. The free axis still moves.')]];
     if(version==='2.2.2'){
@@ -8051,6 +8052,70 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       else{select.value='__manual__';typeInput.readOnly=false;}
     };
     configInput.addEventListener('input',detectType);
+
+    // Observe the browser's normal paste; never replace clipboard text implicitly.
+    let pasteVersion=0,pendingPaste=null,pastePreview=null;
+    const clearPaste=()=>{
+      pasteVersion++;pendingPaste=null;
+      pastePreview?.remove();pastePreview=null;
+    };
+    configInput.addEventListener('paste',event=>{
+      clearPaste();
+      if(!event.isTrusted||event.defaultPrevented||configInput.selectionStart!==0||configInput.selectionEnd!==configInput.value.length)return;
+      const raw=event.clipboardData?.getData('text/plain');
+      if(!raw||raw.length>100000||/\s/.test(raw)||!/%20/i.test(raw)||!/%0a/i.test(raw)||
+         !/(?:^|%0a)(?:%20)*type(?::|%3a)%20/i.test(raw)||/%(?![0-9a-f]{2})/i.test(raw))return;
+      pendingPaste=raw;
+    });
+    configInput.addEventListener('input',async event=>{
+      const raw=pendingPaste;
+      clearPaste();
+      if(!raw||!event.isTrusted||event.inputType!=='insertFromPaste'||configInput.value!==raw)return;
+      const version=pasteVersion;
+      const current=()=>version===pasteVersion&&overlay.isConnected&&configInput.value===raw;
+      try{
+        await this.api('parse_card_yaml',{yaml:raw});
+        return;
+      }catch(err){
+        const status=err?.status_code??err?.status;
+        if(!current()||(status!=null&&status!==400))return;
+        const diagnostic=this.cardEditorErrorText(err);
+        if(diagnostic!=='Die Konfiguration muss ein YAML-Objekt sein'&&diagnostic!=='Configuration must be a YAML object')return;
+      }
+      let decoded,config;
+      try{
+        decoded=decodeURIComponent(raw).replace(/\r\n/g,'\n');
+        if(!decoded.trim().includes('\n')||/\r|%[0-9a-f]{2}/i.test(decoded))return;
+        const result=await this.api('parse_card_yaml',{yaml:decoded});
+        config=result?.config;
+      }catch{return;}
+      if(!current()||!config||typeof config!=='object'||Array.isArray(config)||typeof config.type!=='string')return;
+      const type=config.type;
+      if(!this.nativeCardTypes().includes(type)&&!/^custom:[a-z0-9_-]+$/i.test(type))return;
+      // Only offer a type that the existing input handler will also recognize.
+      const match=decoded.match(/^[ \t]*type\s*:\s*['"]?((?:custom:)?[a-z0-9_-]+)['"]?[ \t]*(?:#.*)?$/im);
+      if(match?.[1]!==type)return;
+      const panel=document.createElement('section'),hint=document.createElement('p');
+      hint.setAttribute('role','status');
+      hint.append(document.createTextNode(this.t('Prozentkodiertes YAML erkannt. Vorschau der dekodierten Konfiguration:','Percent-encoded YAML detected. Preview of the decoded configuration:')));
+      const preview=document.createElement('pre');
+      preview.style.cssText='max-height:14em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';
+      preview.append(document.createTextNode(decoded));
+      const accept=document.createElement('button'),discard=document.createElement('button');
+      accept.type=discard.type='button';discard.className='secondary';
+      accept.append(document.createTextNode(this.t('Dekodierten Text übernehmen','Use decoded text')));
+      discard.append(document.createTextNode(this.t('Vorschau verwerfen','Discard preview')));
+      accept.onclick=()=>{
+        if(!current()||pastePreview!==panel)return;
+        clearPaste();
+        configInput.value=decoded;
+        configInput.dispatchEvent(new Event('input',{bubbles:true}));
+        configInput.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      discard.onclick=()=>{if(pastePreview===panel)clearPaste();};
+      panel.append(hint,preview,accept,discard);
+      pastePreview=panel;configInput.closest('label').after(panel);
+    });
     const getConfiguredEntity=()=>{
       try{const obj=JSON.parse(configInput.value);if(typeof obj?.entity==='string')return obj.entity;}catch{}
       return configInput.value.match(/^entity:\s*['"]?([a-z_]+\.[a-z0-9_]+)['"]?\s*$/m)?.[1]||'';
