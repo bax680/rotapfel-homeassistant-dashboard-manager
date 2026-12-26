@@ -8096,14 +8096,14 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(match?.[1]!==type)return;
       const panel=document.createElement('section'),hint=document.createElement('p');
       hint.setAttribute('role','status');
-      hint.textContent=this.t('Prozentkodiertes YAML erkannt. Vorschau der dekodierten Konfiguration:','Percent-encoded YAML detected. Preview of the decoded configuration:');
+      hint.append(document.createTextNode(this.t('Prozentkodiertes YAML erkannt. Vorschau der dekodierten Konfiguration:','Percent-encoded YAML detected. Preview of the decoded configuration:')));
       const preview=document.createElement('pre');
       preview.style.cssText='max-height:14em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';
-      preview.textContent=decoded;
+      preview.append(document.createTextNode(decoded));
       const accept=document.createElement('button'),discard=document.createElement('button');
       accept.type=discard.type='button';discard.className='secondary';
-      accept.textContent=this.t('Dekodierten Text übernehmen','Use decoded text');
-      discard.textContent=this.t('Vorschau verwerfen','Discard preview');
+      accept.append(document.createTextNode(this.t('Dekodierten Text übernehmen','Use decoded text')));
+      discard.append(document.createTextNode(this.t('Vorschau verwerfen','Discard preview')));
       accept.onclick=()=>{
         if(!current()||pastePreview!==panel)return;
         clearPaste();
