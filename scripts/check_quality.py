@@ -3,15 +3,57 @@ import ast
 import json
 import re
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "custom_components" / "rotapfel_dashboard_manager"
+
+
+def heading_id(title):
+    # GitHub heading fragments for the Latin headings used in these guides.
+    return re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+
+
+def check_links(path, text, repository):
+    """Check inline Markdown links offline, including local media and fragments."""
+    for match in re.finditer(r"(!?)\[([^\]\n]*)\]\(([^)\n]*)\)", text):
+        image, label, href = match.groups()
+        location = f"{path.relative_to(ROOT)}:{text.count(chr(10), 0, match.start()) + 1}"
+        link = urlsplit(href)
+        name = unquote(link.path)
+        if not href.strip() or (image and not label.strip()):
+            raise SystemExit(f"{location}: empty destination or image description")
+        if link.scheme or link.netloc:
+            if (link.scheme != 'https' or not link.hostname or image
+                    or link.hostname == 'raw.githubusercontent.com'
+                    or Path(name).suffix.lower() in {'.png', '.svg', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm'}):
+                raise SystemExit(f"{location}: use local media and HTTPS links: {href}")
+            if name.endswith('/issues/new'):
+                templates = parse_qs(link.query).get('template', [])
+                if (f'https://{link.netloc}{name}' != repository + '/issues/new'
+                        or len(templates) != 1 or Path(templates[0]).name != templates[0]
+                        or not (ROOT / '.github/ISSUE_TEMPLATE' / templates[0]).is_file()):
+                    raise SystemExit(f"{location}: unknown issue form: {href}")
+            continue
+        target = (path.parent / name).resolve() if name else path
+        if not target.is_relative_to(ROOT) or not target.is_file() or not target.stat().st_size:
+            raise SystemExit(f"{location}: missing or empty target: {href}")
+        if image and not target.is_relative_to(ROOT / 'docs/assets'):
+            raise SystemExit(f"{location}: unexpected image location: {href}")
+        if link.fragment and target.suffix == '.md':
+            source = text if target == path else target.read_text(encoding='utf-8')
+            anchors = {heading_id(h) for h in re.findall(r'^#+ (.+)$', source, re.M)}
+            anchors.update(re.findall(r'<a name="([^"]+)"', source))
+            if unquote(link.fragment) not in anchors:
+                raise SystemExit(f"{location}: missing heading: {href}")
+
 
 def main():
     for path in sorted(BASE.rglob("*.py")):
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         print(f"Python syntax OK: {path.relative_to(ROOT)}")
     manifest = json.loads((BASE / "manifest.json").read_text(encoding="utf-8"))
+    check_documentation(manifest['issue_tracker'])
     version = manifest["version"]
     backend = ast.parse((BASE / "__init__.py").read_text(encoding="utf-8"))
     versions = [
@@ -37,6 +79,43 @@ def main():
         if not alpha or not checklist or version not in ast.literal_eval(checklist.group(1)):
             raise SystemExit(f"No alpha label or version-specific test checklist for {version}")
     print(f"Version consistency OK: {version}")
+
+
+def check_documentation(repository):
+    readme = ROOT / 'README.md'
+    quick = readme.read_text(encoding='utf-8')
+    guides = {
+        'DE': ('Deutsch', 'Live-Vorschau', 'Design sichern und importieren', 'Fehler melden',
+               'Änderungen testen', 'Verbesserung vorschlagen', 'Sitzungsdiagnose', '15 Minuten'),
+        'EN': ('English', 'Live preview', 'Design backup and import', 'Report a bug',
+               'Test changes', 'Suggest an improvement', 'Session diagnostics', '15 minutes'),
+    }
+    documents = {readme: quick}
+    for language, (section, preview, design, *feedback) in guides.items():
+        guide = ROOT / 'docs' / f'USER_GUIDE_{language}.md'
+        text = guide.read_text(encoding='utf-8')
+        documents[guide] = text
+        start = quick.partition(f'## {section}\n')[2].split('\n## ', 1)[0]
+        if (re.findall(r'^### (\d+)\. ', start, re.M) != list('12345')
+                or f'(docs/{guide.name})' not in start or preview not in start):
+            raise SystemExit(f'{language}: expected five quick-start steps, preview and guide link')
+        chapters = re.findall(r'^## (\d+\. .+)$', text, re.M)
+        if [h.split('.')[0] for h in chapters] != [str(i) for i in range(1, 15)]:
+            raise SystemExit(f'{guide.name}: expected chapters 1–14 in order')
+        contents, *parts = re.split(r'^## \d+\. .+$', text, flags=re.M)
+        for title in chapters:
+            if f'[{title}](#{heading_id(title)})' not in contents:
+                raise SystemExit(f'{guide.name}: missing contents entry for {title}')
+        for chapter, terms in [(7, [preview, design]), (14, [*feedback, '100', '6000', 'GitHub'])]:
+            for term in terms:
+                if term not in parts[chapter - 1]:
+                    raise SystemExit(f'{guide.name}: chapter {chapter} missing {term}')
+    for path, text in documents.items():
+        if 'VorlagenNAS4' in text or '`' in text:
+            raise SystemExit(f'{path.name}: keep reference paths and code out of user instructions')
+        check_links(path, text, repository)
+    print('DE/EN quick starts, guide chapters, links and local media OK')
+
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,44 @@
+name: Verbesserung vorschlagen / Suggest an improvement
+description: Idee zur gemeinsamen Prüfung / Suggest a change for joint review
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Öffentlich. Bitte keine privaten Angaben. Wir entscheiden gemeinsam nach Machbarkeit und Aufwand. Keine automatische Umsetzung.
+
+        Public. Please omit private details. We decide together based on feasibility and effort. No automatic implementation.
+  - type: input
+    id: area
+    attributes:
+      label: Betroffener Bereich / Affected area
+  - type: input
+    id: kind
+    attributes:
+      label: Art des Vorschlags / Type of suggestion
+  - type: input
+    id: action
+    attributes:
+      label: Betroffene Aktion / Affected action
+  - type: textarea
+    id: location
+    attributes:
+      label: Genaue Stelle / Exact location
+  - type: textarea
+    id: today
+    attributes:
+      label: Heutiger Ablauf / Current workflow
+  - type: textarea
+    id: change
+    attributes:
+      label: Gewünschte Änderung / Requested change
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Nutzen / Benefit
+  - type: textarea
+    id: example
+    attributes:
+      label: Beispiel / Example
