@@ -3786,7 +3786,7 @@ class RotapfelDashboardManager extends HTMLElement {
   renderManagerWindow({key,title,panes,header='',status='',actions=''}){
     const e=value=>this.esc(value),prefix='rw-'+key;
     const columns=panes.map((_,i)=>`minmax(0,${i===0?'1.09':'1'}fr)`).join(' ');
-    return `<div class="rw-bounds"><main class="rw-window ${e(key)}" aria-labelledby="${e(prefix)}-title">
+    return `<div class="rw-bounds"><main class="rw-window ${e(key)}${key==='layout'?' rw-layout':''}" aria-labelledby="${e(prefix)}-title">
       <header class="rw-head">${header}<div class="rw-brand">
         <svg class="rw-apple" viewBox="0 0 40 44" aria-hidden="true"><path fill="#398358" d="M20 11C20 4 25 1 34 2c-2 7-7 10-14 9"/><path fill="none" stroke="#754733" stroke-width="3" stroke-linecap="round" d="M20 15Q20 9 15 6"/><path fill="#b13337" d="M20 14C8 8 1 16 3 27c2 10 8 16 13 14l4-1 4 1c6 2 12-5 13-15 2-11-7-17-17-12Z"/><path fill="none" stroke="#fff" opacity=".55" stroke-width="2.5" stroke-linecap="round" d="M9 24q0-5 5-6"/></svg>
         <div><div class="rw-kicker">Rotapfel Dashboard Manager</div><h1 tabindex="-1" id="${e(prefix)}-title">${e(title)}</h1></div>
