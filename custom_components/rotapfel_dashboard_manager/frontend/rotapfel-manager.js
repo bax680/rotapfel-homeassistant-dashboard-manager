@@ -10304,7 +10304,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         templates=data.templates;populate();
         el('template-save').disabled=el('template-delete').disabled=false;
         if(templates.length)setStatus(templates.length+this.t(" Designvorlage(n) verfügbar."," design templates available."));
-      }catch(err){setStatus(this.t("Vorlagen konnten nicht geladen werden: ","Could not load templates: ")+(err.message||err));}
+      }catch(err){setStatus(this.t('Vorlagen konnten nicht geladen werden.','Could not load templates.'));}
     };
     loadTemplates();
     el('template-save').onclick=async()=>{
@@ -10317,12 +10317,12 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         const next=[...templates],index=existing>=0?existing:next.length;
         next[index]={name:clean,...appearance()};
         stageTemplates(next,String(index));
-      }catch(e){setStatus(e.message);}
+      }catch(e){setStatus(this.t('Die Vorlage konnte nicht gespeichert werden.','Could not save the template.'));}
     };
     el('template-load').onclick=()=>{
       const t=templates[Number(templateSelect.value)];if(templateSelect.value===''||!t){setStatus(this.t("Bitte eine Vorlage auswählen.","Select a template."));return;}
       try{applyAppearance(t);setStatus(this.t('Vorlage geladen. Mit „Übernehmen“ auf diese Karte anwenden.','Template loaded. Choose “Apply” to apply it to this card.'));}
-      catch(e){setStatus(e.message);}
+      catch(e){setStatus(this.t('Die Vorlage konnte nicht angewendet werden.','Could not apply the template.'));}
     };
     const applyAppearance=t=>{
       if(t.design.external_mode==='card-mod'&&!mod)throw Error(this.t('Nur für Lovelace-Karten.','For Lovelace cards only.'));
@@ -10349,7 +10349,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         a.href=url;a.download='rotapfel-design.json';overlay.append(a);
         try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
         fileStatus.textContent=t('Design als Datei gesichert.','Design saved to file.');
-      }catch(e){fileStatus.textContent=e.message;}
+      }catch(e){fileStatus.textContent=t('Die Designdatei konnte nicht gespeichert werden.','Could not save the design file.');}
     };
     const validateFile=data=>{
       const invalid=()=>{throw Error(t('Ungültige Designdatei.','Invalid design file.'));};
@@ -10389,7 +10389,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         if(!active()||save.disabled||token!==revision)return;
         applyAppearance(validateFile(JSON.parse(text)));
         fileStatus.textContent=t('Design importiert. Vorschau prüfen und übernehmen.','Design imported. Review the preview and apply.');
-      }catch(e){fileStatus.textContent=e instanceof SyntaxError?t('Ungültige Designdatei.','Invalid design file.'):e.message;}
+      }catch(e){fileStatus.textContent=file.size>65536?t('Designdatei zu groß.','Design file too large.'):t('Die Designdatei konnte nicht gelesen oder übernommen werden.','Could not read or apply the design file.');}
     };
     el('template-delete').onclick=async()=>{
       const idx=Number(templateSelect.value),t=templates[idx];if(templateSelect.value===''||!t)return;
@@ -10413,7 +10413,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         }
         if(!active())return;
         if(token!==revision)throw new RotapfelCardValidationError(t('Entwurf geändert. Bitte erneut übernehmen.','Draft changed. Please apply again.'));
-        try{result=draft(config);}catch(e){mod?.showError(e);throw new RotapfelCardValidationError(e.message);}
+        try{result=draft(config);}catch(e){const failure=new RotapfelCardValidationError(t('Prüfe die Designeinstellungen und versuche es erneut.','Check the design settings and try again.'));mod?.showError(failure);throw failure;}
         // A no-op edit must not fill in defaults, clamp old dimensions or add a design object.
         for(const [key,value] of Object.entries(opened)){
           if(['modSource','modValues'].includes(key))continue;
