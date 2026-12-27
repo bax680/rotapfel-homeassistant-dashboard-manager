@@ -30,7 +30,7 @@ def check_links(path, text, repository):
                 raise SystemExit(f"{location}: use local media and HTTPS links: {href}")
             if name.endswith('/issues/new'):
                 templates = parse_qs(link.query).get('template', [])
-                if (f'https://{link.netloc}{name}' != repository + '/issues/new'
+                if (f'https://{link.netloc}{name}' != repository.rstrip('/') + '/new'
                         or len(templates) != 1 or Path(templates[0]).name != templates[0]
                         or not (ROOT / '.github/ISSUE_TEMPLATE' / templates[0]).is_file()):
                     raise SystemExit(f"{location}: unknown issue form: {href}")
