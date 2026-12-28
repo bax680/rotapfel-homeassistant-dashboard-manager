@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" xml:lang="de">
+<title>Dashboard erstellen: Mein Zuhause für Fire HD</title>
+<rect width="720" height="380" rx="18" fill="#e9f1f7"/>
+<rect x="16" y="16" width="688" height="348" fill="white" rx="12"/>
+<g font-family="sans-serif" font-size="21" fill="#19374c">
+<text x="42" y="60" font-weight="bold" font-size="26">Dashboard erstellen</text>
+<path d="M40 77h640M40 282h640" stroke="#cad9e5"/>
+<text x="42" y="111" fill="#155878">Dashboard-Name</text>
+<text x="42" y="199" fill="#a52937">Standard-Geräteprofil</text>
+<g fill="white" stroke="#839bad"><rect x="42" y="123" width="308" height="48" rx="8"/><rect x="42" y="211" width="308" height="48" rx="8"/></g>
+<text x="58" y="154">Mein Zuhause</text><text x="58" y="243">Fire HD</text>
+<path d="M308 231l10 10 10-10" fill="none" stroke="#155878" stroke-width="3"/>
+<g text-anchor="middle"><text x="522" y="111" fill="#076855">Vorschau</text>
+<rect x="422" y="126" width="200" height="103" rx="10" fill="#e9f1f7" stroke="#19374c" stroke-width="5"/>
+<text x="522" y="185">Mein Zuhause</text><text x="522" y="259">Fire HD</text>
+<rect x="332" y="296" width="166" height="52" rx="10" fill="#af303c"/>
+<text x="415" y="330" fill="white" font-weight="bold">Speichern</text><text x="594" y="330">Abbrechen</text></g>
+</g></svg>

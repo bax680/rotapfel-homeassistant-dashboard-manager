@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="344" viewBox="0 0 720 344" xml:lang="de">
+<title>Eine Sensor-Karte im Tab Home hinzufügen und die Temperatur prüfen</title>
+<rect width="720" height="344" rx="18" fill="#e9f1f7"/>
+<g font-family="sans-serif" font-size="21" fill="#19374c">
+<rect x="16" y="16" width="300" height="312" rx="12" fill="white"/>
+<text x="38" y="58" fill="#155878" font-weight="bold">Tabs und Räume</text>
+<rect x="38" y="82" width="256" height="50" rx="8" fill="#e9f1f7"/><path d="M40 89v36" stroke="#155878" stroke-width="5"/>
+<text x="60" y="115">Home</text>
+<path d="M42 166h20l-10 13z" fill="#155878"/><text x="76" y="180">Tab-Aktionen</text>
+<rect x="38" y="204" width="256" height="58" rx="10" fill="#155878"/>
+<text x="166" y="241" fill="white" text-anchor="middle">+ Karte im Tab</text>
+<path d="M316 227h30v-11l21 17-21 17v-11h-30z" fill="#af303c"/>
+<rect x="374" y="16" width="330" height="312" rx="12" fill="white"/>
+<g text-anchor="middle"><text x="539" y="58" font-weight="bold" fill="#076855">Live-Vorschau</text>
+<rect x="394" y="82" width="290" height="144" rx="16" fill="#f2f8fc" stroke="#839bad"/>
+<text x="539" y="122">Wohnzimmer</text><text x="539" y="175" font-size="38" font-weight="bold">21,5 °C</text>
+<path d="M424 207l40-6 28 4 43-11 38 6 36-8 43-6" stroke="#076855" stroke-width="4" fill="none"/>
+<rect x="432" y="250" width="214" height="56" rx="9" fill="#af303c"/>
+<text x="539" y="286" font-weight="bold" fill="white">Übernehmen</text></g>
+</g></svg>

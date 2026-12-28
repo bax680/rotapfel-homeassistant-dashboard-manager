@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="472" viewBox="0 0 720 472" xml:lang="de">
+<title>Positionierungsfläche über Tabs und Räume oder mobil über Karten öffnen</title>
+<rect width="720" height="472" rx="18" fill="#e9f1f7"/>
+<g font-family="sans-serif" font-size="20" fill="#19374c">
+<rect x="14" y="14" width="338" height="444" rx="12" fill="white"/>
+<text x="32" y="53" font-weight="bold" fill="#155878">Tabs und Räume</text>
+<g text-anchor="middle"><rect x="30" y="74" width="306" height="48" rx="8" fill="#e9f1f7"/>
+<text x="183" y="105">Vorlage im Tab</text>
+<rect x="30" y="132" width="306" height="54" rx="9" fill="#af303c"/>
+<text x="183" y="166" fill="white">Positionierungsfläche öffnen</text></g>
+<path d="M32 208h300M32 274h300" stroke="#bcccd8"/>
+<text x="36" y="248">▸ 01 · Design &amp; Raster</text>
+<text x="32" y="318" font-weight="bold" fill="#155878">Auf dem Smartphone</text>
+<text x="32" y="354">Auch oben in „Karten“:</text>
+<rect x="30" y="374" width="306" height="54" rx="9" fill="#af303c"/>
+<text x="183" y="408" fill="white" text-anchor="middle">Positionierungsfläche öffnen</text>
+<rect x="368" y="14" width="338" height="444" rx="22" fill="white" stroke="#19374c" stroke-width="4"/>
+<text x="390" y="54" font-weight="bold">☰ Navigation</text>
+<rect x="380" y="78" width="314" height="256" rx="10" fill="#e9f1f7"/>
+<rect x="402" y="100" width="144" height="86" rx="8" fill="none" stroke="#577287" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M428 147q0 91 56 91m-16-16 16 16-16 16" stroke="#076855" stroke-width="5" fill="none"/>
+<rect x="500" y="188" width="176" height="114" rx="10" fill="white" stroke="#155878" stroke-width="3"/>
+<text x="588" y="227" text-anchor="middle">Wohnzimmer</text><text x="588" y="271" font-size="30" text-anchor="middle">21,5 °C</text>
+<circle cx="676" cy="302" r="9" fill="#155878"/>
+<rect x="386" y="350" width="302" height="48" rx="9" fill="#af303c"/>
+<text x="537" y="381" text-anchor="middle" fill="white">Zurück zum Layout-Editor</text>
+<text x="390" y="434" font-weight="bold">1 Karte ausgewählt</text>
+</g></svg>

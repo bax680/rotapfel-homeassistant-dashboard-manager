@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
 import {checkFeedback} from './feedback.browser.mjs';
+import {checkLayout} from './layout.browser.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH});
+ await checkLayout(browser,'http://127.0.0.1:'+server.address().port);
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
  page.on('console',m=>console.log('Browser console:',m.text()));
  page.on('pageerror',e=>console.error('Page error:',e));
@@ -816,7 +818,10 @@ try{
  assert.equal(await panes.nth(0).locator('.fut-scopes').count(),1);
  assert.equal(await panes.nth(1).locator('.fut-cards .room-card-list').count(),1);
  assert.equal(await panes.nth(2).locator('.room-editor-side').count(),1);
- assert.equal(await panes.nth(2).locator('#position-editor').count(),1);
+ assert.equal(await panes.nth(0).locator('#direct-library + #position-editor:last-child').count(),1);
+ assert.equal(await panes.nth(0).locator('.fut-scopes + .layout-control-panel').count(),1);
+ assert.equal(await panes.nth(2).locator('#position-editor,#fut-position,[data-side-action=position]').count(),0);
+ assert.equal(await panes.nth(1).locator('#fut-position').isVisible(),false);
  assert.equal(await panes.nth(2).locator('#preview-viewport').isVisible(),true);
  assert.ok((await managerPanel.locator('#save-layout').boundingBox()).y>=cards.y+cards.height-1);
  assert.equal(await managerPanel.locator('.rw-foot #back').count(),1);
@@ -859,12 +864,10 @@ try{
      const editing=m.editing;
      m.editing=null;
      m.render();
-     const options=root.querySelector('.overview-options');
-     const action=root.querySelector('#backup-project');
-     if(options.open||action.checkVisibility())throw Error('Options must start closed');
-     options.querySelector('summary').click();
-     if(!action.checkVisibility())throw Error('Backup unavailable');
-     options.querySelector('summary').click();
+     const options=root.querySelector('#rw-overview-pane-2');
+     const action=options.querySelector('#backup-project');
+     if(options.querySelector('summary')||options.querySelectorAll('h2').length!==1)throw Error('Unexpected options disclosure or heading');
+     if(!action.getClientRects().length||action.disabled)throw Error('Backup unavailable');
      const backup=action.textContent.trim();
      m.editing=editing;
      m.render();
@@ -3323,7 +3326,7 @@ try{
  for(const lang of ['de','en']){
    await p.evaluate(l=>window.setupOrder(l,l==='en'),lang);
    await shot('layout-'+lang,['.fut-scopes','.room-sort-bar','.room-editor-side','#position-editor','#save-layout','.tabs .order-tools','.room-card-item .order-tools']);
-   await click('#fut-position');
+   await click('#position-editor');
    await expandOrder();
    await click('.order-box > summary');
    assert.equal(await find('#order-table').isVisible(),false);
@@ -3349,7 +3352,7 @@ try{
  assert.deepEqual(await ids(),['c1','c2','c0','c3']);
  await find('[data-card="c0"].room-card-item').dragTo(find('[data-card="c1"].room-card-item'));
  assert.deepEqual(await ids(),['c0','c1','c2','c3']);
- await click('#fut-position');
+ await click('#position-editor');
  const pos=()=>p.evaluate(()=>window.manager.layout[1].rooms[0].cards.map(c=>[c.position.x,c.position.y]));
  const before=await pos();
  await expandOrder();
@@ -3787,11 +3790,21 @@ try{
      assert.equal(await find('#dashboard-list.dashboard-table article:visible').count(),24);
      await p.keyboard.press('Escape');assert.equal(await active(),'rw-overview-tab-1');
      await p.keyboard.press('ArrowRight');assert.equal(await active(),'rw-overview-tab-2');
-     await find('.overview-options>summary').click();
-     await find('#backup-project').focus();await p.keyboard.press('Escape');
-     assert.equal(await find('.overview-options').evaluate(node=>node.open),false);
-     assert.ok(await find('.overview-options>summary').evaluate(node=>node.getRootNode().activeElement===node));
-     await p.keyboard.press('Escape');await p.keyboard.press('Home');
+     assert.equal(await find('#rw-overview-pane-2 summary').count(),0);
+     await p.evaluate(()=>{
+       window.backups=0;
+       window.windowFixture.downloadDashboardBackup=()=>window.backups++;
+     });
+     for(const id of ['frontend-reload','resource-manager','backup-project','import-lovelace','import-dashboard-backup']){
+       const button=find('#rw-overview-pane-2 #'+id);
+       assert.ok(await button.isVisible()&&await button.isEnabled(),id);
+       await button.focus();assert.equal(await active(),id);
+     }
+     await find('#backup-project').press('Enter');
+     assert.equal(await p.evaluate(()=>window.backups),1);
+     await p.keyboard.press('Escape');assert.equal(await active(),'rw-overview-tab-2');
+     assert.ok(await find('#backup-project').isVisible());
+     await p.keyboard.press('Home');
      assert.equal(await active(),'rw-overview-tab-0');
      await p.keyboard.press('Enter');
      assert.deepEqual(await p.evaluate(()=>{
@@ -3814,6 +3827,9 @@ try{
      assert.equal(await find('#dashboard-search').inputValue(),'Studio');
      await p.evaluate(()=>document.body.style.setProperty('--rail','54px'));
      await p.setViewportSize({width:390,height:560});
+     await find('#rw-overview-tab-2').tap();
+     await find('#backup-project').tap();
+     assert.equal(await p.evaluate(()=>window.backups),2);
      await find('#rw-overview-tab-1').tap();
      assert.equal(await find('#dashboard-list').isVisible(),true);
      await assertBounds();
@@ -3857,6 +3873,8 @@ try{
      assert.equal(await find('.rw-layout .rw-pane:visible').count(),1);
      await find('#rw-layout-tab-0').tap();await find('#rw-layout-tab-2').tap();
      assert.deepEqual(await p.evaluate(()=>[window.savedZoom===window.fixtureRoot.activeElement,window.savedZoom.value]),[true,'75']);
+     assert.equal(await find('#position-editor').isVisible(),false);
+     await find('#rw-layout-tab-0').tap();
      await find('#position-editor').click();
      const position=find('.rotapfel-position-overlay');
      await position.waitFor({state:'visible'});
