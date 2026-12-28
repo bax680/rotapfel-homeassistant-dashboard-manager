@@ -3625,12 +3625,16 @@ try{
    const errors=[];p.on('pageerror',error=>errors.push(error.message));
    try{
      await p.goto('http://127.0.0.1:'+server.address().port);
+     // Keep the HTTP origin, but model HA's standards-mode shell rather than
+     // the shared quirks-mode page. Percentage heights must resolve in the panel.
+     await p.setContent('<!doctype html><html><body></body></html>');
+     assert.equal(await p.evaluate(()=>document.compatMode),'CSS1Compat');
      await p.evaluate(async lang=>{
        await import('/rotapfel-manager.js');
-       document.body.style='margin:0;display:grid;grid-template-columns:var(--rail,90px) minmax(0,1fr);grid-template-rows:52px minmax(0,1fr);height:100dvh';
+       document.body.style='margin:0;display:grid;grid-template-columns:var(--rail,90px) minmax(0,1fr);--toolbar-height:52px;grid-template-rows:var(--toolbar-height) minmax(0,1fr);height:100dvh';
        const rail=document.createElement('button');rail.id='ha-rail';rail.textContent='HA';rail.style='grid-row:1/3;min-width:0';
-       const toolbar=document.createElement('div');toolbar.textContent='HA';
-       const panel=document.createElement('div');panel.style='min-width:0;min-height:0';
+       const toolbar=document.createElement('div');toolbar.id='ha-toolbar';toolbar.textContent='HA';
+       const panel=document.createElement('div');panel.style='min-width:0;min-height:0;height:calc(100dvh - var(--toolbar-height))';
        const m=window.windowFixture=document.createElement('rotapfel-dashboard-manager');
        Object.assign(m,{_loaded:true,refreshCustomCardCatalog:async()=>[],_hass:{user:{id:'window-fixture'},states:{},themes:{darkMode:false},selectedLanguage:lang},
          items:Array.from({length:25},(_,i)=>({id:'demo-'+i,name:i===24?'Office':'Studio '+i,profile:'Tablet',layoutProfile:'tablet',tabs:[]}))});
@@ -3837,7 +3841,8 @@ try{
          };
          const read=()=>({
            lang,mobile,width:innerWidth,height:innerHeight,scrollY,
-           rail:rect(document.querySelector('#ha-rail')),panel:rect(root.host),
+           rail:rect(document.querySelector('#ha-rail')),toolbar:rect(document.querySelector('#ha-toolbar')),
+           pageHeight:document.scrollingElement.scrollHeight,slot:rect(root.host.parentElement),panel:rect(root.host),
            boundsHeight:bounds.offsetHeight,layerHeight:root.host.style.getPropertyValue('--rw-layer-height'),
            drawer:!!node.querySelector('.position-mobile-drawer #position-room'),
            focus:root.activeElement?.id,documentFocus:document.activeElement?.id,
@@ -3862,8 +3867,14 @@ try{
          };
          frame=requestAnimationFrame(sample);
        }),{mobile,lang});
-       const {b,rail,body,footer,canvas,back,height}=samples.last;
-       const checks={mobileCanvasFits:!mobile||(Math.abs(canvas.top-body.top)<=1&&Math.abs(canvas.bottom-body.bottom)<=1&&canvas.bottom<=footer.top+1),
+       const {b,rail,toolbar,slot,panel,body,footer,canvas,back,height,scrollY,pageHeight}=samples.last;
+       const checks={
+         pageStationary:scrollY===0&&pageHeight<=height+1&&Math.abs(rail.top)<=1,
+         toolbarVisible:Math.abs(toolbar.top)<=1&&Math.abs(toolbar.bottom-52)<=1,
+         slotFits:Math.abs(slot.top-toolbar.bottom)<=1&&Math.abs(slot.bottom-height)<=1,
+         hostFits:Math.abs(panel.top-slot.top)<=1&&Math.abs(panel.bottom-slot.bottom)<=1,
+         editorInPanel:b.top>=panel.top-1&&b.bottom<=panel.bottom+1,
+         mobileCanvasFits:!mobile||(Math.abs(canvas.top-body.top)<=1&&Math.abs(canvas.bottom-body.bottom)<=1&&canvas.bottom<=footer.top+1),
          besideRail:b.left>=rail.right-1,belowToolbar:b.top>=51,insideViewport:b.bottom<=height+1,
          canvasWidth:canvas.width>0,canvasHeight:canvas.height>0,belowCanvas:back.top>=canvas.bottom-1,insideEditor:back.bottom<=b.bottom+1};
        assert.ok(Object.values(checks).every(Boolean),JSON.stringify({checks,...samples}));
