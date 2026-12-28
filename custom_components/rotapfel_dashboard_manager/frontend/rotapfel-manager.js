@@ -4320,7 +4320,10 @@ class RotapfelDashboardManager extends HTMLElement {
     .rw-layout .rw-pane :is(.toolbar,.tabs,.editor-actions,.editor-menu-items,.room-sort-bar,.room-preview-picker){min-width:0;max-width:100%;flex-wrap:wrap;gap:8px}
     .rw-layout .rw-pane :is(.editor-action-menu,.editor-actions>*,.order-tab,.room-preview-picker,.layout-control-group,.layout-control-content,.room-preview-controls>*){min-width:0;max-width:100%}
     .rw-layout .rw-pane :is(.layout-band,.room-editor-side,.room-editor>div:first-child){margin:0;padding:0;border:0;box-shadow:none;background:transparent}
-    .rw-layout .fut-scopes,.rw-layout .layout-control-panel,.rw-layout .layout-control-content,.rw-layout .tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+    .rw-layout .layout-control-panel,.rw-layout .layout-control-content,.rw-layout .tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+    /* Size the single column at its final pane width, without intrinsic grid row sizing on room changes. */
+    .rw-layout .fut-scopes{display:block;margin:12px 0}
+    .rw-layout .fut-scopes>button{display:block;box-sizing:border-box;margin:10px 0 0;height:auto}
     .rw-layout .fut-scopes h3{margin:0;min-height:28px}
     .rw-layout .layout-control-group,.rw-layout .rw-batch,.rw-layout .rw-link,.rw-layout .room-editor-options{border:0;border-top:1px solid var(--rw-line);border-radius:0;padding:8px 0;margin-top:12px;background:transparent;box-shadow:none}
     .rw-layout :is(.layout-control-group,.rw-batch,.rw-link,.room-editor-options)>summary{display:list-item;padding:12px 2px;cursor:pointer;font-size:15px;color:var(--rw-tone);min-height:44px}
@@ -4332,6 +4335,7 @@ class RotapfelDashboardManager extends HTMLElement {
     .rw-layout .rw-pane :is(#add-tab,#add-room,#add-tab-card){background:var(--rw-soft);color:var(--rw-blue);border:1px solid var(--rw-line)}
     .rw-layout:not([data-compact]) #fut-position{display:none}
     .rw-layout #fut-position{width:100%;margin-bottom:12px}
+    .rw-layout .rw-pane :is(#position-editor,#fut-position){line-height:1.35;overflow-wrap:break-word}
     .rw-layout .rw-pane :is(#position-editor,#fut-position,[data-room-action=add-type],[data-side-action=custom]),.rw-layout .rw-foot #save-layout{background:var(--rw-primary);color:white;border-color:var(--rw-primary)}
     .rw-layout .rw-pane .layout-action-danger{color:var(--rw-red)}
     .rw-layout .rw-pane .room-editor{display:block;min-width:0}

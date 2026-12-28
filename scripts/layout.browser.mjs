@@ -73,9 +73,14 @@ async function panelCases(browser,base){
           const box=node.getBoundingClientRect(),pane=node.closest('.rw-pane').getBoundingClientRect();
           const fits=node.isConnected&&box.height>=44&&box.width>0&&box.left>=pane.left-1&&box.right<=pane.right+1&&box.top>=pane.top-1&&box.bottom<=pane.bottom+1&&
             box.left>=44&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1&&node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1;
-          return {fits,id:node.id,box:box.toJSON(),pane:pane.toJSON(),scroll:[node.scrollWidth,node.scrollHeight],client:[node.clientWidth,node.clientHeight]};
+          const style=getComputedStyle(node);
+          const labelHeight=node.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+          const lineHeight=parseFloat(style.lineHeight);
+          return {fits,id:node.id,box:box.toJSON(),pane:pane.toJSON(),labelHeight,lineHeight,scroll:[node.scrollWidth,node.scrollHeight],client:[node.clientWidth,node.clientHeight]};
         });
         assert.ok(measurement.fits,'Positioning action must fit its pane: '+JSON.stringify({lang,...page.viewportSize(),...measurement}));
+        // Catch inflated rows even on taller panes where the entire button still fits.
+        assert.ok(measurement.labelHeight<=3*measurement.lineHeight+1,'Positioning label should fit in three lines: '+JSON.stringify({lang,...page.viewportSize(),...measurement}));
         const before=await page.evaluate(()=>[window.opens,window.taps]);
         if(page.viewportSize().width<1000)await button.tap();else await button.press('Enter');
         await position.waitFor({state:'visible'});
