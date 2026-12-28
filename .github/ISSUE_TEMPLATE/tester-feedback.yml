@@ -19,7 +19,19 @@ body:
   - type: input
     id: area
     attributes:
-      label: Bereich / Area
+      label: Betroffener Bereich / Affected area
+  - type: input
+    id: problem
+    attributes:
+      label: Art des Problems / Type of problem
+  - type: input
+    id: action
+    attributes:
+      label: Betroffene Aktion / Affected action
+  - type: textarea
+    id: location
+    attributes:
+      label: Genaue Stelle / Exact location
   - type: textarea
     id: description
     attributes:

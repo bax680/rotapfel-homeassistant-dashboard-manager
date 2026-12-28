@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import {checkFeedback} from './feedback.browser.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -804,22 +805,29 @@ try{
    m.render();
  });
  const managerPanel=page.locator('rotapfel-dashboard-manager');
- const [scopes,cards,options]=await Promise.all(
-   ['.fut-scopes','.fut-cards .room-card-list','.room-editor-side'].map(
-     selector=>managerPanel.locator(selector).first().boundingBox()));
- assert.equal(scopes.width,208);
- assert.equal(options.width,294);
- const headings=await Promise.all(
-   ['.fut-scopes h3','.fut-cards .room-sort-bar','.fut-cards .room-editor-options > summary'].map(
-     selector=>managerPanel.locator(selector).first().boundingBox()));
+ const panes=managerPanel.locator('.rw-layout .rw-body>.rw-pane');
+ assert.equal(await panes.count(),3);
+ const [scopes,cards,preview]=await Promise.all([0,1,2].map(i=>panes.nth(i).boundingBox()));
+ assert.ok(Math.abs(scopes.width/cards.width-1.09)<.01,JSON.stringify({scopes,cards}));
+ assert.ok(Math.abs(cards.width-preview.width)<=1);
+ assert.ok(scopes.x+scopes.width<=cards.x+1&&cards.x+cards.width<=preview.x+1);
+ const headings=await Promise.all([0,1,2].map(i=>panes.nth(i).locator(':scope > h2').boundingBox()));
  assert.ok(Math.max(...headings.map(box=>box.y))-Math.min(...headings.map(box=>box.y))<=2,JSON.stringify(headings));
-
- assert.ok(scopes.x<cards.x&&cards.x<options.x);
- assert.ok((await managerPanel.locator('#save-layout').boundingBox()).y<cards.y);
- assert.ok((await managerPanel.locator('#position-editor').boundingBox()).y<cards.y);
+ assert.equal(await panes.nth(0).locator('.fut-scopes').count(),1);
+ assert.equal(await panes.nth(1).locator('.fut-cards .room-card-list').count(),1);
+ assert.equal(await panes.nth(2).locator('.room-editor-side').count(),1);
+ assert.equal(await panes.nth(2).locator('#position-editor').count(),1);
+ assert.equal(await panes.nth(2).locator('#preview-viewport').isVisible(),true);
+ assert.ok((await managerPanel.locator('#save-layout').boundingBox()).y>=cards.y+cards.height-1);
+ assert.equal(await managerPanel.locator('.rw-foot #back').count(),1);
+ const beforePreview=await managerPanel.locator('#preview-viewport').boundingBox();
  await managerPanel.locator('#fut-open-preview').click();
- assert.equal(await managerPanel.locator('#fut-room-preview').evaluate(dialog=>dialog.open),true);
- await managerPanel.locator('#fut-room-preview').evaluate(dialog=>dialog.close());
+ assert.equal(await managerPanel.locator('#fut-open-preview').getAttribute('aria-expanded'),'true');
+ assert.ok((await managerPanel.locator('#preview-viewport').boundingBox()).width>beforePreview.width);
+ assert.equal(await panes.nth(1).isVisible(),false);
+ await page.keyboard.press('Escape');
+ assert.equal(await managerPanel.locator('#fut-open-preview').getAttribute('aria-expanded'),'false');
+ assert.equal(await panes.nth(1).isVisible(),true);
  const miniatures=page.locator('rotapfel-dashboard-manager #layout-miniatures');
  const showMiniatures=page.locator('rotapfel-dashboard-manager #show-layout-miniatures');
  assert.equal(await miniatures.locator('[data-miniature-tab]').count(),0);
@@ -1883,7 +1891,7 @@ try{
    assert.deepEqual(await frameState(),shifted);
    await editor.locator('#selected').selectOption('b');
    await editor.locator('#fit-active-frame').evaluate(el=>el.click());
-   await page.waitForTimeout(100);
+   try{await page.waitForFunction(()=>{const {frames,cards}=window.readFrameFixture();return frames[0]?.id==='two'&&cards[1]?.id==='b'&&frames[0].x===cards[1].position.x-10&&frames[0].w===205;},null,{timeout:3000});}catch(err){const {frames,cards}=await frameState();console.error('Frame fit',room,frames[0]?.x,frames[0]?.w,cards[1]?.position.x);throw err;}
    const snug=await frameState();
    assert.deepEqual(snug.cards,shifted.cards);
    assert.equal(snug.frames[0].x,snug.cards[1].position.x-10);
@@ -2316,6 +2324,11 @@ try{
      if(Math.abs(bitmap.width/bitmap.height-1.6)>.01)throw Error('Image ratio changed');
      bitmap.close();
      await until(()=>select('#custom-config').closest('label').hidden);
+     const panes=select('.rw-card .rw-body').children;
+     if(!panes[0].contains(select('.embedded-controls'))||!panes[1].contains(select('#custom-title'))||
+       !panes[1].contains(select('.mod-designer'))||!panes[2].contains(customStage)||!panes[2].contains(select('#d-template'))||
+       !panes[2].contains(select('#d-import'))||root.querySelectorAll('.editor-card-preview').length!==1)throw Error('Incorrect custom editor panes');
+     edit('#custom-title','Internal');edit('#d-bg','#222222');
      select('#custom-config').closest('label').previousElementSibling.lastElementChild.firstElementChild.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{entity:'light.second'}}}));
      await until(()=>current()?.textContent==='light.second:off');
      select('#custom-config').closest('label').previousElementSibling.querySelector('button').click();
@@ -2353,25 +2366,37 @@ try{
      }
      await current().previewHass.callApi('POST','services/light/turn_off');
      select('#custom-cancel').click();
-     const cancelled=applies===0&&card.custom_config.entity==='light.test';
+     const cancelled=applies===0&&card.custom_config.entity==='light.test'&&card.title==='Test light'&&!card.design;
      const native={...card,variant:'ha-native',custom_config:{type:'editor-preview-fixture',entity:'light.test'}};
      await manager.configureNativeCard(native,()=>applies++);
      await until(()=>current()?.textContent==='light.test:on');
+     const nativeEditor=select('[data-editor] .embedded-controls');
+     nativeEditor.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{name:'Visible',future:{x:1}}}}));
+     select('[data-switch]').click();
+     if(JSON.parse(select('[data-config]').value).name!=='Visible')throw Error('Visual edits not reflected in code');
      edit('[data-config]','{ invalid JSON');
+     await select('[data-switch]').onclick();
+     nativeEditor.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{name:'Stale'}}}));
+     if(select('[data-config]').value!=='{ invalid JSON'||select('[data-config]').closest('label').hidden)throw Error('Invalid code lost');
      await until(()=>select('.editor-card-preview [role="status"]').textContent.includes('Invalid YAML'));
      if(current()?.textContent!=='light.test:on')throw Error('Invalid JSON replaced the last valid card');
-     edit('[data-config]',JSON.stringify({entity:'light.second'}));
+     edit('[data-config]',JSON.stringify({entity:'light.second',future:{x:1}}));
+     await select('[data-switch]').onclick();
+     nativeEditor.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{name:'Visible',future:{y:2}}}}));
+     edit('[data-title]','Internal');edit('#d-bg','#223344');
      await until(()=>current()?.textContent==='light.second:on');
-     select('[data-save]').click();
+     const apply=select('[data-save]');apply.click();apply.click();
      await until(()=>applies===1);
-     const saved=native.custom_config.entity==='light.second';
+     const saved=native.custom_config.entity==='light.second'&&native.custom_config.name==='Visible'&&native.title==='Internal'&&
+       native.custom_config.future.x===1&&native.custom_config.future.y===2&&native.design.bg==='#223344'&&native.position.w===226;
      manager.editDesign(card,()=>applies++);
      await until(()=>current()?.textContent==='light.test:on');
      edit('#d-external-mode','wrapper');
      select('#d-external-mode').dispatchEvent(new Event('change',{bubbles:true}));
      await window.useShortEditorViewport();
-     const designGrid=select('#d-preview').parentElement;
-     const controls=designGrid.firstElementChild;
+     const designGrid=select('#d-preview').closest('.rw-body');
+     const controls=select('#d-wrapper-options').closest('.rw-pane');
+     if(designGrid.children.length!==3||designGrid.children[1]!==controls||!designGrid.lastElementChild.contains(select('#d-preview')))throw Error('Missing three-column card editor');
      const previewTop=select('#d-preview').getBoundingClientRect().top;
      controls.scrollTop=controls.scrollHeight;
      if(controls.scrollTop<=0||Math.abs(select('#d-preview').getBoundingClientRect().top-previewTop)>1)
@@ -2400,7 +2425,8 @@ try{
      const mobile=select('details.editor-card-preview');
      const collapsed=!mobile.open;
      if(!collapsed)throw Error('Mobile preview should start collapsed');
-     mobile.querySelector('summary').click();
+     select('.rw-card .rw-tabs').lastElementChild.click();
+     await until(()=>mobile.open);
      await until(()=>current()?.textContent==='light.test:on');
      mobile.querySelector('summary').click();
      if(mobile.open)throw Error('Mobile preview cannot collapse');
@@ -2413,6 +2439,86 @@ try{
  });
  assert.deepEqual(liveEditor,{reads:[['states fixture'],'state fixture'],collapsed:true,visible:true,inert:true,retainsLast:true,liveState:true,actions:0,cancelled:true,saved:true,size:['226px','120px'],designCancelled:true});
  console.log('Browser: native, custom and design editor previews use unsaved changes without executing card actions');
+
+ // Local files, mock registry, synthetic entities only. Resize the HA content
+ // area independently of the viewport, including while a code field has focus.
+ {
+   const p=await browser.newPage({viewport:{width:1360,height:840}});
+   await p.goto('http://127.0.0.1:'+server.address().port);
+   await p.evaluate(async()=>{
+     await import('/rotapfel-manager.js');
+     const check=(ok,message)=>{if(!ok)throw Error(message);};
+     const wait=async test=>{
+       for(let i=0;i<100;i++){if(test())return;await new Promise(r=>setTimeout(r,25));}
+       throw Error('Card workspace did not settle');
+     };
+     const type='custom:workspace-fixture';
+     customElements.define('workspace-fixture',class extends HTMLElement{
+       setConfig(config){this.textContent=config.name;}
+     });
+     window.loadCardHelpers=async()=>({createCardElement:()=>document.createElement('workspace-fixture')});
+     window.prompt=()=>'Sample';
+     let download;
+     HTMLAnchorElement.prototype.click=function(){if(this.download)download=fetch(this.href).then(res=>res.json());};
+     for(const language of ['de','en']){
+       const manager=document.createElement('rotapfel-dashboard-manager');
+       let applied=0,writes=0,release;
+       Object.assign(manager,{items:[],layout:[],_loaded:true,_hass:{states:{},selectedLanguage:language},
+         _customCardAllowed:[type],refreshCustomCardCatalog:async()=>[type],ensureGenericCustomResource:async()=>{},
+         api:async(action,data)=>{
+           if(action==='custom_card_policy')return new Promise(resolve=>{release=()=>resolve({allowed:[type]});});
+           if(action==='save_design_templates'){writes++;return {templates:data.templates};}
+           if(action==='design_templates')return {templates:[]};
+           throw Error('Invalid YAML');
+         }});
+       document.body.append(manager);
+       const root=manager.shadowRoot,q=s=>root.querySelector('dialog.card-workspace '+s);
+       const card={type:'custom',id:'example',title:'List',position:{x:12,y:14,w:210,h:130},deviceLayouts:{mobile:{w:142}},
+         custom_config:{type,name:'Visible',future:{keep:false},card_mod:{style:'/* source */'}},
+         design:{width:3,height:125,bg:'#112233',fg:'#ffffff',accent:'#334455',extra:42}};
+       const initial=JSON.stringify(card),open=()=>manager.configureCustomCard(card,()=>applied++);
+       open();
+       await wait(()=>!q('#d-template-save').disabled);
+       check(q('h1').textContent===(language==='de'?'Karte konfigurieren':'Configure card'),'Workspace language');
+       const code=q('#custom-config'),tabs=q('.rw-tabs').children;
+       code.focus();code.setSelectionRange(3,8);
+       manager.style.width='390px';
+       await wait(()=>q('[data-compact]'));
+       tabs[1].click();
+       const title=q('#custom-title');title.focus();title.value='Internal';title.dispatchEvent(new Event('input'));
+       q('#d-bg').value='#345678';q('#d-bg').dispatchEvent(new Event('input'));
+       tabs[2].click();q('#d-template-save').click();q('#d-export').click();
+       const file=await download;
+       check(file.design.bg==='#345678'&&!['width','height','extra','modSource'].some(key=>key in file.design)&&
+         !JSON.stringify(file).includes('Visible')&&!('custom_config' in file),'Backup contains card data');
+       tabs[0].click();
+       check(root.activeElement===code&&code.selectionStart===3&&code.selectionEnd===8,'Lost code selection');
+       tabs[1].click();check(root.activeElement===title&&title.value==='Internal','Lost title or focus');
+       manager.style.width='1200px';await wait(()=>!q('[data-compact]'));
+       check(root.activeElement===title,'Resize lost focus');
+       const save=q('#custom-save');save.click();save.click();await wait(()=>release);
+       q('#custom-cancel').click();release();await new Promise(r=>setTimeout(r,30));
+       check(!applied&&!writes&&JSON.stringify(card)===initial,'Cancelled policy check committed changes');
+       release=null;open();
+       const load=async data=>{
+         const input=q('#d-import'),dt=new DataTransfer();
+         dt.items.add(new File([JSON.stringify(data)],'sample.json',{type:'application/json'}));
+         input.files=dt.files;await input.onchange({currentTarget:input});
+       };
+       await load({...file,design:{...file.design,width:4}});
+       check(q('#d-bg').value==='#112233'&&q('#d-width').value==='3','Invalid geometry imported');
+       await load(file);
+       check(q('#d-bg').value==='#345678'&&JSON.stringify(card)===initial,'File did not stay in draft');
+       q('#custom-title').value='Second';q('#d-template-save').click();
+       const button=q('#custom-save');button.click();button.click();await wait(()=>release);release();await wait(()=>applied);
+       check(applied===1&&writes===1&&card.title==='Second'&&card.custom_config.name==='Visible'&&card.custom_config.future.keep===false&&
+         card.design.bg==='#345678'&&card.design.extra===42&&card.design.width===3&&card.design.height===125&&card.position.w===210&&
+         card.deviceLayouts.mobile.w===142&&card.custom_config.card_mod.style==='/* source */','Non-atomic card apply');
+       manager.remove();
+     }
+   });
+   await p.close();
+ }
 
  await page.setViewportSize({width:1440,height:1000});
  await page.exposeFunction('dragFittedCard',async({x,y,dx,dy=0,id})=>{
@@ -2427,7 +2533,7 @@ try{
    const Manager=customElements.get('rotapfel-dashboard-manager');
    const manager=new Manager();
    manager.connectedCallback=()=>{};
-   manager.dataset.resizeFixture="";
+   manager.setAttribute('data-resize-fixture','');
    manager.refreshCustomCardCatalog=async()=>[];
    const canvas={mode:'fixed',width:2000,height:1200,columns,gap:8};
    const makeCard=(id,type,position)=>({id,type:'custom',title:id,position,custom_config:{type}});
@@ -2517,6 +2623,7 @@ try{
    document.body.append(manager);
    try{
      manager.render();
+     manager.scrollIntoView({block:'start',behavior:'instant'});await tick();
      manager.openPositionEditor(tab);
      manager.mountExternalCards();
      await tick();
@@ -2536,11 +2643,40 @@ try{
      const liveCanvas=live.shadowRoot.querySelector('.canvas'),zoom=liveCanvas.getBoundingClientRect().width/liveCanvas.offsetWidth;
      const published=capture(liveCanvas.querySelector('.tile'),zoom,'.external-fit');
      const stored=manager.layout[0].rooms[0].cards.map(card=>structuredClone(card.position));
+     const dragFit=async(point,axis)=>{
+       const {id,x,y}=point;
+       const root=manager.shadowRoot;
+       const tile=root.querySelector('.position-tile[data-id="'+id+'"]');
+       const handle=axis&&tile?.querySelector('[data-resize-axis="'+axis+'"]');
+       const matches=el=>!!tile&&el?.closest?.('.position-tile[data-id]')===tile&&
+         (axis?!!handle&&el.closest('[data-resize-axis]')===handle:!el.closest('[data-resize-axis]'));
+       const visible=x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
+       const managerHit=document.elementFromPoint(x,y)===manager;
+       const hit=matches(root.elementFromPoint(x,y));
+       const trace={columns,id,axis:axis||'move',x,y,viewport:[innerWidth,innerHeight],
+         managerY:manager.getBoundingClientRect().y,visible,managerHit,hit,pointerdown:null};
+       const record=e=>{
+         trace.pointerdown={x:e.clientX,y:e.clientY,primaryMouse:e.pointerType==='mouse'&&e.button===0,
+           targetHit:matches(e.target)};
+       };
+       try{
+         if(!visible||!managerHit||!hit)throw Error('Frame fit: missed '+JSON.stringify(trace));
+         root.addEventListener('pointerdown',record,{capture:true,once:true,passive:true});
+         const frame=await window.dragFittedCard(point);
+         if(!trace.pointerdown?.primaryMouse||!trace.pointerdown.targetHit){
+           throw Error('Frame fit: pointerdown missed '+JSON.stringify(trace));
+         }
+         return frame;
+       }finally{
+         root.removeEventListener('pointerdown',record,true);
+         console.log('Frame fit drag: '+JSON.stringify(trace));
+       }
+     };
      const drags=[];
      responsive=true;
      for(const [dx,dy] of [[160,90],[-110,-65]]){
        const handle=manager.shadowRoot.querySelector('[data-id="pv"] .position-resize').getBoundingClientRect();
-       const releasedFrame=await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,dx,dy,id:'pv'});
+       const releasedFrame=await dragFit({x:handle.x+handle.width/2,y:handle.y+handle.height/2,dx,dy,id:'pv'},'xy');
        await tick();
        const released=readEditor()[0];
        // Allow the fixture's delayed responsive drawing and the next paint.
@@ -2579,7 +2715,7 @@ try{
        initialOutlines.push({id,delta:['left','top','right','bottom'].map(key=>outline[key]-content[key])});
      }
      const nativeHandle=manager.shadowRoot.querySelector('[data-id="native"] .position-resize-right').getBoundingClientRect();
-     await window.dragFittedCard({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'});
+     await dragFit({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'},'x');
      await tick();
      const nativeResized=readEditor()[1];
      // Handle the reported dimensions separately from the drag sequence.
@@ -2630,8 +2766,8 @@ try{
        const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
        const handle=tile.querySelector('[data-resize-axis="'+axis+'"]').getBoundingClientRect();
        const before=readEditor()[0];
-       const releasedFrame=await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,
-         dx:axis.includes('x')?-100:0,dy:axis.includes('y')?-80:0,id:'pv'});
+       const releasedFrame=await dragFit({x:handle.x+handle.width/2,y:handle.y+handle.height/2,
+         dx:axis.includes('x')?-100:0,dy:axis.includes('y')?-80:0,id:'pv'},axis);
        await new Promise(resolve=>setTimeout(resolve,320));await tick();
        const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
        const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
@@ -2644,7 +2780,7 @@ try{
      const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
      const start=tile.getBoundingClientRect();
      const beforeMove=structuredClone(pv.position);
-     await window.dragFittedCard({x:start.x+24,y:start.y+24,dx:-45,dy:-30,id:'pv'});
+     await dragFit({x:start.x+24,y:start.y+24,dx:-45,dy:-30,id:'pv'},'');
      await tick();
      const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
      const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
@@ -2732,7 +2868,11 @@ try{
    manager._hass={user:{id:'feedback-test',is_admin:true},config:{version:'2026.11.3'},selectedLanguage:'en'};
    manager.items=[];
    manager._installedVersion='2.0.14a2';
-   manager.connectedCallback=()=>{};
+   // The registered connectedCallback runs on append, including catalog discovery.
+   manager._hass.callWS=async({type})=>{
+     if(type==='lovelace/resources'||type==='marketplace/repositories/list')return [];
+     throw Error('Unexpected feedback request: '+type);
+   };
    manager.refreshUpdateInfo=()=>{};
    manager.api=async()=>{throw Error('Feedback must not call the server');};
    document.body.append(manager);
@@ -2754,6 +2894,7 @@ try{
      manager.render();
      find('#project-feedback').click();
      check(find('#feedback-title').textContent==='Test changes','Missing prerelease checklist');
+     check(!find('[name=bug-action]')&&find('#project-bug').nextElementSibling===find('#project-feedback'),'Bug entry or checklist isolation');
      check(manager.shadowRoot.querySelectorAll('fieldset[data-check]').length===6,'Incomplete checklist');
      find('[name=fut05-direct]').value='passed';
      find('[name=fut05-direct-remark]').value='Independent layout';
@@ -2765,6 +2906,86 @@ try{
      await close();
      find('#project-feedback').click();
      check(find('[name=fut05-direct]').value==='passed','Checklist not retained');
+     {
+       await close();
+       const bugKey='rotapfel-bug:2.0.14a2:feedback-test',language='rotapfel-language:feedback-test';
+       const original=localStorage.getItem(key);
+       const field=name=>find('[name=bug-'+name+']');
+       const set=(name,value,event='change')=>{
+         const el=field(name);el.value=value;
+         check(el.value===value,'Missing value '+name);
+         el.dispatchEvent(new Event(event,{bubbles:true}));
+       };
+       const openBug=()=>find('#project-bug').click();
+       const actionList=()=>[...field('action').options].map(option=>option.value);
+       const legacy={area:'Legacy <sample>',description:'Example & test',evidence:'End of notes'};
+       localStorage.setItem(bugKey,JSON.stringify({fields:legacy}));
+       openBug();
+       check(!find('[data-check]')&&!find('#bug-actions').open&&Object.entries(legacy).every(([k,v])=>field(k).value===v),'Legacy bug draft');
+       check(['area','problem','action','location'].every(id=>!field(id).required),'Optional classification required');
+       const footer=find('#feedback-submit').parentElement;
+       for(const label of ['Review report','Export text','Export JSON','Reset draft'])
+         check([...footer.children].some(el=>el.textContent===label),'Report command hidden under diagnostics: '+label);
+       const all=actionList();
+       check(new Set(all).size===all.length,'Ambiguous action codes');
+       for(const code of ['report.record','report.history','report.attach','report.erase','report.saveLog','idea.change','idea.review','idea.github'])
+         check(all.includes(code),'Missing feedback action '+code);
+       for(const code of ['overview.repair','publication.rule','layout.include','layout.tabDrag','layout.undoInsertion','insertion.fine',
+         'position.shift','position.alt','position.right','position.bottom','position.corner','position.touchSelect','position.redoKey',
+         'frames.frameProposal','frames.frameLabelMove','card.decode','card.discard','card.multiple','design.trial','design.transfer','design.back',
+         'mod.tileUnit.size','library.favorite','library.update','resources.type','versions.delete','report.fallback','other','unsure'])
+         check(all.includes(code),'Missing action '+code);
+       const sample={area:'layout',action:'layout.tabRename',problem:'unresponsive'};
+       for(const order of ['012','021','102','120','201','210']){
+         for(const name of Object.keys(sample))set(name,'');
+         for(const i of order){const name=Object.keys(sample)[i];set(name,sample[name],'input');}
+         check(find('#bug-actions').open&&field('action').value===sample.action&&!actionList().includes('position.corner'),'Action dependencies '+order);
+       }
+       set('problem','result');
+       check(field('action').value===sample.action,'Changing problem cleared valid action');
+       const location='More & details\n🙂 <sample>';
+       set('location',location,'input');set('area','position');
+       check(!field('action').value&&field('location').value===location,'Area did not invalidate just the action');
+       set('problem','unresponsive');set('action','position.corner');
+       await close();
+       localStorage.setItem(language,'de');
+       openBug();
+       check(find('#bug-actions').open&&field('action').value==='position.corner'&&field('location').value===location,'Restored action or location');
+       const expected={area:'Positionierungsfläche',problem:'Aktion reagiert nicht',action:'Größe an der Ecke ändern',location};
+       find('#feedback-submit').click();
+       const url=urls.at(-1);
+       check(url.searchParams.get('template')==='tester-feedback.yml'&&!url.searchParams.has('results'),'Wrong prerelease bug route');
+       for(const [name,value] of Object.entries(expected))check(url.searchParams.getAll(name).length===1&&url.searchParams.get(name)===value,'Localized handoff '+name);
+       const large='Beispiel & # 🙂'.repeat(800)+' [Ende]';
+       set('location',large,'input');
+       const count=urls.length;
+       find('#feedback-submit').click();
+       const full=find('#feedback-copy-text').value;
+       check(urls.length===count&&find('#feedback-handoff a')&&full===find('#bug-preview').textContent&&full.split(large).length===2,'Long handoff or preview');
+       await find('#feedback-copy').onclick();
+       check(find('#feedback-copy-text').value===full,'Manual copy differs');
+       const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click,confirm=window.confirm;
+       try{
+         const files=[];
+         URL.createObjectURL=blob=>{files.push(blob);return 'blob:sample';};
+         HTMLAnchorElement.prototype.click=()=>{};
+         const action=label=>[...find('.bug-dialog').querySelectorAll('button')].find(b=>b.textContent===label).click();
+         action('Text exportieren');action('JSON exportieren');
+         check(files.length===2&&await files[0].text()===full,'Missing or duplicate text export');
+         const json=JSON.parse(await files[1].text());
+         check(json.fields.location===large&&json.fields.action===expected.action&&!json.results,'Structured JSON export');
+         window.confirm=()=>true;action('Entwurf zurücksetzen');
+         check(!localStorage.getItem(bugKey)&&!field('location').value&&!find('#bug-actions').open&&!find('#feedback-handoff a'),'Reset left stale bug state');
+       }finally{URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click;window.confirm=confirm;}
+       await close();localStorage.removeItem(language);
+       localStorage.setItem(bugKey,JSON.stringify({fields:{...legacy,action:'<retired-action>',location}}));
+       openBug();
+       check(field('action').value==='<retired-action>'&&find('#bug-preview').textContent.includes('<retired-action>')&&!find('retired-action'),'Unknown action lost or parsed as markup');
+       set('area','card');check(!field('action').value&&field('location').value===location,'Stale unknown action');
+       await close();localStorage.removeItem(bugKey);
+       check(localStorage.getItem(key)===original,'Bug reporting changed checklist data');
+       find('#project-feedback').click();
+     }
      for(const area of manager.shadowRoot.querySelectorAll('[data-check] textarea'))area.value='ä'.repeat(600);
      const beforeLongReport=urls.length;
      find('#feedback-submit').click();
@@ -2898,6 +3119,27 @@ try{
      manager.render();
      check(manager.feedbackKind()==='issue'&&find('#project-feedback').textContent==='Report a bug','Stable feedback');
      check(!manager.shadowRoot.querySelector('fieldset[data-check]'),'No prerelease checklist on Stable');
+     {
+       const start=urls.length;
+       check(find('#project-idea').textContent==='Suggest an improvement','Missing Stable suggestion');
+       find('#project-idea').click();
+       const change=find('[name=bug-change]');
+       find('[name=bug-title]').value='Sample';
+       find('[name=bug-kind]').value='speed';
+       change.value='x';find('#feedback-submit').click();
+       const first=urls.at(-1);
+       check(first.searchParams.get('kind')==='Speed up a workflow','Missing suggestion classification');
+       change.value='x'.repeat(6001-first.href.length);
+       find('#feedback-submit').click();
+       check(urls.length===start+2&&urls.at(-1).href.length===6000,'Wrong prefill boundary');
+       change.value+='x';find('#feedback-submit').click();
+       check(urls.length===start+2&&find('#feedback-copy-text').value.includes(change.value),'6001 must be handed off intact');
+       await close();
+       localStorage.setItem(languageKey,'de');
+       find('#project-idea').click();
+       check(find('#feedback-title').textContent==='Verbesserung vorschlagen'&&find('#bug-preview').textContent.includes('Ablauf beschleunigen')&&find('[name=bug-change]').value===change.value,'Localized suggestion draft');
+       await close();localStorage.removeItem(languageKey);localStorage.removeItem('rotapfel-idea:2.1.0:feedback-test');
+     }
      manager._installedVersion='2.0.15a4';
      manager.render();
      find('#project-feedback').click();
@@ -2990,8 +3232,19 @@ try{
      manager.remove();
    }
  });
+ {
+ // Keep both clocks on the fixture timeline for exact checks at 899999 and 900000 ms.
+ const browser={async newPage(options){
+   const fixture=await page.context().browser().newPage(options);
+   await fixture.addInitScript(()=>{
+     Object.defineProperty(performance,'now',{configurable:true,value:()=>Date.now()});
+   });
+   return fixture;
+ }};
  console.log('Browser: separate GitHub issue forms, local checklist persistence and complete long-report fallback');
+ await checkFeedback(browser,'http://127.0.0.1:'+server.address().port);
 
+ }
  {
  const p=await browser.newPage({viewport:{width:1440,height:1000}});
  p.setDefaultTimeout(3000);
@@ -3257,8 +3510,9 @@ try{
    input('[data-mod="state/size"]',19);
    window.prompt=()=>'Studio';
    q('#d-template-save').click();await wait(50);
+   check(!templates.length&&q('#d-template').options.length===2,'Template written before Apply');
+   await q('#d-save').onclick();
    check(templates[0].design.modValues['button/size']===30&&!JSON.stringify(templates).includes('Original'),'Template');
-   q('#d-save').click();
    const css=c.custom_config.card_mod.style;
    check(css.includes('span:not(.state) { font-size: 30px')&&css.includes('span.state { font-size: 19px'),'Separate state and button text');
    check(css.includes('rgba(0,137,123,0.7)')&&css.includes('30px')&&css.includes('kept'),'Missing rules');
@@ -3362,13 +3616,27 @@ try{
    q('[data-mod=conditionText]').click();q('[data-mod=conditionIcon]').click();
    input('[data-mod=matchedText]','#001122');input('[data-mod=matchedIcon]','#00cc11');
    window.prompt=()=>'Color test';q('#d-template-save').click();await wait(100);
-   check(!JSON.stringify(templates.at(-1)).includes('sensor.studio')&&!templates.at(-1).design.modValues.conditionText,'Template leaked condition');
-   q('#d-save').click();
+   check(templates.length===1,'Template changed before Apply');
+   await q('#d-save').onclick();
+   check(templates.length===2&&!JSON.stringify(templates.at(-1)).includes('sensor.studio')&&!templates.at(-1).design.modValues.conditionText,'Template leaked condition');
    const style=fresh.custom_config.card_mod.style;
    check(fresh.design.width===2&&fresh.design.height===110&&fresh.design.accent&&fresh.design.bg&&fresh.design.fg,'Imported design mandatory fields');
    check(style.includes('#000000')&&style.includes('#001122')&&style.includes('#00cc11')&&style.includes('>= 20')&&!style.split('{% if')[1].includes('background:'),'Independent conditional colors');
    await edit(fresh);q('[data-default=conditionText]').click();input('[data-mod=text]','#112233');q('#d-save').click();
    check(!fresh.custom_config.card_mod.style.includes('#001122')&&fresh.custom_config.card_mod.style.includes('#00cc11')&&!fresh.custom_config.card_mod.style.includes('#000000'),'Individual reset and priority');
+   // Code and Card-Mod are independent inputs to the same draft. Even after
+   // a live preview, patch the edited source exactly once, not the last output.
+   const combined={...legacy,custom_config:{type:'button',name:'Before'}};delete combined.design;
+   await edit(combined);
+   input('#d-external-mode','card-mod');
+   input('[data-config]',JSON.stringify({type:'button',name:'After',opaque:{flag:false},card_mod:{style:'/* edited */',future:7}}));
+   input('[data-hex]','#abcdef');await wait(450);
+   check(combined.custom_config.name==='Before'&&!combined.design,'Preview mutated source');
+   await q('#d-save').onclick();
+   const merged=combined.custom_config;
+   check(merged.name==='After'&&merged.opaque.flag===false&&merged.card_mod.future===7&&
+     merged.card_mod.style.startsWith('/* edited */')&&merged.card_mod.style.split('/* Rotapfel */').length===2&&
+     combined.design.modSource.output===merged.card_mod.style,'Stale or repeated Card-Mod patch');
    const nested={card_mod:{style:{'.':'/* custom */','span $':'{{ existing }}'},other:true}};
    const patched=m.cardModResult(nested,null,{'.':'ha-card {color:red}'});
    check(JSON.stringify(m.cardModResult(patched.config,patched.source,null).config)===JSON.stringify(nested),'Preserve CSS branches');
@@ -3379,4 +3647,316 @@ try{
  await p.close();
  console.log('Browser: FUT08 delayed module, color and font controls, template isolation, repeated save, cancel and reset');
  }
+
+ // Synthetic HA panel: change the sidebar allocation without resizing the browser.
+ for(const lang of ['de','en']){
+   const p=await browser.newPage({viewport:{width:1360,height:800},hasTouch:true});
+   p.setDefaultTimeout(4000);
+   const errors=[];p.on('pageerror',error=>errors.push(error.message));
+   try{
+     await p.goto('http://127.0.0.1:'+server.address().port);
+     // Keep the HTTP origin, but model HA's standards-mode shell rather than
+     // the shared quirks-mode page. Percentage heights must resolve in the panel.
+     await p.setContent('<!doctype html><html><body></body></html>');
+     assert.equal(await p.evaluate(()=>document.compatMode),'CSS1Compat');
+     await p.evaluate(async lang=>{
+       await import('/rotapfel-manager.js');
+       document.body.style='margin:0;display:grid;grid-template-columns:var(--rail,90px) minmax(0,1fr);--toolbar-height:52px;grid-template-rows:var(--toolbar-height) minmax(0,1fr);height:100dvh';
+       const rail=document.createElement('button');rail.id='ha-rail';rail.textContent='HA';rail.style='grid-row:1/3;min-width:0';
+       const toolbar=document.createElement('div');toolbar.id='ha-toolbar';toolbar.textContent='HA';
+       const panel=document.createElement('div');panel.style='min-width:0;min-height:0;height:calc(100dvh - var(--toolbar-height))';
+       const m=window.windowFixture=document.createElement('rotapfel-dashboard-manager');
+       Object.assign(m,{_loaded:true,refreshCustomCardCatalog:async()=>[],_hass:{user:{id:'window-fixture'},states:{},themes:{darkMode:false},selectedLanguage:lang},
+         items:Array.from({length:25},(_,i)=>({id:'demo-'+i,name:i===24?'Office':'Studio '+i,profile:'Tablet',layoutProfile:'tablet',tabs:[]}))});
+       window.menuEvents=0;window.railClicks=0;
+       rail.onclick=()=>window.railClicks++;
+       document.addEventListener('hass-toggle-menu',event=>{if(event.composed)window.menuEvents++;});
+       document.body.append(rail,toolbar,panel);panel.append(m);
+       window.fixtureRoot=m.shadowRoot;
+     },lang);
+     const manager=p.locator('rotapfel-dashboard-manager');
+     const find=selector=>manager.locator(selector);
+     const compact=async expected=>p.waitForFunction(value=>window.fixtureRoot.querySelector('.rw-window').hasAttribute('data-compact')===value,expected);
+     const active=()=>p.evaluate(()=>window.fixtureRoot.activeElement?.id);
+     const assertBounds=async()=>{
+       const sizes=await p.evaluate(()=>{
+         const root=window.fixtureRoot,box=s=>root.querySelector(s).getBoundingClientRect();
+         const rail=document.querySelector('#ha-rail').getBoundingClientRect();
+         const frame=box('.rw-window'),foot=box('.rw-foot'),head=box('.rw-head');
+         return [frame.left>=rail.right-1,frame.right<=innerWidth+1,frame.top>=51,frame.bottom<=innerHeight+1,
+           foot.bottom<=frame.bottom+1,head.bottom<foot.top,frame.width>=innerWidth-rail.width-27,
+           document.documentElement.scrollWidth<=innerWidth+1,!root.querySelector('dialog[open]'),!document.body.inert];
+       });
+       assert.ok(sizes.every(Boolean),JSON.stringify(sizes));
+     };
+     await compact(false);await assertBounds();
+     assert.equal(await find('.rw-pane:visible').count(),3);
+     assert.equal(await find('.rw-tabs').isVisible(),false);
+     assert.deepEqual(await find('[role=tab]').allTextContents(),lang==='de'?['Dashboards','Auswahl','Optionen']:['Dashboards','Selection','Options']);
+     assert.equal(await p.evaluate(()=>window.menuEvents),0);
+     await find('#rotapfel-ha-menu').click();
+     assert.equal(await p.evaluate(()=>window.menuEvents),1);
+     await p.locator('#ha-rail').click();
+     assert.equal(await p.evaluate(()=>window.railClicks),1);
+     const selectionPane=find('.rw-pane').nth(1);
+     const footerTop=()=>find('.rw-foot').evaluate(node=>node.getBoundingClientRect().top);
+     const before=await footerTop();
+     assert.ok(await selectionPane.evaluate(node=>node.clientHeight>0&&node.scrollHeight>node.clientHeight&&node.scrollTop===0));
+     const wheelSelection=async()=>{
+       await selectionPane.hover();
+       const start=await selectionPane.evaluate(node=>{
+         assertScrollable: {
+           if(node.clientHeight>0&&node.scrollHeight>node.clientHeight+node.scrollTop)break assertScrollable;
+           throw Error('Selection pane has no remaining scroll range');
+         }
+         return node.scrollTop;
+       });
+       await p.mouse.wheel(0,250);
+       // Wait for this gesture to move, then for five unchanged frame intervals.
+       // A Promise from an async polling predicate can itself count as success.
+       await p.evaluate(start=>new Promise((resolve,reject)=>{
+         const pane=window.fixtureRoot.querySelectorAll('.rw-pane')[1];
+         let frame,last=start,stable=0,samples=0;
+         const timer=setTimeout(()=>{
+           cancelAnimationFrame(frame);
+           reject(Error('Selection scroll did not settle: '+JSON.stringify({start,last,stable,samples})));
+         },5000);
+         const sample=()=>{
+           const top=pane.scrollTop;
+           samples++;
+           stable=top>start&&top===last?stable+1:0;
+           last=top;
+           if(stable>=5){
+             clearTimeout(timer);
+             resolve(true);
+           }else frame=requestAnimationFrame(sample);
+         };
+         frame=requestAnimationFrame(sample);
+       }),start);
+       const scroll=await p.evaluate(({before,start})=>{
+         const root=window.fixtureRoot,[left,middle,right]=root.querySelectorAll('.rw-pane');
+         return [middle.scrollTop>start,left.scrollTop,right.scrollTop,before===root.querySelector('.rw-foot').getBoundingClientRect().top];
+       },{before,start});
+       assert.deepEqual(scroll,[true,0,0,true]);
+     };
+     await wheelSelection();
+     const searchInput=find('#dashboard-search');
+     assert.equal(await find('#dashboard-list article:visible').count(),25);
+     await searchInput.fill('Studio');
+     assert.equal(await searchInput.inputValue(),'Studio');
+     await find('#dashboard-search').evaluate(field=>{
+       window.savedSearch=field;
+       field.setSelectionRange(1,4);
+     });
+     assert.equal(await find('#dashboard-list article:visible').count(),24);
+     assert.equal(await find('#dashboard-list article[data-id="demo-24"][hidden]').count(),1);
+     await wheelSelection();
+     assert.equal(await active(),'dashboard-search');
+     const savedOffset=await selectionPane.evaluate(node=>{
+       const top=node.scrollTop;
+       document.body.style.setProperty('--rail','410px');
+       return top;
+     });
+     assert.ok(savedOffset>0,'Search must leave the matching results scrolled');
+     await compact(true);await assertBounds();
+     assert.equal(await active(),'dashboard-search');
+     assert.equal(await find('.rw-pane:visible').count(),1);
+     assert.equal(await find('[role=tab][aria-selected=true]').textContent(),'Dashboards');
+     assert.equal(await selectionPane.isVisible(),false);
+     await find('[data-rw-jump="1"]').click();
+     assert.equal(await find('#dashboard-list').isVisible(),true);
+     assert.ok(await selectionPane.evaluate(node=>node.getRootNode().activeElement===node));
+     const dimensions=await selectionPane.evaluate(node=>({height:node.clientHeight,range:node.scrollHeight-node.clientHeight}));
+     assert.ok(dimensions.height>0&&dimensions.range>0&&dimensions.range>=savedOffset-1,JSON.stringify({dimensions,savedOffset}));
+     assert.ok(await find('.rw-pane').nth(1).evaluate(node=>node.scrollTop>0));
+     // Sample after focus, layout and ResizeObserver, then check for late drift.
+     const restoredOffset=await selectionPane.evaluate(async node=>{
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+       return node.scrollTop;
+     });
+     assert.ok(restoredOffset>0&&Math.abs(restoredOffset-savedOffset)<=1,JSON.stringify({savedOffset,restoredOffset}));
+     const finalOffset=await selectionPane.evaluate(async node=>{
+       for(let i=0;i<3;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+       return node.scrollTop;
+     });
+     assert.ok(finalOffset>0&&Math.abs(finalOffset-savedOffset)<=1,JSON.stringify({savedOffset,finalOffset}));
+     assert.ok(await selectionPane.evaluate(node=>node.getRootNode().activeElement===node));
+     assert.ok(Math.abs(finalOffset-restoredOffset)<=1,JSON.stringify({restoredOffset,finalOffset}));
+     await find('#dashboard-view-table').click();
+     assert.equal(await find('#dashboard-list.dashboard-table').count(),1);
+     assert.equal(await find('#dashboard-list.dashboard-table article:visible').count(),24);
+     await p.keyboard.press('Escape');assert.equal(await active(),'rw-overview-tab-1');
+     await p.keyboard.press('ArrowRight');assert.equal(await active(),'rw-overview-tab-2');
+     await find('.overview-options>summary').click();
+     await find('#backup-project').focus();await p.keyboard.press('Escape');
+     assert.equal(await find('.overview-options').evaluate(node=>node.open),false);
+     assert.ok(await find('.overview-options>summary').evaluate(node=>node.getRootNode().activeElement===node));
+     await p.keyboard.press('Escape');await p.keyboard.press('Home');
+     assert.equal(await active(),'rw-overview-tab-0');
+     await p.keyboard.press('Enter');
+     assert.deepEqual(await p.evaluate(()=>{
+       const input=window.fixtureRoot.activeElement;
+       return [input===window.savedSearch,input.value,input.selectionStart,input.selectionEnd];
+     }),[true,'Studio',1,4]);
+     await p.evaluate(()=>{
+       const m=window.windowFixture;m.hass={...m._hass,themes:{darkMode:true}};
+       document.body.style.setProperty('--rail','90px');
+     });
+     await compact(false);await assertBounds();
+     assert.equal(await active(),'dashboard-search');
+     assert.equal(await find('.rw-window').evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+     await find('#rotapfel-language').focus();
+     await p.setViewportSize({width:710,height:615});await compact(true);
+     assert.equal(await active(),'rotapfel-language');
+     assert.equal(await find('[role=tab][aria-selected=true]').getAttribute('id'),'rw-overview-tab-2');
+     await find('#rotapfel-language').selectOption(lang==='de'?'en':'de');
+     assert.equal(await active(),'rotapfel-language');
+     assert.equal(await find('#dashboard-search').inputValue(),'Studio');
+     await p.evaluate(()=>document.body.style.setProperty('--rail','54px'));
+     await p.setViewportSize({width:390,height:560});
+     await find('#rw-overview-tab-1').tap();
+     assert.equal(await find('#dashboard-list').isVisible(),true);
+     await assertBounds();
+     await find('#rotapfel-ha-menu').tap();
+     assert.equal(await p.evaluate(()=>window.menuEvents),2);
+     await p.evaluate(()=>{
+       const m=window.windowFixture;m.hass={...m._hass,kioskMode:true};
+     });
+     assert.equal(await find('#rotapfel-ha-menu').isVisible(),false);
+     await p.evaluate(()=>{
+       const m=window.windowFixture;m.hass={...m._hass,kioskMode:false,dockedSidebar:'always_hidden'};
+     });
+     assert.equal(await find('#rotapfel-ha-menu').isVisible(),false);
+     await p.locator('#ha-rail').focus();
+     await p.setViewportSize({width:1360,height:800});await compact(false);
+     assert.equal(await p.evaluate(()=>document.activeElement.id),'ha-rail');
+     await find('#create').click();
+     const draft=find('dialog.rw-dashboard[open]');
+     await draft.locator('[name=name]').fill('Synthetic studio');
+     await draft.locator('[name=profile]').selectOption('iphone');
+     assert.equal(await draft.locator('output').textContent(),'Synthetic studio');
+     assert.equal(await draft.evaluate(node=>node.matches(':modal')),false);
+     await p.locator('#ha-rail').click();
+     assert.equal(await p.evaluate(()=>window.railClicks),2);
+     await draft.locator('[name=name]').focus();await p.keyboard.press('Escape');
+     await draft.waitFor({state:'hidden'});
+     await p.evaluate(()=>{
+       const m=window.windowFixture;
+       m.items[0].tabs=[{id:'home',name:'Home',rooms:[{id:'study',name:'Study',cards:[{id:'sample',type:'placeholder',title:'Sample',position:{x:12,y:18,w:140,h:90}}]}]}];
+       m.items[0].deviceProfiles={tablet:{name:'Tablet',width:800,height:600,fixed:true}};
+       m.presentationFor=()=>({tabs:[],rooms:[],navigation:'none',kiosk:true});
+       m.shadowRoot.querySelector('[data-id="demo-0"] [data-action=layout]').click();
+     });
+     await compact(false);await assertBounds();
+     assert.deepEqual(await find('.rw-layout [role=tab]').allTextContents(),lang==='de'?['Tabs and rooms','Cards','Preview']:['Tabs und Räume','Karten','Vorschau']);
+     assert.equal(await find('.rw-layout .rw-pane:visible').count(),3);
+     await find('#preview-zoom').selectOption('75');await find('#preview-zoom').focus();
+     await p.evaluate(()=>{window.savedZoom=window.fixtureRoot.querySelector('#preview-zoom');document.body.style.setProperty('--rail','460px');});
+     await compact(true);await assertBounds();
+     assert.equal(await active(),'preview-zoom');
+     assert.equal(await find('.rw-layout .rw-pane:visible').count(),1);
+     await find('#rw-layout-tab-0').tap();await find('#rw-layout-tab-2').tap();
+     assert.deepEqual(await p.evaluate(()=>[window.savedZoom===window.fixtureRoot.activeElement,window.savedZoom.value]),[true,'75']);
+     await find('#position-editor').click();
+     const position=find('.rotapfel-position-overlay');
+     await position.waitFor({state:'visible'});
+     const checkPosition=async mobile=>{
+       // Container CSS can expose the toggle before the drawer and layer
+       // ResizeObservers run. Settle independently of the assertions below.
+       const samples=await position.evaluate((node,{mobile,lang})=>new Promise((resolve,reject)=>{
+         const root=node.getRootNode(),bounds=root.querySelector('.rw-bounds');
+         const rect=el=>{
+           const {left,right,top,bottom,width,height}=el.getBoundingClientRect();
+           return {left,right,top,bottom,width,height};
+         };
+         const read=()=>({
+           lang,mobile,width:innerWidth,height:innerHeight,scrollY,
+           rail:rect(document.querySelector('#ha-rail')),toolbar:rect(document.querySelector('#ha-toolbar')),
+           pageHeight:document.scrollingElement.scrollHeight,slot:rect(root.host.parentElement),panel:rect(root.host),
+           boundsHeight:bounds.offsetHeight,layerHeight:root.host.style.getPropertyValue('--rw-layer-height'),
+           drawer:!!node.querySelector('.position-mobile-drawer #position-room'),
+           focus:root.activeElement?.id,documentFocus:document.activeElement?.id,
+           b:rect(node),body:rect(node.querySelector('.position-editor-body')),footer:rect(node.querySelector('.rw-foot')),
+           canvas:rect(node.querySelector('.position-canvas-pane')),back:rect(node.querySelector('#close'))
+         });
+         const first=read();
+         let last=first,stable=0,frame;
+         const timer=setTimeout(()=>{
+           cancelAnimationFrame(frame);
+           reject(Error('Position layout did not settle: '+JSON.stringify({first,last,stable})));
+         },3000);
+         const sample=()=>{
+           const current=read();
+           const ready=current.drawer===mobile&&current.layerHeight===current.boundsHeight+'px'&&
+             current.width===(mobile?390:1360)&&current.height===(mobile?650:800);
+           stable=ready&&JSON.stringify(current)===JSON.stringify(last)?stable+1:0;
+           last=current;
+           if(stable<3){frame=requestAnimationFrame(sample);return;}
+           clearTimeout(timer);
+           resolve({first,last});
+         };
+         frame=requestAnimationFrame(sample);
+       }),{mobile,lang});
+       const {b,rail,toolbar,slot,panel,body,footer,canvas,back,height,scrollY,pageHeight}=samples.last;
+       const checks={
+         pageStationary:scrollY===0&&pageHeight<=height+1&&Math.abs(rail.top)<=1,
+         toolbarVisible:Math.abs(toolbar.top)<=1&&Math.abs(toolbar.bottom-52)<=1,
+         slotFits:Math.abs(slot.top-toolbar.bottom)<=1&&Math.abs(slot.bottom-height)<=1,
+         hostFits:Math.abs(panel.top-slot.top)<=1&&Math.abs(panel.bottom-slot.bottom)<=1,
+         editorInPanel:b.top>=panel.top-1&&b.bottom<=panel.bottom+1,
+         mobileCanvasFits:!mobile||(Math.abs(canvas.top-body.top)<=1&&Math.abs(canvas.bottom-body.bottom)<=1&&canvas.bottom<=footer.top+1),
+         besideRail:b.left>=rail.right-1,belowToolbar:b.top>=51,insideViewport:b.bottom<=height+1,
+         canvasWidth:canvas.width>0,canvasHeight:canvas.height>0,belowCanvas:back.top>=canvas.bottom-1,insideEditor:back.bottom<=b.bottom+1};
+       assert.ok(Object.values(checks).every(Boolean),JSON.stringify({checks,...samples}));
+     };
+     await checkPosition(false);
+     await p.locator('#ha-rail').click();assert.equal(await p.evaluate(()=>window.railClicks),3);
+     await p.evaluate(()=>document.body.style.setProperty('--rail','54px'));
+     await p.setViewportSize({width:390,height:650});
+     await find('#position-nav-toggle').waitFor({state:'visible'});
+     await checkPosition(true);
+     {
+       const rp637Nav=find('#position-nav-toggle'),rp637Pick=find('.position-mobile-drawer #position-room'),rp637History=[];
+       const rp637State=()=>rp637Nav.evaluate(n=>{
+         const root=n.getRootNode(),o=n.closest('.rotapfel-position-overlay'),s=root.querySelector('#position-room'),b=s?.getBoundingClientRect();
+         return [o?.clientWidth,root.activeElement?.id,!!s?.closest('.position-mobile-drawer'),n.getAttribute('aria-expanded'),o?.classList.contains('position-nav-expanded'),s&&getComputedStyle(s).visibility,b?.x,b?.y,b?.width,b?.height,!!b&&root.elementFromPoint?.(b.x+b.width/2,b.y+b.height/2)===s];
+       },null,{timeout:3000});
+       const rp637Open=async()=>{
+         await find('.position-nav-expanded #position-nav-toggle[aria-expanded=true]').waitFor({state:'visible',timeout:3000});
+         assert.equal(await find('#position-room').count(),1);
+         await rp637Pick.tap({trial:true,timeout:3000});
+       };
+       try{
+         await rp637Pick.waitFor({state:'attached',timeout:3000});
+         rp637History.push(await rp637State());
+         if(await rp637Nav.getAttribute('aria-expanded',{timeout:3000})==='true'){
+           await rp637Open();
+           await rp637Pick.press('Escape',{timeout:3000});
+         }
+         await rp637Pick.waitFor({state:'hidden',timeout:3000});
+         await find('.rotapfel-position-overlay:not(.position-nav-expanded) #position-nav-toggle[aria-expanded=false]').waitFor({state:'visible',timeout:3000});
+         await rp637Pick.waitFor({state:'attached',timeout:3000});
+         assert.equal(await rp637Pick.isVisible(),false);
+         rp637History.push(await rp637State());
+     await find('#position-nav-toggle').tap();
+         rp637History.push(await rp637State());
+         await rp637Open();
+     assert.equal(await find('.position-mobile-drawer #position-room').isVisible(),true);
+       }catch(err){
+         console.error('Room drawer',rp637History,await rp637State());
+         throw err;
+       }
+     }
+     await find('.position-mobile-backdrop').evaluate(node=>node.click());
+     await find('.position-mobile-drawer #position-room').waitFor({state:'hidden'});
+     await checkPosition(true);
+     await find('.rw-foot #close').tap();
+     await position.waitFor({state:'detached'});await assertBounds();
+     assert.deepEqual(await p.evaluate(()=>window.windowFixture.layout[0].rooms[0].cards[0].position),{x:12,y:18,w:140,h:90});
+     await p.evaluate(()=>window.windowFixture.remove());
+     assert.equal(await p.evaluate(()=>window.windowFixture._unbindManagerWindow),null);
+     assert.deepEqual(errors,[]);
+   }finally{await p.close();}
+ }
+ console.log('Browser: DE/EN panel-local manager window, sidebar allocation, independent scroll, touch, theme, focus and Escape');
 }finally{await browser?.close();server.close();}

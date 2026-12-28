@@ -1,9 +1,9 @@
 import {roomRoutes,scaleRotapfelNavigation,rotapfelSurfaceOverflow,loadRotapfelBackground,styleRotapfelBackground,fitStoredRotapfelScale,observeRotapfelCardRedraw,rotapfelFrameFit,rotapfelNavigationRooms,rotapfelBackgroundAlpha,rotapfelWrapperStyle,applyRotapfelCardDesign,applyRotapfelNativeTransparency,renderRotapfelAreaFrame,rotapfelCardRenderConfig,rotapfelCardStageWidth,canShowRotapfelSidebar,measureRotapfelNavigationObstacles,measureRotapfelCard,calculateRotapfelFit,normalizeRotapfelTabStyle,renderRotapfelNavigation,renderRotapfelRoomTabs,rotapfelNavigationCss} from './rotapfel-canvas-card.js';
 
-const ROTAPFEL_FRONTEND_VERSION = '2.3.0';
-const ROTAPFEL_FRONTEND_CHANNEL = 'stable';
-const ROTAPFEL_FRONTEND_ALPHA = '';
-const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1', '2.0.14a2', '2.0.14a3', '2.0.14a4', '2.0.14a5', '2.0.14a6', '2.0.14a7', '2.0.14a8', '2.0.14a9', '2.0.15a1', '2.0.15a2', '2.0.15a3', '2.0.15a4', '2.0.16a1', '2.0.16a2', '2.0.16.3', '2.0.16.4', '2.0.16.5', '2.0.16.6', '2.1.1', '2.1.2', '2.1.3', '2.1.4', '2.1.5', '2.1.6', '2.1.7', '2.1.8', '2.1.9', '2.1.10', '2.2.2', '2.2.3', '2.2.4', '2.2.5'];
+const ROTAPFEL_FRONTEND_VERSION = '2.3.1';
+const ROTAPFEL_FRONTEND_CHANNEL = 'alpha';
+const ROTAPFEL_FRONTEND_ALPHA = '1';
+const ROTAPFEL_CHECKLIST_VERSIONS = ['2.0.14a1', '2.0.14a2', '2.0.14a3', '2.0.14a4', '2.0.14a5', '2.0.14a6', '2.0.14a7', '2.0.14a8', '2.0.14a9', '2.0.15a1', '2.0.15a2', '2.0.15a3', '2.0.15a4', '2.0.16a1', '2.0.16a2', '2.0.16.3', '2.0.16.4', '2.0.16.5', '2.0.16.6', '2.1.1', '2.1.2', '2.1.3', '2.1.4', '2.1.5', '2.1.6', '2.1.7', '2.1.8', '2.1.9', '2.1.10', '2.2.2', '2.2.3', '2.2.4', '2.2.5', '2.3.1'];
 
 const rotapfelLanguages = ['auto', 'de', 'en'];
 function rotapfelLanguage(hass, country) {
@@ -19,12 +19,395 @@ function rotapfelLanguage(hass, country) {
   return /^de(?:[-_]|$)/i.test(navigator.language) ? 'de' : 'en';
 }
 
+// A panel-local window. Its containing block is the space assigned by HA,
+// never the browser viewport or a guessed sidebar width.
+// Dialogs belong to the HA panel, not the document's modal top layer.
+function showRotapfelDialog(dialog){
+  dialog.classList.add('rw-dialog');
+  const heading=dialog.querySelector('h2,h3');
+  if(heading&&!dialog.hasAttribute('aria-labelledby'))dialog.setAttribute('aria-label',heading.textContent.trim());
+  dialog.returnValue='';
+  dialog.show();
+}
+
+// Only suspend covered manager surfaces. HA navigation remains interactive,
+// including when an insertion preview is stacked over the template library.
+function bindRotapfelLayers(root){
+  const bounds=root.querySelector('.rw-bounds'),controller=new AbortController();
+  const selector='.rw-bounds,dialog[open],.manager-popup,.rotapfel-position-overlay,#rotapfel-close-dialog';
+  const previous=new WeakMap();
+  let top=bounds,last=root.activeElement;
+  const sync=()=>{
+    const layers=[...root.children].filter(el=>el.matches(selector));
+    const next=layers.at(-1);
+    if(!next)return;
+    for(const layer of layers)layer.inert=layer!==next;
+    if(next===top)return;
+    const returning=!layers.includes(top),target=previous.get(top);
+    if(!returning&&last&&top?.contains(last))previous.set(next,last);
+    top=next;
+    if(next!==bounds){
+      const heading=next.querySelector('h2,h3');
+      if(heading&&!heading.closest('.editor-card-preview-stage,.position-options-pane,.card-workspace'))heading.classList.add('rw-dialog-heading');
+      if(next.matches('.manager-popup'))next.setAttribute('role','dialog');
+      next.querySelector('[aria-modal=true]')?.removeAttribute('aria-modal');
+    }
+    if(returning&&target?.isConnected&&next.contains(target)&&!root.activeElement&&document.activeElement===document.body)target.focus({preventScroll:true});
+    if(next!==bounds&&!next.contains(root.activeElement)&&!returning){
+      const initial=next.querySelector('[autofocus],#close-cancel,#position-room,input:not([type=hidden]):not(:disabled),button:not(:disabled)');
+      initial?.focus({preventScroll:true});
+      if(!next.contains(root.activeElement)){next.tabIndex=-1;next.focus({preventScroll:true});}
+    }
+    last=root.activeElement;
+  };
+  const observer=new MutationObserver(records=>{
+    if(records.some(r=>r.target===root||r.target.parentNode===root&&r.target.matches?.('dialog')))sync();
+  });
+  observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+  root.addEventListener('focusin',event=>{if(top?.contains(event.target))last=event.target;},{signal:controller.signal});
+  root.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.isComposing||event.key!=='Escape'||top===bounds||!top?.contains(event.target))return;
+    if(top.matches('dialog[open]')){
+      event.preventDefault();event.stopPropagation();
+      if(top.dispatchEvent(new Event('cancel',{cancelable:true})))top.close();
+    }else{
+      const cancel=top.querySelector('#close-cancel,#resource-close,#cancel,#type-cancel,#entity-cancel');
+      if(cancel){event.preventDefault();event.stopPropagation();cancel.click();}
+    }
+  },{signal:controller.signal});
+  const size=new ResizeObserver(()=>{
+    const height=bounds.offsetHeight+'px';
+    if(root.host.style.getPropertyValue('--rw-layer-height')!==height)root.host.style.setProperty('--rw-layer-height',height);
+  });
+  size.observe(bounds);
+  sync();
+  return ()=>{controller.abort();observer.disconnect();size.disconnect();root.host.style.removeProperty('--rw-layer-height');};
+}
+
+const rotapfelWindowCss = `
+    :host([data-manager-window]){display:block;position:relative;contain:layout paint;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;max-height:100dvh;background:transparent;
+      --rw-page:#e8eef2;--rw-panel:#fff;--rw-last:#fbfcfd;--rw-ink:#192d3e;--rw-muted:#576e80;--rw-line:#dce4e9;--rw-soft:#edf2f5;--rw-blue:#006e9f;--rw-red:#b63438;--rw-green:#187254;--rw-primary:#b13337;--rw-focus:#0287c6}
+    .rw-bounds{box-sizing:border-box;width:100%;max-width:100%;height:var(--rw-height,100dvh);max-height:100%;min-height:0;min-width:0;position:relative;isolation:isolate;overflow:hidden;container-type:size;padding:12px;background:var(--rw-page);color:var(--rw-ink);color-scheme:light;font:15px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    :host([data-manager-dark][data-manager-window]){--rw-page:#101a23;--rw-panel:#1c2936;--rw-last:#182531;--rw-ink:#edf5fa;--rw-muted:#c0d2df;--rw-line:#425969;--rw-soft:#263b50;--rw-blue:#80d7ff;--rw-red:#ffa0a4;--rw-green:#85e0bc;--rw-focus:#ffd56b}
+    :host([data-manager-dark]) .rw-bounds{color-scheme:dark}
+    .rw-bounds,.rw-bounds *{box-sizing:border-box}
+    main.rw-window{--fut06-panel:var(--rw-panel);--fut06-page:var(--rw-soft);--fut06-ink:var(--rw-ink);--fut06-line:var(--rw-line);--fut06-accent:var(--rw-blue);--primary-text-color:var(--rw-ink);--secondary-text-color:var(--rw-muted);--primary-background-color:var(--rw-panel);--secondary-background-color:var(--rw-soft);--divider-color:var(--rw-line);--primary-color:var(--rw-blue);
+      display:flex;flex-direction:column;position:relative;min-width:0;min-height:0;width:100%;max-width:none;height:100%;margin:0;padding:0;overflow:hidden;background:var(--rw-panel);color:var(--rw-ink);border:1px solid var(--rw-line);border-radius:20px;box-shadow:0 12px 50px #192d3e18,0 1px 3px #192d3e0a;overflow-wrap:anywhere}
+    :host([data-manager-dark]) main.rw-window{background:var(--rw-panel)!important;box-shadow:0 12px 44px #0004}
+    .rw-window [hidden]{display:none!important}
+    .rw-head,.rw-foot,.rw-foot-actions,.rw-brand,.rw-tabs,.rw-pane h2{display:flex;align-items:center;gap:12px;min-width:0}
+    .rw-head,.rw-foot{flex:none;padding:17px 25px;max-height:28%;overflow:auto;overscroll-behavior:contain}
+    .rw-head{border-bottom:1px solid var(--rw-line)}
+    .rw-brand{flex:1}.rw-brand>div{min-width:0}.rw-apple{width:37px;height:40px;flex:none}
+    .rw-kicker{font-size:11px;font-weight:650;letter-spacing:1.45px;text-transform:uppercase;color:var(--rw-muted);margin-bottom:3px}
+    main.rw-window h1{font-size:clamp(20px,2.1cqw,26px);font-weight:680;line-height:1.18;letter-spacing:-.7px;margin:0}
+    .rw-window button,.rw-window summary{font-family:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+    .rw-window button{min-width:0;font-size:14px;min-height:44px;padding:9px 13px;border:1px solid var(--rw-line);border-radius:9px;background:var(--rw-panel);color:var(--rw-ink)}
+    .rw-window button.secondary{background:var(--rw-panel);color:var(--rw-ink)}
+    .rw-window button:enabled:hover,.rw-window summary:hover{background:var(--rw-soft)}
+    .rw-window #rotapfel-ha-menu{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;padding:0;font-size:23px}
+    .rw-window :is(input,select){min-width:0;max-width:100%;font:inherit;font-size:15px;min-height:44px;border-color:var(--rw-line)}
+    .rw-window :is(button,input,select,summary,[tabindex]):focus-visible{outline:3px solid var(--rw-focus);outline-offset:2px}
+    .rw-window .rw-pane:focus-visible{outline-offset:-4px}
+    .rw-window .muted{color:var(--rw-muted);opacity:1}
+    .rw-tabs{flex:none;margin:10px 12px 0;padding:4px;gap:3px;border-radius:10px;background:var(--rw-soft);max-height:23%;overflow:auto}
+    .rw-tabs button{flex:1;padding:7px 4px;font-size:13px;border:0;background:transparent;color:var(--rw-muted)}
+    .rw-tabs button[aria-selected=true]{background:var(--rw-panel);color:var(--rw-blue);box-shadow:0 1px 4px #21334525}
+    :host([data-manager-dark]) .rw-window .rw-tabs button[aria-selected=true]{background:#164f6c!important;box-shadow:inset 0 0 0 2px var(--rw-blue)!important}
+    .rw-body{flex:1;display:grid;grid-template-columns:var(--rw-columns);grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;overflow:hidden}
+    .rw-pane{--rw-tone:var(--rw-blue);--rw-surface:var(--rw-panel);min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:82px 8px 12px;padding:0 24px 24px;background:var(--rw-surface);container-type:inline-size}
+    .rw-pane+.rw-pane{border-inline-start:1px solid var(--rw-line)}
+    .rw-pane:nth-child(2){--rw-tone:var(--rw-red)}.rw-pane:nth-child(3){--rw-tone:var(--rw-green);--rw-surface:var(--rw-last)}
+    .rw-pane h2{position:sticky;top:0;z-index:1;margin:0;padding:20px 0 16px;font-size:18px;line-height:1.3;letter-spacing:-.45px;background:var(--rw-surface)}
+    .rw-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;color:var(--rw-tone);background:color-mix(in srgb,var(--rw-tone) 12%,var(--rw-surface))}
+    .rw-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .rw-foot{justify-content:space-between;border-top:1px solid var(--rw-line)}
+    .rw-status{min-width:0;max-height:4.5em;overflow:auto;color:var(--rw-muted);font-size:13px}
+    .rw-status .error{margin:0;color:var(--rw-red)}.rw-foot-actions{flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:76%}
+    .rw-window .rw-foot-actions button.rw-primary,.rw-window #create,.rw-window [data-action=layout]{color:#fff;background:var(--rw-primary);border-color:var(--rw-primary)}
+    .rw-window .rw-foot-actions .rw-primary:hover,.rw-window #create:hover,.rw-window [data-action=layout]:hover{background:#94252b}
+    :host([data-manager-dark]) .rw-window :is(#create,[data-action=layout],button.rw-primary){background:#a7323a!important;color:white!important;box-shadow:inset 0 0 0 1px #ff969d!important}
+    .rw-window:not([data-compact]) [data-rw-jump]{display:none}
+    .rw-window[data-compact] .rw-body{grid-template-columns:minmax(0,1fr)}
+    .rw-window[data-compact] .rw-pane{border:0;padding-inline:16px;scroll-padding-top:12px}
+    .rw-window[data-compact] .rw-pane h2{position:static;padding:14px 0}
+    main.rw-window .dashboard-filters,main.rw-window .overview-controls{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:16px;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+    .rw-window .dashboard-filters label,.rw-window .overview-controls label{min-width:0;margin:0;font-size:13px;font-weight:600}
+    .rw-window .dashboard-summary{margin:0 0 18px;gap:6px}.rw-window .dashboard-summary span{padding:7px 9px}
+    .rw-window [data-rw-jump]{margin-top:16px;width:100%;color:var(--rw-blue)}
+    .rw-window .overview-options>summary{width:100%;min-height:44px}
+    .rw-window .overview-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+    .rw-window .rotapfel-update-info{margin-top:20px;font-size:13px;color:var(--rw-muted)}
+    .rw-window .dashboard-view-switch{padding:4px;gap:4px;border-radius:10px;background:var(--rw-soft)}
+    .rw-window .dashboard-view-switch button{flex:1;border:0;background:transparent}
+    .rw-window .dashboard-view-switch button[aria-pressed=true]{background:var(--rw-panel);color:var(--rw-blue);outline:0;box-shadow:0 1px 4px #21334525}
+    .rw-window .dashboard-view-switch button:focus-visible{outline:3px solid var(--rw-focus)}
+    /* Width changes can reflow cards before ResizeObserver saves the pane's
+       offset. Keep native anchoring from moving it during that reflow. */
+    #rw-overview-pane-1{overflow-anchor:none}
+    .rw-window #dashboard-list{margin-top:16px}.rw-window #dashboard-list article>*{min-width:0}
+    .rw-window #dashboard-list .actions{gap:7px}.rw-window #dashboard-list .actions button{min-width:0;max-width:100%}
+    .rw-window .dashboard-status{max-width:100%}
+    @container(max-width:850px){
+      .rw-window #dashboard-list.dashboard-table article{grid-template-columns:56px minmax(0,1fr);gap:8px}
+      .rw-window #dashboard-list.dashboard-table article>p,.rw-window #dashboard-list.dashboard-table article>div:has(.dashboard-status){grid-column:2}
+      .rw-window #dashboard-list.dashboard-table article .actions{grid-column:1/-1}
+      .rw-window #dashboard-list.dashboard-table article .dashboard-thumbnail{grid-row:1/4;align-self:start}
+    }
+    @container(max-width:750px){
+      .rw-head,.rw-foot{padding:11px 14px;gap:8px}.rw-apple{width:29px;height:33px}.rw-brand{gap:8px}
+      .rw-window .rw-kicker{font-size:10px;letter-spacing:.7px}.rw-window h1{font-size:19px}
+      .rw-window :is(input,select){font-size:16px}.rw-tabs{margin:8px 8px 0}
+      .rw-foot-actions button{font-size:13px;padding:8px}.rw-status{font-size:12px}
+    }
+    @container(max-width:440px){
+      .rw-head,.rw-foot{padding:9px 10px}.rw-apple{width:24px}.rw-window h1{font-size:17px}.rw-tabs button{font-size:12px}
+      .rw-foot-actions{max-width:66%}.rw-window .rw-kicker{font-size:9px;letter-spacing:.4px}
+    }
+    @container(max-height:500px){
+      .rw-head,.rw-foot{padding-block:5px}.rw-kicker{display:none}.rw-tabs{margin-top:4px;padding-block:2px}
+      .rw-window .rw-pane h2{position:static;padding:8px 0}.rw-window .rw-pane{scroll-padding-top:8px}
+    }
+    .rw-bounds[data-small]{padding:6px}.rw-bounds[data-phone]{padding:0}
+    .rw-bounds[data-phone] main.rw-window{border:0;border-radius:0}
+`;
+
+// Keep the same panels, inputs and listeners while changing presentation.
+// State is local to this manager and contains no references to detached controls.
+function bindRotapfelWindow(bounds,state,restore){
+  const frame=bounds.querySelector('.rw-window'),root=frame.getRootNode();
+  const bar=frame.querySelector('.rw-tabs'),tabs=[...bar.children];
+  const panes=[...frame.querySelector('.rw-body').children];
+  const heading=frame.querySelector('h1'),lastFocus=new Map();
+  const controller=new AbortController(),{signal}=controller;
+  const offsets=state.offsets??=[];
+  let current=panes[state.index]?state.index:0,compact,request=0;
+  const focusPane=i=>{
+    const control=lastFocus.get(panes[i]);
+    if(control?.isConnected&&!control.disabled&&!control.closest('[hidden]'))control.focus({preventScroll:true});
+    if(!panes[i].contains(root.activeElement))panes[i].focus({preventScroll:true});
+  };
+  const rememberScroll=()=>{
+    panes.forEach((pane,i)=>{if(!pane.hidden)offsets[i]=pane.scrollTop;});
+  };
+  const select=(index,initial=false,focus)=>{
+    if(!panes[index])return;
+    // Read every visible offset in the old grid. In a one-column grid a
+    // sibling can temporarily occupy an auto-sized row with no overflow.
+    if(!initial)rememberScroll();
+    current=state.index=index;
+    frame.toggleAttribute('data-compact',compact);
+    bar.hidden=!compact;
+    tabs.forEach((tab,i)=>{
+      const pane=panes[i],active=i===index,hide=compact&&!active;
+      tab.setAttribute('aria-selected',String(active));
+      tab.tabIndex=active?0:-1;
+      pane.hidden=hide;
+      pane.setAttribute('role',compact?'tabpanel':'region');
+      pane.setAttribute('aria-labelledby',compact?tab.id:pane.querySelector('h2').id);
+    });
+    focus?.();
+    // Restore only in the final layout, after focus has moved.
+    panes.forEach((pane,i)=>{
+      if(!pane.hidden)pane.scrollTop=offsets[i]??0;
+    });
+  };
+  const measure=()=>{
+    request=0;
+    if(signal.aborted||!bounds.isConnected)return;
+    const rect=bounds.getBoundingClientRect(),viewport=window.visualViewport;
+    // Respect smaller HA containers via max-height:100%. Account for a
+    // toolbar above the panel and for a software keyboard, but not pinch zoom.
+    const bottom=viewport&&viewport.scale===1?viewport.offsetTop+viewport.height:window.innerHeight;
+    const available=bottom>rect.top?bottom-Math.max(0,rect.top):window.innerHeight;
+    const height=Math.max(1,Math.floor(available))+'px';
+    if(bounds.style.getPropertyValue('--rw-height')!==height)bounds.style.setProperty('--rw-height',height);
+    const width=bounds.clientWidth;
+    if(!width)return;
+    bounds.toggleAttribute('data-small',width<=1000);
+    bounds.toggleAttribute('data-phone',width<=750);
+    const next=width<=1000&&panes.length>1;
+    if(next===compact)return;
+    const initial=compact===undefined,focused=root.activeElement;
+    const focusedPane=panes.findIndex(pane=>pane.contains(focused));
+    const losingTab=bar.contains(focused)||focused?.hasAttribute('data-rw-jump');
+    compact=next;
+    select(focusedPane>=0?focusedPane:current,initial,!compact&&losingTab?()=>focusPane(current):undefined);
+  };
+  const schedule=()=>{if(!signal.aborted&&!request)request=requestAnimationFrame(measure);};
+  frame.addEventListener('focusin',event=>{
+    const pane=event.target.closest('.rw-pane'),i=panes.indexOf(pane);
+    if(i<0)return;
+    if(!compact)current=state.index=i;
+    if(event.target!==pane&&!event.target.hasAttribute('data-rw-jump')){
+      // A HA editor can contain several open shadow roots. Remember the actual
+      // input, not just its custom element host, when returning to this tab.
+      const target=frame.classList.contains('rw-card')?event.composedPath()[0]:event.target;
+      lastFocus.set(pane,target?.focus?target:event.target);
+    }
+  },{signal});
+  tabs.forEach((tab,i)=>tab.addEventListener('click',()=>{
+    select(i,false,()=>{
+      if(lastFocus.has(panes[i]))focusPane(i);else tab.focus({preventScroll:true});
+    });
+  },{signal}));
+  for(const jump of frame.querySelectorAll('[data-rw-jump]'))jump.addEventListener('click',()=>{
+    const i=Number(jump.dataset.rwJump);
+    select(i,false,()=>focusPane(i));
+  },{signal});
+  frame.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.isComposing||event.altKey||event.metaKey||event.ctrlKey)return;
+    const i=tabs.indexOf(event.target);
+    if(compact&&i>=0){
+      const target={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+      if(Number.isInteger(target)){
+        event.preventDefault();select(target,false,()=>tabs[target].focus({preventScroll:true}));return;
+      }
+    }
+    if(event.key!=='Escape'||event.target.closest('dialog,[role=dialog]'))return;
+    const details=event.target.closest('details[open]');
+    const cancel=frame.querySelector('[data-rw-cancel]:not(:disabled)');
+    const destination=compact?tabs[current]:heading;
+    if(!details&&!cancel&&event.target===destination)return;
+    event.preventDefault();event.stopPropagation();
+    if(details){details.open=false;details.querySelector('summary')?.focus();}
+    else if(cancel)cancel.click();
+    else destination.focus({preventScroll:true});
+  },{signal});
+  const observer=new ResizeObserver(schedule);
+  observer.observe(bounds);observer.observe(root.host);
+  if(root.host.parentElement)observer.observe(root.host.parentElement);
+  window.addEventListener('resize',schedule,{signal});
+  window.visualViewport?.addEventListener('resize',schedule,{signal});
+  window.visualViewport?.addEventListener('scroll',schedule,{signal});
+  measure();
+  if(restore?.id){
+    const target=root.getElementById(restore.id);
+    if(target&&frame.contains(target)&&!target.closest('[hidden]')){
+      target.focus({preventScroll:true});
+      if(restore.start!=null&&target.setSelectionRange)target.setSelectionRange(restore.start,restore.end);
+    }
+  }
+  return ()=>{
+    controller.abort();observer.disconnect();cancelAnimationFrame(request);
+    rememberScroll();
+    const active=root.activeElement;
+    if(active?.id&&frame.contains(active))return {id:active.id,start:active.selectionStart,end:active.selectionEnd};
+  };
+}
+
 class RotapfelCardValidationError extends Error {}
+
+// Only the constants on the right can reach the history. Never serialize DOM,
+// requests, identities, error objects, form values or absolute timestamps.
+function rotapfelSession(root){
+  const commands=[
+    ['#create','overview create'],['#save','overview save'],['#resource-manager','overview resources'],
+    ['#import-lovelace','overview import'],['#import-dashboard-backup','overview restore'],['#backup-project','overview backup'],
+    ['#dashboard-view-cards','overview cards'],['#dashboard-view-table','overview table'],
+    ...['layout','order','edit','duplicate','export','backup','restore-backup','history','open','delete'].map(code=>[`button[data-action="${code}"]`,'overview '+code]),
+    ...['publish','update','access','remove','repair-publish'].map(code=>[`button[data-action="${code}"]`,'publication '+code]),
+    ['#back','layout back'],['#save-layout','layout save'],['#position-editor,#fut-position','layout position'],
+    ['#fut-open-preview','layout preview'],['button[data-tab]','layout tab'],['.room-summary','layout room'],
+    ['.room-card-item','layout select'],['[data-card-choice]','card choose'],['[data-switch]','card editor'],
+    ...['rename','duplicate','transfer','remove','library','add-type','paste'].map(code=>[`button[data-room-action="${code}"]`,'room '+code]),
+    ...['custom','design','position','rename','duplicate','save-library','copy','transfer','left','right','remove'].map(code=>[`button[data-side-action="${code}"]`,'card '+code]),
+    ['#position-test-toggle','position test'],['#position-mobile-options','position options'],
+    ['#position-nav-toggle','position navigation'],['#position-touch-mode','position mode'],
+    ['#position-mobile-select,#position-mobile-select-all','position select'],
+    ['.card-workspace button','card command'],['.rotapfel-position-overlay button','position command']
+  ];
+  const requests=new Map([
+    ['dashboards','overview load'],['create','overview create'],['update','overview update'],['delete','overview delete'],
+    ['save_layout','layout save'],['restore_backup','overview restore'],['restore_version','versions restore'],
+    ['begin_publication','publication begin'],['end_publication','publication end'],['publication_visibility','publication visibility'],
+    ['save_custom_card_policy','resources save'],['save_design_templates','design save'],['save_layout_templates','layout templates'],
+    ['save_card_library','library save'],['preview_lovelace_import','import preview'],['commit_lovelace_import','import commit']
+  ]);
+  const controller=new AbortController(),{signal}=controller;
+  const limit=100,lifetime=15*60*1000,events=[];
+  const origin=performance.now(),wall=Date.now();
+  // Include time asleep even where the monotonic clock stops during suspend.
+  let elapsed=0,timer,enabled=true;
+  const now=()=>elapsed=Math.max(elapsed,performance.now()-origin,Date.now()-wall);
+  const maintain=()=>{
+    clearTimeout(timer);
+    const cutoff=now()-lifetime;
+    let dropped=false;
+    while(events.length&&(events.length>limit||events[0].at<=cutoff)){
+      events.shift();dropped=true;
+    }
+    if(events.length)timer=setTimeout(maintain,Math.ceil(events[0].at-cutoff));
+    if(dropped)history.onDrop?.();
+  };
+  const clear=()=>{
+    clearTimeout(timer);events.length=0;history.onDrop?.();
+  };
+  const start=(command,impulse,result='open')=>{
+    if(!enabled||!command)return;
+    const row={at:now(),command,impulse,result};
+    events.push(row);maintain();return row;
+  };
+  const history={
+    get enabled(){return enabled;},
+    setRecording(value){enabled=!!value&&!signal.aborted;clear();},
+    clear,
+    read(){
+      maintain();
+      return events.map(row=>`+${Math.floor(row.at/1000)}s ${row.command} ${row.impulse} start ${row.result}`).join('\n');
+    },
+    request(action){
+      const row=start(requests.get(action),'request');
+      if(!row)return;
+      // A late completion cannot restore a discarded entry.
+      return ok=>{if(events.includes(row))row.result=ok?'ok':'error';};
+    },
+    disconnect(){controller.abort();enabled=false;clear();history.onDrop=null;}
+  };
+  start('manager open','session','ok');
+  // Capture before the handler, including when a handler never completes
+  // dispatch. Reaching bubble means delivered, not success of an operation.
+  const clicks=new WeakMap();
+  root.addEventListener('click',event=>{
+    const target=event.target;
+    if(!enabled||!target.closest||target.closest('.feedback-dialog,[data-external-card],[data-editor],.editor-card-preview'))return;
+    const match=commands.find(([selector])=>target.closest(selector));
+    if(match)clicks.set(event,start(match[1],event.pointerType==='touch'?'touch':event.detail?'click':'activate'));
+  },{signal,capture:true});
+  root.addEventListener('click',event=>{
+    const row=clicks.get(event);
+    if(row)row.result='delivered';
+    clicks.delete(event);
+  },{signal});
+  return history;
+}
 
 class RotapfelDashboardManager extends HTMLElement {
   t(de, en) { return rotapfelLanguage(this._hass, this._country) === 'de' ? de : en; }
-  set hass(v) { this._hass=v; this.syncManagerTheme(); if(!this._loaded){this._loaded=true;this.load();}else{this.refreshStates();} }
-  connectedCallback(){this.refreshCustomCardCatalog();this.render();this.installMobileButtonTouchFix();window.rotapfelInstallSidebarLogo?.();this.collapseMobileSidebar();}
+  set hass(v) {
+    if(!v?.user?.id||this._hass?.user?.id!==v.user.id)this.endSession();
+    this._hass=v;
+    if(!v)return;
+    this.startSession();this.syncManagerTheme();
+    if(!this._loaded){this._loaded=true;this.load();}else{this.refreshStates();}
+  }
+  startSession(){
+    if(this.isConnected&&this.shadowRoot&&this._hass?.user?.id&&!this._session&&!this._pageHidden)
+      this._session=rotapfelSession(this.shadowRoot);
+  }
+  endSession(){
+    this._closeFeedback?.();
+    this._session?.disconnect();this._session=null;
+    this._lastPreviewDiagnostic=null;
+  }
+  connectedCallback(){
+    this.refreshCustomCardCatalog();this.render();this.installMobileButtonTouchFix();window.rotapfelInstallSidebarLogo?.();
+    this._pageHidden=false;this.startSession();
+    this._pageEvents?.abort();this._pageEvents=new AbortController();
+    const {signal}=this._pageEvents;
+    window.addEventListener('pagehide',()=>{this._pageHidden=true;this.endSession();},{signal});
+    window.addEventListener('pageshow',()=>{this._pageHidden=false;this.startSession();},{signal});
+  }
   // Alpha 13.7.105: iOS Safari sometimes fails to synthesize a click on
   // controls inside nested scrolling / fixed Home Assistant shadow panels.
   // Handle a stationary touch directly, while leaving scroll gestures native.
@@ -91,22 +474,15 @@ class RotapfelDashboardManager extends HTMLElement {
     // Ambiguous overlapping buttons are not safe to activate.
     return candidates.length===1?candidates[0]:null;
   }
-  collapseMobileSidebar(){
-    if(!window.matchMedia('(max-width: 767px)').matches)return;
-    // HA's mobile drawer may already be closed. Never toggle blindly on entry.
-    try{
-      const app=document.querySelector('home-assistant');
-      const main=app?.shadowRoot?.querySelector('home-assistant-main');
-      const drawer=main?.shadowRoot?.querySelector('ha-drawer, mwc-drawer');
-      if(drawer?.open){if(typeof drawer.close==='function')drawer.close();else drawer.open=false;}
-    }catch{}
-  }
   openHASidebar(){
     // Home Assistant listens to this composed event from custom panels.
     if(canShowRotapfelSidebar(this._hass,null,location.search))this.dispatchEvent(new Event('hass-toggle-menu',{bubbles:true,composed:true}));
   }
   disconnectedCallback(){
+    this._pageEvents?.abort();this.endSession();
+    this._unbindManagerWindow?.();this._unbindManagerWindow=null;this._overviewWindowState=null;
     this._editorImage?.();this._positionImage?.();
+    this.shadowRoot?.querySelector('dialog.card-workspace')?.remove();
     this._positionEditor?.close();
     this._previewResizeObserver?.disconnect();
     this._canvasCardObserver?.disconnect();
@@ -137,6 +513,58 @@ class RotapfelDashboardManager extends HTMLElement {
     return this._customCardAllowed;
   }
   allowedCustomTypes(types){const allowed=new Set([...(this._customCardAllowed||[])]);return types.filter(t=>this.isSelectableCustomType(t)&&allowed.has(t));}
+  dashboardFeedbackAreas(){
+    const cancel=['cancel','Abbrechen','Cancel'],close=['close','Schließen','Close'];
+    const files=[['project','Projekt sichern','Back up project'],['backup','JSON sichern','Back up JSON'],
+      ['restore','Dashboard wiederherstellen','Restore dashboard'],['import','Rotapfel-Sicherung importieren','Import Rotapfel backup']];
+    const publication=[['publish','Veröffentlichen','Publish'],['update','Veröffentlichung aktualisieren','Update publication'],
+      ['repair','Kopie veröffentlichen','Publish copy'],['access','Veröffentlichungsmodus ändern','Change publishing mode'],
+      ['open','Dashboard öffnen','Open dashboard'],['remove','Veröffentlichung entfernen','Remove publication']];
+    return [
+      ['overview','Dashboard-Verwaltung','Dashboard management',[
+        ['create','Dashboard erstellen','Create dashboard'],['name','Dashboard-Name eingeben','Enter dashboard name'],
+        ['profile','Standard-Geräteprofil wählen','Select default device profile'],['save','Speichern','Save'],cancel,
+        ['search','Dashboard suchen','Search dashboards'],['filter','Nach Veröffentlichung filtern','Filter by publication'],
+        ['sort','Dashboards sortieren','Sort dashboards'],['table','Tabelle anzeigen','Show table'],['tiles','Kacheln anzeigen','Show cards'],
+        ['layout','Layout bearbeiten','Edit layout'],['more','Mehr öffnen','Open More'],['order','Tabs und Räume sortieren','Reorder tabs and rooms'],
+        ['edit','Dashboard umbenennen','Rename dashboard'],['duplicate','Dashboard duplizieren','Duplicate dashboard'],
+        ['history','Versionen öffnen','Open versions'],...publication,['delete','Dashboard endgültig löschen','Delete dashboard permanently'],
+        ['confirm','Löschen mit Veröffentlichung bestätigen','Confirm deletion including publication'],
+        ['options','Optionen öffnen','Open options'],['language','Sprache wechseln','Change language'],['reload','Frontend neu laden','Reload frontend'],
+        ['resources','Custom-Card-Ressourcen öffnen','Open custom card resources'],['ha','HA-Dashboard importieren','Import HA dashboard'],
+        ['export','YAML exportieren','Export YAML'],...files,['report','Fehler melden','Report a bug'],['test','Änderungen testen','Test changes'],
+        ['bugTest','Fehlermeldung testen','Test bug report'],['sidebar','HA-Seitenleiste öffnen','Open HA sidebar'],
+        ['panes','Reiter wechseln','Switch panels'],['keyboard','Reiter per Pfeiltasten, Pos1 oder Ende wechseln','Switch panels with arrows, Home or End'],
+        ['escape','Mit Escape schließen oder Fokus zurücksetzen','Close or return focus with Escape'],
+        ['touch','Schaltfläche antippen','Tap a button'],['scroll','Spalte scrollen','Scroll a column'],['resize','Fenstergröße ändern','Resize window']]],
+      ['publication','Veröffentlichung und Zugriff','Publication and access',[
+        ...publication,['mode','Zugriff auswählen','Choose access'],['admin','Nur Administratoren wählen','Select administrators only'],
+        ['users','Alle angemeldeten Benutzer wählen','Select all signed-in users'],['visibility','Sichtbarkeit bei Veröffentlichung wählen','Select visibility on publication'],
+        ['original','Originalregeln beibehalten','Keep original rules'],['override','Erweiterte Sichtbarkeit bestätigen','Confirm expanded visibility'],
+        ['rule','Regel bearbeiten','Edit rule'],['replace','Regel ersetzen','Replace rule'],['card','Betroffene Karte öffnen','Open affected card'],
+        ['check','Veröffentlichung erneut prüfen','Recheck publication'],['apply','Übernehmen','Apply'],['confirm','Veröffentlichung bestätigen','Confirm publication'],cancel]],
+      ['resources','Custom-Card-Ressourcen','Custom card resources',[
+        ['search','Karten suchen','Search cards'],['refresh','Erneut suchen','Search again'],['type','Kartentyp ergänzen','Add card type'],
+        ['allow','Kartentyp freigeben','Allow card type'],['deny','Freigabe aufheben','Revoke approval'],['all','Alle auswählen','Select all'],
+        ['none','Alle abwählen','Deselect all'],['save','Speichern','Save'],['outside','Außerhalb tippen','Tap outside'],close]],
+      ['versions','Versionen und Abgleich','Versions and comparison',[
+        ['name','Sicherungspunkt benennen','Name restore point'],['create','Sicherungspunkt erstellen','Create restore point'],
+        ['select','Gespeicherte Version wählen','Select saved version'],['left','Version A wählen','Choose version A'],['right','Version B wählen','Choose version B'],
+        ['compare','Versionen vergleichen','Compare versions'],['details','Kartenänderungen aufklappen','Expand card changes'],
+        ['comparisonClose','Vergleich schließen','Close comparison'],['restore','Version wiederherstellen','Restore version'],
+        ['delete','Sicherungspunkt löschen','Delete restore point'],close]],
+      ['backup','Sicherung und Wiederherstellung','Backup and restore',[
+        ...files,['file','Sicherungsdatei auswählen','Select backup file'],['name','Wiederhergestellte Kopie benennen','Name restored copy'],
+        ['copy','Als Kopie importieren','Import as a copy'],['overwrite','Dashboard überschreiben und vorher sichern','Replace dashboard and save restore point'],
+        ['restoreProject','Projekt als unabhängige Dashboards wiederherstellen','Restore project as independent dashboards'],cancel]],
+      ['import','Import und Export','Import and export',[
+        ['ha','HA-Dashboard importieren','Import HA dashboard'],['source','Quelle wechseln','Switch source'],['direct','Dashboard aus Home Assistant wählen','Select dashboard from Home Assistant'],
+        ['yaml','Dashboard-YAML einfügen','Paste dashboard YAML'],['path','Quellpfad für interne Links eingeben','Enter source path for internal links'],
+        ['name','Name der Kopie ändern','Change copy name'],['profile','Zielprofil wählen','Select target profile'],['visibility','Sichtbarkeit bei Veröffentlichung wählen','Choose visibility on publication'],
+        ['confirm','Sichtbarkeit bestätigen','Confirm visibility'],['preview','Importvorschau anzeigen','Preview import'],['save','Als neues Layout speichern','Save as new layout'],
+        ['file','Datei auswählen','Select file'],...files,['export','YAML exportieren','Export YAML'],cancel]]
+    ];
+  }
   async resourceManager(){
     const overlay=document.createElement('div');
     overlay.classList.add('manager-popup');overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
@@ -516,7 +944,13 @@ class RotapfelDashboardManager extends HTMLElement {
     this.updateExternalCards();
   }
   uid(){return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;}
-  async api(action,data){return this._hass.callApi(data?'POST':'GET',`rotapfel_dashboard_manager/${action}?language=${rotapfelLanguage(this._hass,this._country)}`,data);}
+  async api(action,data){
+    const finish=this._session?.request(action);
+    try{
+      const result=await this._hass.callApi(data?'POST':'GET',`rotapfel_dashboard_manager/${action}?language=${rotapfelLanguage(this._hass,this._country)}`,data);
+      finish?.(true);return result;
+    }catch(error){finish?.(false);throw error;}
+  }
   availableUpdate(){
     const repository='bax680/rotapfel-homeassistant-dashboard-manager';
     const updates=Object.entries(this._hass?.states||{}).filter(([id])=>id.startsWith('update.'));
@@ -942,11 +1376,19 @@ class RotapfelDashboardManager extends HTMLElement {
         dialog.querySelector('[data-error]').textContent=error?.body?.message||error?.message||String(error);
       }finally{apply.disabled=false;}
     };
-    dialog.showModal();
+    showRotapfelDialog(dialog);
     if(navigation){
       navigationMode?.focus({preventScroll:true});
       get('presentation-navigation-start')?.scrollIntoView({block:'start'});
     }
+  }
+  // Use permanent keys, not labels, indices or the controls currently mounted in the DOM.
+  // Conditional commands must also be reportable after leaving their screen.
+  feedbackCatalog(t){
+    const lang=t('de','en')==='de'?1:2;
+    const groups=[...this.dashboardFeedbackAreas(),...this.layoutFeedbackAreas(),
+      ...this.positionFeedbackAreas(),...this.cardFeedbackAreas(),...this.reportFeedbackAreas()];
+    return groups.map(area=>[area[0],area[lang],area[3].map(row=>[area[0]+'.'+row[0],row[lang]])]);
   }
   feedbackKind(){
     const version=this._installedVersion;
@@ -954,6 +1396,37 @@ class RotapfelDashboardManager extends HTMLElement {
     if(ROTAPFEL_CHECKLIST_VERSIONS.includes(version))return 'checklist';
     if(['1.0.0','2.0.13','2.0.14','2.0.15','2.1.0','2.2.0'].includes(version))return 'issue';
     return null;
+  }
+  reportFeedbackAreas(){
+    const transfer=[['copy','Bericht kopieren','Copy report'],['text','Text exportieren','Export text'],['json','JSON exportieren','Export JSON'],
+      ['manual','GitHub manuell öffnen','Open GitHub manually'],['fallback','Formular ohne Berichtsfelder öffnen','Open form without report fields'],
+      ['paste','Vollständigen Text manuell kopieren','Copy full text manually'],['draft','Entwurf laden','Load draft'],['reset','Entwurf zurücksetzen','Reset draft'],
+      ['previewDetails','Vorschau-Diagnose öffnen','Open preview diagnostics'],['include','Vorschau-Diagnose beifügen oder entfernen','Include or remove preview diagnostics'],
+      ['close','Schließen','Close']];
+    return [
+      ['report','Fehler melden','Report a bug',[
+        ['open','Fehlerbericht öffnen','Open bug report'],['area','Bereich auswählen','Select area'],['problem','Art des Problems auswählen','Select type of problem'],
+        ['show','Aktionen einblenden','Show actions'],['action','Aktion auswählen','Select action'],['location','Genaue Stelle eingeben','Enter exact location'],
+        ['title','Titel eingeben','Enter title'],['describe','Beschreibung eingeben','Enter description'],['steps','Schritte eingeben','Enter steps'],
+        ['expected','Erwartetes Verhalten eingeben','Enter expected behavior'],['observed','Tatsächliches Verhalten eingeben','Enter actual behavior'],
+        ['remarks','Bemerkungen eingeben','Enter remarks'],['review','Öffentliche Vorschau prüfen','Review public preview'],
+        ['history','Sitzungsdiagnose ansehen','View session diagnostics'],['record','Verlauf ein- oder ausschalten','Toggle recording'],
+        ['erase','Verlauf leeren','Clear history'],['saveLog','Auszug speichern','Save excerpt'],['attach','Auszug beifügen oder entfernen','Include or remove excerpt'],
+        ['github','Fehlermeldung auf GitHub öffnen','Open bug report on GitHub'],...transfer]],
+      ['idea','Verbesserung vorschlagen','Suggest an improvement',[
+        ['open','Vorschlag öffnen','Open suggestion'],['area','Bereich auswählen','Select area'],['kind','Vorschlagsart auswählen','Select suggestion type'],
+        ['action','Aktion auswählen','Select action'],['location','Genaue Stelle eingeben','Enter exact location'],['title','Titel eingeben','Enter title'],
+        ['today','Ablauf beschreiben','Describe workflow'],['change','Wunsch eingeben','Enter requested change'],['benefit','Nutzen beschreiben','Describe benefit'],
+        ['example','Beispiel eingeben','Enter example'],['review','Vorschlag ansehen','Review suggestion'],['github','Vorschlag auf GitHub öffnen','Open suggestion on GitHub'],
+        ...transfer.filter(([key])=>!['previewDetails','include'].includes(key))]],
+      ['checklist','Änderungen testen','Test changes',[
+        ['open','Testliste öffnen','Open checklist'],['rate','Bewertung wählen','Select result'],['reason','Nicht anwendbar begründen','Explain not applicable'],
+        ['comment','Bemerkung eingeben','Enter remark'],['failure','Fehlerbeschreibung eingeben','Enter error description'],
+        ['sample','Testdashboard erstellen','Create sample dashboard'],['image','Beispielbild öffnen','Open example image'],['zoom','Bild vergrößern','Enlarge image'],['fit','Bild einpassen','Fit image'],
+        ['previous','Früheren Entwurf öffnen','Open earlier draft'],['previousText','Früheren Entwurf als Text exportieren','Export earlier draft as text'],
+        ['previousJson','Früheren Entwurf als JSON exportieren','Export earlier draft as JSON'],['warning','Fehlerhinweis bestätigen','Confirm error warning'],
+        ['github','Testbericht auf GitHub öffnen','Open test report on GitHub'],...transfer]]
+    ];
   }
   combinedChecklist(version='2.1.8'){
     const prior=this.releaseChecklist('2.1.7');
@@ -1016,6 +1489,7 @@ class RotapfelDashboardManager extends HTMLElement {
     return [...prior,...extra,...current];
   }
   releaseChecklist(version=this._installedVersion){
+    if(version==='2.3.1')return [['project2-3-1',this.t('Projektänderung','Project change'),this.t('Prüfe die in den Versionshinweisen beschriebene Änderung und lade neu.','Check the change described in the release notes and reload.'),this.t('Die Änderung bleibt wirksam.','The change persists.')]];
     if(version==='2.2.5')return [['project2-2-5',this.t('Projektänderung','Project change'),this.t('Füge eine prozentkodierte Karte ein. Prüfe Abbrechen, Übernehmen und erneutes Öffnen.','Paste a percent-encoded card. Check cancel, accept and reopen.'),this.t('Nur die bestätigte Vorschau ersetzt die Eingabe. Klartext bleibt erhalten.','Only the confirmed preview replaces the input. Plain text stays unchanged.')]];
     if(version==='2.2.4')return [['local99',this.t('Auftrag 99','Task 99'),this.t('Verschiebe die Karte direkt nach dem Öffnen. Ziehe ohne vorherige Rahmenanpassung rechts, unten und diagonal in beide Richtungen. Speichere und lade neu.','Move the card just after opening. Without fitting the frame first, drag the right, bottom and corner handles both ways. Save and reload.'),this.t('Die Karte folgt dem Griff bis zur zulässigen Grenze. Position und Größe bleiben nach dem Speichern erhalten.','The card follows each handle up to the allowed boundary. Position and size persist after saving.')]];
     if(version==='2.2.3')return [['local97',this.t('Kartengriffe','Card handles'),this.t('Ziehe den rechten Griff schnell über die Raumleiste. Prüfe unten und diagonal mit freier Fläche.','Drag the right handle quickly past the room selector. Test bottom and diagonal resizing in free space.'),this.t('Die Karte endet an der Grenze. Die freie Achse bleibt beweglich.','The card stops at the boundary. The free axis still moves.')]];
@@ -1751,10 +2225,136 @@ class RotapfelDashboardManager extends HTMLElement {
     }
   }
 
+  bindBugChoices(form,t,idea=false){
+    const catalog=this.feedbackCatalog(t);
+    const generic=[['other',t('Sonstiges','Other')],['unsure',t('Nicht sicher','Not sure')]];
+    const problems=idea?[
+      ['simplify',t('Bedienung vereinfachen','Simplify interaction')],['appearance',t('Darstellung verbessern','Improve appearance')],
+      ['extend',t('Funktion erweitern','Extend a feature')],['new',t('Neue Funktion ergänzen','Add a feature')],
+      ['accessibility',t('Barrierefreiheit verbessern','Improve accessibility')],['speed',t('Ablauf beschleunigen','Speed up a workflow')],...generic
+    ]:[
+      ['unresponsive',t('Aktion reagiert nicht','Action does not respond')],
+      ['result',t('Ergebnis stimmt nicht','Incorrect result')],
+      ['input',t('Eingabe wird verändert','Input is changed')],
+      ['geometry',t('Position oder Größe stimmt nicht','Incorrect position or size')],
+      ['appearance',t('Darstellung stimmt nicht','Incorrect appearance')],
+      ['lost',t('Änderung geht verloren','Change is lost')],
+      ['missing',t('Inhalt fehlt','Missing content')],['double',t('Inhalt erscheint doppelt','Duplicate content')],
+      ['error',t('Fehlermeldung erscheint','Error message appears')],
+      ['aborted',t('Vorgang bricht ab','Operation stops unexpectedly')],
+      ['slow',t('Reaktion ist verzögert','Delayed response')],...generic
+    ];
+    const [area,problem,action]=['area',idea?'kind':'problem','action'].map(key=>form.elements.namedItem('bug-'+key));
+    const details=action.closest('details');
+    const fill=(select,rows)=>select.replaceChildren(new Option(t('Bitte auswählen …','Please select …'),''),
+      ...rows.map(([code,label])=>new Option(label,code)));
+    const restore=(select,value)=>{
+      if(!value||typeof value!=='string')return;
+      select.value=value;
+      // Older drafts can contain free text or retired choices. Keep them as text, never markup.
+      if(select.selectedIndex<0)select.add(new Option(value,value,false,true));
+    };
+    const scopes=new Map(catalog.map(([id,label])=>[id,label]));
+    const known=new Set(catalog.flatMap(([, ,actions])=>actions.map(([key])=>key)));
+    let lastArea,lastProblem;
+    const refresh=(saved=null)=>{
+      if(saved){
+        fill(area,[...scopes,...generic]);fill(problem,problems);
+        restore(area,saved.area);restore(problem,idea?saved.kind:saved.problem);
+      }
+      if(saved||lastArea!==area.value){
+        const prior=saved?saved.action:action.value;
+        lastArea=area.value;
+        fill(action,generic);
+        for(const [id,label,rows] of catalog){
+          if(scopes.has(area.value)&&area.value!==id)continue;
+          const group=document.createElement('optgroup');group.label=label;
+          for(const [key,text] of rows)group.append(new Option(text,key));
+          action.append(group);
+        }
+        if(saved&&prior&&!known.has(prior))restore(action,prior);
+        else {action.value=prior||'';if(action.selectedIndex<0)action.value='';}
+      }
+      if(details&&(saved||lastProblem!==problem.value||problem.value==='unresponsive'||action.value))
+        details.open=problem.value==='unresponsive'||!!action.value;
+      lastProblem=problem.value;
+    };
+    const labels=fields=>{
+      for(const select of [area,problem,action]){
+        const option=select.selectedOptions[0];
+        if(!select.value||!option)continue;
+        const group=select===action&&!scopes.has(area.value)&&option.closest('optgroup');
+        fields[select.name.slice(4)]=(group?group.label+' · ':'')+option.textContent;
+      }
+      return fields;
+    };
+    return {refresh,labels};
+  }
+  sessionControls(t){
+    return `<details id="session-controls">
+      <summary>${t('Sitzungsdiagnose','Session diagnostics')}</summary>
+      <p>${t('Seit dem Öffnen nur im Arbeitsspeicher: höchstens 100 Ereignisse aus 15 Minuten. Ausschalten oder Schließen des Managers löscht den Verlauf.',
+        'In memory since opening the manager: at most 100 events from the past 15 minutes. Turning recording off or closing the manager clears the history.')}</p>
+      <label><input id="session-record" type="checkbox"> ${t('Verlauf aufzeichnen','Record history')}</label>
+      <p>${t('Zeit seit Start, Bereich, Aktion, Impuls, Start und Ergebnis. „delivered“ bedeutet nur zugestellt, „open“ noch ohne Ergebnis.',
+        'Time since opening, area, action, trigger, start and result. “delivered” only means dispatched; “open” means no result yet.')}</p>
+      <pre id="session-log" tabindex="0"></pre>
+      <div class="actions">
+        <button id="session-save" type="button" class="secondary">${t('Als Datei speichern','Save as file')}</button>
+        <button id="session-clear" type="button" class="secondary">${t('Leeren','Clear')}</button>
+      </div>
+      <label><input id="session-attach" type="checkbox"> ${t('Gezeigten Auszug dem öffentlichen Fehlerbericht beifügen','Include the displayed excerpt in the public bug report')}</label>
+      <p>${t('Nur für diese Meldung. Abwählen entfernt den Auszug vor der Übergabe. Bereits geöffnete Seiten, Kopien und Dateien bleiben unverändert.',
+        'For this report only. Uncheck to remove the excerpt before handoff. Previously opened pages, copies and files are unaffected.')}</p>
+    </details>`;
+  }
+  bindSessionControls(form,t,update){
+    const history=this._session;
+    const get=id=>form.querySelector('#session-'+id);
+    const record=get('record'),attach=get('attach'),log=get('log'),save=get('save'),clear=get('clear');
+    // Freeze the displayed text, not a reference to mutable events. Even an
+    // operation completing while this form is open must not change consent.
+    let excerpt='',closed=false;
+    const refresh=()=>{
+      if(closed)return;
+      excerpt=history?.read()||'';
+      log.textContent=excerpt||t('Kein Verlauf vorhanden.','History is empty.');
+      record.disabled=!history;record.checked=!!history?.enabled;
+      attach.checked=false;attach.disabled=save.disabled=clear.disabled=!excerpt;
+    };
+    refresh();
+    if(history)history.onDrop=()=>{refresh();update();};
+    record.oninput=record.onchange=()=>{
+      if(!closed&&history&&history.enabled!==record.checked)history.setRecording(record.checked);
+    };
+    clear.onclick=()=>{if(!closed)history?.clear();};
+    const checkAge=()=>{if(!closed)history?.read();};
+    // Background tabs can throttle expiry timers. Check again on use, including
+    // the manual link, before allowing the browser to follow an old URL.
+    form.querySelector('#feedback-handoff').addEventListener('click',checkAge,true);
+    save.onclick=()=>{
+      checkAge();
+      if(!excerpt||!form.isConnected||!form.closest('dialog').open)return;
+      const link=document.createElement('a');
+      const url=URL.createObjectURL(new Blob([excerpt],{type:'text/plain;charset=utf-8'}));
+      link.href=url;link.download='rotapfel-session.txt';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    return {
+      refresh,
+      included(){checkAge();return attach.checked&&excerpt?t('Sitzungsdiagnose','Session diagnostics')+':\n'+excerpt:'';},
+      dispose(){
+        closed=true;if(history)history.onDrop=null;
+        attach.checked=false;log.textContent='';excerpt='';
+      }
+    };
+  }
   openProjectFeedback(kind,previous=false){
     if(previous&&(kind!=='checklist'||this._installedVersion!=='2.1.10'))return;
-    const testingBug=kind==='test-bug'&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10'].includes(this._installedVersion);
-    if(!testingBug&&kind!==this.feedbackKind())return;
+    const hasBugTest=['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10'].includes(this._installedVersion);
+    const testingBug=kind==='test-bug'&&hasBugTest;
+    const issue=kind==='issue',idea=kind==='idea',columnsMode=issue||idea;
+    if(!testingBug&&kind!==this.feedbackKind()&&!(issue&&this.feedbackKind()==='checklist')&&!(idea&&this.feedbackKind()))return;
     const t=(de,en)=>this.t(de,en),e=value=>this.esc(value);
     const checklist=kind==='checklist',version=previous?'2.1.9':this._installedVersion;
     const readPrevious=()=>{
@@ -1762,21 +2362,53 @@ class RotapfelDashboardManager extends HTMLElement {
       catch{return null;}
     };
     if(previous&&!Array.isArray(readPrevious()?.results))return;
+    this._closeFeedback?.();
     const haVersion=(previous?readPrevious()?.environment:this._hass?.config?.version)||t('Unbekannt','Unknown');
     const steps=checklist?this.releaseChecklist(version):[];
     const sections=['2.1.8','2.1.9'].includes(version)
       ? {0:'A · 2.1.7',12:'B · 2.1.8',...(version==='2.1.9'?{42:'C · 2.1.9'}:{})}
       : {};
-    const previewDiagnostic=previous?null:this._lastPreviewDiagnostic;
-    const bugFields=[['title',t('Titel','Title')],['area',t('Bereich','Area')],['description',t('Beschreibung','Description')],['steps',t('Schritte zum Nachstellen','Steps to reproduce')],['expected',t('Erwartetes Verhalten','Expected behavior')],['observed',t('Tatsächliches Verhalten','Actual behavior')],['evidence',t('Bemerkungen','Remarks')]];
+    const previewDiagnostic=previous||idea?null:this._lastPreviewDiagnostic;
+    const diagnosticLabel=issue?t('Gezeigte Vorschau-Diagnose dem öffentlichen Fehlerbericht beifügen','Include the displayed preview diagnostics in the public bug report'):t('Gezeigte Diagnose dem öffentlichen Testbericht beifügen','Include the displayed diagnostics in the public test report');
+    const bugFields=idea?[
+      ['title',t('Titel','Title')],['area',t('Betroffener Bereich','Affected area')],['kind',t('Art des Vorschlags','Type of suggestion')],
+      ['action',t('Betroffene Aktion','Affected action')],['location',t('Genaue Stelle','Exact location')],
+      ['today',t('Heutiger Ablauf','Current workflow')],['change',t('Gewünschte Änderung','Requested change')],
+      ['benefit',t('Nutzen','Benefit')],['example',t('Beispiel','Example')]
+    ]:[['title',t('Titel','Title')],['area',t('Bereich','Area')],['description',t('Beschreibung','Description')],['steps',t('Schritte zum Nachstellen','Steps to reproduce')],['expected',t('Erwartetes Verhalten','Expected behavior')],['observed',t('Tatsächliches Verhalten','Actual behavior')],['evidence',t('Bemerkungen','Remarks')]];
+    if(issue)bugFields.splice(1,1,
+      ['area',t('Betroffener Bereich','Affected area')],['problem',t('Art des Problems','Type of problem')],
+      ['action',t('Betroffene Aktion','Affected action')],['location',t('Genaue Stelle','Exact location')]);
+    const bugForm=()=>{
+      const labels=Object.fromEntries(bugFields);
+      const text=name=>{
+        const required=idea&&['title','change'].includes(name)?'required':'';
+        return `<label>${labels[name]}${required?' *':''}${name==='title'?`<input name="bug-title" ${required}>`:`<textarea name="bug-${name}" rows="3" ${required}></textarea>`}</label>`;
+      };
+      const choice=name=>`<label>${labels[name]}<select name="bug-${name}" ${name==='area'?'autofocus':''}></select></label>`;
+      return `<div class="bug-columns"><section><h3>${t('Einordnung','Classification')}</h3>
+        <p>${t('Alle Angaben hier sind freiwillig. Der Bereich grenzt die Aktionen ein.','All fields here are optional. The area narrows down the actions.')}</p>
+        ${choice('area')}${choice(idea?'kind':'problem')}
+        ${idea?choice('action'):`<details id="bug-actions"><summary>${labels.action}</summary>${choice('action')}</details>`}
+        ${text('location')}</section>
+        <section><h3>${idea?t('Dein Vorschlag','Your suggestion'):t('Fehlerbeschreibung','Bug description')}</h3>
+        ${idea?`<p>${t('* Nur Titel und gewünschte Änderung sind erforderlich.','* Only the title and requested change are required.')}</p>`:''}
+        ${(idea?['title','today','change','benefit','example']:['title','description','steps','expected','observed','evidence']).map(text).join('')}</section>
+        <section><h3>${t('Öffentliche Vorschau','Public preview')}</h3>
+        ${issue?this.sessionControls(t):''}
+        <p>${t('Entferne private Informationen vor der Übergabe.','Remove private information before handing off the report.')}</p>
+        <pre id="bug-preview"></pre></section></div>`;
+    };
     const statuses={unchecked:t('Nicht geprüft','Not tested'),passed:t('Bestanden','Passed'),failed:t('Fehlgeschlagen','Failed')};
     if(checklist&&['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version))statuses.na=t('Nicht anwendbar','Not applicable');
     const destination='https://github.com/bax680/rotapfel-homeassistant-dashboard-manager/issues';
     const dialog=document.createElement('dialog');
     dialog.classList.add('feedback-dialog');
-    dialog.innerHTML=`<form method="dialog" aria-labelledby="feedback-title">
-      <h2 id="feedback-title">${checklist?t('Änderungen testen','Test changes'):testingBug?t('Fehlermeldung testen','Test bug report'):t('Fehler melden','Report a bug')}</h2>
-      <p>Rotapfel ${e(version)} · Home Assistant ${e(haVersion)}</p>
+    if(columnsMode)dialog.classList.add('bug-dialog');
+    dialog.innerHTML=`<form method="dialog" autocomplete="off" ${idea?'novalidate':''} aria-labelledby="feedback-title">
+      <h2 id="feedback-title">${idea?t('Verbesserung vorschlagen','Suggest an improvement'):checklist?t('Änderungen testen','Test changes'):testingBug?t('Fehlermeldung testen','Test bug report'):t('Fehler melden','Report a bug')}</h2>
+      ${idea?`<p>${t('Nur deine Angaben, keine Diagnose. Keine automatische Umsetzung: Wir entscheiden gemeinsam nach Machbarkeit und Aufwand.',
+        'Only your entries, no diagnostics. No automatic implementation: we decide together based on feasibility and effort.')}</p>`:`<p>Rotapfel ${e(version)} · Home Assistant ${e(haVersion)}</p>`}
       ${testingBug?`<p>${t('Verwende Testdaten und sende auf GitHub kein Test-Issue ab.','Use sample data and do not submit a test issue on GitHub.')}</p>`:''}
       <p>${t('Die Meldung ist nach dem Absenden öffentlich. Prüfe die Angaben und sende sie selbst auf GitHub ab.',
         'Your issue becomes public after submission. Review the details and submit it yourself on GitHub.')}</p>
@@ -1787,41 +2419,75 @@ class RotapfelDashboardManager extends HTMLElement {
         <label>${t('Bemerkung','Remark')}<textarea name="${id}-remark" rows="2"></textarea></label>
         ${['2.0.14a5','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)?`<label data-failure hidden>${t('Fehlerbeschreibung','Error description')}
           <textarea name="${id}-failure" rows="2"></textarea></label>`:''}
-      </fieldset>`).join(''):bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
+      </fieldset>`).join(''):columnsMode?bugForm():bugFields.map(([name,label])=>`<label>${label}${name==='title'||name==='area'?
         `<input name="bug-${name}" maxlength="200">`:`<textarea name="bug-${name}" rows="3"></textarea>`}</label>`).join('')}
       ${previewDiagnostic?`<details><summary>${t('Vorschau-Diagnose','Preview diagnostics')}</summary>
         <pre style="white-space:pre-wrap">${e(previewDiagnostic)}</pre>
         <label><input name="preview-diagnostic" type="checkbox">
-          ${t('Gezeigte Diagnose dem öffentlichen Testbericht beifügen','Include the displayed diagnostics in the public test report')}
+          ${diagnosticLabel}
         </label></details>`:''}
       <p role="status" id="feedback-status"></p><div id="feedback-handoff"></div>
-      <textarea id="feedback-copy-text" aria-label="${t('Bericht zum Kopieren','Report text to copy')}" readonly hidden rows="8"></textarea>
+      <textarea id="feedback-copy-text" aria-label="${idea?t('Vorschlag zum Kopieren','Suggestion text to copy'):t('Bericht zum Kopieren','Report text to copy')}" readonly hidden rows="8"></textarea>
       <div class="actions">
-        <button type="submit" id="feedback-submit">${checklist?t('Testbericht auf GitHub öffnen','Open test report on GitHub'):
+        <button type="submit" id="feedback-submit">${idea?t('Vorschlag auf GitHub öffnen','Open suggestion on GitHub'):checklist?t('Testbericht auf GitHub öffnen','Open test report on GitHub'):
           t('Fehlermeldung auf GitHub öffnen','Open bug report on GitHub')}</button>
-        <button type="button" class="secondary" id="feedback-copy">${t('Bericht kopieren','Copy report')}</button>
+        <button type="button" class="secondary" id="feedback-copy">${idea?t('Vorschlag kopieren','Copy suggestion'):t('Bericht kopieren','Copy report')}</button>
         <button value="close" class="secondary" formnovalidate>${t('Schließen','Close')}</button>
       </div>
     </form>`;
     this.shadowRoot.append(dialog);
     const form=dialog.querySelector('form'),submit=dialog.querySelector('#feedback-submit');
+    let switchColumn;
+    if(columnsMode){
+      const columns=form.querySelector('.bug-columns'),sections=[...columns.children];
+      const bar=document.createElement('div');bar.className='bug-tabs';bar.hidden=true;
+      bar.setAttribute('role','group');bar.setAttribute('aria-label',idea?t('Vorschlagsansicht','Suggestion view'):t('Berichtsansicht','Report view'));
+      let current=0;
+      const show=index=>{
+        current=index;
+        sections.forEach((section,i)=>{
+          section.hidden=!bar.hidden&&i!==index;
+          bar.children[i].setAttribute('aria-pressed',String(i===index));
+        });
+      };
+      switchColumn=show;
+      [t('Bereich','Area'),idea?t('Vorschlag','Suggestion'):t('Bericht','Report'),t('Vorschau','Preview')].forEach((label,i)=>{
+        const button=document.createElement('button');button.type='button';button.textContent=label;
+        button.className='secondary';button.onclick=()=>show(i);bar.append(button);
+      });
+      columns.before(bar);
+      const size=new ResizeObserver(()=>{
+        const compact=columns.clientWidth<870;
+        if(compact===!bar.hidden)return;
+        const focus=this.shadowRoot.activeElement;
+        const index=sections.findIndex(section=>section.contains(focus));
+        bar.hidden=!compact;show(index<0?current:index);
+        if(!compact&&bar.contains(focus))sections[current].querySelector('input,select,textarea,h3[tabindex]')?.focus();
+      });
+      size.observe(columns);
+      dialog.addEventListener('close',()=>size.disconnect(),{once:true});
+    }
     const status=dialog.querySelector('#feedback-status'),inputs=name=>form.elements.namedItem(name);
     const handoff=dialog.querySelector('#feedback-handoff');
     const copy=dialog.querySelector('#feedback-copy'),copyText=dialog.querySelector('#feedback-copy-text');
     const user=this._hass?.user?.id;
-    const prefix=checklist?'rotapfel-checklist:':'rotapfel-bug:';
+    // Historical test forms keep their existing drafts, separate from real reports.
+    const prefix=idea?'rotapfel-idea:':checklist?'rotapfel-checklist:':issue&&hasBugTest?'rotapfel-issue:':'rotapfel-bug:';
     const key=ver=>user?prefix+ver+':'+user:null;
     const storageKey=key(version);
     const values=()=>steps.map(([id,title,action,expected])=>({id,title,action,expected,status:inputs(id).value,
       remark:inputs(id+'-remark').value,failure:inputs(id+'-failure')?.value||''}));
     const bugValues=()=>Object.fromEntries(bugFields.map(([name])=>[name,inputs('bug-'+name).value]));
-    const draft=()=>({version,environment:haVersion,...(checklist?{results:values()}:{fields:bugValues()})});
+    const choices=columnsMode?this.bindBugChoices(form,t,idea):null;
+    // Persist stable codes; every public output uses the same translated representation.
+    const draft=(local=false)=>({...(idea?{}:{version,environment:haVersion}),...(checklist?{results:values()}:
+      {fields:choices&&!local?choices.labels(bugValues()):bugValues()})});
     const read=storage=>{
       try{return storage?JSON.parse(localStorage.getItem(storage)):null;}
       catch{return null;}
     };
     const persist=()=>{
-      try{if(!storageKey)throw Error();localStorage.setItem(storageKey,JSON.stringify(draft()));return true;}
+      try{if(!storageKey)throw Error();localStorage.setItem(storageKey,JSON.stringify(draft(true)));return true;}
       catch{status.textContent=t('Lokales Speichern fehlgeschlagen. Sichere den Bericht per Kopie oder Export.',
         'Local saving failed. Save the report by copying or exporting it.');return false;}
     };
@@ -1840,7 +2506,10 @@ class RotapfelDashboardManager extends HTMLElement {
           inputs(item.id+'-remark').value=item.remark||'';
           if(inputs(item.id+'-failure'))inputs(item.id+'-failure').value=item.failure||'';
         }
-      }else for(const [name] of bugFields)inputs('bug-'+name).value=saved?.fields?.[name]||'';
+      }else{
+        for(const [name] of bugFields)inputs('bug-'+name).value=saved?.fields?.[name]||'';
+        choices?.refresh(saved?.fields||{});
+      }
     };
     const showFailures=()=>{
       for(const [id] of steps){
@@ -1858,12 +2527,39 @@ class RotapfelDashboardManager extends HTMLElement {
       this.checklistPictures(dialog);
     }
     restore();
+    if(columnsMode){
+      inputs('bug-location').placeholder=t('Zum Beispiel Menü „Mehr“ oder eine nicht aufgeführte Aktion','For example, the More menu or an action not listed');
+      dialog.querySelector('#bug-preview').closest('section').querySelector('h3').tabIndex=-1;
+    }
     if(counter.isConnected)count();
     showFailures();
-    form.addEventListener('input',()=>{showFailures();persist();});
-    form.addEventListener('change',()=>{showFailures();persist();});
+    let revision=0,session;
+    const invalidate=()=>{
+      revision++;
+      handoff.querySelectorAll('a').forEach(link=>link.removeAttribute('href'));
+      handoff.replaceChildren();copyText.hidden=true;copyText.value='';status.textContent='';
+    };
+    const valid=()=>{
+      if(!dialog.open||!dialog.isConnected||this._hass?.user?.id!==user)return false;
+      if(!idea)return true;
+      const missing=['title','change'].map(name=>inputs('bug-'+name)).find(field=>!field.value.trim());
+      if(!missing)return true;
+      switchColumn(1);missing.focus();
+      status.textContent=t('Bitte gib einen Titel und die gewünschte Änderung ein.','Please enter a title and the requested change.');
+      return false;
+    };
+    const changed=event=>{
+      if(!dialog.open||!dialog.isConnected)return;
+      choices?.refresh();invalidate();preview();
+      if(event.target.closest('#session-controls')||event.target.name==='preview-diagnostic')return;
+      showFailures();persist();
+    };
+    form.addEventListener('input',changed);
+    form.addEventListener('change',changed);
     if(checklist&&!steps.length)submit.disabled=true;
-    const diagnosis=()=>inputs('preview-diagnostic')?.checked?previewDiagnostic:'';
+    const diagnosis=()=>idea?'':[
+      inputs('preview-diagnostic')?.checked?previewDiagnostic:'',session?.included()
+    ].filter(Boolean).join('\n\n');
     const summary=data=>{
       if(!data.results)return {};
       const counts=Object.entries(statuses).map(([id,label])=>
@@ -1878,37 +2574,51 @@ class RotapfelDashboardManager extends HTMLElement {
     const fullText=(data,details='')=>{
       const content=data.results?[...Object.values(summary(data)),...data.results.flatMap((item,i)=>item.action?
         [`#${i+1} ${item.title}\n${item.action}\n${t('Erwartet','Expected')}: ${item.expected}`]:[])]:bugFields.map(([id,label])=>label+':\n'+(data.fields?.[id]||''));
+      if(idea)return content.join('\n\n');
       return [`Rotapfel: ${data.version}`,`Home Assistant: ${data.environment||'—'}`,...content,details].join('\n\n');
     };
+    const preview=()=>{
+      if(choices)dialog.querySelector('#bug-preview').textContent=fullText(draft(),diagnosis());
+    };
+    if(issue)session=this.bindSessionControls(form,t,()=>{invalidate();preview();});
+    preview();
     const reveal=text=>{copyText.value=text;copyText.hidden=false;copyText.focus();copyText.select();};
     copy.onclick=async()=>{
+      if(!valid())return;
       const saved=persist();
-      const contents=fullText(draft(),diagnosis());
-      copyText.value=contents;
+      const contents=fullText(draft(),diagnosis()),at=revision;
+      const current=()=>dialog.open&&dialog.isConnected&&at===revision&&contents===fullText(draft(),diagnosis());
       try{
         await navigator.clipboard.writeText(contents);
-        if(saved&&!handoff.firstChild)status.textContent=t('Bericht kopiert.','Report copied.');
-      }catch{reveal(contents);}
+        if(current()&&saved&&!handoff.firstChild)status.textContent=t('Bericht kopiert.','Report copied.');
+      }catch{if(current())reveal(contents);}
     };
     const download=(data,format,details='')=>{
       const payload=format==='json'?JSON.stringify(details?{...data,diagnostic:details}:data,null,2):fullText(data,details);
       const url=URL.createObjectURL(new Blob([payload],{type:format==='json'?'application/json;charset=utf-8':'text/plain;charset=utf-8'}));
       const link=document.createElement('a');
-      link.href=url;link.download='rotapfel-'+data.version+'.'+format;link.click();
+      link.href=url;link.download='rotapfel-'+(idea?'improvement':data.version)+'.'+format;link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
     const addAction=(label,action)=>{
       const button=document.createElement('button');
       button.type='button';button.className='secondary';button.textContent=label;button.onclick=action;
-      form.querySelector('.actions').append(button);
+      // Local session controls have their own action row inside the preview.
+      submit.parentElement.append(button);
     };
+    if(columnsMode)addAction(idea?t('Vorschlag ansehen','Review suggestion'):t('Bericht ansehen','Review report'),()=>{
+      if(!valid())return;
+      preview();switchColumn(2);
+      const output=dialog.querySelector('#bug-preview');output.tabIndex=-1;output.focus();
+    });
     for(const format of ['txt','json'])addAction(format==='txt'?t('Text exportieren','Export text'):t('JSON exportieren','Export JSON'),
-      ()=>{persist();download(draft(),format,diagnosis());});
+      ()=>{if(valid()){persist();download(draft(),format,diagnosis());}});
     addAction(t('Entwurf zurücksetzen','Reset draft'),()=>{
       if(!confirm(t('Diesen Entwurf löschen?','Delete this draft?')))return;
       try{if(storageKey)localStorage.removeItem(storageKey);}
       catch{status.textContent=t('Entwurf konnte nicht gelöscht werden.','Could not delete the draft.');return;}
-      form.reset();showFailures();copyText.hidden=true;handoff.replaceChildren();
+      form.reset();showFailures();invalidate();session?.refresh();
+      if(choices){choices.refresh({});preview();}
     });
     if(checklist&&version==='2.1.10'&&Array.isArray(readPrevious()?.results)){
       addAction(t('Entwurf 2.1.9 öffnen','Open 2.1.9 draft'),()=>{
@@ -1932,12 +2642,13 @@ class RotapfelDashboardManager extends HTMLElement {
       addAction(t(`Entwurf ${oldVersion} als JSON exportieren`,`Export draft ${oldVersion} as JSON`),()=>download(historical,'json'));
     }
     const makeUrl=(fields={})=>{
-      const params=new URLSearchParams({template:checklist?'test-report.yml':'tester-feedback.yml',
-        version,environment:haVersion,...fields});
+      const params=new URLSearchParams(idea?{template:'improvement.yml',...fields}:{
+        template:checklist?'test-report.yml':'tester-feedback.yml',version,environment:haVersion,...fields});
       return destination+'/new?'+params;
     };
     const open=url=>{
-      const opened=window.open(url,'_blank');
+      let opened;
+      try{opened=window.open(url,'_blank');}catch{/* Offer the same explicit link below. */}
       if(opened){opened.opener=null;return;}
       const link=document.createElement('a');
       link.href=url;link.target='_blank';link.rel='noopener noreferrer';
@@ -1947,8 +2658,8 @@ class RotapfelDashboardManager extends HTMLElement {
     form.onsubmit=event=>{
       if(event.submitter?.value==='close')return;
       event.preventDefault();
-      if(checklist&&!steps.length)return;
-      handoff.replaceChildren();
+      if((checklist&&!steps.length)||!valid())return;
+      invalidate();
       const saved=persist();
       const data=draft(),details=diagnosis();
       if(version==='2.0.14a5'||['2.1.6','2.1.7','2.1.8','2.1.9','2.1.10','2.2.2'].includes(version)){
@@ -1957,13 +2668,21 @@ class RotapfelDashboardManager extends HTMLElement {
         if(suspect.length&&!confirm(t('Ein bestandener Prüfpunkt enthält einen Fehlerhinweis. Trotzdem an GitHub übergeben?','A passed check also reports an error. Continue to GitHub anyway?')+
           '\n'+suspect.map(item=>item.title).join('\n')))return;
       }
-      const fields=checklist?{title:'Rotapfel '+version+' · Test report',...summary(data)}:data.fields;
+      // URL-specific additions must never mutate the manual handoff or the draft.
+      const fields=checklist?{title:'Rotapfel '+version+' · Test report',...summary(data)}:{...data.fields};
       const field=checklist?'remarks':'evidence';
       if(details)fields[field]=[fields[field],details].filter(Boolean).join('\n\n');
       const url=makeUrl(fields);
       if(url.length<=6000){
         if(saved)status.textContent=t('Prüfe die Felder auf GitHub. Melde dich dort bei Bedarf an.',
           'Review the fields on GitHub. Sign in there if needed.');
+        // A sign-in redirect can lose the prefill. Keep the approved text
+        // selectable here until the next edit, expiry or withdrawal.
+        if(details){
+          copyText.value=fullText(data,details);copyText.hidden=false;
+          status.textContent+=' '+t('Fehlen Angaben, kopiere den vollständigen Text aus dem Feld unten.',
+            'If any details are missing, copy the full text from the field below.');
+        }
         open(url);
         return;
       }
@@ -1975,8 +2694,18 @@ class RotapfelDashboardManager extends HTMLElement {
       fallback.textContent=t('Formular ohne Berichtsfelder öffnen','Open form without report fields');
       handoff.append(fallback);
     };
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    dialog.showModal();
+    const dispose=()=>{
+      if(this._closeFeedback!==dispose)return;
+      this._closeFeedback=null;
+      session?.dispose();invalidate();
+      if(inputs('preview-diagnostic'))inputs('preview-diagnostic').checked=false;
+      if(choices)dialog.querySelector('#bug-preview').textContent='';
+      if(dialog.open)dialog.close();
+      dialog.remove();
+    };
+    this._closeFeedback=dispose;
+    dialog.addEventListener('close',dispose,{once:true});
+    showRotapfelDialog(dialog);
   }
   async measureSectionsImport(layout,dialog){
     const cards=layout.tabs.filter(tab=>tab.lovelaceImport?.type==='sections')
@@ -2180,7 +2909,7 @@ class RotapfelDashboardManager extends HTMLElement {
         dialog.remove();
         resolve(applySelection&&(mode==='original'||this.confirmVisibilityOverride())?mode:null);
       },{once:true});
-      dialog.showModal();
+      showRotapfelDialog(dialog);
     });
   }
   async openLovelaceImport(){
@@ -2353,7 +3082,7 @@ class RotapfelDashboardManager extends HTMLElement {
       }finally{setBusy(false);}
     };
     setMethod();
-    dialog.showModal();
+    showRotapfelDialog(dialog);
     try{
       sources=(await this.api('lovelace_import_sources')).sources;
       source.innerHTML='<option value="">'+t('Dashboard auswählen','Choose a dashboard')+'</option>'+
@@ -2543,7 +3272,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const dlg=document.createElement('dialog');dlg.id='rotapfel-compare-dialog';
       dlg.style.cssText='max-width:min(720px,95vw);width:100%;max-height:85vh;overflow:auto;border:1px solid #999;border-radius:14px;padding:22px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222)';
       dlg.innerHTML=`<h3>${this.t("Versionsvergleich","Version comparison")} · ${esc(d.name)}</h3><p>${this.t("Vergleich von","Comparing")} <strong>${esc(leftId==='current'?this.t("Aktueller Stand","Current state"):'Version A')}</strong> ${this.t("mit","with")} <strong>${esc(rightId==='current'?this.t("Aktueller Stand","Current state"):'Version B')}</strong>${this.t(". Änderungen werden von links nach rechts angezeigt.",". Changes are shown from left to right.")}</p>${row(this.t("Allgemeine Einstellungen geändert","General settings changed"),metadata)}${sections.map(sec=>`<section style="border-top:1px solid #9995;padding:10px 0"><strong>${esc(sec.label)}</strong>${row(this.t("Hinzugefügt","Added"),sec.added)}${row(this.t("Entfernt","Removed"),sec.removed)}${row(this.t("Verändert","Changed"),sec.changed)}</section>`).join('')}${row(this.t("Karten mit geänderten Positionen/Profil-Layouts","Cards with changed positions or profile layouts"),changedPositions)}<section style="border-top:1px solid #9995;padding:10px 0"><strong>${this.t("Detaillierte Kartenänderungen","Detailed card changes")}</strong><p style="font-size:12px;opacity:.75">${this.t("Karten aufklappen, um Vorher-/Nachher-Werte je Geräteprofil zu sehen.","Expand cards to see before and after values for each device profile.")}</p>${detailsHtml}</section><p style="font-size:12px;opacity:.75">${this.t("Der Vergleich verändert keine Konfiguration. „Verändert“ umfasst auch Änderungen an verschachtelten Einstellungen.","The comparison leaves the configuration intact. “Changed” includes changes to nested settings.")}</p><div style="text-align:right"><button id="rc-close" type="button">${this.t("Schließen","Close")}</button></div>`;
-      this.shadowRoot.append(dlg);dlg.querySelector('#rc-close').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.showModal();
+      this.shadowRoot.append(dlg);dlg.querySelector('#rc-close').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});showRotapfelDialog(dlg);
     }catch(err){alert(this.t("Versionsvergleich fehlgeschlagen: ","Could not compare versions: ")+errText(err));}
   }
   async manageDashboardHistory(d){
@@ -2592,7 +3321,7 @@ class RotapfelDashboardManager extends HTMLElement {
       try{const result=await this.api('restore_version',{id:d.id,version_id,confirm_overwrite:true,expected_updated_at:d.updated_at});this.items=result.dashboards;dialog.close();this.render();alert(this.t("Version wiederhergestellt. Falls veröffentlicht, bitte die Veröffentlichung aktualisieren.","Version restored. If the dashboard is published, update the publication."));}
       catch(err){alert(this.t("Wiederherstellung fehlgeschlagen: ","Restore failed: ")+errorText(err));}
     });
-    dialog.showModal();
+    showRotapfelDialog(dialog);
   }
   async downloadDashboardBackup(d=null){
     try{
@@ -2835,7 +3564,7 @@ class RotapfelDashboardManager extends HTMLElement {
         dialog.remove();
         resolve(result);
       },{once:true});
-      dialog.showModal();
+      showRotapfelDialog(dialog);
     });
   }
   async publicationAction(d,action){
@@ -3064,13 +3793,48 @@ class RotapfelDashboardManager extends HTMLElement {
       this.render();
     }
   }
+  // Labels are text; pane contents and action slots are trusted manager markup.
+  // A cancellable window can mark its existing cancel action with data-rw-cancel.
+  renderManagerWindow({key,title,panes,header='',status='',actions=''}){
+    const e=value=>this.esc(value),prefix='rw-'+key;
+    const columns=panes.map((_,i)=>`minmax(0,${i===0?'1.09':'1'}fr)`).join(' ');
+    return `<div class="rw-bounds"><main class="rw-window ${e(key)}${key==='layout'?' rw-layout':''}" aria-labelledby="${e(prefix)}-title">
+      <header class="rw-head">${header}<div class="rw-brand">
+        <svg class="rw-apple" viewBox="0 0 40 44" aria-hidden="true"><path fill="#398358" d="M20 11C20 4 25 1 34 2c-2 7-7 10-14 9"/><path fill="none" stroke="#754733" stroke-width="3" stroke-linecap="round" d="M20 15Q20 9 15 6"/><path fill="#b13337" d="M20 14C8 8 1 16 3 27c2 10 8 16 13 14l4-1 4 1c6 2 12-5 13-15 2-11-7-17-17-12Z"/><path fill="none" stroke="#fff" opacity=".55" stroke-width="2.5" stroke-linecap="round" d="M9 24q0-5 5-6"/></svg>
+        <div><div class="rw-kicker">Rotapfel Dashboard Manager</div><h1 tabindex="-1" id="${e(prefix)}-title">${e(title)}</h1></div>
+      </div></header>
+      <div class="rw-tabs" role="tablist" aria-label="${e(title)}" hidden>${panes.map((pane,i)=>`<button type="button" role="tab" id="${e(prefix)}-tab-${i}" aria-controls="${e(prefix)}-pane-${i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${e(pane.label)}</button>`).join('')}</div>
+      <div class="rw-body" style="--rw-columns:${columns}">${panes.map((pane,i)=>`<section class="rw-pane" id="${e(prefix)}-pane-${i}" tabindex="0" aria-labelledby="${e(prefix)}-label-${i}">
+        <h2 id="${e(prefix)}-label-${i}"><span class="rw-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${e(pane.icon)}"/></svg></span>${e(pane.label)}</h2>${pane.content}
+      </section>`).join('')}</div>
+      <footer class="rw-foot"><div class="rw-status" role="status" aria-atomic="true">${status}</div><div class="rw-foot-actions">${actions}</div></footer>
+    </main></div>`;
+  }
+  renderOverviewWindow({options,filters,results}){
+    const menu=this.t('Home Assistant Seitenleiste umschalten','Toggle Home Assistant sidebar');
+    return this.renderManagerWindow({
+      key:'overview',title:this.t('Dashboard-Verwaltung','Dashboard management'),
+      header:`<button type="button" class="secondary" id="rotapfel-ha-menu" aria-label="${menu}" title="${menu}">☰</button>`,
+      panes:[
+        {label:this.t('Dashboards','Dashboards'),icon:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+          content:filters+`<button type="button" data-rw-jump="1">${this.t('Auswahl anzeigen','Show selection')} →</button>`},
+        {label:this.t('Auswahl','Selection'),icon:'M3 6h2m4 0h12M3 12h2m4 0h12M3 18h2m4 0h12',content:results},
+        {label:this.t('Optionen','Options'),icon:'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',content:options}
+      ],
+      status:`<span id="dashboard-result-count"></span>${this.error?`<p class="error">${this.esc(this.error)}</p>`:''}`,
+      actions:`<button type="button" class="rw-primary" id="create">${this.t('+ Dashboard erstellen','+ Create dashboard')}</button>`
+    });
+  }
   render(){
     if(!this.isConnected)return;
+    this._closeFeedback?.();
+    const restoreWindow=this._unbindManagerWindow?.();this._unbindManagerWindow=null;
     const reopenPositionEditor=!!this._positionEditor;
     this._positionEditor?.close();
     this._editorImage?.();
     this._previewResizeObserver?.disconnect();this._canvasCardObserver?.disconnect();this._roomCardObserver?.disconnect();if(!this.shadowRoot)this.attachShadow({mode:'open'});
     const e=s=>this.esc(s), d=this.items?.find(x=>x.id===this.editing);
+    this.toggleAttribute('data-manager-window',true);
     this.syncManagerTheme();
     this.shadowRoot.innerHTML=`<style>
     :host{display:block;min-height:100%;background:var(--primary-background-color);color:var(--primary-text-color);font-family:Arial,sans-serif}
@@ -3147,48 +3911,24 @@ class RotapfelDashboardManager extends HTMLElement {
     @media(max-width:400px){.layout-action-set,.room-action-set{padding:9px;gap:6px}.layout-action-set button,.room-action-set button{font-size:12px;padding:8px 5px}}
 
 
-    .editor-card-preview-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:16px}
-    .editor-card-preview{min-width:0;padding:12px;border:1px solid var(--divider-color,#8885);border-radius:10px}
-    @media(min-width:761px){
-      .editor-card-preview-grid>div:first-child,.editor-card-preview-grid>.editor-card-preview,.editor-card-preview-grid>#d-preview{
-        min-width:0;max-height:min(62dvh,calc(85dvh - 130px));overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable
-      }
-      .editor-card-preview-grid :is(input,textarea,select){max-width:100%;box-sizing:border-box}
-    }
-    :is(dialog,div):has(>.editor-card-preview-grid):not(.design-dialog)>.actions:last-child{
-      position:sticky;bottom:0;z-index:2;background:var(--card-background-color,#fff);padding-block:6px
-    }
+    .editor-card-preview{min-width:0}
     .editor-card-preview-stage>.editor-card-preview-surface,.editor-card-preview-stage>div:not([style*="absolute"]){margin-inline:auto}
     .mod-designer label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;white-space:normal}
     .mod-designer input[type=checkbox]{flex:0 0 auto;width:20px;margin:0}
     .mod-designer details{border-top:1px solid var(--divider-color,#8999a8);padding:10px 0}
     .mod-designer summary{font-weight:bold;cursor:pointer}
     .mod-designer .mod-rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-    .design-dialog [hidden]{display:none!important}
     .design-choice{padding:10px 12px;border:1px solid var(--divider-color,#9995);border-radius:12px;margin-bottom:12px}
     .design-choice>label{display:grid;gap:6px;font-weight:600}
     .design-choice select{width:100%;min-width:0}
     .mod-designer button[data-default]{padding:4px 9px;min-height:28px;font-size:12px}
     .mod-designer input[type=checkbox]{width:auto}
-    .design-dialog [data-conflict]:not(:empty){border-left:4px solid #d67e2e;padding:10px}
-    @media(max-width:760px){
-      .design-dialog .editor-card-preview-grid:has(.mod-designer){grid-template-rows:minmax(0,1fr) auto;overflow:hidden;align-items:stretch}
-      .design-dialog .editor-card-preview-grid:has(.mod-designer)>div{overflow:auto;min-height:0}
-      .design-dialog .editor-card-preview-grid:has(.mod-designer)>#d-preview{max-height:34vh;position:static}
-    }
-    .design-dialog{display:flex;flex-direction:column}
-    .design-dialog>.editor-card-preview-grid{min-height:0;overflow:auto;align-content:start}
-    .design-dialog>.actions{flex-shrink:0}
-    @media(min-width:761px){
-      .design-dialog>.editor-card-preview-grid{overflow:hidden;grid-template-rows:minmax(0,1fr);align-items:stretch}
-      .design-dialog>.editor-card-preview-grid>div{max-height:none;min-height:0;overflow:auto}
-    }
+    .rw-card [data-conflict]:not(:empty){border-left:4px solid #d67e2e;padding:10px}
     .editor-card-preview summary{cursor:pointer;font-weight:700}
     .editor-card-preview-stage{position:relative;min-height:76px;overflow:hidden;pointer-events:none}
     .editor-card-preview-surface{position:relative;padding:0;border:0;overflow:hidden;transform-origin:top left}
     .editor-card-preview-surface .position-tile{border:0;box-shadow:none}
     .editor-card-preview-surface .external-card-preview{height:100%!important}
-    @media(max-width:760px){.editor-card-preview-grid{grid-template-columns:minmax(0,1fr)}}
     .external-card-preview{display:block;overflow:visible;height:auto!important;padding:8px;box-sizing:border-box}
     .external-card-preview:not([data-wrapper="true"]){background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
     .external-card-slot{display:block;width:100%;min-width:0;min-height:100px;color:var(--primary-text-color,#333)}
@@ -3433,12 +4173,30 @@ class RotapfelDashboardManager extends HTMLElement {
     .feedback-dialog [hidden]{display:none!important}
     .feedback-dialog details{margin:8px 0}
     .feedback-dialog summary{cursor:pointer;white-space:normal}
+    .bug-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+    .bug-dialog .bug-tabs button[aria-pressed=true]{color:var(--rw-blue);border-color:currentColor;background:var(--rw-soft)}
     .feedback-dialog .check-picture{overflow:auto;max-height:62dvh;max-width:100%;contain:inline-size}
     .feedback-dialog .check-picture img{display:block;width:100%;height:auto}
     .feedback-dialog .check-picture.large img{width:max(155%,800px);max-width:none}
     .feedback-dialog textarea{display:block;width:100%}
     .feedback-dialog legend{font-weight:bold;padding-inline:5px}
     .feedback-dialog fieldset{margin-block:12px}
+    dialog.rw-dialog.bug-dialog{width:calc(100% - 20px);max-width:calc(100% - 20px)!important;container:bug / inline-size}
+    .bug-columns{display:grid;grid-template-columns:1.09fr 1fr 1fr;gap:24px}
+    .bug-columns section{min-width:0;max-height:calc(var(--rw-layer-height,100dvh) * .55);overflow:auto;padding:6px;scroll-padding:8px}
+    .bug-columns h3{margin:0 0 12px;color:var(--rw-blue)}
+    .bug-columns section:nth-child(2) h3{color:var(--rw-red)}
+    .bug-columns section:last-child{background:var(--rw-last);padding:14px;border-radius:12px}
+    .bug-columns section:last-child h3{color:var(--rw-green)}
+    .bug-columns label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-block:10px}
+    .bug-columns :is(select,input,textarea){width:100%;min-width:0;box-sizing:border-box}
+    .bug-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+    #session-controls{padding:10px;border:1px solid var(--rw-line);border-radius:12px;background:var(--rw-panel);overflow-wrap:anywhere}
+    #session-controls label{display:flex;align-items:flex-start}
+    #session-controls input{width:auto;flex:none}
+    #session-log{max-height:12em;overflow:auto;background:var(--rw-soft);padding:8px;font:13px/1.5 monospace}
+    .bug-dialog form>.actions{max-height:calc(var(--rw-layer-height,100dvh) * .24);overflow:auto}
+    @container bug (width < 870px){.bug-columns{grid-template-columns:minmax(0,1fr)}.bug-columns section{max-height:none;overflow:visible}.bug-dialog form>.actions:last-child{position:static;max-height:none}}
     .feedback-dialog .actions>button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
     :host([data-manager-dark]) :is(.feedback-dialog,.design-choice) button:disabled{opacity:1;color:#d4dce4!important;background:#344351!important;border:1px dashed #9cb1c0!important}
     :host([data-manager-dark]) button:enabled:hover:not(.card-preview *,.position-workspace *,.editor-card-preview-stage *){filter:brightness(1.3)}
@@ -3496,12 +4254,12 @@ class RotapfelDashboardManager extends HTMLElement {
     .area-frame-existing[hidden],#idle-fields[hidden]{display:none!important}
     .batch-actions{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
     .batch-actions button{font-size:.87em;padding:6px}
-    .embedded-controls,dialog,.design-dialog,.editor-card-preview-grid~.actions{
+    .embedded-controls,dialog{
       --field-bg:#fff;--field-fg:#17212b;--field-help:#405469;--field-edge:#667889;
       --field-accent:#00658a;--field-error:#b00020;
       --field-hover:#edf2f7;--field-selected:#dceef6;--field-muted:#526479;color-scheme:light
     }
-    :host([data-manager-dark]) :is(.embedded-controls,dialog,.design-dialog,.editor-card-preview-grid~.actions){
+    :host([data-manager-dark]) :is(.embedded-controls,dialog){
       --field-bg:#192936;--field-fg:#f3f8fc;--field-help:#c4d6e5;--field-edge:#92adbf;
       --field-accent:#72deff;--field-error:#ffabab;
       --field-hover:#263c4d;--field-selected:#304b60;--field-muted:#9fb6c8;color-scheme:dark
@@ -3548,37 +4306,159 @@ class RotapfelDashboardManager extends HTMLElement {
       --wa-form-control-placeholder-color:var(--field-help);--wa-color-text-normal:var(--field-fg);--wa-color-text-quiet:var(--field-help);
       --ha-color-focus:var(--field-accent);--ha-color-text-danger:var(--field-error)
     }
-    :is(dialog,.design-dialog,.editor-card-preview-grid) :is(input:not([type=color]),textarea,select):not(.editor-card-preview-stage *){
+    dialog :is(input:not([type=color]),textarea,select):not(.editor-card-preview-stage *){
       border-color:var(--field-edge)!important;accent-color:var(--field-accent)
     }
-    :is(dialog,.design-dialog) [role=alert]:not(.editor-card-preview-stage *){color:var(--field-error)}
-    :is(dialog,.design-dialog)>.actions,.editor-card-preview-grid~.actions{background:var(--field-bg)!important;color:var(--field-fg)}
+    dialog [role=alert]:not(.editor-card-preview-stage *){color:var(--field-error)}
+    dialog>.actions{background:var(--field-bg)!important;color:var(--field-fg)}
     .rotapfel-position-overlay [data-resize-status]:empty{display:none}
-    #fut-room-preview:not([open]){display:block;position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none}
-    #fut-room-preview{width:min(860px,92vw);max-height:88dvh;box-sizing:border-box}
-    @media(max-width:980px){
-      .fut-layout-grid{grid-template-columns:minmax(0,1fr)}
-      .fut-scopes{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
-      .fut-scopes .layout-control-panel{grid-column:1/-1}
-    }
-    @media(max-width:650px){.fut-cards .room-editor{grid-template-columns:minmax(0,1fr)}}
-    </style><header class="fut-navigation"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt=""><strong>${this.t("Rotapfel","Rotapfel")}</strong>
-    <button class="secondary" id="fut-overview" aria-current="${d?'false':'page'}">${this.t("Dashboards","Dashboards")}</button>
-    <button class="secondary" id="fut-layout" ${d?'':'disabled'} aria-current="${d?'page':'false'}">${this.t("Layouteditor","Layout editor")}</button>
-    <button class="secondary" id="fut-position" ${d&&this.layout?.length?'':'disabled'}>${this.t("Positionierung","Positioning")}</button>
-    </header><div class="rotapfel-mobile-header"><button id="rotapfel-ha-menu" aria-label="${this.t("Home Assistant Seitenleiste öffnen","Open Home Assistant sidebar")}" title="${this.t("Home Assistant Menü","Home Assistant menu")}">☰</button><strong>Rotapfel Dashboard Manager</strong></div><main class="${!d?'overview':''}"><div style="font-size:12px;opacity:.75;margin:0 0 12px" title="${this.t("Frontend-Build der installierten Integration","Frontend build of the installed integration")}">Rotapfel Dashboard Manager · Version ${ROTAPFEL_FRONTEND_VERSION}</div>${d?`<div class="top fut-layout-top"><div class="fut-layout-title"><button class="secondary" id="back">${this.t("← Übersicht","← Overview")}</button><h1>${e(d.name)}</h1><div class="muted">${this.t("Layout-Editor","Layout editor")} · ${e(d.profile)} ${this.dirty?this.t("· Ungespeicherte Änderungen","· Unsaved changes"):''}</div></div><div class="fut-editor-primary"><button class="secondary" id="fut-open-preview">${this.t("Vorschau","Preview")}</button><button id="save-layout" ${this.dirty?'':'disabled'}>${this.t("Layout speichern","Save layout")}</button></div></div>
-    <h2 class="fut-visually-hidden">Tabs</h2>${this.layout?.length?this.renderTab():`${this.renderTabSelector()}${this.renderLayoutSettings()}<p class="muted">${this.t("Noch keine Tabs. Lege den ersten Tab an.","No tabs yet. Add a tab to get started.")}</p>`}`:
-    `<div class="top"><div><div class="brand"><img src="/rotapfel_dashboard_manager/red-apple-logo.png" alt="RED APPLE Logo"><div><h1>Rotapfel Dashboard Manager</h1><div class="muted">${this.t("Dashboard-Verwaltung","Dashboard management")}</div></div></div><div class="overview-create"><button id="create">${this.t("+ Dashboard erstellen","+ Create dashboard")}</button></div><div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION}${ROTAPFEL_FRONTEND_CHANNEL==='alpha'?' · Alpha '+ROTAPFEL_FRONTEND_ALPHA:''}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
+    ${rotapfelWindowCss}
+    [inert] button{pointer-events:none!important}
+    .rw-layout{--card-background-color:var(--rw-panel);--fut06-wash:color-mix(in srgb,var(--rw-blue) 10%,var(--rw-panel))}
+    .rw-layout .rw-pane>h2{z-index:5}
+    .rw-layout .rw-pane>h2,.rw-layout .rw-pane>h2 .rw-icon{color:var(--rw-tone)}
+    .rw-layout .rw-pane label{font-size:13px;font-weight:590;min-width:0;max-width:100%}
+    .rw-layout .rw-pane input[type=checkbox]{display:inline-block;width:19px;min-height:19px;height:19px;vertical-align:middle;accent-color:var(--rw-blue);margin:0 6px 0 0}
+    .rw-layout .rw-pane :is(.toolbar,.tabs,.editor-actions,.editor-menu-items,.room-sort-bar,.room-preview-picker){min-width:0;max-width:100%;flex-wrap:wrap;gap:8px}
+    .rw-layout .rw-pane :is(.editor-action-menu,.editor-actions>*,.order-tab,.room-preview-picker,.layout-control-group,.layout-control-content,.room-preview-controls>*){min-width:0;max-width:100%}
+    .rw-layout .rw-pane :is(.layout-band,.room-editor-side,.room-editor>div:first-child){margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+    .rw-layout .fut-scopes,.rw-layout .layout-control-panel,.rw-layout .layout-control-content,.rw-layout .tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0}
+    .rw-layout .fut-scopes h3{margin:0;min-height:28px}
+    .rw-layout .layout-control-group,.rw-layout .rw-batch,.rw-layout .rw-link,.rw-layout .room-editor-options{border:0;border-top:1px solid var(--rw-line);border-radius:0;padding:8px 0;margin-top:12px;background:transparent;box-shadow:none}
+    .rw-layout :is(.layout-control-group,.rw-batch,.rw-link,.room-editor-options)>summary{display:list-item;padding:12px 2px;cursor:pointer;font-size:15px;color:var(--rw-tone);min-height:44px}
+    .rw-layout .order-tab>button{text-align:start;white-space:normal;overflow-wrap:anywhere}
+    .rw-layout .order-tab>.order-tools{flex:none}
+    .rw-layout .order-tools button.secondary{width:44px!important;min-height:44px!important}
+    .rw-layout .rw-pane :is([data-tab].active,[data-fut-scope][aria-pressed=true]){background:var(--fut06-wash)!important;color:var(--rw-blue)!important;border-color:var(--rw-blue);box-shadow:inset 3px 0 var(--rw-blue)!important;outline:0}
+    .rw-layout .rw-pane :is([data-tab].active,[data-fut-scope][aria-pressed=true]):focus-visible{outline:3px solid var(--rw-focus)}
+    .rw-layout .rw-pane :is(#add-tab,#add-room,#add-tab-card){background:var(--rw-soft);color:var(--rw-blue);border:1px solid var(--rw-line)}
+    .rw-layout .rw-pane :is(#position-editor,[data-room-action=add-type],[data-side-action=custom]),.rw-layout .rw-foot #save-layout{background:var(--rw-primary);color:white;border-color:var(--rw-primary)}
+    .rw-layout .rw-pane .layout-action-danger{color:var(--rw-red)}
+    .rw-layout .rw-pane .room-editor{display:block;min-width:0}
+    .rw-layout .rw-pane .room-collapsible{overflow:visible}
+    .rw-layout .room-sort-bar{display:flex;justify-content:space-between;margin-bottom:12px}
+    .rw-layout .room-sort-bar select{width:auto;margin:0}
+    .rw-layout .room-card-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;margin:12px 0}
+    .rw-layout .room-card-item.selected{border-color:var(--rw-red);box-shadow:0 0 0 2px color-mix(in srgb,var(--rw-red) 16%,transparent)}
+    .rw-layout .room-card-item:focus-visible{outline-offset:1px}
+    .rw-layout .room-card-item:has(.order-tools){height:auto;min-height:222px;grid-template-rows:32px 100px 18px auto}
+    .rw-layout .room-editor-side{position:static}
+    .rw-layout .room-editor-side .editor-actions button{flex:1 1 124px;font-size:13px}
+    .rw-layout .batch-actions button{font-size:13px;flex:1 1 110px}
+    .rw-layout .room-preview-picker select{min-width:0;flex:1 1 130px}
+    .rw-layout .room-preview-controls{gap:6px;margin:10px 0}
+    .rw-layout .preview-zoom-controls select{flex:1 1 145px;margin:0;min-width:0}
+    .rw-layout .rw-preview-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+    .rw-layout .rw-preview-actions button{flex:1 1 125px}
+    .rw-layout .rw-stage,.rw-profile-stage,.rw-window .dashboard-thumbnail{background-color:var(--rw-soft);background-image:radial-gradient(color-mix(in srgb,var(--rw-muted) 35%,transparent) .8px,transparent 1px);background-size:13px 13px;border:1px solid var(--rw-line);border-radius:12px}
+    .rw-layout .rw-stage{padding:10px;overflow:hidden;min-width:0}
+    .rw-layout .rw-stage .preview-viewport{margin:8px 0;isolation:isolate}
+    .rw-layout .rw-stage .canvas-preview:not(.room-test-mode){background-image:radial-gradient(#bacad3 1px,transparent 1.5px);background-size:16px 16px!important}
+    .rw-layout .preview-zoom-hint,.rw-layout .canvas-meta{color:var(--rw-muted);opacity:1;font-size:13px}
+    .rw-layout[data-expanded] .rw-body{grid-template-columns:minmax(0,1fr)}
+    .rw-layout[data-expanded] :is(.rw-tabs,.rw-pane:not(:last-child),.room-editor-side){display:none!important}
+    .rw-layout[data-expanded] .rw-pane:last-child{border:0}
+    .rw-layout[data-expanded] #fut-room-preview{max-width:1200px;margin:auto}
+    .rw-layout[data-expanded] .rw-preview-actions{position:sticky;bottom:0;background:var(--rw-last);padding:8px 0;z-index:3}
+    /* A pending native insertion still needs its unscaled measuring surface. */
+    .rw-layout[data-compact] .rw-pane:last-child[hidden]{display:block!important;position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden}
+    .rw-layout .rw-status strong{color:var(--rw-green)}
+    .rw-layout .rw-status .rw-dirty{color:var(--rw-red)}
+    .rw-layout .rw-foot-actions button{flex:0 1 auto}
+    @container(max-width:440px){.rw-layout .rw-foot{flex-wrap:wrap}.rw-layout .rw-foot-actions{max-width:100%;width:100%;gap:5px}.rw-layout .rw-foot-actions button{flex:1;min-width:0}.rw-layout .rw-status{max-height:2.9em}}
+    :is(.manager-popup,#rotapfel-close-dialog,.rotapfel-position-overlay){position:absolute!important;inset:0!important;height:var(--rw-layer-height,100%)!important;max-height:100%!important;box-sizing:border-box;overflow:hidden;min-width:0;min-height:0}
+    :is(.manager-popup,#rotapfel-close-dialog){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:clamp(6px,1.4vw,16px)!important;background:#10293e66!important}
+    :is(.manager-popup,#rotapfel-close-dialog)>div{box-sizing:border-box;max-width:100%!important;min-width:0;max-height:100%!important}
+    #rotapfel-close-dialog>div{overflow:auto}
+    dialog.rw-dialog{position:absolute;inset:0;z-index:10001;margin:auto;box-sizing:border-box;min-width:min(360px,calc(100% - 20px))!important;max-width:min(960px,calc(100% - 20px))!important;max-height:calc(min(100%,var(--rw-layer-height,100%)) - 20px)!important;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:16px 12px 90px;box-shadow:0 12px 50px #192d3e32,0 0 0 100vmax #10293e66!important}
+    dialog.rw-dialog:not([open]){display:none!important}
+    dialog.rw-dialog,.manager-popup>div:not(.design-dialog):not(:has(.editor-card-preview)),#rotapfel-close-dialog>div{
+      --primary-text-color:var(--rw-ink);--secondary-text-color:var(--rw-muted);--primary-background-color:var(--rw-panel);--secondary-background-color:var(--rw-soft);--card-background-color:var(--rw-panel);--divider-color:var(--rw-line);--primary-color:var(--rw-blue);
+      background:var(--rw-panel)!important;color:var(--rw-ink)!important;border:1px solid var(--rw-line)!important;border-radius:20px!important;padding:clamp(14px,2vw,24px)!important;font:15px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+    :host([data-manager-dark]) dialog.rw-dialog{background:var(--rw-panel)!important;color-scheme:dark}
+    :is(.rw-dialog,.manager-popup,#rotapfel-close-dialog) .rw-dialog-heading{margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--rw-line);font-size:clamp(20px,2vw,26px);font-weight:680;line-height:1.2;letter-spacing:-.6px;overflow-wrap:anywhere}
+    .rw-dialog-heading::before{content:'Rotapfel Dashboard Manager';display:block;color:var(--rw-muted);font-size:11px;letter-spacing:1.45px;text-transform:uppercase;margin-bottom:6px}
+    .rw-dialog :is(form,fieldset,legend,label,section,select,textarea),.manager-popup :is(label,select){min-width:0;max-width:100%;box-sizing:border-box}
+    .rw-dialog :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),select,textarea):not(.editor-card-preview-stage *),.manager-popup :is(#width,#height,#columns,#gap,#mode,#allow-search){min-height:44px;font:inherit;border-radius:8px;max-width:100%}
+    .rw-dialog :is(label,legend){font-size:14px;font-weight:570}
+    .rw-dialog summary{min-height:40px;padding-block:8px;cursor:pointer;color:var(--rw-blue)}
+    .rw-dialog :is(button,input,select,textarea,summary):focus-visible,.manager-popup :is(button,input,select,summary):focus-visible{outline:3px solid var(--rw-focus);outline-offset:2px}
+    .rw-dialog button:not(.editor-card-preview-stage *),#rotapfel-close-dialog button,.manager-popup .actions button{min-height:44px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font:600 14px/1.3 system-ui;border:1px solid var(--rw-line);border-radius:9px}
+    .rw-dialog button.secondary,.rw-dialog button[value=cancel],.rw-dialog :is(#lt-close,#lt-delete){background:var(--rw-panel);color:var(--rw-ink)}
+    .rw-dialog :is(form>.actions:last-child,form>.actions:has([data-apply]),.actions:has(#save),div:has(>#lt-save),div:has(>#rh-close)),.manager-popup .actions:has(>#apply),.manager-popup .actions:has(>#resource-save){position:sticky;bottom:-1px;z-index:3;justify-content:flex-end;gap:8px;padding:12px 0;margin-top:16px;border-top:1px solid var(--rw-line);background:var(--rw-panel)!important}
+    .rw-dialog .actions :is(button.secondary,button[value=cancel]){order:-1}
+    :is(dialog.rw-dialog,.manager-popup,#rotapfel-close-dialog) :is(#save,#apply,#resource-save,#close-save,#lt-save,#rh-create,#rh-restore,#insertion-apply,#lovelace-import-commit,button[type=submit]:not(.secondary),button[value=publish],button[value=apply],button[value=update]){background:var(--rw-primary)!important;color:#fff!important;border-color:var(--rw-primary)!important}
+    dialog.card-workspace{position:absolute;inset:0;z-index:9999;box-sizing:border-box;margin:0;padding:0;border:0;width:100%;max-width:100%;height:var(--rw-layer-height,100%);max-height:100%;min-width:0;overflow:hidden;background:var(--rw-page)}
+    .card-workspace>.rw-bounds{height:100%!important}
+    .rw-card .rw-pane>h2{color:var(--rw-tone);z-index:3}
+    .rw-card :is(.card-source,.card-settings,#d-preview){min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px}
+    .rw-card .embedded-controls{display:block;max-width:100%;min-width:0}
+    .rw-card :is(label,summary):not(.embedded-controls *,.editor-card-preview-stage *){font-size:14px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+    .rw-card summary:not(.embedded-controls *,.editor-card-preview-stage *){cursor:pointer;color:var(--rw-tone);padding-block:10px;min-height:44px}
+    .rw-card details:not(.embedded-controls *,.editor-card-preview-stage *){border-top:1px solid var(--rw-line)}
+    .rw-card :is(input,textarea,select):not(.embedded-controls *,.editor-card-preview-stage *){max-width:100%;min-width:0;background:var(--rw-panel);color:var(--rw-ink);border-color:var(--rw-line);accent-color:var(--rw-tone)}
+    .rw-card :is(textarea,select,input:not([type=color],[type=checkbox])):not(.embedded-controls *,.editor-card-preview-stage *){width:100%}
+    .rw-card textarea:focus-visible{outline:3px solid var(--rw-focus);outline-offset:2px}
+    .rw-card .editor-card-preview{padding:0 0 12px;border:0;box-shadow:none;background:transparent}
+    .rw-card .editor-card-preview-stage{padding-block:18px;min-height:150px;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);border-radius:12px;background:radial-gradient(var(--rw-line) 1.3px,transparent 1.5px) 0 0/14px 14px var(--rw-soft)}
+    .rw-card .editor-card-preview-stage>div{width:100%;min-width:0}
+    .rw-card .editor-card-preview-surface{margin-inline:auto}
+    .rw-card [data-conflict]:not(:empty),.rw-card .rw-status [role=alert]{color:var(--rw-red);margin:0}
+    .rw-card .rw-pane .actions{display:flex;flex-wrap:wrap;gap:8px}
+    .rw-card .rw-foot-actions{max-width:100%;flex-wrap:nowrap}
+    @container(max-width:540px){.rw-card .rw-foot{flex-wrap:wrap}.rw-card .rw-foot-actions{width:100%}.rw-card .rw-foot-actions button{flex:1}.rw-card .rw-status{max-height:3em}}
+    dialog.rw-dashboard{width:100%;container-type:inline-size}
+    .rw-dashboard .rw-profile-grid{display:grid;grid-template-columns:minmax(0,1.09fr) repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+    .rw-dashboard .rw-profile-grid>label{margin:0;padding-top:10px;color:var(--rw-blue)}
+    .rw-dashboard .rw-profile-grid>label+label{color:var(--rw-red)}
+    .rw-dashboard .rw-profile-stage{display:grid;place-items:center;gap:10px;padding:16px;min-width:0;color:var(--rw-green)}
+    .rw-profile-stage output{display:grid;place-items:center;max-width:100%;width:170px;aspect-ratio:16/10;padding:10px;box-sizing:border-box;background:var(--rw-panel);border:4px solid var(--rw-muted);border-radius:13px;color:var(--rw-ink);overflow-wrap:anywhere;text-align:center}
+    .rw-profile-stage[data-portrait] output{width:90px;aspect-ratio:9/16}
+    @container(max-width:690px){.rw-dashboard .rw-profile-grid{grid-template-columns:minmax(0,1fr);gap:10px}.rw-dashboard .rw-profile-stage{padding:10px}.rw-profile-stage output{width:120px}.rw-profile-stage[data-portrait] output{width:70px}}
+    .rotapfel-position-overlay{container:rw-position / inline-size;--fut06-panel:var(--rw-panel);--fut06-ink:var(--rw-ink);--fut06-line:var(--rw-line);--fut06-accent:var(--rw-blue);--card-background-color:var(--rw-panel);--primary-background-color:var(--rw-panel);--primary-text-color:var(--rw-ink);--secondary-background-color:var(--rw-soft);--divider-color:var(--rw-line);--primary-color:var(--rw-blue);background:var(--rw-panel)!important;color:var(--rw-ink)!important;border:1px solid var(--rw-line);border-radius:20px;box-shadow:0 12px 50px #192d3e18;font:15px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .rotapfel-position-overlay .position-tools{max-height:28%;overflow:auto;overscroll-behavior:contain}
+    .rotapfel-position-overlay .position-tools>strong{font-size:19px;letter-spacing:-.4px;overflow-wrap:anywhere}
+    .rotapfel-position-overlay .position-tools>strong::before{content:'Rotapfel';display:block;text-transform:uppercase;letter-spacing:1.4px;color:var(--rw-muted);font-size:10px}
+    .rotapfel-position-overlay .position-tools>strong .rw-apple{float:left;width:30px;height:34px;margin-right:10px}
+    .rotapfel-position-overlay .rw-foot{padding:10px 18px;display:flex;flex:none;gap:10px;justify-content:space-between;align-items:center;background:var(--rw-panel);color:var(--rw-muted);font-size:13px;border-top:1px solid var(--rw-line);max-height:23%;overflow:auto}
+    .rotapfel-position-overlay .rw-foot #close{min-height:44px;background:var(--rw-primary)!important;color:white!important;white-space:normal;max-width:72%;font:600 14px/1.25 system-ui}
+    .rotapfel-position-overlay :is(.position-tools,.position-options-pane,.position-mobile-drawer){overflow-wrap:anywhere}
+    .rotapfel-position-overlay :is(.position-tools,.position-options-pane,.position-mobile-drawer) :is(select,input,button){min-width:0;max-width:100%;box-sizing:border-box}
+    .rotapfel-position-overlay :is(.position-tools,.position-options-pane,.position-mobile-drawer) button.secondary{border:1px solid var(--rw-line);border-radius:9px;background:var(--rw-panel);color:var(--rw-ink)}
+    .rotapfel-position-overlay .position-options-pane .position-section{border-color:var(--rw-line);border-radius:12px}
+    .rotapfel-position-overlay .position-options-pane .position-section>summary{color:var(--rw-red)}
+    .rotapfel-position-overlay .position-options-pane #apply-pos{background:var(--rw-primary)!important;color:white!important}
+    .rotapfel-position-overlay .position-editor-body .position-canvas-pane{background:var(--rw-page)}
+    .rotapfel-position-overlay:not(.position-test-active) .position-workspace:not(:has(.rotapfel-background)){background-color:var(--rw-last);background-image:radial-gradient(color-mix(in srgb,var(--rw-muted) 40%,transparent) 1px,transparent 1.3px);background-size:16px 16px!important}
+    .rotapfel-position-overlay .position-mobile-drawer{max-width:100%}
+    @container rw-position (width < 768px){.rotapfel-position-overlay .rw-foot{padding:6px 10px}.rotapfel-position-overlay .position-tools>strong::before,.rotapfel-position-overlay .position-tools .rw-apple{display:none}}
+    </style>${d?this.renderLayoutWindow(d):this.renderOverviewWindow({
+    options:`<div class="overview-controls"><span class="muted">Frontend ${ROTAPFEL_FRONTEND_VERSION}${ROTAPFEL_FRONTEND_CHANNEL==='alpha'?' · Alpha '+ROTAPFEL_FRONTEND_ALPHA:''}</span><label>${this.t('Sprache','Language')}<select id="rotapfel-language">
       <option value="auto">${this.t('Automatisch','Automatic')}</option><option value="de">${this.t("Deutsch","German")}</option><option value="en">English</option>
     </select></label><details class="overview-options"><summary>${this.t("Optionen","Options")}</summary><div class="overview-actions"><button class="secondary" id="frontend-reload" title="${this.t("Browseransicht aktualisieren (Frontend-Datei ohne HA-Neustart laden)","Reload the frontend without restarting Home Assistant")}">${this.t("↻ Frontend neu laden","↻ Reload frontend")}</button><button class="secondary" id="resource-manager">${this.t("Custom-Card-Ressourcen","Custom card resources")}</button>${this.feedbackKind()? `<button class="secondary" id="project-feedback">${this.feedbackKind()==='checklist'?this.t("Änderungen testen","Test changes"):this.t("Fehler melden","Report a bug")}</button>`:''}<button class="secondary" id="backup-project">${this.t("Projekt sichern","Back up project")}</button><button class="secondary" id="import-lovelace">${this.t("HA-Dashboard importieren","Import HA dashboard")}</button><button class="secondary" id="import-dashboard-backup">${this.t("Rotapfel-Sicherung importieren","Import Rotapfel backup")}</button></div></details>${this._installedVersion&&this._installedVersion!==ROTAPFEL_FRONTEND_VERSION?
-      `<span role="status">${this.t('Frontend und Backend verwenden unterschiedliche Versionen. Lade das Frontend neu.','Frontend and backend versions differ. Reload the frontend.')}</span>`:''}<input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden></div></div>
-    <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>
-    <div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
-    <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label><div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div></div>
-    <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}">${this.dashboardThumbnail(x)}<div class="dashboard-card-title"><strong>${e(x.name)}</strong></div><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">${this.t("Layout bearbeiten","Edit layout")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<details class="dashboard-more"><summary>${this.t("Mehr","More")}</summary><div class="dashboard-more-list"><button data-action="order" class="secondary">${this.t("Tabs und Räume sortieren","Reorder tabs and rooms")}</button><button data-action="edit" class="secondary">${this.t("Dashboard umbenennen","Rename Dashboard")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&this.isCurrentPublication(x)?`<button data-action="access" class="secondary">${this.t('Veröffentlichungsmodus ändern','Change publishing mode')}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:''}<div class="dashboard-danger"><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></div></details></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`}
-    ${this.error?`<p class="error">${e(this.error)}</p>`:''}</main>
-    <dialog><form method="dialog"><h2 id="dialog-title">Dashboard</h2><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" formnovalidate class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
-    const root=this.shadowRoot,dlg=root.querySelector('dialog:not(#fut-room-preview)');const open=x=>{this.editId=x?.id||null;root.querySelector('#dialog-title').textContent=x?this.t("Dashboard umbenennen","Rename Dashboard"):this.t("Dashboard erstellen","Create dashboard");root.querySelector('[name=name]').value=x?.name||'';const profileField=root.querySelector('[name=profile]');profileField.value=x?.layoutProfile||'fire_hd';profileField.disabled=!!x;dlg.showModal();};
+      `<span role="status">${this.t('Frontend und Backend verwenden unterschiedliche Versionen. Lade das Frontend neu.','Frontend and backend versions differ. Reload the frontend.')}</span>`:''}<input id="dashboard-backup-file" type="file" accept=".json,.yaml,.yml,application/json,application/x-yaml" hidden></div>
+    <div class="rotapfel-update-info" aria-label="${this.t("Update-Info","Update information")}"><span>${this.t("Installiert","Installed")} <strong id="rotapfel-installed-version">${e(this._installedVersion||this.t("Nicht ermittelt","Unknown"))}</strong></span><span>${this.t("Verfügbares Update","Available update")} <strong id="rotapfel-offered-version">${e(this.availableUpdate()||this.t("Kein konkretes Update gemeldet","No update reported"))}</strong></span></div>`,
+    filters:`<div class="dashboard-summary"><span>${this.t("Gesamt","Total")}: <strong>${(this.items||[]).length}</strong></span><span>${this.t("Veröffentlicht","Published")}: <strong>${(this.items||[]).filter(x=>x.publication&&this.isCurrentPublication(x)).length}</strong></span><span>${this.t("Unveröffentlicht","Unpublished")}: <strong>${(this.items||[]).filter(x=>!x.publication).length}</strong></span><span>${this.t("Prüfen","Check")}: <strong>${(this.items||[]).filter(x=>x.publication&&!this.isCurrentPublication(x)).length}</strong></span></div>
+    <div class="dashboard-filters"><label>${this.t("Dashboard suchen","Search dashboards")}<input id="dashboard-search" type="search" placeholder="${this.t("Name oder Gerät","Name or device")}" value="${e(this._dashboardSearch||'')}"></label><label>${this.t("Veröffentlichung","Publication")}<select id="dashboard-filter"><option value="all">${this.t("Alle Dashboards","All dashboards")}</option><option value="published">${this.t("Veröffentlicht","Published")}</option><option value="unpublished">${this.t("Unveröffentlicht","Unpublished")}</option><option value="repair">${this.t("Verknüpfung prüfen","Check link")}</option></select></label><label>${this.t("Sortieren","Sort by")}<select id="dashboard-sort"><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="status">${this.t("Veröffentlichungsstatus","Publication status")}</option></select></label></div>`,
+    results:`<div class="dashboard-view-switch" role="group" aria-label="${this.t("Ansicht wählen","Choose view")}"><button type="button" class="secondary" id="dashboard-view-cards" aria-pressed="true">${this.t("▦ Kacheln","▦ Cards")}</button><button type="button" class="secondary" id="dashboard-view-table" aria-pressed="false">${this.t("☷ Tabelle","☷ Table")}</button></div>
+    <div class="grid" id="dashboard-list">${(this.items||[]).map(x=>`<article data-id="${e(x.id)}" data-name="${e((x.name||'')+' '+(x.profile||''))}" data-status="${!x.publication?'unpublished':this.isCurrentPublication(x)?'published':'repair'}">${this.dashboardThumbnail(x)}<div class="dashboard-card-title"><strong>${e(x.name)}</strong></div><div><span class="dashboard-status ${!x.publication?'':this.isCurrentPublication(x)?'published':'repair'}">${!x.publication?this.t("Nicht veröffentlicht","Not published"):this.isCurrentPublication(x)?this.t("Veröffentlicht","Published"):this.t("Verknüpfung prüfen","Check link")}</span></div><p class="muted">${e(x.profile)} · ${e((x.tabs||[]).length)} Tabs</p><div class="actions"><button data-action="layout">${this.t("Layout bearbeiten","Edit layout")}</button>${x.publication&&!this.isCurrentPublication(x)?`<button data-action="repair-publish">${this.t("Kopie veröffentlichen","Publish copy")}</button>`:x.publication?`<button data-action="update">${this.t("Veröffentlichung aktualisieren","Update publication")}</button>`:`<button data-action="publish">${this.t("Veröffentlichen","Publish")}</button>`}<details class="dashboard-more"><summary>${this.t("Mehr","More")}</summary><div class="dashboard-more-list"><button data-action="order" class="secondary">${this.t("Tabs und Räume sortieren","Reorder tabs and rooms")}</button><button data-action="edit" class="secondary">${this.t("Dashboard umbenennen","Rename Dashboard")}</button><button data-action="duplicate" class="secondary">${this.t("Duplizieren","Duplicate")}</button><button data-action="export" class="secondary">${this.t("YAML exportieren","Export YAML")}</button><button data-action="backup" class="secondary">${this.t("JSON sichern","Back up JSON")}</button><button class="secondary" data-action="restore-backup">${this.t("Dashboard wiederherstellen","Restore dashboard")}</button><button data-action="history" class="secondary">${this.t("Versionen","Versions")}</button>${x.publication&&this.isCurrentPublication(x)?`<button data-action="access" class="secondary">${this.t('Veröffentlichungsmodus ändern','Change publishing mode')}</button><button data-action="open" class="secondary">${this.t("Öffnen","Open")}</button><button data-action="remove" class="secondary">${this.t("Veröffentlichung entfernen","Remove publication")}</button>`:''}<div class="dashboard-danger"><button data-action="delete" class="secondary">${this.t("Dashboard endgültig löschen","Delete dashboard permanently")}</button></div></div></details></div></article>`).join('')}</div>${this.items?.length===0?`<p class="muted">${this.t("Noch keine Dashboards angelegt.","No dashboards yet.")}</p>`:''}<p id="dashboard-empty-filter" class="dashboard-empty-filter" hidden>${this.t("Keine Dashboards entsprechen der Auswahl.","No dashboards match the filters.")}</p>`
+    })}
+    <dialog class="rw-dashboard" aria-labelledby="dialog-title"><form method="dialog"><h2 id="dialog-title">Dashboard</h2><div class="rw-profile-grid"><label>${this.t("Dashboard-Name","Dashboard name")}<input name="name" maxlength="80" required autofocus></label><label>${this.t("Standard-Geräteprofil","Default device profile")}<select name="profile"><option value="fire_hd">Fire HD</option><option value="iphone">iPhone</option><option value="tablet">Tablet</option><option value="desktop">Desktop</option></select></label><div class="rw-profile-stage"><strong>${this.t('Vorschau','Preview')}</strong><output></output><small></small></div></div><div class="actions"><button type="button" id="save">${this.t("Speichern","Save")}</button><button type="submit" formnovalidate class="secondary">${this.t("Abbrechen","Cancel")}</button></div></form></dialog>`;
+    const root=this.shadowRoot,dlg=root.querySelector('dialog.rw-dashboard');
+    const nameField=dlg.querySelector('[name=name]'),profileField=dlg.querySelector('[name=profile]');
+    const previewProfile=()=>{
+      const stage=dlg.querySelector('.rw-profile-stage');
+      stage.toggleAttribute('data-portrait',['iphone','tablet'].includes(profileField.value));
+      stage.querySelector('output').textContent=nameField.value.trim()||this.t('Neues Dashboard','New dashboard');
+      stage.querySelector('small').textContent=profileField.selectedOptions[0]?.textContent||'';
+    };
+    nameField.oninput=profileField.onchange=previewProfile;
+    const open=x=>{
+      this.editId=x?.id||null;
+      dlg.querySelector('#dialog-title').textContent=x?this.t('Dashboard umbenennen','Rename Dashboard'):this.t('Dashboard erstellen','Create dashboard');
+      nameField.value=x?.name||'';profileField.value=x?.layoutProfile||'fire_hd';profileField.disabled=!!x;
+      previewProfile();showRotapfelDialog(dlg);
+    };
     const search=root.querySelector('#dashboard-search'),filter=root.querySelector('#dashboard-filter'),sort=root.querySelector('#dashboard-sort'),list=root.querySelector('#dashboard-list');
     if(list&&search&&filter&&sort){
       const viewCards=root.querySelector('#dashboard-view-cards'),viewTable=root.querySelector('#dashboard-view-table');
@@ -3598,12 +4478,24 @@ class RotapfelDashboardManager extends HTMLElement {
       filter.value=this._dashboardFilter||'all';sort.value=this._dashboardSort||'name';
       const updateDashboardList=()=>{
         this._dashboardSearch=search.value;this._dashboardFilter=filter.value;this._dashboardSort=sort.value;
-        const cards=[...list.querySelectorAll('article[data-id]')];
+        const previousOrder=[...list.querySelectorAll('article[data-id]')];
+        const cards=previousOrder.slice();
         const q=search.value.trim().toLocaleLowerCase('de');
         cards.sort((a,b)=>sort.value==='status'?a.dataset.status.localeCompare(b.dataset.status,'de')||a.dataset.name.localeCompare(b.dataset.name,'de'):sort.value==='name-desc'?b.dataset.name.localeCompare(a.dataset.name,'de'):a.dataset.name.localeCompare(b.dataset.name,'de'));
         let visible=0;
-        cards.forEach(card=>{list.append(card);const show=(!q||card.dataset.name.toLocaleLowerCase('de').includes(q))&&(filter.value==='all'||card.dataset.status===filter.value);card.hidden=!show;if(show)visible++;});
+        // Filtering alone must not detach and reinsert the scrollable results.
+        if(cards.some((card,i)=>card!==previousOrder[i])){
+          for(const card of cards)list.append(card);
+        }
+        for(const card of cards){
+          const show=(!q||card.dataset.name.toLocaleLowerCase('de').includes(q))&&
+            (filter.value==='all'||card.dataset.status===filter.value);
+          card.hidden=!show;
+          if(show)visible++;
+        }
         const empty=root.querySelector('#dashboard-empty-filter');if(empty)empty.hidden=visible!==0||cards.length===0;
+        const count=root.querySelector('#dashboard-result-count');
+        if(count)count.textContent=this.t(`${visible} von ${cards.length} Dashboards`,`${visible} of ${cards.length} dashboards`);
       };
       search.addEventListener('input',updateDashboardList);filter.addEventListener('change',updateDashboardList);sort.addEventListener('change',updateDashboardList);updateDashboardList();
     }
@@ -3628,6 +4520,20 @@ class RotapfelDashboardManager extends HTMLElement {
     const backupFile=root.querySelector('#dashboard-backup-file');
     root.querySelector('#project-feedback')?.addEventListener('click',()=>this.openProjectFeedback(this.feedbackKind()));
     const feedbackButton=root.querySelector('#project-feedback');
+    if(feedbackButton){
+      const idea=document.createElement('button');
+      idea.type='button';idea.className='secondary';idea.id='project-idea';
+      idea.textContent=this.t('Verbesserung vorschlagen','Suggest an improvement');
+      idea.onclick=()=>this.openProjectFeedback('idea');
+      feedbackButton.after(idea);
+    }
+    if(feedbackButton&&this.feedbackKind()==='checklist'){
+      const report=document.createElement('button');
+      report.type='button';report.className='secondary';report.id='project-bug';
+      report.textContent=this.t('Fehler melden','Report a bug');
+      report.onclick=()=>this.openProjectFeedback('issue');
+      feedbackButton.before(report);
+    }
     if(feedbackButton&&['2.0.15a2','2.0.15a3','2.0.15a4','2.0.16a1','2.0.16a2','2.0.16.3','2.0.16.4','2.0.16.5','2.0.16.6','2.1.1','2.1.2','2.1.3','2.1.4','2.1.5','2.1.6','2.1.7','2.1.8','2.1.9','2.1.10'].includes(this._installedVersion)){
       const bugTest=document.createElement('button');
       bugTest.type='button';
@@ -3652,17 +4558,22 @@ class RotapfelDashboardManager extends HTMLElement {
         return;
       }
       if(['layout','edit','duplicate','export','publish','update','access','repair-publish'].includes(a)&&!this.supportsLayout(x)){alert(this.unsupportedLayoutMessage());return;}if(a==='history'){await this.manageDashboardHistory(x);}else if(a==='export'){this.downloadExport(x);}else if(a==='backup'){await this.downloadDashboardBackup(x);}else if(a==='restore-backup'){this._restoreBackupTarget=x;backupFile.click();}else if(['publish','update','access','remove','repair-publish'].includes(a)){await this.publicationAction(x,a==='repair-publish'?'publish':a);}else if(a==='open'){window.location.href='/'+x.publication.url_path;}else if(a==='layout'){this.editing=id;this._batchKey=null;this._batchUndo=[];this._batchRedo=[];this._appearancePending=null;this._deviceLayoutProfile=x.layoutProfile;this.layout=structuredClone(x.tabs||[]);this.eachLayoutCard(c=>{if(c.deviceLayouts?.[this._deviceLayoutProfile])c.position=structuredClone(c.deviceLayouts[this._deviceLayoutProfile]);});const recentTab=this._recentTabs?.get(id);this.tabId=this.layout.find(tab=>tab.id===recentTab)?.id??this.layout[0]?.id;this._roomTestMode=false;this.dirty=false;this.theme=x.theme||'light';this.canvas=JSON.parse(JSON.stringify(x.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8}));this.deviceProfiles=JSON.parse(JSON.stringify(x.deviceProfiles||{}));this.render();}else if(a==='edit')open(x);else if(a==='delete'){await this.deleteManagedDashboard(x);}else if(a==='duplicate'){this.duplicateProfileLayout(x);}});
+    if(!d)this._layoutWindowState=null;
+    else if(this._layoutWindowState?.owner!==d.id)this._layoutWindowState={owner:d.id};
+    const windowState=d?this._layoutWindowState:(this._overviewWindowState??={});
+    if(d)this.bindEditor();
+    const unbind=bindRotapfelWindow(root.querySelector('.rw-bounds'),windowState,restoreWindow);
+    const unbindLayers=bindRotapfelLayers(root);
+    this._unbindManagerWindow=()=>{unbindLayers();return unbind();};
     if(d){
-      this.bindEditor();this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();
+      this.mountExternalCards();this.watchCanvasPreview();this.watchRoomCardPreviews();
       const tab=this.layout.find(item=>item.id===this.tabId);
       if(reopenPositionEditor&&tab&&this.effectiveCanvas(tab).mode==='fixed')this.openPositionEditor(tab);
       else if(this._positionSelection){
         const rooms=tab?.rooms||[];
         this.positionSelectionFor(tab,rooms.find(room=>room.id===this._activeRoomByTab?.[tab?.id])||rooms[0]);
       }
-    }else{
-      this._positionSelection=null;
-    }
+    }else this._positionSelection=null;
   }
   normalizedProfiles(profiles,canvas){
     const base=canvas||{width:1920,height:1080};
@@ -3764,7 +4675,7 @@ class RotapfelDashboardManager extends HTMLElement {
       if(await this.act('duplicate',{id:source.id,...copy.layout,copy_name:dialog.querySelector('[data-copy-name]').value})){dialog.close();this.render();}
       else button.disabled=false;
     };
-    showPreview();dialog.showModal();
+    showPreview();showRotapfelDialog(dialog);
   }
   importProfileColors(source,profile){
     const targetProfile=this._deviceLayoutProfile||'fire_hd';
@@ -3835,7 +4746,7 @@ class RotapfelDashboardManager extends HTMLElement {
       const {item,key}=available[Number(select.value)];
       dialog.close();this.importProfileColors(item,key);
     };
-    this.shadowRoot.append(dialog);dialog.showModal();
+    this.shadowRoot.append(dialog);showRotapfelDialog(dialog);
   }
   async manageLayoutTemplates(){
     // Central Home Assistant Store.
@@ -3883,7 +4794,7 @@ class RotapfelDashboardManager extends HTMLElement {
       try{await persist(read().filter(t=>t.id!==item.id));refresh();status.textContent=this.t("Vorlage gelöscht.","Template deleted.");}catch(err){status.textContent=this.t("Löschen fehlgeschlagen: ","Delete failed: ")+err.message;}
     };
     select.onchange=()=>{name.value=current()?.name||'';};
-    dlg.querySelector('#lt-close').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});refresh();dlg.showModal();
+    dlg.querySelector('#lt-close').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove(),{once:true});refresh();showRotapfelDialog(dlg);
   }
   effectiveCanvas(t,profile=this._deviceLayoutProfile){
     const base=t.canvas||this.canvas||{mode:'responsive',width:1920,height:1080,columns:12,gap:8};
@@ -4154,7 +5065,7 @@ class RotapfelDashboardManager extends HTMLElement {
       change();
     };
     draw();
-    dialog.showModal();
+    showRotapfelDialog(dialog);
     return dialog;
   }
   planBatchInsertion(room,cards,naturalSizes=[]){
@@ -4206,7 +5117,7 @@ class RotapfelDashboardManager extends HTMLElement {
       dialog.close();
       change();
     };
-    dialog.showModal();
+    showRotapfelDialog(dialog);
     return dialog;
   }
   commitCardInsertion(room,cards,moves,autoFit=new Set()){
@@ -4594,6 +5505,37 @@ class RotapfelDashboardManager extends HTMLElement {
     const roomSelect=rooms.length?`<label class="room-preview-picker">${this.t("Raum anzeigen","Show room")}<select id="active-room-preview">${rooms.map(r=>`<option value="${e(r.id)}" ${r.id===activeRoom?.id?'selected':''}>${e(r.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):r.name)}</option>`).join('')}</select></label>`:'';
     return `<div class="toolbar"><h3>${this.t("Raumübersicht –","Room overview –")} ${e(activeRoom?.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):activeRoom?.name||this.t("Kein Raum","No room"))}</h3><span class="muted">${width} × ${height} ${this.t("CSS-px · nur aktiver Raum","CSS px · active room only")}</span></div><div class="room-preview-controls">${roomSelect}<span class="muted">${this._roomTestMode?this.t("Testmodus: Karten direkt bedienen. Änderungen an Geräten sind echt.","Test mode: Use cards directly. Actions affect real devices."):this.t("Andere Räume bleiben gespeichert und können oben ausgewählt werden.","Use the selector above to preview another room.")}</span></div><div class="preview-zoom-controls"><label for="preview-zoom">${this.t("Ansicht","View")}</label><select id="preview-zoom" aria-label="${this.t('Zoom der Raumvorschau','Room preview zoom')}"><option value="auto">${this.t("Standard: max. 50 % (einpassen)","Default: fit up to 50%")}</option>${[25,33,50,67,75,100].map(n=>`<option value="${n}">${n} %</option>`).join('')}</select><span class="zoom-status" id="preview-zoom-status"></span></div><div class="preview-viewport" id="preview-viewport" data-width="${width}" data-height="${height}"><div class="preview-scaled" id="preview-scaled" style="width:${width}px;height:${height}px"><div class="canvas-preview ${this._roomTestMode?'room-test-mode':''}" style="width:${width}px;height:${height}px;background-size:${pitch}px ${pitch}px">${frames.map(frame=>renderRotapfelAreaFrame(frame).outerHTML).join('')}${positions.map(({c,room,x,y,w,h})=>this.renderCanvasTile(c,room,{x,y,w,h})).join('')}</div></div></div><div class="preview-zoom-hint">${this.t("Nur die Vorschau wird skaliert – X/Y-Positionen, Kartengrößen und gespeicherte Layoutdaten bleiben unverändert.","Preview zoom preserves X/Y positions, card sizes and saved layout data.")}</div>`;
   }
+  navigationFeedbackAreas(){
+    const apply=['apply','Übernehmen','Apply'],cancel=['cancel','Abbrechen','Cancel'];
+    const navigate=[['sidebar','Seitenleiste öffnen','Open sidebar'],['tab','Tab wechseln','Switch tab'],['room','Raum wechseln','Switch room'],
+      ['link','Direktlink öffnen','Open direct link'],['idle','Automatisch zum Startbildschirm zurückkehren','Return to start screen automatically']];
+    const style=(key,de,en)=>[
+      ['style','Stil','Style'],['font','Schriftgröße','Font size'],['padding','Innenabstand','Padding'],['color','Schriftfarbe','Text color'],
+      ['active','Aktive Schriftfarbe','Active text color'],['bar','Leistenhintergrund','Bar background'],['item','Elementhintergrund','Item background'],
+      ['selected','Aktiver Hintergrund','Selected background'],['default','Standardfarbe verwenden','Use default color']
+    ].map(([code,a,b])=>[key+code,de+' · '+a,en+' · '+b]);
+    return [
+      ['appearance','Darstellung und Hintergrund','Appearance and background',[
+        ['dashboard','Dashboard-Darstellung öffnen','Open dashboard appearance'],['tab','Tab-Darstellung öffnen','Open tab appearance'],
+        ['inherit','Dashboard-Hintergrund übernehmen','Use dashboard background'],['theme','Theme-Farbe verwenden','Use theme color'],
+        ['color','Hintergrundfarbe wählen','Choose background color'],['path','Bildpfad eingeben','Enter image path'],['browse','HA-Medien durchsuchen','Browse HA media'],
+        ['folder','Medienordner öffnen','Open media folder'],['parent','Zum übergeordneten Ordner','Go to parent folder'],['select','Bild auswählen','Choose image'],
+        ['upload','Bild hochladen','Upload image'],['fit','Bildfüllung ändern','Change image fit'],['position','Bildposition ändern','Change image position'],
+        ['repeat','Wiederholung ändern','Change repeat mode'],['opacity','Bilddeckkraft regeln','Adjust image opacity'],['label','Tab-Beschriftung ändern','Change tab label'],apply,cancel]],
+      ['navigation','Navigation','Navigation',[
+        ['configure','Navigation konfigurieren','Configure navigation'],['kiosk','Kiosk-Modus umschalten','Toggle kiosk mode'],
+        ['mode','Tab-Navigation wählen','Choose tab navigation'],['placement','Navigationsleiste positionieren','Position navigation bar'],
+        ['label','Tab-Beschriftung ändern','Change tab label'],['show','Raumauswahl ein- oder ausblenden','Show or hide room selection'],
+        ...style('nav','Dashboard-Navigation','Dashboard navigation'),...style('rooms','Raumtabs','Room tabs'),
+        ['return','Rückkehr nach Inaktivität umschalten','Toggle idle return'],['delay','Dauer einstellen','Set delay'],['unit','Zeiteinheit wählen','Select time unit'],
+        ['start','Start-Tab wählen','Select start tab'],['startRoom','Start-Raum wählen','Select start room'],...navigate,apply,cancel]],
+      ['published','Veröffentlichtes Dashboard','Published dashboard',[
+        ['open','Dashboard öffnen','Open dashboard'],...navigate,['refresh','Dashboard aktualisieren','Refresh dashboard'],
+        ['scroll','Ansicht scrollen','Scroll view'],['tap','Karte antippen','Tap card'],['double','Karte doppelt antippen','Double-tap card'],
+        ['hold','Karte gedrückt halten','Hold card'],['swipe','Auf der Karte wischen','Swipe on card'],['control','Kartenregler bedienen','Adjust card control'],
+        ['back','Zurück navigieren','Navigate back'],['activity','Rückkehr durch Bedienung verzögern','Restart idle timer with activity']]]
+    ];
+  }
   bindPreviewZoom(){
     const root=this.shadowRoot,viewport=root.querySelector('#preview-viewport'),select=root.querySelector('#preview-zoom');
     if(!viewport||!select)return;
@@ -4697,6 +5639,52 @@ class RotapfelDashboardManager extends HTMLElement {
       }else row.append(tools);
     });
   }
+  positionFeedbackAreas(){
+    const frames=this.frameFeedbackActions();
+    return [
+      ['position','Positionierungsfläche','Positioning canvas',[
+        ['room','Raum oder direkte Tab-Karten wählen','Choose room or direct tab cards'],['roomTab','Raumtab antippen','Tap room tab'],
+        ['drawer','Mobile Navigation öffnen','Open mobile navigation'],['closeDrawer','Navigation schließen','Close navigation'],
+        ['outside','Zum Schließen außerhalb tippen','Tap outside to dismiss'],['navigation','Navigation konfigurieren','Configure navigation'],
+        ['options','Kartenoptionen öffnen','Open card options'],['closeOptions','Optionen schließen','Close options'],['section','Werkzeugbereich aufklappen','Expand tool section'],
+        ['scroll','Scrollmodus aktivieren','Enable scroll mode'],['swipe','Fläche mit dem Finger verschieben','Swipe to pan canvas'],
+        ['touch','Verschiebemodus aktivieren','Enable touch move mode'],['touchSelect','Touch-Auswahlmodus umschalten','Toggle touch selection mode'],
+        ['mobileAll','Mobil alle auswählen','Select all on mobile'],['test','Testen starten','Start live test'],['stop','Test beenden','End live test'],
+        ['tapTest','Karte im Test antippen','Tap card in test'],['holdTest','Karte im Test gedrückt halten','Hold card in test'],['doubleTest','Im Test doppelt tippen','Double-tap in test'],
+        ['fit','Ansicht einpassen','Fit view'],['zoom','Zoom in Prozent ändern','Change zoom percentage'],['grid','Raster umschalten','Toggle grid'],
+        ['pitch','Rastergröße ändern','Change grid size'],['snap','Magnet umschalten','Toggle snap'],['guides','Hilfslinien umschalten','Toggle guides'],
+        ['alt','Mit Alt oder Option frei ziehen','Drag freely with Alt or Option'],['autoFit','Rahmen automatisch anpassen','Fit frame automatically'],
+        ['undo','Rückgängig','Undo'],['redo','Wiederholen','Redo'],['undoKey','Strg/Cmd + Z','Ctrl/Cmd + Z'],
+        ['redoKey','Strg/Cmd + Umschalt + Z','Ctrl/Cmd + Shift + Z'],['redoY','Strg/Cmd + Y','Ctrl/Cmd + Y'],
+        ['select','Karte aus Liste auswählen','Select card from list'],['tap','Karte anklicken oder antippen','Click or tap card'],
+        ['ctrl','Mehrfachauswahl mit Strg/Cmd + Klick','Multi-select with Ctrl/Cmd + click'],['shift','Bereich mit Umschalt + Klick auswählen','Select range with Shift + click'],
+        ['all','Alle Karten auswählen','Select all cards'],['none','Auswahl aufheben','Clear selection'],['move','Karte verschieben durch Ziehen','Drag card to move'],
+        ['touchMove','Karte mit Finger ziehen','Drag card by touch'],['moveSelection','Auswahl ziehen','Drag selection'],['moveGroup','Gruppe an einer Karte ziehen','Drag group by a card'],
+        ['right','Breite am rechten Rand ziehen','Drag right edge to resize width'],['bottom','Höhe am unteren Rand ziehen','Drag bottom edge to resize height'],
+        ['corner','Größe an der Ecke ändern','Drag corner to resize'],['cancelDrag','Ziehen abbrechen','Cancel drag'],
+        ['x','X-Position eingeben','Enter X position'],['y','Y-Position eingeben','Enter Y position'],['w','Breite eingeben','Enter width'],['h','Höhe eingeben','Enter height'],
+        ['apply','Position und Größe übernehmen','Apply position and size'],['activeFit','Rahmen anpassen – aktive Karte','Fit frame – active card'],
+        ['selectedFit','Rahmen anpassen – Auswahl','Fit frames – selection'],['default','Auf Standardgröße zurücksetzen','Reset to default size'],
+        ['matchW','Gleiche Breite','Match width'],['matchH','Gleiche Höhe','Match height'],['match','Gleiche Größe','Match size'],
+        ['percent','Prozentwert einstellen','Set scale percentage'],['scale','Auswahl skalieren','Scale selection'],
+        ['ideal','Ideale Größe – Auswahl','Ideal size – selection'],['idealAll','Ideale Größe – alle Karten','Ideal size – all cards'],
+        ['order','Kartenreihenfolge öffnen','Open card order'],['dragOrder','Karten durch Ziehen sortieren','Drag to reorder cards'],
+        ['earlier','Karte nach vorne','Move card earlier'],['later','Karte nach hinten','Move card later'],['number','Position als Zahl eingeben','Enter order number'],
+        ['columns','Spalten wählen','Choose columns'],['direction','Zeilen- oder Spaltenrichtung wählen','Choose row or column order'],
+        ['preview','Anordnung prüfen','Preview arrangement'],['accept','Anordnung übernehmen','Apply arrangement'],['discard','Anordnung abbrechen','Cancel arrangement'],
+        ['push','Nachbarkarten automatisch weiterschieben','Push neighboring cards automatically'],['gap','Abstand einstellen','Set arrangement spacing'],
+        ['dissolve','Gruppen beim Anordnen auflösen','Dissolve groups when arranging'],['inside','Anordnung innerhalb der Gruppen wählen','Choose arrangement within groups'],
+        ['space','Flächennutzung ändern','Change use of space'],['auto','Auswahl automatisch anordnen','Arrange selection automatically'],['autoAll','Alle Karten automatisch anordnen','Arrange all cards automatically'],
+        ['distribution','Verteilungsmodus wählen','Choose distribution mode'],['alignment','Ausrichtung bei festem Abstand ändern','Align with fixed spacing'],
+        ['horizontal','Horizontal verteilen','Distribute horizontally'],['vertical','Vertikal verteilen','Distribute vertically'],
+        ['alignLeft','Links ausrichten','Align left'],['alignCenter','Horizontal mittig','Center horizontally'],['alignRight','Rechts ausrichten','Align right'],
+        ['alignTop','Oben ausrichten','Align top'],['alignMiddle','Vertikal mittig','Center vertically'],['alignBottom','Unten ausrichten','Align bottom'],
+        ['group','Auswahl gruppieren','Group selection'],['ungroup','Gruppe auflösen','Ungroup'],['ungroupAll','Alle Gruppen auflösen','Ungroup all'],
+        ['back','Ganz nach hinten','Send to back'],['down','Eine Ebene zurück','Send backward'],['up','Eine Ebene vor','Bring forward'],['front','Ganz nach vorne','Bring to front'],
+        ...frames,['escape','Mit Escape schließen','Close with Escape'],['exit','Zurück zum Layout-Editor','Back to layout editor']]],
+      ['frames','Bereichsrahmen','Area frames',frames]
+    ];
+  }
   bindLayoutOrder(root,tab,change){
     const rooms=(tab.rooms||[]).filter(r=>r.id!==tab.id+'-direct');
     this.bindOrder(root.querySelectorAll('.tabs [data-tab]'),this.layout,next=>{
@@ -4720,36 +5708,117 @@ class RotapfelDashboardManager extends HTMLElement {
   renderTabSelector(){const e=s=>this.esc(s);return `<div class="toolbar"><button id="add-tab">${this.t("+ Tab","+ Tab")}</button></div>
     <div class="tabs">${(this.layout||[]).map(t=>`<button class="${t.id===this.tabId?'active':'secondary'}" data-tab="${e(t.id)}">${e(t.name)}${this.hiddenMark(t)}</button>`).join('')}</div>
     `;}
+  layoutFeedbackAreas(){
+    const cancel=['cancel','Abbrechen','Cancel'],apply=['apply','Übernehmen','Apply'];
+    const grid=[['grid','Dashboard-Maße / Raster','Dashboard dimensions / grid'],['tabGrid','Tab-Maße / Raster','Tab dimensions / grid'],
+      ['inherit','Dashboard-Einstellungen übernehmen','Apply dashboard settings'],['mode','Layoutmodus wechseln','Switch layout mode'],
+      ['width','Breite ändern','Change width'],['height','Höhe ändern','Change height'],['columns','Rasterspalten ändern','Change grid columns'],['gap','Rasterabstand ändern','Change grid spacing']];
+    const preview=[['preview','Vorschau öffnen','Open preview'],['enlarge','Vorschau vergrößern','Enlarge preview'],['back','Zurück zur Bearbeitung','Back to editing'],
+      ['zoom','Vorschau-Zoom ändern','Change preview zoom'],['scope','Vorschaubereich wechseln','Switch preview area'],['miniatures','Tab- und Raum-Miniaturen umschalten','Toggle tab and room thumbnails']];
+    const order=(key,de,en)=>[[key+'Drag',de+' durch Ziehen sortieren','Drag to reorder '+en],
+      [key+'Earlier',de+' nach vorne','Move '+en+' earlier'],[key+'Later',de+' nach hinten','Move '+en+' later']];
+    return [
+      ['layout','Layoutmanager','Layout editor',[
+        ['tabs','Tab-Aktionen öffnen','Open tab actions'],['tabAdd','Tab hinzufügen','Add tab'],['tabSelect','Tab auswählen','Select tab'],
+        ['tabRename','Tab umbenennen','Rename tab'],['tabDuplicate','Tab duplizieren','Duplicate tab'],['tabDelete','Tab löschen','Delete tab'],
+        ['tabShow','Tab in Navigation einblenden','Show tab in navigation'],['tabHide','Tab ausblenden','Hide tab'],...order('tab','Tab','tab'),
+        ['path','Tab-Pfad anzeigen','Show tab path'],['copyPath','Pfad kopieren','Copy path'],['direct','Direkte Tab-Karten wählen','Select direct tab cards'],
+        ['tabCard','Karte im Tab hinzufügen','Add card in tab'],['tabTemplate','Vorlage im Tab','Template in tab'],['tabPaste','Im Tab einfügen','Paste in tab'],
+        ['clearTab','Alle Karten aus Tab löschen','Delete all cards from tab'],['include','Karten in allen Räumen einschließen','Include cards in all rooms'],
+        ['rooms','Raumaktionen öffnen','Open room actions'],['roomAdd','Raum hinzufügen','Add room'],['roomSelect','Raum auswählen','Select room'],
+        ['roomRename','Raum umbenennen','Rename room'],['roomDuplicate','Raum duplizieren','Duplicate room'],['roomDelete','Raum entfernen','Remove room'],
+        ['roomShow','Raum in Raumleiste einblenden','Show room in room bar'],['roomHide','Raum ausblenden','Hide room'],['last','Letzten Eintrag ausblenden','Hide last entry'],
+        ...order('room','Raum','room'),['roomTransfer','Raum kopieren oder verschieben öffnen','Open copy or move room'],
+        ['roomMove','Raum in anderen Tab verschieben','Move room to another tab'],['roomCopy','Raum in anderen Tab kopieren','Copy room to another tab'],
+        ['clearRoom','Alle Karten aus Raum löschen','Delete all cards from room'],['cards','Karten anzeigen','Show cards'],
+        ['add','Karte hinzufügen','Add card'],['templates','Gespeicherte Vorlagen öffnen','Open saved templates'],['sort','Karten sortieren','Sort cards'],
+        ...order('card','Karte','card'),['index','Kartennummer eingeben und bestätigen','Enter and confirm card order number'],
+        ['select','Karte anklicken oder antippen','Click or tap card'],['key','Karte per Eingabe oder Leertaste wählen','Select card with Enter or Space'],
+        ['options','Vorschau und Kartenoptionen öffnen','Open preview and card options'],['edit','Karte konfigurieren','Configure card'],
+        ['design','Design bearbeiten','Edit design'],['rename','Karte umbenennen','Rename card'],['copy','Karte kopieren','Copy card'],
+        ['transfer','Karte verschieben oder kopieren öffnen','Open move or copy card'],['targetTab','Ziel-Tab wählen','Choose destination tab'],
+        ['targetRoom','Ziel-Raum oder direkte Karten wählen','Select destination room or direct cards'],['move','Karte in anderen Bereich verschieben','Move card to another area'],
+        ['copyTo','Karte in anderen Bereich kopieren','Copy card to another area'],['duplicate','Karte duplizieren','Duplicate card'],
+        ['library','In Kartenbibliothek speichern','Save to card library'],['remove','Karte entfernen','Remove card'],
+        ['multi','Mehrfachauswahl öffnen','Open multiple selection'],['check','Karte markieren oder abwählen','Check or uncheck card'],
+        ['all','Alle auswählen','Select all'],['none','Auswahl aufheben','Clear selection'],['copyBatch','Auswahl kopieren','Copy selection'],
+        ['paste','Karten einfügen','Paste cards'],['duplicateBatch','Auswahl duplizieren','Duplicate selection'],['moveBatch','Auswahl verschieben','Move selection'],
+        ['removeBatch','Ausgewählte Karten löschen','Delete selected cards'],['confirm','Löschen bestätigen','Confirm deletion'],
+        ['undo','Rückgängig','Undo'],['redo','Wiederholen','Redo'],['undoInsertion','Einfügen rückgängig','Undo insertion'],
+        ['position','Positionierungsfläche öffnen','Open positioning canvas'],['place','Karten positionieren','Position cards'],
+        ['settings','Design und Raster öffnen','Open design and grid'],['theme','Designprofil hell oder dunkel wählen','Choose light or dark design profile'],
+        ['profiles','Geräteprofile und Vorlagen öffnen','Open device profiles and templates'],['colors','Farben aus anderem Profil übernehmen','Import colors from another profile'],
+        ['layoutTemplates','Layout-Vorlagen öffnen','Open layout templates'],['navigation','Navigation konfigurieren','Configure navigation'],
+        ['appearance','Dashboard-Darstellung öffnen','Open dashboard appearance'],['tabAppearance','Tab-Darstellung öffnen','Open tab appearance'],...grid,...preview,
+        ['sidebar','HA-Seitenleiste umschalten','Toggle HA sidebar'],['panel','Reiter wechseln','Switch panels'],['save','Layout speichern','Save layout'],
+        ['overview','Zurück zur Übersicht','Back to overview'],['saveExit','Speichern und beenden','Save and exit'],['discard','Ohne Speichern beenden','Discard changes'],cancel]],
+      ['profiles','Geräteprofile','Device profiles',[
+        ['default','Standardprofil wählen','Select default profile'],['copy','Layout für anderes Profil duplizieren','Duplicate layout for another profile'],
+        ['name','Kopie benennen','Name copy'],['target','Zielprofil wählen','Choose target profile'],['check','Zielfläche prüfen','Review target canvas'],
+        ['source','Quelllayout und Profil wählen','Select source layout and profile'],['colors','Farben übernehmen','Import colors'],...grid,apply,cancel]],
+      ['preview','Vorschau','Preview',[
+        ...preview,['scroll','Vorschau scrollen','Scroll preview'],['esc','Vorschau mit Escape schließen','Close preview with Escape'],
+        ['live','Live-Vorschau aufklappen','Expand live preview'],['refresh','Vorschau aktualisieren','Refresh preview'],
+        ['retry','Karte erneut laden','Retry loading card'],['details','Technische Details öffnen','Open technical details'],['copy','Diagnose kopieren','Copy diagnostics']]],
+      ['insertion','Einfügevorschau','Insertion preview',[
+        ['drag','Rahmen ziehen','Drag placement frame'],['arrows','Mit Pfeiltasten verschieben','Move with arrow keys'],
+        ['fine','Mit Umschalt und Pfeiltaste fein verschieben','Fine adjustment with Shift and arrow keys'],['reset','Vorschlag zurücksetzen','Reset suggestion'],
+        ['insert','Einfügen','Insert'],['batch','Auswahl einfügen','Insert selection'],['undo','Einfügen rückgängig','Undo insertion'],cancel]],
+      ...this.navigationFeedbackAreas()
+    ];
+  }
   renderLayoutSettings(){const e=s=>this.esc(s);return `    <div class="layout-control-panel">
         <details class="layout-control-group"><summary>${this.t("01 · Design & Raster","01 · Design & grid")}</summary><div class="layout-control-content"><button class="secondary" id="canvas-settings">${this.t("Dashboard-Maße / Raster","Dashboard dimensions / grid")}</button><button class="secondary" id="dashboard-appearance">${this.t("Dashboard-Darstellung","Dashboard appearance")}</button><strong>${this.t("Designprofil","Design profile")}</strong><select id="theme-select" aria-label="${this.t('Designprofil','Design profile')}"><option value="light" ${this.theme==='light'?'selected':''}>${this.t("Hell","Light")}</option><option value="dark" ${this.theme==='dark'?'selected':''}>${this.t("Dunkel","Dark")}</option></select><span class="muted">${this.t("Kartendesign pro Dashboard · Farben und Maße pro Karte","Design per dashboard · Colors and dimensions per card")}</span></div></details>
         <details class="layout-control-group"><summary>${this.t("02 · Geräteprofile & Vorlagen","02 · Device profiles & templates")}</summary><div class="layout-control-content"><strong>${this.t("Geräteprofil","Device profile")}</strong><span>${e(this.editingProfiles()[this._deviceLayoutProfile]?.name||'')}</span><button class="secondary" id="import-profile-colors">${this.t("Farbeinstellungen aus anderem Profil übernehmen","Import colors from another profile")}</button><button class="secondary" id="manage-layout-templates">${this.t("Layout-Vorlagen","Layout templates")}</button></div></details>
     </div>`;}
-  renderTab(){const e=s=>this.esc(s),t=this.layout.find(x=>x.id===this.tabId);if(!t)return'';
-    const selectedRoom=(t.rooms||[]).find(r=>r.id===this._activeRoomByTab?.[t.id])||t.rooms?.find(r=>r.showInNavigation!==false)||t.rooms?.[0];const key=JSON.stringify([this.editing?.id??this.editing,t.id,selectedRoom?.id]);
+  renderLayoutWindow(d){
+    const e=s=>this.esc(s),t=this.layout?.find(x=>x.id===this.tabId);
+    const selectedRoom=t?.rooms?.find(r=>r.id===this._activeRoomByTab?.[t.id])||t?.rooms?.find(r=>r.showInNavigation!==false)||t?.rooms?.[0];
+    const key=JSON.stringify([this.editing?.id??this.editing,t?.id,selectedRoom?.id]);
     if(this._batchKey!==key){this._batchKey=key;this._batchIds=new Set();}
-    const cv=this.effectiveCanvas(t),fixed=cv.mode==='fixed',cols=cv.columns||12;return `<section class="layout-band layout-band-tabs"><div class="toolbar layout-section-heading">${this.renderTabSelector()}<div class="editor-actions" aria-label="${this.t("Tab-Aktionen","Tab actions")}"><button class="secondary" id="dashboard-navigation-settings">${this.t("Navigation","Navigation")}</button><button class="editor-primary" id="position-editor">${this.t("Karten positionieren →","Position cards →")}</button><details class="editor-action-menu"><summary>${this.t("Tab-Aktionen","Tab actions")}</summary><div class="editor-menu-items">${this.navigationToggle(t,true)}<button class="secondary" id="empty-tab">${this.t('Alle Karten aus Tab löschen','Delete all cards from tab')}</button><button id="add-tab-card">${this.t("+ Karte im Tab","+ Card in tab")}</button><button class="secondary" id="tab-canvas">${this.t("Tab-Maße / Raster","Tab dimensions / grid")}</button><button class="secondary" id="tab-appearance">${this.t("Tab-Darstellung","Tab appearance")}</button><button class="secondary" id="duplicate-tab">${this.t("Tab duplizieren","Duplicate tab")}</button><button class="secondary" id="rename-tab">${this.t("Tab umbenennen","Rename tab")}</button><button class="secondary layout-action-danger" id="remove-tab">${this.t("Tab löschen","Delete tab")}</button></div></details></div></div>
-    ${this.renderTabPublicationPath(t)}
-    </section>
-    <div class="fut-layout-grid">
-      <aside class="fut-scopes layout-band"><h3>${this.t("Bereiche","Areas")}</h3>
-        ${(t.rooms||[]).map(r=>`<button class="secondary" data-fut-scope="${e(r.id)}" aria-pressed="${r.id===selectedRoom?.id}">${e(r.id===t.id+'-direct'?this.t("Direkte Tab-Karten","Direct tab cards"):r.name)}${this.hiddenMark(r)}</button>`).join('')}
+    const cv=t&&this.effectiveCanvas(t),fixed=cv?.mode==='fixed';
+    const menu=this.t('Home Assistant Seitenleiste umschalten','Toggle Home Assistant sidebar');
+    const empty=`<p class="muted">${this.t('Noch keine Tabs. Lege den ersten Tab an.','No tabs yet. Add a tab to get started.')}</p>`;
+    const scopes=`${this.renderTabSelector()}${t?`
+      <div class="editor-actions" aria-label="${this.t('Tab-Aktionen','Tab actions')}"><button class="secondary" id="dashboard-navigation-settings">${this.t('Navigation','Navigation')}</button>
+      <details class="editor-action-menu"><summary>${this.t('Tab-Aktionen','Tab actions')}</summary><div class="editor-menu-items">
+        ${this.navigationToggle(t,true)}<button id="add-tab-card">${this.t('+ Karte im Tab','+ Card in tab')}</button>
+        <button class="secondary" id="tab-canvas">${this.t('Tab-Maße / Raster','Tab dimensions / grid')}</button><button class="secondary" id="tab-appearance">${this.t('Tab-Darstellung','Tab appearance')}</button>
+        <button class="secondary" id="duplicate-tab">${this.t('Tab duplizieren','Duplicate tab')}</button><button class="secondary" id="rename-tab">${this.t('Tab umbenennen','Rename tab')}</button>
+        <button class="secondary layout-action-danger" id="empty-tab">${this.t('Alle Karten aus Tab löschen','Delete all cards from tab')}</button><button class="secondary layout-action-danger" id="remove-tab">${this.t('Tab löschen','Delete tab')}</button>
+      </div></details></div>
+      <aside class="fut-scopes"><h3>${this.t('Bereiche','Areas')}</h3>
+        ${(t.rooms||[]).map(r=>`<button class="secondary" data-fut-scope="${e(r.id)}" aria-pressed="${r.id===selectedRoom?.id}">${e(r.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):r.name)}${this.hiddenMark(r)}</button>`).join('')}
         ${!selectedRoom&&this.batchHistory(true)?`<button data-batch="redo">${this.t('Wiederholen','Redo')}</button>`:''}
         ${!selectedRoom&&this.batchHistory(false)?`<button data-batch="undo">${this.t('Rückgängig','Undo')}</button>`:''}
         ${this._cardClipboard&&!t.rooms?.some(r=>r.id===t.id+'-direct')?`<button id="paste-direct">${this.t('Im Tab einfügen','Paste in tab')} (${this._cardClipboard.length||1})</button>`:''}
-        <button class="secondary" id="direct-library">${this.t("Vorlage im Tab","Template in tab")}</button>
-        <button id="add-room">${this.t("+ Raum","+ Room")}</button>
-        ${this.renderLayoutSettings()}
-            <div class="canvas-meta">${fixed?`${this.t("Arbeitsfläche:","Canvas:")} ${cv.width} × ${cv.height} ${this.t('CSS-Pixel','CSS pixels')}`:this.t("Variable Arbeitsfläche","Responsive canvas")} · ${cols} ${this.t("Rasterspalten","Grid columns")} · ${cv.gap}${this.t("px Abstand","px spacing")} ${t.canvas?this.t('· Tab-Einstellungen','· Tab settings'):this.t('· Dashboard-Einstellungen','· Dashboard settings')}</div>
-    <label><input type="checkbox" id="show-layout-miniatures" ${this.layoutMiniaturesEnabled()?'checked':''}> ${this.t("Tab- und Raum-Miniaturen anzeigen","Show tab and room thumbnails")}</label><div id="layout-miniatures">${this.renderLayoutMiniatures()}</div>
-
+        <button id="add-room">${this.t('+ Raum','+ Room')}</button>
+        <button class="secondary" id="direct-library">${this.t('Vorlage im Tab','Template in tab')}</button>
       </aside>
-      <section class="fut-cards" aria-label="${this.t('Karten und Optionen','Cards and options')}">
-        ${selectedRoom?this.renderRoomEditor(selectedRoom,true):`<p class="muted">${this.t("Noch keine Räume in diesem Tab.","No rooms in this tab yet.")}</p>`}
-      </section>
-    </div>
-    <dialog id="fut-room-preview"><form method="dialog"><button class="secondary">${this.t("Schließen","Close")}</button></form>
-      ${this.renderCanvasPreview(t,cv)}
-    </dialog>`;}
+      <button type="button" data-rw-jump="1">${this.t('Karten anzeigen','Show cards')} →</button>`:empty}
+      ${this.renderLayoutSettings()}
+      ${t?`<details class="rw-link"><summary>${this.t('Tab-Pfad','Tab path')}</summary>${this.renderTabPublicationPath(t)}</details>
+      <div class="canvas-meta">${fixed?`${this.t('Arbeitsfläche:','Canvas:')} ${cv.width} × ${cv.height} ${this.t('CSS-Pixel','CSS pixels')}`:this.t('Variable Arbeitsfläche','Responsive canvas')} · ${cv.columns||12} ${this.t('Rasterspalten','Grid columns')} · ${cv.gap}${this.t('px Abstand','px spacing')} ${t.canvas?this.t('· Tab-Einstellungen','· Tab settings'):this.t('· Dashboard-Einstellungen','· Dashboard settings')}</div>
+      <label><input type="checkbox" id="show-layout-miniatures" ${this.layoutMiniaturesEnabled()?'checked':''}> ${this.t('Tab- und Raum-Miniaturen anzeigen','Show tab and room thumbnails')}</label><div id="layout-miniatures">${this.renderLayoutMiniatures()}</div>`:''}`;
+    const cards=`<section class="fut-cards" aria-label="${this.t('Karten und Optionen','Cards and options')}">
+      ${!t?empty:selectedRoom?`<strong>${e(selectedRoom.id===t.id+'-direct'?this.t('Direkte Tab-Karten','Direct tab cards'):selectedRoom.name)}</strong>${this.renderRoomEditor(selectedRoom,true)}`:`<p class="muted">${this.t('Noch keine Räume in diesem Tab.','No rooms in this tab yet.')}</p>`}
+      <button type="button" class="secondary" id="fut-position" ${t?'':'disabled'}>${this.t('Positionierungsfläche öffnen','Open positioning canvas')}</button>
+      <button type="button" data-rw-jump="2">${this.t('Vorschau und Kartenoptionen','Preview and card options')} →</button>
+    </section>`;
+    const preview=`<div id="fut-room-preview"><div class="rw-stage">${fixed?this.renderCanvasPreview(t,cv):t?`<p>${this.t('Variable Arbeitsfläche','Responsive canvas')}</p>`:empty}</div>
+      <div class="rw-preview-actions"><button type="button" id="position-editor" ${t?'':'disabled'}>${this.t('Karten positionieren →','Position cards →')}</button>
+      <button type="button" class="secondary" id="fut-open-preview" aria-expanded="false" aria-controls="fut-room-preview" ${fixed?'':'disabled'}>${this.t('Vorschau vergrößern','Enlarge preview')}</button></div></div>`;
+    return this.renderManagerWindow({key:'layout',title:this.t('Layout bearbeiten','Edit layout')+' · '+d.name,
+      header:`<button type="button" class="secondary" id="rotapfel-ha-menu" aria-label="${menu}" title="${menu}">☰</button>`,
+      panes:[
+        {label:this.t('Tabs und Räume','Tabs and rooms'),icon:'M3 7l9-4 9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4',content:scopes},
+        {label:this.t('Karten','Cards'),icon:'M3 5h18v14H3z M3 10h18 M9 10v9',content:cards},
+        {label:this.t('Vorschau','Preview'),icon:'M2 12Q12 -3 22 12Q12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',content:preview}
+      ],
+      status:`${e(this.editingProfiles()[this._deviceLayoutProfile]?.name||d.profile)} · <strong class="${this.dirty?'rw-dirty':''}">${this.dirty?this.t('Ungespeicherte Änderungen','Unsaved changes'):this.t('Keine offenen Änderungen','No pending changes')}</strong>${this.error?`<p class="error">${e(this.error)}</p>`:''}`,
+      actions:`<button type="button" class="secondary" id="back" data-rw-cancel>${this.t('← Übersicht','← Overview')}</button><button type="button" class="rw-primary" id="save-layout" ${this.dirty&&!this._savingLayout?'':'disabled'}>${this.t('Layout speichern','Save layout')}</button>`
+    });
+  }
   batchToolbar(room){
     const cards=room.cards||[], n=cards.filter(c=>this._batchIds?.has(c.id)).length;
     const button=(key,title,disabled=false)=>`<button class="secondary" data-batch="${key}" ${disabled?'disabled':''}>${title}</button>`;
@@ -4841,7 +5910,7 @@ class RotapfelDashboardManager extends HTMLElement {
       dialog.close();
       this.batchCommit(include?.checked?'whole':op,tab,room,dest?.value,scope?.value,change);
     };
-    dialog.showModal();
+    showRotapfelDialog(dialog);
   }
   batchCommit(op,source,room,tabId,roomId,change){
     const layout=structuredClone(this.layout),tab=layout.find(t=>t.id===source.id);
@@ -5172,7 +6241,8 @@ class RotapfelDashboardManager extends HTMLElement {
  .rotapfel-position-overlay .position-tools #position-test-toggle,.rotapfel-position-overlay .position-tools #position-mobile-options{flex:1 1 120px}
  .rotapfel-position-overlay #position-mobile-options{display:inline-flex;justify-content:center;align-items:center}
  .rotapfel-position-overlay .position-editor-body{display:block;position:relative;flex:1;min-height:0;overflow:hidden}
- .rotapfel-position-overlay .position-canvas-pane{height:100%;width:100%;overflow:auto}
+ /* Fill the flex body's remaining space, not a percentage of the entire editor in WebKit. */
+ .rotapfel-position-overlay .position-canvas-pane{position:absolute!important;inset:0;overflow:auto}
  .rotapfel-position-overlay .position-options-pane{display:none;position:absolute;z-index:15;left:0;right:0;bottom:0;top:auto;max-height:min(65vh,620px);overflow:auto;background:var(--card-background-color,#fff);border-top:2px solid var(--primary-color,#009ac4);box-shadow:0 -8px 24px #0004;padding:12px 14px 24px}
  .rotapfel-position-overlay.position-mobile-options-open:not(.position-test-active) .position-options-pane{display:block}
  .rotapfel-position-overlay.position-test-active #position-mobile-options{display:none}
@@ -5231,7 +6301,7 @@ class RotapfelDashboardManager extends HTMLElement {
    min-height:48px!important;width:100%!important;
  }
  .rotapfel-position-overlay .position-editor-body{z-index:1!important;min-height:0!important;overflow:hidden!important}
- .rotapfel-position-overlay .position-canvas-pane{position:relative!important;z-index:0!important;overflow:auto!important;overscroll-behavior:contain}
+ .rotapfel-position-overlay .position-canvas-pane{z-index:0!important;overflow:auto!important;overscroll-behavior:contain}
  .rotapfel-position-overlay .position-workspace{isolation:isolate}
  .rotapfel-position-overlay .position-options-pane{z-index:30!important}
 }
@@ -5446,20 +6516,43 @@ class RotapfelDashboardManager extends HTMLElement {
     const mobileOptionsPane=overlay.querySelector('.position-options-pane');
     const originalOptionsParent=mobileOptionsPane.parentNode;
     const originalOptionsNext=mobileOptionsPane.nextSibling;
-    const movedTools=[...mobileTools.children].filter(el=>!el.matches('strong,#position-nav-toggle,#close'));
+    const footer=document.createElement('footer');footer.className='rw-foot';
+    const count=overlay.querySelector('#multi-count');count.setAttribute('role','status');
+    footer.append(count,overlay.querySelector('#close'));overlay.append(footer);
+    const apple=this.shadowRoot.querySelector('.rw-apple');
+    if(apple)mobileTools.querySelector('strong').prepend(apple.cloneNode(true));
+    const movedTools=[...mobileTools.children].filter(el=>!el.matches('strong,#position-nav-toggle'));
+    const editorEvents=new AbortController();
+    let drawerMode;
     const installMobileDrawer=()=>{
-      if(window.matchMedia('(max-width:767px)').matches){
-        movedTools.forEach(el=>mobileDrawer.appendChild(el));
-        mobileDrawer.appendChild(mobileOptionsPane);
+      const narrow=overlay.getBoundingClientRect().width<768;
+      if(narrow===drawerMode)return;
+      drawerMode=narrow;
+      const focused=this.shadowRoot.activeElement;
+      const retain=focused&&(mobileDrawer.contains(focused)||mobileOptionsPane.contains(focused)||movedTools.some(el=>el.contains(focused)));
+      if(narrow){
+        mobileDrawer.append(...movedTools,mobileOptionsPane);
       }else{
-        movedTools.forEach(el=>mobileTools.appendChild(el));
+        mobileTools.append(...movedTools);
         originalOptionsParent.insertBefore(mobileOptionsPane,originalOptionsNext);
-        overlay.classList.remove('position-nav-expanded');
       }
+      const open=!!(narrow&&retain);
+      overlay.classList.toggle('position-nav-expanded',open);
+      navButton.setAttribute('aria-expanded',String(open));
+      navButton.textContent=open?this.t('✕ Navigation schließen','✕ Close navigation'):this.t('☰ Navigation','☰ Navigation');
+      if(retain)focused.focus({preventScroll:true});
     };
     installMobileDrawer();
-    const editorEvents=new AbortController();
-    window.addEventListener('resize',installMobileDrawer,{signal:editorEvents.signal});
+    const drawerSize=new ResizeObserver(installMobileDrawer);
+    drawerSize.observe(overlay);
+    editorEvents.signal.addEventListener('abort',()=>drawerSize.disconnect(),{once:true});
+    overlay.addEventListener('keydown',event=>{
+      if(event.defaultPrevented||event.isComposing||event.key!=='Escape')return;
+      event.preventDefault();event.stopPropagation();
+      if(overlay.classList.contains('position-nav-expanded')){navButton.click();navButton.focus();}
+      else if(overlay.classList.contains('position-test-active'))overlay.querySelector('#position-test-toggle').click();
+      else overlay.querySelector('#close').click();
+    },{signal:editorEvents.signal});
     mobileDrawerBackdrop.addEventListener('click',()=>{
       overlay.classList.remove('position-nav-expanded');
       navButton?.setAttribute('aria-expanded','false');
@@ -5507,10 +6600,25 @@ class RotapfelDashboardManager extends HTMLElement {
   .rotapfel-position-overlay.position-nav-expanded .position-canvas-pane{pointer-events:none!important}
  .rotapfel-position-overlay .position-mobile-drawer .position-options-pane{display:block!important;position:static!important;flex:0 0 auto;max-height:none!important;overflow:visible!important;border:0!important;box-shadow:none!important;padding:12px 0!important;width:100%!important;background:transparent!important}
  .rotapfel-position-overlay .position-editor-body{display:block!important}
- .rotapfel-position-overlay .position-canvas-pane{height:100%!important}
 }
 @media(min-width:768px){.rotapfel-position-overlay .position-mobile-drawer,.rotapfel-position-overlay .position-mobile-backdrop{display:none!important}}
 `;
+    // Use the allocated panel width for the existing touch and drawer rules.
+    style.textContent=style.textContent
+      .replaceAll('@media(max-width:767px)','@container rw-position (width < 768px)')
+      .replaceAll('@media(min-width:768px)','@container rw-position (width >= 768px)')
+      .replaceAll('@media(max-width:800px)','@container rw-position (width <= 800px)')
+      .replaceAll('@media(max-width:1000px) and (min-width:768px)','@container rw-position (768px <= width <= 1000px)');
+    style.textContent+=`
+      @container rw-position (width >= 1000px){
+        .rotapfel-position-overlay:not(.position-test-active) .position-editor-body{grid-template-columns:minmax(0,1fr) clamp(340px,29cqw,430px)}
+      }
+      .rotapfel-position-overlay .position-mobile-drawer>[hidden]{display:none!important}
+      .rotapfel-position-overlay .position-mobile-drawer{background:var(--rw-panel)!important;color:var(--rw-ink)}
+      .rotapfel-position-overlay .position-mobile-drawer .position-selection-sticky{position:static}
+      .rotapfel-position-overlay .position-options-pane{scroll-padding-block:12px}
+      @media(max-height:700px){.rotapfel-position-overlay .position-selection-sticky{position:static}}
+    `;
     this.mountExternalCards();
     const guideX=document.createElement('div'),guideY=document.createElement('div');
     guideX.className='rotapfel-snap-guide-x';guideY.className='rotapfel-snap-guide-y';
@@ -7024,8 +8132,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(update(active,q))refreshResizedCard(active,before);
     };
     canvasWorkspace.addEventListener('click',ev=>{if(!positionTestActive&&!ev.target.closest('.position-tile'))overlay.querySelector('#clear-multi').click();});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
-    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&window.matchMedia('(max-width:767px)').matches&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);pendingAreaResize=null;openingFrames.clear();manualAreas.clear();if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};measureDrag(start,el);el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
+    overlay.querySelectorAll('.position-tile').forEach(el=>{el.addEventListener('click',ev=>{if(!positionTestActive&&drawerMode&&!overlay.classList.contains('position-touch-drag')&&ev.pointerType==='touch'){ev.stopPropagation();selectCard(el.dataset.id,ev);}});});
+    overlay.querySelectorAll('.position-tile').forEach(el=>{let start=null;el.addEventListener('pointerdown',ev=>{if(start||positionTestActive||(ev.button!==0&&!ev.metaKey&&!ev.ctrlKey))return;if(ev.pointerType==='touch'&&drawerMode&&!overlay.classList.contains('position-touch-drag'))return;const c=cards.find(v=>v.c.id===el.dataset.id)?.c;if(!c)return;pendingFrameFits.delete(c.id);pendingAreaResize=null;openingFrames.clear();manualAreas.clear();if(ev.metaKey||ev.ctrlKey||ev.shiftKey||(mobileMultiSelect&&!(ev.pointerType==='touch'&&overlay.classList.contains('position-touch-drag')))){selectCard(c.id,ev);ev.preventDefault();return;}if(!selectedIds.has(c.id)||selectedIds.size===1)selectCard(c.id);start={pointerId:ev.pointerId,px:ev.clientX,py:ev.clientY,q:{...positions.get(c.id)},c,historyCaptured:false,resizeAxis:ev.target.closest('[data-resize-axis]')?.dataset.resizeAxis||'',groupStart:new Map([...new Map((selectedIds.has(c.id)?[...selectedIds].flatMap(groupMembers):groupMembers(c.id)).map(member=>[member.id,member])).values()].map(member=>[member.id,{...positions.get(member.id)}])),pushBase:new Map([...positions].map(([id,v])=>[id,{...v}]))};measureDrag(start,el);el.setPointerCapture(ev.pointerId);ev.preventDefault();});el.addEventListener('pointermove',ev=>{
           if(start?.pointerId!==ev.pointerId)return;
           if(ev.pointerType!=='touch'&&!(ev.buttons&1)){start=null;hideGuides();return;}const dx=(ev.clientX-start.px)/workspaceScale,dy=(ev.clientY-start.py)/workspaceScale;const distance=start.resizeAxis==='x'?Math.abs(dx):start.resizeAxis==='y'?Math.abs(dy):Math.abs(dx)+Math.abs(dy);
           if(!start.historyCaptured&&distance*workspaceScale<4)return;
@@ -7157,9 +8265,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     // Keyboard undo/redo is scoped to the open positioning editor. Never
     // intercept text-field undo, and remove the listener when the editor closes.
     const onPositionHistoryKey=ev=>{
-      if(!overlay.isConnected){document.removeEventListener('keydown',onPositionHistoryKey,true);return;}
-      if(!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;
-      const target=ev.target;
+      if(!overlay.isConnected||overlay.inert||!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;
+      const target=ev.composedPath()[0];
       if(target?.closest?.('input,textarea,select,[contenteditable], [role="textbox"]'))return;
       const key=ev.key.toLowerCase();
       const redo=(key==='z'&&ev.shiftKey)||(key==='y'&&!ev.shiftKey);
@@ -7221,6 +8328,26 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     });
     return copy;
   }
+  frameFeedbackActions(){
+    return [
+      ['frameOpen','Bereichsrahmen öffnen','Open area frames'],['frameSelect','Vorhandenen Rahmen wählen','Choose existing frame'],
+      ['frameTap','Rahmen am Rand, Griff oder Titel auswählen','Select frame by border, grip or label'],['frameCards','Karten für Rahmen auswählen','Select cards for frame'],
+      ['frameNew','Rahmen hinzufügen','Add area frame'],['frameSelection','Rahmen um ausgewählte Karten','Frame selected cards'],
+      ['frameProposal','Verschieben und einrahmen','Move and frame'],['frameCancel','Rahmenvorschlag abbrechen','Cancel frame proposal'],
+      ['frameMove','Rahmen am Griff ziehen','Drag frame by grip'],['frameEdge','Rahmen am Rand ziehen','Drag frame by border'],
+      ['frameLabelMove','Rahmen an Beschriftung ziehen','Drag frame by label'],['frameResize','Rahmengröße ziehen','Drag to resize area frame'],
+      ['frameMember','Mitgliedskarte mit Rahmen skalieren','Resize member card and frame'],['frameXY','Rahmenposition eingeben','Enter frame position'],
+      ['frameSize','Rahmenmaße eingeben','Enter frame dimensions'],['frameName','Beschriftung ändern','Change frame label'],['frameShow','Beschriftung anzeigen oder verbergen','Show or hide label'],
+      ['frameInherit','Rahmenhintergrund übernehmen','Use area frame background'],['frameLabelFill','Beschriftungshintergrund wählen','Choose label background'],
+      ['frameFont','Schriftfarbe wählen','Choose text color'],['frameFontSize','Schriftgröße ändern','Change font size'],['frameWeight','Schriftstärke ändern','Change font weight'],
+      ['frameAlign','Beschriftung ausrichten','Align label'],['frameOpacity','Deckkraft der Fläche ändern','Change fill opacity'],['frameColor','Rahmenfarbe ändern','Change frame color'],
+      ['frameFill','Rahmenhintergrund ändern','Change frame background'],['frameTransparent','Transparenten Hintergrund umschalten','Toggle transparent background'],
+      ['frameStroke','Linienstärke ändern','Change border thickness'],['frameRadius','Eckenradius ändern','Change corner radius'],['frameShadow','Schatten umschalten','Toggle shadow'],
+      ['frameApply','Rahmen übernehmen','Apply area frame'],['frameGroup','Karten im Rahmen gruppieren','Group cards inside frame'],['frameFit','Rahmen an Karten anpassen','Fit frame to cards'],
+      ['frameX','Karten im Rahmen horizontal verteilen','Distribute cards horizontally in frame'],['frameY','Karten im Rahmen vertikal verteilen','Distribute cards vertically in frame'],
+      ['frameUngroup','Rahmengruppe auflösen','Ungroup area frame'],['frameRemove','Rahmen entfernen','Remove area frame']
+    ];
+  }
   transferRoomDialog(sourceTab,room,change){
     const destinations=(this.layout||[]).filter(tab=>tab.id!==sourceTab.id);
     if(!destinations.length){alert(this.t("Bitte zuerst einen weiteren Tab anlegen.","Create another tab first."));return;}
@@ -7247,14 +8374,42 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       dialog.close();change();
     };
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    dialog.showModal();
+    showRotapfelDialog(dialog);
   }
   bindEditor(){const root=this.shadowRoot,change=()=>{this.dirty=true;this.render();},ask=(title,value='')=>{const v=prompt(title,value);return v===null?null:v.trim().slice(0,80);};
     root.querySelector('#back').onclick=()=>this.closeLayoutEditor();
-    root.querySelector('#fut-overview').onclick=()=>this.closeLayoutEditor();
     root.querySelector('#fut-position').onclick=()=>root.querySelector('#position-editor')?.click();
-    const roomPreview=root.querySelector('#fut-room-preview');
-    root.querySelector('#fut-open-preview').onclick=()=>{if(roomPreview){roomPreview.showModal();this._applyPreviewZoom?.();}};
+    const frame=root.querySelector('.rw-layout'),roomPreview=root.querySelector('#fut-room-preview');
+    const enlarge=root.querySelector('#fut-open-preview');
+    const expanded=value=>{
+      frame.toggleAttribute('data-expanded',value);
+      enlarge.setAttribute('aria-expanded',String(value));
+      enlarge.textContent=value?this.t('Zurück zur Bearbeitung','Back to editing'):this.t('Vorschau vergrößern','Enlarge preview');
+      if(value)this._layoutWindowState.index=2;
+      this._applyPreviewZoom?.();
+    };
+    enlarge.onclick=()=>expanded(!frame.hasAttribute('data-expanded'));
+    frame.addEventListener('keydown',event=>{
+      if(event.key!=='Escape'||event.isComposing||!frame.hasAttribute('data-expanded'))return;
+      event.preventDefault();event.stopImmediatePropagation();expanded(false);enlarge.focus();
+    });
+    const side=root.querySelector('.room-editor-side');
+    if(side){
+      side.dataset.room=side.closest('[data-room]').dataset.room;
+      roomPreview.after(side);
+    }
+    const batch=root.querySelector('.batch-actions');
+    if(batch){
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      details.className='rw-batch';details.open=!!this._layoutWindowState.batchOpen;
+      summary.textContent=this.t('Mehrfachauswahl und Aktionen','Multiple selection and actions');
+      batch.before(details);details.append(summary,batch);
+      details.ontoggle=()=>{if(details.isConnected)this._layoutWindowState.batchOpen=details.open;};
+    }
+    const preview=root.querySelector('#preview-scaled');
+    if(preview&&!this._roomTestMode)preview.inert=true;
+    root.querySelectorAll('.room-card-thumbnail').forEach(node=>node.inert=true);
+    root.querySelector('#dashboard-appearance').onclick=()=>this.presentationDialog();
 
     const roomOptions=root.querySelector('.room-editor-options');
     if(roomOptions)roomOptions.addEventListener('toggle',()=>{this._roomOptionsOpen=roomOptions.open;});
@@ -7288,9 +8443,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     root.querySelector('#position-editor').onclick=()=>this.openPositionEditor(t);
     
     root.querySelector('#active-room-preview')?.addEventListener('change',ev=>{
-      const keepPreviewOpen=roomPreview?.open;
+      const keepPreviewOpen=frame.hasAttribute('data-expanded');
       this._activeRoomByTab={...(this._activeRoomByTab||{}),[t.id]:ev.target.value};this.render();
-      if(keepPreviewOpen){this.shadowRoot.querySelector('#fut-room-preview')?.showModal();this._applyPreviewZoom?.();}
+      if(keepPreviewOpen)this.shadowRoot.querySelector('#fut-open-preview')?.click();
     });
     root.querySelectorAll('.room-collapsible').forEach(section=>section.addEventListener('toggle',()=>{
       if(!section.isConnected||!section.open)return;
@@ -7351,6 +8506,67 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     delete result.deviceLayouts;
     return result;
   }
+  cardFeedbackAreas(){
+    const apply=['apply','Übernehmen','Apply'],cancel=['cancel','Abbrechen','Cancel'],close=['close','Schließen','Close'];
+    const library=[['open','Kartenbibliothek öffnen','Open card library'],['save','In Kartenbibliothek speichern','Save to card library'],
+      ['name','Kartenvorlage benennen','Name card template'],['update','Vorlage aktualisieren','Update template'],
+      ['search','Kartenvorlagen suchen','Search card templates'],['select','Vorlage auswählen oder abwählen','Select or deselect template'],
+      ['destination','Zielraum oder Tab wählen','Choose destination room or tab'],['insert','Karte einfügen','Insert card'],
+      ['batch','Auswahl einfügen','Insert selection'],['all','Alle einfügen','Insert all'],['rename','Kartenvorlage umbenennen','Rename card template'],
+      ['edit','Kartenvorlage bearbeiten','Edit card template'],['delete','Kartenvorlage löschen','Delete card template']];
+    const templates=[['templates','Designvorlagen öffnen','Open design templates'],['template','Designvorlage auswählen','Select design template'],
+      ['load','Vorlage laden','Load template'],['store','Als Vorlage speichern','Save as template'],['overwrite','Designvorlage überschreiben','Overwrite design template'],
+      ['deleteDesign','Designvorlage löschen','Delete design template'],['commit','Vorlagenänderungen übernehmen','Apply template changes']];
+    const tools=[['pane','Reiter wechseln','Switch panels'],['keyboard','Reiter mit Tastatur wechseln','Switch panels with keyboard'],
+      ['title','Internen Kartennamen ändern','Change internal card name'],['preview','Live-Vorschau ein- oder ausklappen','Expand or collapse live preview'],
+      ['refresh','Vorschau aktualisieren','Refresh preview'],['details','Technische Details öffnen','Open technical details'],['copy','Diagnose kopieren','Copy diagnostics'],
+      ...templates,['files','Design sichern und importieren öffnen','Open design backup and import'],['export','Design als Datei sichern','Save design to file'],
+      ['import','Design importieren','Import design'],['reset','Design zurücksetzen','Reset design'],apply,cancel,['escape','Mit Escape abbrechen','Cancel with Escape']];
+    const design=[['original','Home Assistant Standard wählen','Choose Home Assistant default'],['custom','Individuelles Design wählen','Choose custom design'],
+      ['trial','Kartenfläche statt Außenrahmen ausprobieren','Try the card surface instead of the outer frame'],
+      ['transfer','Fläche mit Card-Mod vorab ansehen','Preview surface with card-mod'],['back','Zurück zum Außenrahmen','Back to outer frame'],
+      ['bg','Hintergrundfarbe wählen','Choose background color'],['fg','Schriftfarbe wählen','Choose text color'],['accent','Akzentfarbe wählen','Choose accent color'],
+      ['border','Rahmenfarbe ändern','Change border color'],['opacity','Deckkraft regeln','Adjust opacity'],['stroke','Rahmenstärke ändern','Change border width'],
+      ['corners','Eckenmodus wählen','Choose corner mode'],['radius','Eckenrundung ändern','Change corner radius'],['shadow','Schatten ändern','Change shadow'],
+      ['transparent','Hintergrundtransparenz umschalten','Toggle background transparency'],['transparency','Transparenz ändern','Change transparency'],
+      ['font','Schriftgröße ändern','Change font size'],['align','Text ausrichten','Align text'],['showName','Kartennamen ein- oder ausblenden','Show or hide card name'],
+      ['showId','Entitäts-ID ein- oder ausblenden','Show or hide entity ID'],['width','Breite in Spalten wählen','Choose width in columns'],['height','Höhe ändern','Change height']];
+    const entities=[['entity','Entität auswählen','Select entity'],['multiple','Mehrere Entitäten auswählen','Select multiple entities'],
+      ['searchEntity','Entitäten suchen','Search entities'],['domain','Nach Entitätstyp filtern','Filter by entity type'],['removeEntity','Entität abwählen','Deselect entity'],
+      ['applyEntities','Entitäten übernehmen','Apply entities'],['cancelEntities','Entitätsauswahl abbrechen','Cancel entity selection']];
+    const mod=this.cardModFeedbackActions();
+    return [
+      ['cards','Karten und Kartenoptionen','Cards and card options',[
+        ['expand','Raum aufklappen','Expand room'],['options','Kartenoptionen aufklappen','Expand card options'],['select','Karte auswählen','Select card'],
+        ['configure','Karte konfigurieren','Configure card'],['design','Design öffnen','Open design'],['position','Position öffnen','Open position'],
+        ['rename','Umbenennen','Rename'],['duplicate','Karte duplizieren','Duplicate card'],['save','In Kartenbibliothek speichern','Save to card library'],
+        ['copy','Karte kopieren','Copy card'],['paste','Karte einfügen','Paste card'],['transfer','In anderen Raum oder Tab','Move or copy to another room or tab'],
+        ['previous','Zurück','Previous'],['next','Weiter','Next'],['remove','Karte entfernen','Remove card'],['retry','Erneut laden','Retry load']]],
+      ['library','Kartenbibliothek','Card library',[
+        ['find','Kartentyp suchen','Search card types'],['category','Kategorie filtern','Filter category'],['favorites','Favoriten anzeigen','Show favorites'],
+        ['favorite','Als Favorit markieren','Add to favorites'],['unfavorite','Favorit entfernen','Remove from favorites'],['type','Kartentyp auswählen','Select card type'],
+        ['native','Home-Assistant-Karte wählen','Choose Home Assistant card'],['approved','Freigegebene Custom Card wählen','Choose approved custom card'],
+        ['custom','Eigene Custom Card wählen','Choose custom card'],['horizontal','Horizontale Beschriftung hinzufügen','Add horizontal label'],
+        ['vertical','Vertikale Beschriftung hinzufügen','Add vertical label'],['placeholder','Platzhalterkarte hinzufügen','Add placeholder card'],
+        ['text','Beschriftung oder Titel eingeben','Enter label or title'],['add','Karte hinzufügen','Add card'],...library,cancel,close]],
+      ['templates','Vorlagen','Templates',[
+        ['layout','Layout-Vorlagen öffnen','Open layout templates'],['selectLayout','Layout-Vorlage auswählen','Select layout template'],
+        ['layoutName','Layout-Vorlage benennen','Name layout template'],['layoutSave','Aktuelles Layout speichern','Save current layout'],
+        ['layoutOverwrite','Layout-Vorlage überschreiben','Overwrite layout template'],['layoutApply','Vorlage anwenden','Apply template'],
+        ['layoutDelete','Layout-Vorlage löschen','Delete layout template'],...templates,...library,cancel,close]],
+      ['card','Karteneditor','Card editor',[
+        ['configure','Karte konfigurieren','Configure card'],['shortcuts','Kartentyp und Entitäten aufklappen','Expand card type and entities'],
+        ['jump','Kartentyp unter Rotapfel auswählen','Select card type under Rotapfel'],['type','Installierten Kartentyp auswählen','Select installed card type'],
+        ['manual','Anderen Kartentyp manuell eingeben','Enter another card type manually'],...entities,
+        ['visual','Grafischen Editor öffnen','Open visual editor'],['native','Im HA-Originaleditor bearbeiten','Edit in HA visual editor'],
+        ['customEditor','Im Custom-Card-Editor bearbeiten','Edit in custom card editor'],['code','Zu YAML oder JSON wechseln','Switch to YAML or JSON'],
+        ['yaml','YAML bearbeiten','Edit YAML'],['json','JSON bearbeiten','Edit JSON'],['paste','Text einfügen','Paste text'],
+        ['decode','Dekodierten Text übernehmen','Use decoded text'],['discard','Vorschau verwerfen','Discard preview'],
+        ['design','Design bearbeiten','Edit design'],...design,...tools]],
+      ['design','Designeditor','Design editor',[...design,...mod,...tools]],
+      ['mod','Card-Mod','Card-mod',[...mod,...this.cardModDetailActions(),apply,cancel]]
+    ];
+  }
   async saveCardToLibrary(card){
     const name=window.prompt(this.t("Name für die Kartenvorlage","Card template name"),card.title||this.t("Meine Karte","My card"));
     if(!name?.trim())return;
@@ -7370,7 +8586,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         this.shadowRoot.append(dialog);
         const confirmed=await new Promise(resolve=>{
           dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='update');};
-          dialog.showModal();
+          showRotapfelDialog(dialog);
         });
         if(!confirmed)return;
         cards[index]={...cards[index],card:this.libraryCardData(card)};
@@ -7509,7 +8725,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       });
     };
     search.addEventListener('input',draw);
-    draw();dialog.showModal();
+    draw();showRotapfelDialog(dialog);
   }
   transferCard(sourceRoom,targetRoom,sourceCard,mode){
     const index=sourceRoom.cards?.indexOf(sourceCard)??-1;
@@ -7551,7 +8767,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       this._activeRoomByTab={...(this._activeRoomByTab||{}),[targetTab.id]:targetRoom.id};
       this.tabId=targetTab.id;this.dirty=true;dialog.close();this.render();
     };
-    updateRooms();dialog.showModal();
+    updateRooms();showRotapfelDialog(dialog);
   }
   nativeCardTypes(){
     // Cards exposed by the Home Assistant picker, plus supported built-in
@@ -7674,24 +8890,14 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       this.t('Kartenfläche','Card surface')+' · '+size(host)
     ].join('\n');
   }
-  addLiveEditorPreview(parent,readDraft,{before=null,inline=false,editor='card'}={}){
+  addLiveEditorPreview(parent,readDraft,{editor='card'}={}){
     const details=document.createElement('details');
     details.className='editor-card-preview';
     details.open=!window.matchMedia('(max-width:760px)').matches;
     details.innerHTML=`<summary>${this.t("Live-Vorschau","Live preview")}</summary>
       <p class="muted">${this.t("Nur Vorschau. Die Karte kann hier nicht bedient werden.","Preview only. Card controls are inactive.")}</p>
       <div class="editor-card-preview-stage" inert></div><p class="muted" role="status"></p>`;
-    if(inline){
-      parent.prepend(details);
-    }else{
-      const grid=document.createElement('div'),controls=document.createElement('div');
-      grid.className='editor-card-preview-grid';
-      const children=[...parent.children];
-      const fields=children.slice(0,children.indexOf(before));
-      grid.append(controls,details);
-      before.before(grid);
-      controls.append(...fields);
-    }
+    parent.prepend(details);
     const stage=details.querySelector('.editor-card-preview-stage'),status=details.lastElementChild;
     let diagnostic,detailsText;
     if(this.feedbackKind()==='checklist'){
@@ -7707,10 +8913,11 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         catch{detailsText.focus();detailsText.select();}
       };
     }
+    const previewSession=this._session;
     const showDiagnostic=(phase,draft,error,host)=>{
       if(!diagnostic)return;
       detailsText.value=this.previewDiagnostic(editor,phase,draft,error,stage,host);
-      this._lastPreviewDiagnostic=detailsText.value;
+      if(this._session===previewSession)this._lastPreviewDiagnostic=detailsText.value;
       diagnostic.hidden=false;
     };
     let timer,generation=0,pending=null,shown=null,fitShown;
@@ -7842,21 +9049,17 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     update();
     return update;
   }
-  async configureNativeCard(card,change){
+  async configureNativeCard(card,change,designFirst=false){
     const type=card.custom_config.type;
-    const dialog=document.createElement('dialog');
-    dialog.style.cssText='box-sizing:border-box;width:min(960px,92vw);max-height:88vh;overflow:auto;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border:1px solid var(--divider-color,#aaa);border-radius:12px';
-    dialog.innerHTML=`<h2>${this.esc(this.nativeCardName(type))}</h2>
-      <label>${this.t("Name im Layoutmanager","Name in layout manager")}<input data-title value="${this.esc(card.title)}"></label>
+    const dialog=document.createElement('dialog'),source=document.createElement('div');
+    source.innerHTML=`<strong>${this.esc(this.nativeCardName(type))}</strong>
+      <button type="button" class="secondary" data-switch hidden></button>
       <div data-editor></div>
-      <label>${this.t("Kartenkonfiguration (YAML oder JSON)","Card configuration (YAML or JSON)")}<textarea data-config rows="10" style="display:block;width:100%;box-sizing:border-box;font-family:monospace"></textarea></label>
-      <p data-status role="status"></p>
-      <div class="actions"><button data-save>${this.t("Übernehmen","Apply")}</button><button class="secondary" data-cancel>${this.t("Abbrechen","Cancel")}</button></div>`;
-    this.shadowRoot.append(dialog);
-    const field=dialog.querySelector('[data-config]');
-    const status=dialog.querySelector('[data-status]');
-    const save=dialog.querySelector('[data-save]');
-    let pendingDesign=card.design;
+      <label>${this.t('Kartenkonfiguration (YAML oder JSON)','Card configuration (YAML or JSON)')}<textarea data-config rows="14" style="display:block;font-family:monospace"></textarea></label>
+      <p class="muted" data-status role="status"></p>`;
+    const field=source.querySelector('[data-config]');
+    const status=source.querySelector('[data-status]');
+    const host=source.querySelector('[data-editor]'),toggle=source.querySelector('[data-switch]');
     field.value=JSON.stringify(card.custom_config,null,2);
     const readConfig=async()=>{
       let config;
@@ -7866,40 +9069,18 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(config.type&&config.type!==type)throw new RotapfelCardValidationError(this.t("Der Kartentyp darf sich nicht ändern.","The card type must not change."));
       return {...config,type};
     };
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
-    save.onclick=async()=>{
-      save.disabled=true;
-      try{
-        const config=await readConfig();
-        if(!dialog.open)return;
-        card.title=dialog.querySelector('[data-title]').value.trim()||this.nativeCardName(type);
-        card.custom_config=config;
-        if(pendingDesign)card.design=pendingDesign;
-        dialog.close();
-        change();
-      }catch(error){status.textContent=this.cardEditorErrorText(error);}
-      finally{save.disabled=false;}
-    };
-    const titleField=dialog.querySelector('[data-title]');
-    const updatePreview=this.addLiveEditorPreview(dialog,async()=>({...card,design:pendingDesign,title:titleField.value.trim()||card.title,custom_config:await readConfig()}),{before:dialog.querySelector('.actions')});
-    field.addEventListener('input',updatePreview);
-    titleField.addEventListener('input',updatePreview);
-    this.linkDesignEditor(dialog,save,async()=>({...card,design:pendingDesign,title:titleField.value,custom_config:await readConfig()}),draft=>{
-      pendingDesign=draft.design;
-      field.value=JSON.stringify(draft.custom_config,null,2);
-      field.dispatchEvent(new Event('change'));updatePreview();
-    },e=>{status.textContent=this.cardEditorErrorText(e);});
-    dialog.showModal();
+    let userCode=false;
+    field.addEventListener('input',()=>{userCode=true;});
+    const updatePreview=this.openCardWorkspace(card,change,{overlay:dialog,source,field,readConfig,designFirst});
     try{
       const [helpers,hass]=await Promise.all([
         this.nativeCardHelpers(),
         this.nativeCardEditorHass()
       ]);
       if(!dialog.open)return;
-      dialog.querySelector('h2').textContent=this.nativeCardName(type,hass);
+      source.querySelector('strong').textContent=this.nativeCardName(type,hass);
       helpers.createCardElement({type});
-      const tag='hui-'+type+'-card';
+      const tag=type.startsWith('custom:')?type.slice(7):'hui-'+type+'-card';
       const cardClass=customElements.get(tag)||await Promise.race([
         customElements.whenDefined(tag),
         new Promise(resolve=>setTimeout(resolve,2000))
@@ -7907,9 +9088,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(!dialog.open)return;
       const editor=await cardClass?.getConfigElement?.();
       if(!dialog.open)return;
-      if(Object.keys(card.custom_config).length===1&&cardClass?.getStubConfig&&field.value===JSON.stringify(card.custom_config,null,2)){
+      if(!designFirst&&!userCode&&Object.keys(card.custom_config).length===1&&cardClass?.getStubConfig){
         const stub=await cardClass.getStubConfig(this._hass,Object.keys(this._hass?.states||{}),[]);
-        if(dialog.open&&stub&&field.value===JSON.stringify(card.custom_config,null,2)){field.value=JSON.stringify({...stub,type},null,2);updatePreview();}
+        if(dialog.open&&stub&&!userCode&&field.value===JSON.stringify(card.custom_config,null,2)){field.value=JSON.stringify({...stub,type},null,2);updatePreview();}
       }
       if(!dialog.open)return;
       if(!editor?.setConfig){
@@ -7921,21 +9102,40 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         return;
       }
       editor.hass=hass;
-      let visualConfig=await readConfig();
-      editor.setConfig(structuredClone(visualConfig));
-      if(!dialog.open)return;
+      editor.classList.add('embedded-controls');
+      let visualConfig,visualText;
+      const code=()=>{
+        host.hidden=true;
+        field.closest('label').hidden=false;
+        toggle.textContent=this.t('Visuell','Visual');
+      };
+      code();toggle.hidden=false;
+      field.addEventListener('input',code);
       editor.addEventListener('config-changed',event=>{
-        if(!event.detail?.config||typeof event.detail.config!=='object'||Array.isArray(event.detail.config))return;
+        if(!dialog.open||host.hidden||field.value!==visualText||!event.detail?.config||typeof event.detail.config!=='object'||Array.isArray(event.detail.config))return;
         visualConfig={...this.preserveEditorFields(visualConfig,event.detail.config),type};
-        field.value=JSON.stringify(visualConfig,null,2);
+        visualText=field.value=JSON.stringify(visualConfig,null,2);
         updatePreview();
       });
-      editor.classList.add('embedded-controls');
-      dialog.querySelector('[data-editor]').append(editor);
-      status.textContent=this.t("Nicht ausgegebene Felder bleiben erhalten. Entferne solche Felder bei Bedarf im YAML/JSON-Editor.","Fields omitted by the visual editor are preserved. Remove those fields in YAML/JSON if needed.");
-      field.addEventListener('change',async()=>{
-        try{visualConfig=await readConfig();editor.setConfig(structuredClone(visualConfig));}catch{}
-      });
+      const visual=async(auto=false)=>{
+        const text=field.value;
+        toggle.disabled=true;
+        try{
+          if(text!==visualText){
+            const config=await readConfig();
+            if(!dialog.open||text!==field.value||auto&&(userCode||field.matches(':focus')))return;
+            editor.setConfig(structuredClone(config));
+            visualConfig=config;visualText=text;
+          }
+          if(!host.contains(editor))host.append(editor);
+          host.hidden=false;field.closest('label').hidden=true;
+          toggle.textContent=this.t('Zu YAML / JSON wechseln','Switch to YAML / JSON');
+          status.textContent=this.t('Nicht ausgegebene Felder bleiben erhalten. Entferne solche Felder bei Bedarf im YAML/JSON-Editor.','Fields omitted by the visual editor are preserved. Remove those fields in YAML/JSON if needed.');
+        }catch(e){code();status.textContent=this.cardEditorErrorText(e);}
+        finally{toggle.disabled=false;}
+      };
+      toggle.onclick=()=>host.hidden?visual():code();
+      if(!userCode&&!field.matches(':focus'))await visual(true);
     }catch{
       if(dialog.open)status.textContent=this.t("Diese Karte kann hier über YAML oder JSON konfiguriert werden.","Configure this card with YAML or JSON.");
     }
@@ -8004,9 +9204,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       }
     };
   }
-  configureCustomCard(c,change){
-    if(c.variant==='ha-native')return this.configureNativeCard(c,change);
-    const overlay=document.createElement('div');overlay.classList.add('manager-popup');overlay.style.cssText='position:fixed;inset:0;background:#0009;z-index:9999;display:grid;place-items:center;padding:16px';
+  configureCustomCard(c,change,designFirst=false){
+    if(c.variant==='ha-native')return this.configureNativeCard(c,change,designFirst);
+    const overlay=document.createElement('dialog');
     const esc=v=>this.esc(v);
     const stored=c.custom_config&&typeof c.custom_config==='object'?c.custom_config:null;
     const initialType=stored?.type||'';
@@ -8014,27 +9214,35 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const knownTypes=[...new Set([...catalog,initialType].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
     const typeOptions=knownTypes.map(type=>`<option value="${esc(type)}">${esc(type.replace(/^custom:/,'').replace(/-/g,' '))}</option>`).join('');
     const initialText=stored?JSON.stringify(stored,null,2):'{}';
-    overlay.innerHTML=`<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:14px;box-sizing:border-box;width:min(960px,92vw);max-height:90vh;overflow:auto"><h2>${this.t("Eigene Custom Card","Custom card")}</h2><p class="muted">${this.t("Kartentyp auswählen und Originaleditor oder YAML-/JSON-Konfiguration verwenden.","Select a card type and use its original editor or YAML/JSON configuration.")}</p><label>${this.t("Titel","Title")}<input id="custom-title" value="${esc(c.title)}" maxlength="80"></label><label>${this.t("Installierte Custom Cards","Installed custom cards")}<select id="custom-type-select" style="width:100%"><option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>${typeOptions}<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option></select></label><p id="custom-marketplace-status" class="muted" style="font-size:12px;margin:6px 0">${this.t("Kartenabgleich läuft automatisch im Hintergrund.","Card discovery runs in the background.")}</p><label>${this.t("Home-Assistant-Entität","Home Assistant entity")} <button class="secondary" type="button" id="custom-pick-entity">${this.t("Entität auswählen …","Select entity …")}</button> <span id="custom-entity-label" class="muted"></span></label><label>${this.t("Custom-Card-Typ","Custom card type")}<input id="custom-type" value="${esc(initialType)}" placeholder="custom:..."></label><label>${this.t("Konfiguration (YAML oder JSON, mit oder ohne type)","Configuration (YAML or JSON, with or without type)")}<textarea id="custom-config" rows="11" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(initialText)}</textarea></label><p id="custom-error" style="color:var(--error-color,#c33)" role="alert"></p><div class="actions"><button id="custom-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="custom-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
-    this.shadowRoot.appendChild(overlay);
+    overlay.innerHTML=`<div><label>${this.t("Installierte Custom Cards","Installed custom cards")}<select id="custom-type-select" style="width:100%"><option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>${typeOptions}<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option></select></label><p id="custom-marketplace-status" class="muted" style="font-size:12px;margin:6px 0">${this.t("Kartenabgleich läuft automatisch im Hintergrund.","Card discovery runs in the background.")}</p><label>${this.t("Home-Assistant-Entität","Home Assistant entity")} <button class="secondary" type="button" id="custom-pick-entity">${this.t("Entität auswählen …","Select entity …")}</button> <span id="custom-entity-label" class="muted"></span></label><label>${this.t("Custom-Card-Typ","Custom card type")}<input id="custom-type" value="${esc(initialType)}" placeholder="custom:..."></label><label>${this.t("Konfiguration (YAML oder JSON, mit oder ohne type)","Configuration (YAML or JSON, with or without type)")}<textarea id="custom-config" rows="11" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(initialText)}</textarea></label></div>`;
+    const source=overlay.firstElementChild;
     const select=overlay.querySelector('#custom-type-select'),typeInput=overlay.querySelector('#custom-type');
     if(knownTypes.includes(initialType))select.value=initialType;
     else if(initialType)select.value='__manual__';
-    let pendingDesign=c.design;
     const configInput=overlay.querySelector('#custom-config');
     const entityLabel=overlay.querySelector('#custom-entity-label');
-    select.onchange=()=>{
-      if(select.value&&select.value!=='__manual__'){
-        typeInput.value=select.value;
-         if(!configInput.value.trim()||configInput.value.trim()==='{}')configInput.value=JSON.stringify({type:select.value},null,2);
-      }
-      typeInput.readOnly=select.value!=='__manual__'&&select.value!=='';
+    const lockType=()=>{typeInput.readOnly=select.value!=='__manual__'&&select.value!=='';};
+    lockType();
+    select.onchange=async()=>{
+      lockType();
+      if(!typeInput.readOnly)return;
+      const type=select.value,raw=configInput.value;
+      typeInput.value=type;
+      closeVisual();
+      try{
+        let obj;
+        try{obj=JSON.parse(raw.trim()||'{}');}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}
+        if(!overlay.open||typeInput.value!==type||configInput.value!==raw)return;
+        if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RotapfelCardValidationError(this.t('Ungültige Konfiguration','Invalid configuration'));
+        configInput.value=JSON.stringify({...obj,type},null,2);
+        configInput.dispatchEvent(new Event('input',{bubbles:true}));
+      }catch(e){editorStatus.textContent=this.cardEditorErrorText(e);}
     };
-    select.dispatchEvent(new Event('change'));
     const fillTypes=types=>{
       const current=typeInput.value.trim();
       select.innerHTML=`<option value="">${this.t("Kartentyp auswählen …","Select card type …")}</option>`+[...new Set([...types,current].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de')).map(type=>`<option value="${esc(type)}">${esc(type.replace(/^custom:/,'').replace(/-/g,' '))}</option>`).join('')+`<option value="__manual__">${this.t("Anderen Kartentyp manuell eingeben …","Enter another card type …")}</option>`;
-      select.value=current&&[...select.options].some(o=>o.value===current)?current:'__manual__';
-      select.dispatchEvent(new Event('change'));
+      select.value=typeInput.readOnly&&current&&[...select.options].some(o=>o.value===current)?current:'__manual__';
+      lockType();
     };
     const detectType=()=>{
       const source=configInput.value;
@@ -8042,7 +9250,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       // the user's input or requiring an asynchronous request on every keystroke.
       let detected='';
       try{const obj=JSON.parse(source);if(obj&&typeof obj.type==='string')detected=obj.type.trim();}catch{
-        const match=source.match(/^[ \t]*type\s*:\s*['"]?((?:custom:)?[a-z0-9_-]+)['"]?[ \t]*(?:#.*)?$/im);
+        const match=source.match(/^[ \t]*['"]?type['"]?\s*:\s*['"]?((?:custom:)?[a-z0-9_-]+)['"]?[ \t]*(?:#.*)?$/im)||source.match(/^\s*\{\s*['"]?type['"]?\s*:\s*['"]?((?:custom:)?[a-z0-9_-]+)['"]?\s*[,}]/i);
         if(match)detected=match[1];
       }
       if(!detected)return;
@@ -8127,6 +9335,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       let obj;
       try{const raw=configInput.value.trim();try{obj=raw?JSON.parse(raw):{type};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RotapfelCardValidationError(this.t('Ungültige Konfiguration','Invalid configuration'));}
       catch(err){error.textContent=this.cardEditorErrorText(err);return;}
+      if(!overlay.open||!overlay.isConnected)return;
       const multi=Array.isArray(obj.entities);
       const previous=multi?(obj.entities||[]).map(x=>typeof x==='string'?x:x?.entity).filter(Boolean):obj.entity;
       this.pickEntity(previous,selection=>{
@@ -8143,6 +9352,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     overlay.querySelector('#custom-pick-entity').after(multiButton);
     multiButton.onclick=async()=>{
       try{const raw=configInput.value.trim();let obj;try{obj=raw?JSON.parse(raw):{type:typeInput.value.trim()};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RotapfelCardValidationError(this.t('Ungültige Konfiguration','Invalid configuration'));
+        if(!overlay.open||!overlay.isConnected)return;
         const old=Array.isArray(obj.entities)?obj.entities:[];this.pickEntity(old.map(x=>typeof x==='string'?x:x?.entity).filter(Boolean),ids=>{obj.entities=ids.map(id=>old.find(x=>(typeof x==='string'?x:x?.entity)===id)??(old.some(x=>typeof x==='object')?{entity:id}:id));delete obj.entity;configInput.value=JSON.stringify(obj,null,2);entityLabel.textContent=ids.join(', ');detectType();updatePreview();},{multiple:true});
       }catch(err){overlay.querySelector('#custom-error').textContent=this.cardEditorErrorText(err);}
     };
@@ -8154,7 +9364,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const editorStatus=document.createElement('p');editorStatus.className='muted';editorStatus.setAttribute('role','status');
     const editorHost=document.createElement('div');editorPanel.append(editorButton,editorStatus,editorHost);
     const codeLabel=configInput.closest('label');codeLabel.before(editorPanel);
-    let visual=null,visualType='',generation=0,syncing=false;
+    let visual=null,visualType='',generation=0;
     const readVisualConfig=async(type)=>{
       const raw=configInput.value.trim();let obj;
       try{obj=raw?JSON.parse(raw):{};}catch{obj=(await this.api('parse_card_yaml',{yaml:raw})).config;}
@@ -8162,36 +9372,47 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(obj.type&&obj.type!==type)throw new RotapfelCardValidationError(this.t('Kartentyp stimmt nicht überein','Card type mismatch'));
       return {...obj,type};
     };
-    const updatePreview=this.addLiveEditorPreview(configInput.closest('label').parentElement,async()=>{
+    const readConfig=async()=>{
       const type=typeInput.value.trim();
-      if(this.nativeCardTypes().includes(type)){
-        return {...c,design:pendingDesign,variant:'ha-native',custom_config:await readVisualConfig(type)};
+      const config=await readVisualConfig(type);
+      if(!this.nativeCardTypes().includes(type)&&(!/^custom:[a-z0-9_-]+$/i.test(type)||(type!==initialType&&!this.allowedCustomTypes([type]).length))){
+        throw new RotapfelCardValidationError(this.t('Wähle eine freigegebene Custom Card.','Select an approved custom card.'));
       }
-      if(!/^custom:[a-z0-9_-]+$/i.test(type)||(type!==initialType&&!this.allowedCustomTypes([type]).length)){
-        throw new RotapfelCardValidationError(this.t("Wähle eine freigegebene Custom Card.","Select an approved custom card."));
-      }
-      return {...c,design:pendingDesign,title:overlay.querySelector('#custom-title').value.trim()||c.title,custom_config:await readVisualConfig(type)};
-    },{before:overlay.querySelector('.actions')});
-    this.linkDesignEditor(overlay,overlay.querySelector('#custom-save'),async()=>{
-      const type=typeInput.value.trim();
-      return {...c,design:pendingDesign,title:overlay.querySelector('#custom-title').value,
-        variant:this.nativeCardTypes().includes(type)?'ha-native':c.variant,custom_config:await readVisualConfig(type)};
-    },draft=>{
-      pendingDesign=draft.design;closeVisual();
-      configInput.value=JSON.stringify(draft.custom_config,null,2);updatePreview();
-    },e=>{overlay.querySelector('#custom-error').textContent=this.cardEditorErrorText(e);});
-    configInput.addEventListener('input',updatePreview);
-    overlay.querySelector('#custom-title').addEventListener('input',updatePreview);
+      return config;
+    };
+    const updatePreview=this.openCardWorkspace(c,change,{overlay,source,field:configInput,typeInput,readConfig,designFirst});
+    // Keep Rotapfel's optional shortcuts out of the card's original editor.
+    const shortcuts=document.createElement('details');
+    const heading=document.createElement('summary');
+    heading.textContent=this.t('Kartentyp und Entitäten','Card type and entities');
+    shortcuts.append(heading,select.closest('label'),source.querySelector('#custom-marketplace-status'),typeInput.closest('label'),entityLabel.closest('label'));
+    shortcuts.open=!initialType;
+    overlay.querySelector('.card-settings > small').after(shortcuts);
+    if(!initialType){
+      const jump=document.createElement('button');
+      jump.className='secondary';jump.type='button';
+      jump.textContent=this.t('Kartentyp unter Rotapfel auswählen','Select card type under Rotapfel');
+      jump.onclick=()=>{
+        const tabs=overlay.querySelector('.rw-tabs');
+        if(!tabs.hidden)tabs.children[1].click();
+        shortcuts.open=true;select.focus();
+      };
+      source.prepend(jump);
+    }
     select.addEventListener('change',updatePreview);
     typeInput.addEventListener('input',updatePreview);
     const closeVisual=()=>{generation++;visual=null;visualType='';editorHost.replaceChildren();codeLabel.hidden=false;editorButton.disabled=false;editorButton.textContent=this.t('Grafischen Editor öffnen','Open visual editor');};
-    const openVisual=async()=>{
-      const type=typeInput.value.trim();if(!/^custom:[a-z0-9_-]+$/i.test(type))return;
+    const openVisual=async(auto=false)=>{
+      const type=typeInput.value.trim(),native=this.nativeCardTypes().includes(type);
+      if(!native&&(!/^custom:[a-z0-9_-]+$/i.test(type)||(type!==initialType&&!this.allowedCustomTypes([type]).length))){
+        editorStatus.textContent=this.t('Wähle eine freigegebene Custom Card.','Select an approved custom card.');return;
+      }
+      const text=configInput.value;
       const token=++generation;editorButton.disabled=true;editorStatus.textContent=this.t('Grafischer Editor wird gesucht …','Looking for visual editor …');
       try{
         const hass=await this.nativeCardEditorHass();
-        const tag=type.slice(7);
-        try{await this.ensureGenericCustomResource(tag);}catch{}
+        const tag=native?'hui-'+type+'-card':type.slice(7);
+        if(!native){try{await this.ensureGenericCustomResource(tag);}catch{}}
         if(!customElements.get(tag)){try{const helpers=await this.nativeCardHelpers();helpers.createCardElement(await readVisualConfig(type));}catch{}}
         if(!customElements.get(tag))await Promise.race([customElements.whenDefined(tag),new Promise(resolve=>setTimeout(resolve,1800))]);
         const cls=customElements.get(tag);
@@ -8201,12 +9422,13 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         if(!editor?.setConfig)throw new RotapfelCardValidationError(this.t('Grafischer Editor nicht verfügbar','Visual editor unavailable'));
         let config=await readVisualConfig(type);
         const needsStub=Object.keys(config).length===1;
-        if(Object.keys(config).length===1&&cls.getStubConfig){try{const stub=await cls.getStubConfig(hass,Object.keys(hass?.states||{}),[]);if(stub&&typeof stub==='object')config={...stub,type};}catch{}}
-        if(!overlay.isConnected||token!==generation||typeInput.value.trim()!==type)return;
+        if(!designFirst&&needsStub&&cls.getStubConfig){try{const stub=await cls.getStubConfig(hass,Object.keys(hass?.states||{}),[]);if(stub&&typeof stub==='object')config={...stub,type};}catch{}}
+        if(!overlay.open||!overlay.isConnected||token!==generation||typeInput.value.trim()!==type)return;
+        if(configInput.value!==text||auto&&configInput.matches(':focus')){editorStatus.textContent='';return;}
         editor.hass=hass;editor.setConfig(structuredClone(config));
         if(needsStub&&Object.keys(config).length>1){configInput.value=JSON.stringify(config,null,2);updatePreview();}visual=editor;visualType=type;
         editor.addEventListener('config-changed',event=>{
-          if(syncing||visual!==editor||!event.detail?.config||typeof event.detail.config!=='object'||Array.isArray(event.detail.config))return;
+          if(!overlay.open||visual!==editor||typeInput.value.trim()!==type||!event.detail?.config||typeof event.detail.config!=='object'||Array.isArray(event.detail.config))return;
           config={...this.preserveEditorFields(config,event.detail.config),type};
           configInput.value=JSON.stringify(config,null,2);detectType();entityLabel.textContent=getConfiguredEntity();updatePreview();
         });
@@ -8215,12 +9437,13 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       finally{if(token===generation)editorButton.disabled=false;}
     };
     editorButton.onclick=()=>{if(visual){closeVisual();editorStatus.textContent='';}else openVisual();};
-    const syncVisual=async()=>{if(!visual)return;const editor=visual;try{const config=await readVisualConfig(visualType);if(visual!==editor)return;syncing=true;editor.setConfig(config);}catch(err){closeVisual();editorStatus.textContent=this.cardEditorErrorText(err);}finally{syncing=false;}};
-    configInput.addEventListener('change',syncVisual);
-    overlay.addEventListener('click',event=>{if(event.target.closest?.('#custom-pick-entity')||event.target===multiButton){if(visual)closeVisual();}});
-    select.addEventListener('change',()=>{if(visual&&typeInput.value.trim()!==visualType)closeVisual();});
-    typeInput.addEventListener('input',()=>{if(visual&&typeInput.value.trim()!==visualType)closeVisual();});
-    if(initialType)openVisual();
+    const invalidateVisual=()=>{
+      if(visual||editorButton.disabled){closeVisual();editorStatus.textContent='';}
+    };
+    configInput.addEventListener('input',()=>{invalidateVisual();entityLabel.textContent=getConfiguredEntity();});
+    overlay.addEventListener('click',event=>{if(event.target.closest?.('#custom-pick-entity')||event.target===multiButton)invalidateVisual();});
+    typeInput.addEventListener('input',()=>{if(typeInput.value.trim()!==visualType)invalidateVisual();});
+    if(initialType)openVisual(true);
     // Refresh the catalog without blocking the editor.
     this.refreshCustomCardCatalog().then(types=>{
       if(overlay.isConnected){
@@ -8232,36 +9455,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       }
     });
     detectType();
-    overlay.querySelector('#custom-cancel').onclick=()=>overlay.remove();
-    overlay.querySelector('#custom-save').onclick=async()=>{
-      const title=overlay.querySelector('#custom-title').value.trim(),selectedType=overlay.querySelector('#custom-type').value.trim(),configuration=overlay.querySelector('#custom-config').value.trim();
-      const error=overlay.querySelector('#custom-error');
-      if(!title){error.textContent=this.t("Bitte einen Kartentitel eingeben.","Enter a card title.");return;}
-      const button=overlay.querySelector('#custom-save');button.disabled=true;error.textContent='';
-      try{
-        let options={};
-        if(configuration){
-          try{options=JSON.parse(configuration);}
-          catch{
-            const result=await this.api('parse_card_yaml',{yaml:configuration});
-            options=result.config;
-          }
-        }
-        if(!options||typeof options!=='object'||Array.isArray(options))throw new RotapfelCardValidationError(this.t("Die Konfiguration muss ein YAML-/JSON-Objekt sein.","The configuration must be a YAML or JSON object."));
-        const card_type=typeof options.type==='string'&&options.type.trim()?options.type.trim():selectedType;
-        const native=this.nativeCardTypes().includes(card_type);
-        if(!native&&!/^custom:[a-z0-9_-]+$/i.test(card_type))throw new RotapfelCardValidationError(this.t("Kein gültiger Kartentyp gefunden. Bitte type: custom:... im YAML angeben oder einen Kartentyp auswählen.","No valid card type found. Specify type: custom:... in YAML or select a card type."));
-        await this.loadCustomCardPolicy();
-        if(!native&&!this.allowedCustomTypes([card_type]).length)throw new RotapfelCardValidationError(this.t('Kartentyp ist nicht freigegeben. Bitte im Hauptmanager freigeben.','Card type is not allowed. Enable it in the main manager.'));
-        c.title=title.slice(0,80);
-        if(native)c.variant='ha-native';
-        c.custom_config={...options,type:card_type};
-        if(pendingDesign)c.design=pendingDesign;
-        overlay.remove();change();
-      }catch(e){
-        error.textContent=this.t("Konfiguration konnte nicht übernommen werden: ","Could not apply the configuration: ")+this.cardEditorErrorText(e);
-      }finally{button.disabled=false;}
-    };
+
   }
   // Probe only the mounted card. Card-mod uses "$" to cross a shadow boundary.
   // Parse a detached sheet. Never mount imported CSS or evaluate template expressions.
@@ -8336,6 +9530,38 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     return found.size===1?[...found][0]:null;
   }
 
+  cardModFeedbackActions(){
+    return [
+      ['hacs','HACS öffnen','Open HACS'],['install','Card-Mod-Installation öffnen','Open card-mod installation'],['check','Erneut prüfen','Check again'],
+      ['paint','Eigenen Hintergrund umschalten','Toggle custom background'],['color','Farbe wählen','Pick color'],['hex','HEX eingeben','Enter HEX'],['rgb','RGB eingeben','Enter RGB'],
+      ['alpha','Flächentransparenz regeln','Adjust surface transparency'],['gradient','Farbverlauf umschalten','Toggle gradient'],['end','Zielfarbe ändern','Change end color'],
+      ['text','Kartentextfarbe ändern','Change card text color'],['primary','Primärfarbe ändern','Change primary color'],['secondary','Sekundärfarbe ändern','Change secondary color'],
+      ['fontSize','Kartenschriftgröße regeln','Adjust card font size'],['condition','Hintergrund bei Bedingung ändern','Change background when matched'],
+      ['entity','Bedingungsentität wählen','Choose condition entity'],['comparison','Vergleich auswählen','Choose comparison'],['threshold','Grenzwert eingeben','Enter threshold'],
+      ['matched','Trefferfarbe wählen','Choose match color'],['conditionText','Schrift bei Bedingung ändern','Change text when matched'],['matchedText','Schriftfarbe bei Treffer wählen','Choose matched text color'],
+      ['conditionIcon','Symbol bei Bedingung ändern','Change icon when matched'],['matchedIcon','Symbolfarbe bei Treffer wählen','Choose matched icon color'],
+      ['contrast','Automatischen Schriftkontrast umschalten','Toggle automatic text contrast'],['modBorder','Card-Mod-Rahmenfarbe ändern','Change card-mod border color'],
+      ['modStroke','Linienstärke ändern','Change line width'],['line','Linienstil wählen','Choose line style'],['modRadius','Flächenradius ändern','Change surface radius'],
+      ['shadowColor','Schattenfarbe ändern','Change shadow color'],['shadowAlpha','Schattendeckkraft ändern','Change shadow opacity'],
+      ['dx','Schatten horizontal verschieben','Move shadow horizontally'],['dy','Schatten vertikal verschieben','Move shadow vertically'],
+      ['blur','Unschärfe ändern','Change blur'],['padding','Innenabstand ändern','Change padding'],['margin','Außenabstand ändern','Change margin'],['glass','Glasunschärfe ändern','Change glass blur'],
+      ['arc','Aktiven Bogen färben','Color active arc'],['track','Skalenhintergrund färben','Color dial track'],['detail','Kartenspezifische Details ändern','Edit card-specific details'],
+      ['css','Eigenes CSS bearbeiten','Edit custom CSS'],['default','Einzelwert auf Standard zurücksetzen','Reset individual value to default'],
+      ['section','Abschnitt zurücksetzen','Reset section'],['slider','Regler ziehen','Drag slider']
+    ];
+  }
+  cardModDetailActions(){
+    const fields=[['size','Größe','Size'],['color','Farbe','Color'],['weight','Schriftstärke','Font weight'],
+      ['italic','Kursiv','Italic'],['align','Ausrichtung','Alignment'],['hide','Ausblenden','Hide']];
+    return [
+      ['heading','Überschrift','Heading'],['room','Raumname','Room name'],['setpoint','Solltemperatur','Target temperature'],
+      ['tileLabel','Kachelbeschriftungen','Tile labels'],['tileValue','Kachelwerte','Tile values'],['tileUnit','Kacheleinheiten','Tile units'],
+      ['event','Termintitel','Event title'],['forecast','Wettertemperatur','Weather temperature'],['device','Gerätetitel','Device title'],
+      ['appliance','Gerätename','Appliance name'],['temperature','Temperatur','Temperature'],['button','Button-Beschriftung','Button label'],
+      ['state','Zustand','State'],['icon','Symbol','Icon'],['label','Bezeichnung','Label'],['extra','Zusatzinformationen','Additional information'],
+      ['primary','Primärtext','Primary text'],['secondary','Sekundärtext','Secondary text'],['value','Messwert','Reading'],['unit','Einheit','Unit']
+    ].flatMap(([key,de,en])=>(key==='icon'?fields.slice(0,2):fields).map(([field,a,b])=>[key+'.'+field,de+' · '+a,en+' · '+b]));
+  }
   cardModTargets(host){
     const type=host?.localName,surface=this.cardModSurface(host),root=surface?.getRootNode();
     const targets={};
@@ -8449,8 +9675,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const t=this.t.bind(this),mode=overlay.querySelector('#d-external-mode');
     const choice=overlay.querySelector('#d-design-mode'),transfer=overlay.querySelector('#d-transfer');
     const legacy=()=>mode.value==='wrapper';
-    const energy=card.custom_config?.type==='custom:energy-cockpit-flow-card';
-    const config=card.custom_config||{},previous=card.design?.modSource;
+    let config=card.custom_config||{};
+    const previous=card.design?.modSource;
+    const energy=()=>config.type==='custom:energy-cockpit-flow-card';
     const panel=document.createElement('section');
     panel.className='mod-designer';
     transfer.after(overlay.querySelector('#d-layer'),overlay.querySelector('#d-back-wrapper'),panel);
@@ -8462,8 +9689,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const controls=panel.querySelector('[data-controls]'),status=panel.querySelector('[data-status]');
     const warn=panel.querySelector('[data-conflict]');
     panel.after(warn);
-    const imported=this.cardModDefaults(previous?previous.base:config.card_mod?.style);
-    const defaults=imported.values;
+    let imported=this.cardModDefaults(previous?previous.base:config.card_mod?.style);
+    let defaults=imported.values;
     const initial=structuredClone(card.design?.modValues||{});
     let values=structuredClone(initial),targets={},signature='',inspectedMode='',available=false;
     const transferHint=overlay.querySelector('#d-transfer-hint');
@@ -8481,7 +9708,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(overlay.querySelector('#d-shadow').value!=='none')return t('Der Schatten gehört zum Außenrahmen.','The shadow belongs to the outer frame.');
       if(!available)return moduleHint();
       if(slot?.dataset.loading==='1')return t('Die Vorschau lädt noch.','The preview is still loading.');
-      if(!targets.surface||energy||slot?.dataset.mounted!=='1'||
+      if(!targets.surface||energy()||slot?.dataset.mounted!=='1'||
         !['appliance-card','appliance-trv-card','appliance-washer-card','hui-button-card','hui-entities-card','hui-sensor-card','hui-thermostat-card','mushroom-entity-card','calendar-card-pro','ha-forecast-card'].includes(host?.localName))
         return t('Keine eindeutig unterstützte Kartenfläche erkannt.','No supported card surface could be identified.');
       return '';
@@ -8631,7 +9858,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       const measured=surface&&getComputedStyle(surface).backgroundColor;
       const uncertain=t('Wirkung unbestätigt. Du kannst Grundwerte ausprobieren und mit Übernehmen speichern.','Effect unconfirmed. Try basic settings and choose Apply to save.');
       if(ready){
-        status.textContent=(!host?t('Vorschau lädt …','Preview loading…'):energy||!surface||!measured||measured==='rgba(0, 0, 0, 0)'?uncertain:
+        status.textContent=(!host?t('Vorschau lädt …','Preview loading…'):energy()||!surface||!measured||measured==='rgba(0, 0, 0, 0)'?uncertain:
           t('Kartenfläche erkannt. Prüfe die Wirkung in der Vorschau.','Card surface detected. Check the preview for the effect.'))+
           (imported.custom.size?' '+t('Individuell: ','Custom: ')+[...imported.custom].join(', '):'');
       }
@@ -8645,7 +9872,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         const all=[...controls.querySelectorAll('input,select,textarea')];
         const active=overlay.getRootNode().activeElement;
         const focus=all.includes(active)?active.dataset.mod:null;
-        const scroll=controls.closest('.editor-card-preview-grid > div')||controls;
+        const scroll=controls.closest('.rw-pane')||controls;
         const offset=scroll.scrollTop;
         const invalid=all.filter(f=>!f.validity.valid).map(f=>[all.indexOf(f),f.value]);
         draw();
@@ -8703,7 +9930,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         route('original');return;
       }
       const host=overlay.querySelector('#d-preview [data-editor-preview-card]')?.firstElementChild;
-      const supported=this.cardModSurface(host)&&!energy&&!card.design?.background_transparent;
+      const supported=this.cardModSurface(host)&&!energy()&&!card.design?.background_transparent;
       route(preferred||(customElements.get('card-mod')&&(supported||config.card_mod)?'card-mod':'wrapper'));
     };
     overlay.querySelector('#d-trial').onclick=()=>{
@@ -8848,7 +10075,15 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       }
       return Object.keys(rules).length?rules:null;
     };
-    const build=design=>{
+    const build=(design,source)=>{
+      // Always patch the current *unmodified* editor source. Preview output
+      // must never become the input of the next patch.
+      if(!previous&&JSON.stringify(config.card_mod?.style)!==JSON.stringify(source.card_mod?.style)){
+        imported=this.cardModDefaults(source.card_mod?.style);
+        defaults=imported.values;
+        signature='';
+      }
+      config=source;
       warn.textContent='';
       const active=mode.value==='card-mod'||legacy()&&(!!previous||Object.keys(values).length>0);
       if(legacy()&&active&&['paint','bg','condition','contrast','manual','stroke','border','line','radius','shadow','shadowAlpha','dx','dy','blur','padding','margin','glass'].some(k=>Object.hasOwn(values,k)))
@@ -8856,7 +10091,7 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       if(active&&available&&controls.querySelector(':invalid'))patch();
       if(active&&card.design?.external_mode===mode.value&&JSON.stringify(values)===JSON.stringify(initial)){
         if(previous&&JSON.stringify(config.card_mod?.style)!==JSON.stringify(previous.output))this.cardModResult(config,previous,null);
-        return {...card,design};
+        return {...card,custom_config:structuredClone(config),design};
       }
       const result=this.cardModResult(config,previous,active&&Object.keys(values).length?patch():null);
       delete design.modSource;delete design.modValues;
@@ -8891,34 +10126,27 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     };
   }
 
-  linkDesignEditor(parent,anchor,read,accept,onError){
-    const button=document.createElement('button');
-    button.type='button';button.className='secondary';button.dataset.openDesign='';
-    button.textContent=this.t('Design bearbeiten','Edit design');
-    anchor.before(button);
-    button.onclick=async()=>{
-      try{
-        const draft=structuredClone(await read());
-        if(!parent.isConnected)return;
-        this.editDesign(draft,()=>accept(draft),parent);
-      }catch(error){onError(error);}
-    };
+  editDesign(c,change){
+    if(c.type==='custom')return this.configureCustomCard(c,change,true);
+    return this.openCardWorkspace(c,change,{designFirst:true});
   }
 
-  editDesign(c,change,parent=this.shadowRoot){
+  openCardWorkspace(c,change,{overlay=document.createElement('dialog'),source,field,readConfig,typeInput,designFirst=false}){
+    const t=this.t.bind(this),custom=!!typeInput;
+    const initialText=field?.value,initialType=c.custom_config?.type;
+    const unchanged=()=>field?.value===initialText&&(!custom||typeInput.value.trim()===initialType);
     const original=JSON.parse(JSON.stringify(c.design||{}));
     const originalDisplay=JSON.parse(JSON.stringify(c.display||{}));
-    const x=this.design(c),external=!!(c.type==='custom');
+    const x=this.design(c),external=!!field;
     const externalMode=c.design?.external_mode||'original';
-    const overlay=document.createElement('div');
-    overlay.classList.add('manager-popup');overlay.style.cssText='position:fixed;inset:0;background:#000a;z-index:9999;display:grid;place-items:center;padding:16px';
+    overlay.className='card-workspace';
+    overlay.setAttribute('aria-labelledby','rw-rw-card-title');
     const num=(v,lo,hi,def)=>Math.min(hi,Math.max(lo,Number.isFinite(Number(v))?Number(v):def));
     const color=(v,def)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:def;
     const selected=(v,expected)=>v===expected?'selected':'';
-    overlay.innerHTML=`<div class="design-dialog" style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);padding:22px;border-radius:16px;width:min(800px,96vw);max-height:92vh;overflow:hidden;box-sizing:border-box">
-      <h2 style="margin:0 0 8px">${this.t("Design bearbeiten","Edit design")} · ${this.esc(c.title)}</h2>
-      <div class="editor-card-preview-grid">
-      <div>
+    const titleMarkup=`<label>${external?t('Name im Layoutmanager','Name in layout manager'):t('Kartentitel','Card title')}<input data-title ${custom?'id="custom-title"':''} maxlength="80" value="${this.esc(c.title??'')}"></label>`;
+    const settings=`<div class="card-settings">
+      ${external?titleMarkup+`<small class="muted">${t('Nur für die Kartenliste. Der Name auf der Karte bleibt unverändert.','For the card list only. The name on the card stays unchanged.')}</small>`:''}
       ${external?`<div class="design-choice">
         <label>${this.t("Gestaltung","Styling")}<select id="d-design-mode">
           <option value="original">${this.t("Home Assistant Standard","Home Assistant default")}</option>
@@ -8959,19 +10187,52 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         <label>${this.t("Breite (1–4 Spalten)","Width (1–4 columns)")}<select id="d-width">${[1,2,3,4].map(n=>`<option value="${n}" ${n===x.width?'selected':''}>${n} ${this.t("von 4","of 4")}</option>`).join('')}</select></label>
         <label>${this.t("Höhe (px)","Height (px)")}<input id="d-height" type="number" min="76" max="320" value="${num(original.height,76,320,x.height)}"></label>
       </details>
-      </div>
-      <div id="d-preview" style="min-width:0">
-        <button class="secondary" id="d-reset" type="button">${this.t("Auf Standard zurücksetzen","Reset to defaults")}</button>
-        <div style="margin-top:16px;border-top:1px solid #8885;padding-top:12px"><strong>${this.t("Designvorlagen","Design templates")}</strong>
+        <button class="secondary" id="d-reset" type="button">${t('Design zurücksetzen','Reset design')}</button>
+      </div>`;
+    const tools=`<div id="d-preview">
+        <details open><summary>${t('Designvorlagen','Design templates')}</summary>
           <label>${this.t("Vorlage","Template")}<select id="d-template"><option value="">${this.t("Vorlage auswählen …","Select template …")}</option></select></label>
           <div class="actions" style="flex-wrap:wrap"><button class="secondary" id="d-template-load" type="button">${this.t("Vorlage laden","Load template")}</button><button class="secondary" id="d-template-save" type="button">${this.t("Als Vorlage speichern","Save as template")}</button><button class="secondary" id="d-template-delete" type="button">${this.t("Vorlage löschen","Delete template")}</button></div>
-          <p class="muted">${this.t("Vorlagen enthalten nur Design und Anzeigeoptionen. Kartengröße, Entität und Position bleiben unverändert.","Templates contain design and display settings. Card size, entity and position are preserved.")}</p><p id="d-template-status" class="muted" role="status"></p>
-        </div>
-      </div></div>
-      <div class="actions" style="margin-top:18px"><button id="d-save">${this.t("Übernehmen","Apply")}</button><button class="secondary" id="d-cancel">${this.t("Abbrechen","Cancel")}</button></div></div>`;
-    parent.appendChild(overlay);
+          <p class="muted">${this.t("Vorlagen und Designdateien enthalten nur Gestaltung und Anzeigeoptionen, kein eigenes CSS oder Bedingungen. Größe, Entität und Position bleiben unverändert.","Templates and design files contain appearance and display settings only, not custom CSS or conditions. Size, entity and position are preserved.")}</p><p id="d-template-status" class="muted" role="status"></p>
+        </details>
+        <details><summary>${t('Design sichern und importieren','Design backup and import')}</summary>
+          <button type="button" class="secondary" id="d-export">${t('Design als Datei sichern','Save design to file')}</button>
+          <label>${t('Design importieren','Import design')}<input type="file" accept=".json,application/json" id="d-import"></label>
+          <p id="d-file-status" role="status" class="muted"></p>
+        </details>
+      </div>`;
+    overlay.innerHTML=this.renderManagerWindow({key:'rw-card',title:t('Karte konfigurieren','Configure card'),
+      panes:[
+        {label:external?'Home Assistant':t('Karte','Card'),icon:'M3 11l9-8 9 8v10H3z M9 21v-8h6v8',content:external?'':titleMarkup},
+        {label:'Rotapfel',icon:'M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M9 15v6',content:settings},
+        {label:t('Vorschau','Preview'),icon:'M2 12Q12 -3 22 12Q12 27 2 12z M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',content:tools}
+      ],
+      status:`<p role="alert" ${custom?'id="custom-error"':''}></p>`,
+      actions:`<button type="button" class="secondary" data-cancel id="${custom&&!designFirst?'custom':'d'}-cancel">${t('Abbrechen','Cancel')}</button>
+        <button type="button" class="rw-primary" data-save id="${custom&&!designFirst?'custom':'d'}-save">${t('Übernehmen','Apply')}</button>`
+    });
+    if(source){source.className='card-source';overlay.querySelector('.rw-pane').append(source);}
+    const titleField=overlay.querySelector('[data-title]'),save=overlay.querySelector('[data-save]');
+    const cancel=overlay.querySelector('[data-cancel]'),error=overlay.querySelector('.rw-status [role=alert]');
     const el=id=>overlay.querySelector('#d-'+id);
+    this.shadowRoot.append(overlay);
+    overlay.show();
+    const bounds=overlay.querySelector('.rw-bounds');
+    const dispose=bindRotapfelWindow(bounds,{index:designFirst?1:0});
+    const removed=new MutationObserver(()=>{if(!overlay.isConnected){dispose();removed.disconnect();}});
+    removed.observe(this.shadowRoot,{childList:true});
+    overlay.addEventListener('close',()=>overlay.remove(),{once:true});
+    cancel.onclick=()=>{overlay.close();overlay.remove();};
+    let revision=0;
+    const active=()=>overlay.open&&overlay.isConnected;
 
+    // A non-modal dialog may initially focus the first pane itself. Respect
+    // the design entry point even on browsers that autofocus before binding.
+    if(designFirst){
+      const tabs=bounds.querySelector('.rw-tabs');
+      if(!tabs.hidden)tabs.children[1].click();
+      else titleField.focus({preventScroll:true});
+    }
     const read=()=>({
       ...original,
       width:Number(el('width').value),height:Math.round(num(el('height').value,76,320,110)),
@@ -8985,12 +10246,27 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     });
     const opened=read();
     const mod=external?this.mountCardModDesigner(c,overlay,()=>preview()):null;
-    const draft=()=>{
+    const draft=config=>{
       const design=read();
-      return mod?mod.build(design):{...c,design,display:{...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked}};
+      const result=mod?mod.build(design,config):{...c,design,display:{...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked}};
+      if(custom&&this.nativeCardTypes().includes(config.type))result.variant='ha-native';
+      result.title=titleField.value.trim()||c.title;
+      return result;
     };
-    const updatePreview=this.addLiveEditorPreview(el('preview'),draft,{inline:true,editor:'design'});
+    const readSource=()=>unchanged()&&initialType?structuredClone(c.custom_config):readConfig?.();
+    const updatePreview=this.addLiveEditorPreview(el('preview'),async()=>{
+      const token=revision,config=await readSource();
+      if(!active()||token!==revision)throw Error();
+      return draft(config);
+    },{inline:true,editor:designFirst?'design':'card'});
+    const previewPane=el('preview').closest('.rw-pane');
+    const reveal=new MutationObserver(()=>{
+      if(!previewPane.hidden)el('preview').querySelector('.editor-card-preview').open=true;
+    });
+    reveal.observe(previewPane,{attributes:true,attributeFilter:['hidden']});
+    overlay.addEventListener('close',()=>reveal.disconnect(),{once:true});
     const preview=()=>{
+      revision++;
       const d=read();
       el('background_transparency').disabled=!d.background_transparent;
       if(external)el('radius').disabled=d.radius_mode!=='custom';
@@ -9000,8 +10276,8 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     };
     mod?.update();
 
-    overlay.querySelectorAll('input,select').forEach(input=>{input.addEventListener('input',preview);input.addEventListener('change',preview);});
-    el('cancel').onclick=()=>overlay.remove();
+    overlay.querySelectorAll('.card-settings input,.card-settings select,[data-title]').forEach(input=>{input.addEventListener('input',preview);input.addEventListener('change',preview);});
+    field?.addEventListener('input',preview);
     el('reset').onclick=()=>{
       mod?.reset();
       const defaults={bg:this.theme==='dark'?'#293241':'#e5e7eb',fg:this.theme==='dark'?'#f4f5f7':'#202124',accent:'#009ac4',border_color:'#64748b',opacity:100,border_width:0,radius:12,shadow:'none',font_size:14,text_align:'left'};
@@ -9020,7 +10296,19 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
     const visualKeys=['bg','fg','accent','border_color','opacity','border_width','radius','shadow','font_size','text_align',
       'background_transparent','background_transparency',...(external?['radius_mode','external_mode']:[])];
     const templateSelect=el('template'),templateStatus=el('template-status');
-    let templates=[];
+    let templates=[],templatesDirty=false;
+    el('template-save').disabled=el('template-delete').disabled=true;
+    const stageTemplates=(next,index)=>{
+      templates=next;templatesDirty=true;revision++;
+      populate();templateSelect.value=index;
+      setStatus(t('Vorlagenänderungen vorgemerkt. Erst „Übernehmen“ speichert sie.','Template changes pending. Choose Apply to save them.'));
+    };
+    const appearance=()=>{
+      const current=read(),design=Object.fromEntries(visualKeys.map(k=>[k,current[k]]));
+      const display={show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
+      if(mod)design.modValues=mod.template();
+      return {design,display};
+    };
     const setStatus=msg=>{templateStatus.textContent=msg;};
     const populate=()=>{const current=templateSelect.value;templateSelect.replaceChildren(new Option(this.t("Vorlage auswählen …","Select template …"),''),...templates.map((t,i)=>new Option(t.name,String(i))));if(templates[Number(current)]&&current!=='')templateSelect.value=current;};
     // Use the authenticated Home Assistant API client already used for dashboards.
@@ -9036,8 +10324,9 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         const data=await this.api('design_templates');
         if(!data||!Array.isArray(data.templates))throw Error(this.t("Ungültige Serverantwort","Invalid server response"));
         templates=data.templates;populate();
+        el('template-save').disabled=el('template-delete').disabled=false;
         if(templates.length)setStatus(templates.length+this.t(" Designvorlage(n) verfügbar."," design templates available."));
-      }catch(err){setStatus(this.t("Vorlagen konnten nicht geladen werden: ","Could not load templates: ")+(err.message||err));}
+      }catch(err){setStatus(this.t('Vorlagen konnten nicht geladen werden.','Could not load templates.'));}
     };
     loadTemplates();
     el('template-save').onclick=async()=>{
@@ -9045,16 +10334,21 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       const clean=name.trim().slice(0,60);if(!clean){setStatus(this.t("Bitte einen Namen angeben.","Enter a name."));return;}
       const existing=templates.findIndex(t=>t.name.toLocaleLowerCase()===clean.toLocaleLowerCase());
       if(existing>=0&&!confirm(this.t(`Vorlage „${clean}“ überschreiben?`,`Overwrite template “${clean}” with the current settings?`)))return;
-      const current=read(),design=Object.fromEntries(visualKeys.map(k=>[k,current[k]]));
-      const display={show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
-      try{if(mod)design.modValues=mod.template();}catch(e){setStatus(e.message);return;}
-      const next=[...templates],item={name:clean,design,display};if(existing>=0)next[existing]=item;else next.push(item);
-      try{await storeTemplates(next);templateSelect.value=String(existing>=0?existing:templates.length-1);setStatus(this.t("Vorlage „","Template “")+clean+this.t("“ gespeichert und in der Liste verfügbar.","” saved and available in the list."));}catch(err){setStatus(this.t("Fehler: ","Error: ")+(err.message||err));}
+      if(existing<0&&templates.length>=60){setStatus(t('Maximal 60 Vorlagen.','Maximum of 60 templates.'));return;}
+      try{
+        const next=[...templates],index=existing>=0?existing:next.length;
+        next[index]={name:clean,...appearance()};
+        stageTemplates(next,String(index));
+      }catch(e){setStatus(this.t('Die Vorlage konnte nicht gespeichert werden.','Could not save the template.'));}
     };
     el('template-load').onclick=()=>{
       const t=templates[Number(templateSelect.value)];if(templateSelect.value===''||!t){setStatus(this.t("Bitte eine Vorlage auswählen.","Select a template."));return;}
-      if(t.design.external_mode==='card-mod'&&!mod){setStatus(this.t('Nur für Lovelace-Karten.','For Lovelace cards only.'));return;}
-      try{mod?.load(t.design.modValues);}catch(e){setStatus(e.message);return;}
+      try{applyAppearance(t);setStatus(this.t('Vorlage geladen. Mit „Übernehmen“ auf diese Karte anwenden.','Template loaded. Choose “Apply” to apply it to this card.'));}
+      catch(e){setStatus(this.t('Die Vorlage konnte nicht angewendet werden.','Could not apply the template.'));}
+    };
+    const applyAppearance=t=>{
+      if(t.design.external_mode==='card-mod'&&!mod)throw Error(this.t('Nur für Lovelace-Karten.','For Lovelace cards only.'));
+      mod?.load(t.design.modValues);
       for(const key of visualKeys){
         const field=el(key==='external_mode'?'external-mode':key);
         if(t.design[key]===undefined||!field)continue;
@@ -9064,16 +10358,84 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
       el('external-mode')?.dispatchEvent(new Event('change',{bubbles:true}));
       el('show-name').checked=t.display?.show_name!==false;
       el('show-id').checked=t.display?.show_entity_id===true;
-      preview();setStatus(this.t("Vorlage geladen. Mit „Übernehmen“ auf diese Karte anwenden.","Template loaded. Choose “Apply” to apply it to this card."));
+      preview();
+    };
+    // The portable file has the same appearance-only boundary as a template.
+    // Never pass imported config, source CSS, manual declarations or conditions to a card.
+    const fileStatus=el('file-status');
+    el('export').onclick=()=>{
+      try{
+        const payload=JSON.stringify({format:'rotapfel-design',...appearance()},null,2);
+        const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+        const a=document.createElement('a');
+        a.href=url;a.download='rotapfel-design.json';overlay.append(a);
+        try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+        fileStatus.textContent=t('Design als Datei gesichert.','Design saved to file.');
+      }catch(e){fileStatus.textContent=t('Die Designdatei konnte nicht gespeichert werden.','Could not save the design file.');}
+    };
+    const validateFile=data=>{
+      const invalid=()=>{throw Error(t('Ungültige Designdatei.','Invalid design file.'));};
+      const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+      if(!object(data)||data.format!=='rotapfel-design'||Object.keys(data).length!==3||!object(data.design)||!object(data.display))invalid();
+      const {design,display}=data;
+      if(Object.keys(display).length!==2||typeof display.show_name!=='boolean'||typeof display.show_entity_id!=='boolean')invalid();
+      if(!['bg','fg','accent'].every(k=>/^#[0-9a-f]{6}$/i.test(design[k])))invalid();
+      for(const [key,value] of Object.entries(design)){
+        if(key==='modValues'){
+          if(!mod||!object(value)||!['wrapper','card-mod'].includes(design.external_mode))invalid();
+          for(const [name,v] of Object.entries(value)){
+            if(!/^(?:paint|bg|transparent|gradient|end|text|primary|secondary|font|contrast|border|stroke|line|radius|shadow|shadowAlpha|dx|dy|blur|padding|margin|glass|[a-zA-Z0-9]+\/(?:arc|track|size|color|weight|italic|align|hide))$/.test(name))invalid();
+            if(typeof v!=='boolean'&&!Number.isInteger(v)&&!(typeof v==='string'&&/^(?:#[a-fA-F0-9]{6}|solid|dashed|dotted|double|left|center|right|[3-9]00)$/.test(v)))invalid();
+            if(name==='bg'&&(typeof v!=='string'||!/^#[a-fA-F0-9]{6}$/.test(v)))invalid();
+          }
+          continue;
+        }
+        if(!visualKeys.includes(key))invalid();
+        const control=el(key==='external_mode'?'external-mode':key);
+        if(key==='external_mode'){if(!['original','wrapper','card-mod'].includes(value))invalid();}
+        else if(control.type==='checkbox'){if(typeof value!=='boolean')invalid();}
+        else if(control.type==='color'){if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))invalid();}
+        else if(control.options){if(![...control.options].some(o=>o.value===value))invalid();}
+        else if(!Number.isInteger(value)||value<Number(control.min)||value>Number(control.max))invalid();
+      }
+      return data;
+    };
+    el('import').onchange=async event=>{
+      const input=event.currentTarget,file=input.files?.[0];
+      if(!file)return;
+      input.value='';
+      const token=++revision;
+      try{
+        if(file.size>65536)throw Error(t('Designdatei zu groß.','Design file too large.'));
+        const text=await file.text();
+        if(!active()||save.disabled||token!==revision)return;
+        applyAppearance(validateFile(JSON.parse(text)));
+        fileStatus.textContent=t('Design importiert. Vorschau prüfen und übernehmen.','Design imported. Review the preview and apply.');
+      }catch(e){fileStatus.textContent=file.size>65536?t('Designdatei zu groß.','Design file too large.'):t('Die Designdatei konnte nicht gelesen oder übernommen werden.','Could not read or apply the design file.');}
     };
     el('template-delete').onclick=async()=>{
       const idx=Number(templateSelect.value),t=templates[idx];if(templateSelect.value===''||!t)return;
       if(!confirm(this.t(`Designvorlage „${t.name}“ dauerhaft löschen?`,`Permanently delete design template “${t.name}”?`)))return;
-      try{await storeTemplates(templates.filter((_,i)=>i!==idx));templateSelect.value='';setStatus(this.t("Vorlage gelöscht.","Template deleted."));}catch(err){setStatus(this.t("Fehler: ","Error: ")+(err.message||err));}
+      stageTemplates(templates.filter((_,i)=>i!==idx),'');
     };
-    el('save').onclick=()=>{
+    save.onclick=async()=>{
+      if(!active()||save.disabled)return;
+      save.disabled=true;
+      error.textContent='';
+      const token=revision;
+      let result;
       try{
-        const result=draft();
+        if(custom&&!titleField.value.trim()&&(!designFirst||c.title))throw new RotapfelCardValidationError(t('Bitte einen Kartentitel eingeben.','Enter a card title.'));
+        let config=readSource();
+        if(config instanceof Promise)config=await config;
+        if(!active())return;
+        if(custom&&(!designFirst||!unchanged())&&!this.nativeCardTypes().includes(config.type)){
+          await this.loadCustomCardPolicy();
+          if(!this.allowedCustomTypes([config.type]).length)throw new RotapfelCardValidationError(t('Kartentyp ist nicht freigegeben. Bitte im Hauptmanager freigeben.','Card type is not allowed. Enable it in the main manager.'));
+        }
+        if(!active())return;
+        if(token!==revision)throw new RotapfelCardValidationError(t('Entwurf geändert. Bitte erneut übernehmen.','Draft changed. Please apply again.'));
+        try{result=draft(config);}catch(e){const failure=new RotapfelCardValidationError(t('Prüfe die Designeinstellungen und versuche es erneut.','Check the design settings and try again.'));mod?.showError(failure);throw failure;}
         // A no-op edit must not fill in defaults, clamp old dimensions or add a design object.
         for(const [key,value] of Object.entries(opened)){
           if(['modSource','modValues'].includes(key))continue;
@@ -9086,15 +10448,39 @@ ${styleFields}      <label>${this.t("X-Position","X position")}<input data-frame
         // all five mandatory fields without normalising untouched existing designs.
         if(JSON.stringify(result.design)!==JSON.stringify(original)){
           for(const key of ['width','height','bg','fg','accent'])result.design[key]??=opened[key];
-          c.design=result.design;
         }
-        if(mod)c.custom_config=result.custom_config;
-      }catch(e){mod.showError(e);return;}
-      if(!external&&(el('show-name').checked!==(originalDisplay.show_name!==false)||el('show-id').checked!==(originalDisplay.show_entity_id===true)))
-        c.display={...originalDisplay,show_name:el('show-name').checked,show_entity_id:el('show-id').checked};
-      overlay.remove();change();
+        if(templatesDirty){
+          // Only start the central write after both halves have validated.
+          // Once started it cannot be cancelled by closing the local window.
+          cancel.disabled=true;
+          bounds.querySelector('.rw-body').inert=true;
+          await storeTemplates(templates);
+          if(!active())return;
+        }
+      }catch(e){
+        error.textContent=this.cardEditorErrorText(e);
+        const status=source?.querySelector('[data-status]');
+        if(status)status.textContent=error.textContent;
+        return;
+      }finally{
+        if(!result||!cancel.disabled){save.disabled=false;}
+        if(cancel.disabled&&error.textContent){
+          bounds.querySelector('.rw-body').inert=false;
+          cancel.disabled=save.disabled=false;
+        }
+      }
+      // Commit only editor-owned fields, never preview geometry or device overrides.
+      if(JSON.stringify(result.design)!==JSON.stringify(original))c.design=result.design;
+      if(external){
+        c.custom_config=result.custom_config;
+        if(result.variant==='ha-native')c.variant=result.variant;
+      }else if(el('show-name').checked!==(originalDisplay.show_name!==false)||el('show-id').checked!==(originalDisplay.show_entity_id===true))c.display=result.display;
+      if(titleField.value!==String(c.title??''))c.title=result.title;
+      overlay.close();overlay.remove();change();
     };
+    overlay.addEventListener('cancel',event=>{if(cancel.disabled)event.preventDefault();});
     preview();
+    return preview;
   }
   pickEntity(current,callback,{multiple=false}={}){
     const states=this._hass?.states||{};

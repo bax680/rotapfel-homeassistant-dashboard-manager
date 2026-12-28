@@ -6,6 +6,15 @@ import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
 
 const source = readFileSync(new URL('../custom_components/rotapfel_dashboard_manager/frontend/rotapfel-manager.js', import.meta.url), 'utf8');
+test('Improvement form uses only suggestion fields, the issue title and enhancement',()=>{
+  const raw=readFileSync(new URL('../.github/ISSUE_TEMPLATE/improvement.yml',import.meta.url),'utf8');
+  const form=JSON.parse(execFileSync('python3',['-c','import json,sys,yaml; print(json.dumps(yaml.safe_load(sys.stdin)))'],{input:raw,encoding:'utf8'}));
+  assert.deepEqual(form.labels,['enhancement']);
+  const fields=form.body.filter(item=>item.type!=='markdown');
+  assert.deepEqual(fields.map(item=>item.id),['area','kind','action','location','today','change','benefit','example']);
+  assert.deepEqual(fields.filter(item=>item.validations?.required).map(item=>item.id),['change']);
+  assert.doesNotMatch(raw,/tester-feedback|diagnos/i);
+});
 const start = source.indexOf('  cardPositions(');
 const end = source.indexOf('  applyCardPlacement(', start);
 assert.ok(start >= 0 && end > start, 'Geometry methods must be available');

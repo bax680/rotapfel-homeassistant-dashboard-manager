@@ -52,15 +52,13 @@ You need Home Assistant Core 2026.11.3 or later, HACS, an administrator account 
 
 1. Open **HACS / Marketplace**, search for **Rotapfel Dashboard Manager**, open the result and select **Download**.
 2. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and select the Dashboard Manager.
-3. Open **Rotapfel Dashboard Manager** (1) in the sidebar. In the dashboard overview, use the Home Assistant language or choose German or English.
-
-![1. Install and open](assets/area-frame-en.png)
+3. Open **Rotapfel Dashboard Manager** in the sidebar. In the overview, go to **Options → Language**. Choose **Automatic** to follow Home Assistant’s language or select German or English. The manager follows Home Assistant’s light or dark appearance.
 
 ### Update an existing installation
 
 Make a full Home Assistant backup first. Install the update through HACS, restart Home Assistant and reload the browser. Keep the existing integration.
 
-If the Dashboard Manager shows different frontend and backend versions after updating, save pending layout edits and choose **Options → Reload frontend**. The overview then shows the checklist for the running pre-release.
+If you see a version mismatch warning after updating, save pending layout edits and choose **Options → Reload frontend**. Expand **Options** for **Report a bug**, **Suggest an improvement** and, when available, **Test changes**. See [chapter 14](#14-troubleshooting-and-feedback) for help choosing.
 
 [Back to contents](#contents)
 
@@ -72,11 +70,17 @@ A **dashboard** holds a layout for one **device profile**. A **tab** is a page s
 
 ![The three work areas and their purposes](assets/wall-panel-create-steps.svg)
 
-1. **Overview** (1) – Search or filter dashboards. Choose **Edit layout** on the tile you want.
-2. **Layout editor** (2) – Choose the area under **Areas** on the left, a card under **Cards** in the middle and an action under **Card options** on the right.
+**Columns or tabs?** With enough space, the panels appear side by side and scroll independently. Shortcuts such as **Show selection**, **Show cards** and **Preview and card options** only appear when space is limited. On a wide screen, go straight to the next column.
+
+1. **Overview** (1) – Search or filter under **Dashboards**. **Selection** shows the matching dashboards as cards or a table. Choose **Edit layout** there. Open **Options** for the language setting and more tools.
+
+   The overview uses the space beside the Home Assistant sidebar. Each of the three panels scrolls independently. The result count and **+ Create dashboard** stay at the bottom. When space is limited, switch between tabs without losing your input. Use the arrow keys to move between tabs. Escape closes an expanded section or returns focus to the active tab or heading.
+2. **Layout editor** (2) – Select a tab and area under **Tabs and rooms** on the left. Choose a card under **Cards** in the middle and check **Preview** on the right. In **Configure card**, use **Home Assistant** for the card’s own settings, **Rotapfel** for styling and **Preview** to see changes as you work.
 3. **Positioning canvas** (3) – Open **Position cards →** to set size and position. **Back to layout editor** returns to the draft. Choose **Save layout** there.
 
-Enable **Show tab and room thumbnails** when needed. The local dashboard preference shows proportional frames and titles in every tab and room, including below-fold cards. It does not alter saved geometry. The active preview still renders live cards. Check tab and room positions and labels on narrow clients. The native menu controls the HA sidebar. Kiosk mode and user preferences determine whether it appears.
+**Short on space?** Use the tabs with the same labels while editing. They switch between tools without changing your dashboard tab. Expand only the details you need. The status at the bottom of the layout tells you if you have unsaved changes. The Home Assistant sidebar remains accessible beside the manager unless hidden by your preferences or kiosk mode.
+
+Enable **Show tab and room thumbnails** to compare layouts in other rooms without moving cards. Thumbnails show outlines and titles. Only the active preview shows the actual cards.
 
 [Back to contents](#contents)
 
@@ -92,27 +96,22 @@ After [setup](#1-installation-and-setup), start in the empty overview. For “My
 
 ### Create a dashboard
 
-**(2)** Click **+ Create dashboard**. Enter **My home**, choose a **Default device profile** such as **Fire HD**, then click **Save**. Choose **Edit layout** on the new tile.
-
-![2. Create a dashboard](assets/wall-panel-create-en.png)
+Choose **+ Create dashboard** at the bottom. Enter **My home** and choose a **Default device profile** such as **Fire HD**. Check the preview and choose **Save**. Under **Selection**, choose **Edit layout** for **My home**.
 
 ### Add your first card
 
-**(3)** Click **+ Tab** and name the tab **Home**. Open **Tab actions → + Card in tab**. Search for **sensor**, select the built-in Home Assistant **Sensor** card and click **Add card**. Choose an existing temperature sensor and click **Apply**. The tile under **Direct tab cards** now shows the reading.
-
-![3. Add your first card](assets/layout-overview-en.png)
+1. Under **Tabs and rooms**, choose **+ Tab** and call the page **Home**. Choose **Tab actions → + Card in tab**. You don’t need a room for this.
+2. Search for **Sensor**, select the built-in Sensor card and choose **Add card**.
+3. Under **Home Assistant**, select the temperature sensor and call the card “Living room”. Under **Rotapfel**, enter “Living room temperature” as the **Name in layout manager**.
+4. Check the reading under **Preview**, for example 21.5 °C. Choose **Apply**. Look for the name you gave the card in the manager under **Direct tab cards**.
 
 ### Position the card
 
-**(4)** Choose **Position cards →**. Drag the card into place. Drag its bottom right corner to resize it. Click **Back to layout editor**.
-
-![4. Position the card](assets/wall-panel-position-en.png)
+Under **Preview**, choose **Position cards →**. Drag the card into place. Drag its bottom right corner until the name and reading are easy to see. Choose **Back to layout editor**.
 
 ### Save and publish
 
-**(5)** Click **Save layout**, then **← Overview**. Choose **Publish** on **My home**. Select **Access** and confirm with **Publish**. Choose **More → Open** to see your card on the new dashboard.
-
-![5. Save and publish](assets/wall-panel-publish-en.png)
+Choose **Save layout**. Wait for **No pending changes** at the bottom. Choose **← Overview**, then **Publish** for **My home**. Check **Access**: a direct link may still work even when the sidebar entry is hidden. Confirm with **Publish**. Choose **More → Open** to view the dashboard.
 
 Your sensor is now visible on the new Home Assistant dashboard. For later changes see [12. Preview, save and publish](#12-preview-save-and-publish).
 
@@ -126,12 +125,12 @@ Your sensor is now visible on the new Home Assistant dashboard. For later change
 
 ### Create or rename a dashboard
 
-1. Choose **+ Create dashboard**, a name and a default device profile such as Fire HD. Choose **Save**.
+1. Choose **+ Create dashboard**. Compare the orientation of the device profiles in the preview and choose one for your screen. Enter a distinctive name and choose **Save**. To find it in a long list, search by name or device under **Dashboards** and switch to **Selection**.
 2. On the tile choose **More → Rename Dashboard** and confirm the new name. The device type stays the same.
 
 ### Set the canvas size
 
-Open **01 · Design & grid → Dashboard dimensions / grid**. Choose **Fixed pixel dimensions** for a known size in CSS pixels or **Responsive** for a flexible canvas. A wide fixed canvas can scroll horizontally. Select **Apply** and **Save layout**.
+Under **Tabs and rooms**, open **01 · Design & grid → Dashboard dimensions / grid**. Choose **Fixed pixel dimensions** if you know the width and height and want to enlarge the preview, or **Responsive** for a flexible canvas. A wide fixed canvas can scroll horizontally. Select **Apply** and **Save layout**.
 
 ### Use the same layout on a second device
 
@@ -149,7 +148,7 @@ Open **01 · Design & grid → Dashboard dimensions / grid**. Choose **Fixed pix
 
 ## 5. Import existing dashboards
 
-Open **Options → Import HA dashboard** in the overview to create an independent copy. For a Dashboard Manager JSON file, use [backup recovery](#13-back-up-and-restore).
+In the overview, expand the tools under **Options** and choose **Import HA dashboard** to create an independent copy. For a Rotapfel backup, see [chapter 13](#13-back-up-and-restore). To transfer just the appearance of a card, open [the card editor](#7-cards-and-templates) instead.
 
 ### Import directly from Home Assistant
 
@@ -190,6 +189,8 @@ Choose **Save as new layout**, then open the copy with **Edit layout**. The sour
 
 ### Create and rename tabs and rooms
 
+Open **Edit layout → Tabs and rooms**. Select a tab, then a room or **Direct tab cards** under **Areas**. Choose **Show cards** to switch to the corresponding card list. Check the heading before inserting anything.
+
 1. Choose **+ Tab** and enter a name. Change it under **Tab actions → Rename tab**.
 2. In the active tab choose **+ Room**. Rename it under **Room actions → Rename**.
 3. Choose **Tab actions → + Card in tab** for a direct card or **+ Add card** in the desired room. Use **Move or copy to another room/tab…** to change where a card belongs.
@@ -208,21 +209,29 @@ Under **Tab actions** or **Room actions**, clear **Show in navigation bar** or *
 
 ### Add and configure cards
 
-Native HA cards retain their original functions. Install external cards through HACS or the relevant HA resource mechanism. Check **Settings → Dashboards → Resources**, then allow the desired types in **Options → Custom card resources**. Removing a type from the allowlist preserves installed resources, stored cards and templates. Former bundled functional Dashboard Manager cards are excluded. Labels and placeholders are layout aids. In the target room select **+ Add card**, or choose **Tab actions → + Card in tab**. For an existing card choose **Configure card**.
+For a new card, choose **+ Add card** in the room or **Tab actions → + Card in tab**. Built-in cards are available directly. Labels and placeholders help you plan the layout.
 
-Open the original visual editor when available or use YAML/JSON. The code field exposes the full configuration. Unknown nested object fields omitted by a visual editor are retained. Explicitly remove them in YAML/JSON when needed. Formatting and comments are not guaranteed to round-trip. Fix invalid input before applying. Parser errors include line and column when available. An error leaves the last valid configuration intact.
+**Missing a custom card?** Follow its installation instructions, for example through HACS. Check **Settings → Dashboards → Resources** in Home Assistant, then enable the card type under **Options → Custom card resources** in the manager. Deselecting it does not uninstall it or remove saved cards or templates.
+
+**Editing an existing card:** On a wide screen, expand **Card options** under **Preview** on the right. When space is limited, use the route below. When you switch tabs and come back, you can continue typing in the field you last used.
+
+Select the card under **Cards** and open **Preview and card options → Configure card**. On a phone, switch between three tabs:
+
+1. **Home Assistant** – Choose the entity and display name in the original editor for the built-in or custom card. If there is no visual editor, use the **YAML / JSON** text view. Extra settings that the visual editor omits are preserved. Remove them in the text view if necessary. Switching views may discard comments and formatting.
+2. **Rotapfel** – Enter a distinctive **Name in layout manager** for the card list. This does not change the name displayed on the card. Under **Styling**, keep the default or adjust the frame and colors. For supported cards, use [card-mod](#10-design-and-background-images) to style the card surface.
+3. **Preview** – Expand **Live preview** to check the card against the dotted grid. You’ll also find **Design templates** and **Design backup and import** here.
 
 ### Live preview while editing
 
-The card editor and **Edit design** show a live preview. Changes in the visual editor, YAML or JSON, and design settings appear before you apply them. Invalid input keeps the last valid preview visible. **Apply** keeps the draft in the layout. **Cancel** discards it. On narrow screens, expand **Live preview** below the settings.
+The preview shows card and design changes together. It is passive: you can read values but cannot control devices. Some custom cards may show incomplete data. If an entry is invalid, the last valid preview stays visible. Correct the entry using the line and column numbers if shown.
 
-Card controls are inactive in the preview. The Dashboard Manager provides current entity states and allows selected read requests for states, history, statistics, and calendars. Write requests and service calls from the preview card are blocked. Custom cards that need other data requests may appear incomplete.
+Choose **Apply** once to transfer the changes to the layout or **Cancel** to discard them. Then choose **Save layout** to save your draft.
 
-When a preview fails in a prerelease, open **Technical details** and select **Copy diagnostics**. You can optionally include the displayed diagnostics in the test report and review them on GitHub before submitting.
+If the preview fails and **Technical details** are available, choose **Copy diagnostics**. You can optionally include these preview diagnostics in a bug report or test report independently of session history. [How to review the details](#14-troubleshooting-and-feedback).
 
 ### Select, copy and remove cards
 
-Check tiles under **Cards** or use **Select all**. Use Tab and Space to check individual tiles. Sorting preserves the selection. Switching areas clears it.
+Under **Cards**, expand **Multiple selection and actions**. Check individual tiles or use **Select all**. Use Tab and Space to check individual tiles. Sorting preserves the selection. Switching areas clears it.
 
 - **Copy selection** stores an independent snapshot until you copy again. Change destinations and choose **Paste cards**. Use **Paste in tab** if the direct area does not yet exist.
 - **Duplicate selection** selects the new copies. **Move selection** asks for a tab and destination. Insufficient space leaves the draft unchanged.
@@ -236,7 +245,7 @@ After a single duplication the checkmark and options follow the copy. A batch ha
 | Template | Contents | Where to start |
 |---|---|---|
 | Card | Configuration and design as an independent copy | Card options → Save to card library |
-| Design | Appearance of compatible cards | Design → Design templates |
+| Design | Appearance of compatible cards | Preview → Design templates |
 | Layout | Tabs, rooms and positions | 02 · Device profiles & templates → Layout templates |
 
 Use **Insert selection** in the library for multiple templates. Copies are independent. Incompatible legacy formats are not converted automatically.
@@ -256,6 +265,8 @@ Check the target profile and back up your existing layout before applying a layo
 
 ## 8. Position cards freely
 
+Choose **Open positioning canvas** under **Cards** or **Position cards →** under **Preview**. Drag cards on the wide canvas. Use **Card options** alongside it for selection, zoom and exact dimensions. On a small screen, use **Card options** to show and hide these controls.
+
 ### Set spacing for new cards
 
 1. In the layout editor open **01 · Design & grid → Dashboard dimensions / grid**.
@@ -274,7 +285,7 @@ Check the target profile and back up your existing layout before applying a layo
 
 The frame reserves space. A card with its own height or fixed aspect ratio may leave space inside it. **Fit frame automatically** trims the frame around measurable content. Check the result and choose **Back to layout editor**.
 
-Ideal size and frame fit use the available card surface. Automatic placement skips undersized openings. A newly auto-placed card can move once after its first usable late measurement. Manual adjustments take precedence.
+Wait for slow cards to finish loading. An automatically placed card may move once more when its content appears. Choose **Ideal size – selection** to use the profile width and fit the height to the content. Check the gaps and adjust the position by hand if needed.
 
 ### Align, distribute and avoid collisions
 
@@ -304,27 +315,14 @@ To move cards together without a visible frame, select several cards and choose 
 
 ### Frame selected cards
 
-Open **Position cards → Area frames**. Under **Room**, select a room or **Direct tab cards**.
+![Lighting frame around the living room light and reading light](assets/area-frame-guide-en.svg)
 
-**(1)** Select a card on the canvas or under **Card selection**. For several cards, use Ctrl/Cmd or touch selection mode.
+**In the diagram:** The label sits at the top (1), the frame corner is at the bottom right (2) and a gap separates the cards (3).
 
-![1. Weather card selected on the positioning canvas](assets/frame-selection-en.png)
-
-**(2)** Under **New frame**, enter a label and set the border color, background color or transparency, border thickness, corner radius and shadow. Select **Frame selected cards**.
-
-![2. New frame with a label and preset style](assets/frame-options-en.png)
-
-**(3)** The frame uses your settings immediately. It encloses the selection with padding and adds the cards as members.
-
-![3. Weather card with the new labeled frame](assets/frame-created-en.png)
-
-**(4)** Drag the group by its frame handle. The cards retain their relative positions. Return to the layout editor and select **Save layout**.
-
-![4. Frame and weather card after being moved together](assets/frame-moved-en.png)
-
-**(5)** If the frame hits an edge, a navigation bar or a neighboring card, the Dashboard Manager shows a proposed target frame when possible. **Move and frame** moves the group together. **Cancel** discards the proposal. If there is no room, change the selection or make space.
-
-![5. Move-and-frame proposal for a card near the edge](assets/frame-space-en.png)
+1. Open **Position cards**. Under **Room**, select a room or **Direct tab cards**. Select the living room light and reading light on the canvas using Ctrl/Cmd or **Select cards** on a touchscreen.
+2. Expand **05 · Area frames** under **Card options**. Under **New frame**, enter “Lighting” as the label. Choose border and background colors, transparency, border thickness, corner radius and shadow.
+3. Choose **Frame selected cards**. The frame encloses the cards with padding. If an edge, bar or neighboring card is in the way, review the suggested position. Choose **Move and frame** or **Cancel**. If no position is available, make space first.
+4. Drag the group by its frame handle. The cards should keep their distance from each other. Return to the layout editor and choose **Save layout**.
 
 ### Create an empty frame and assign cards
 
@@ -332,9 +330,7 @@ Set the style under **New frame** and select **Add area frame**. The Dashboard M
 
 ### Change the label and color
 
-Under **05 · Area frames**, before creating a frame or when editing a selected frame, show the label (1), inherit the background (2), set the font size (3) and align the text (4). Turn off inheritance to choose a separate label background. Hiding the label keeps its name in the list. Leave space above the group when showing it again.
-
-![Label on a translucent area frame](assets/frame-caption-en.png)
+Under **05 · Area frames**, before creating a frame or when editing a selected frame, show the label, inherit the background, set the font size and align the text. Turn off inheritance to choose a separate label background. Hiding the label keeps its name in the list. Leave space above the group when showing it again.
 
 ### Adjust an existing frame
 
@@ -355,7 +351,7 @@ When you drag to resize a member card, its area frame grows or shrinks along the
 
 ### Choose a design profile and tab background
 
-Choose **Light** or **Dark** under **01 · Design & grid → Design profile**. Check the preview because individual cards may use their own colors. In **Dashboard appearance**, use the theme color or choose a background color. To override it on one tab, open **Tab actions → Tab appearance** and turn off **Use dashboard background**.
+The manager follows Home Assistant’s appearance. For the dashboard itself, choose **Light** or **Dark** under **01 · Design & grid → Design profile**. Check the preview because individual cards may use their own colors. In **Dashboard appearance**, use the theme color or choose a background color. To override it on one tab, open **Tab actions → Tab appearance** and turn off **Use dashboard background**.
 
 ### Upload a background image
 
@@ -367,41 +363,36 @@ Choose **Light** or **Dark** under **01 · Design & grid → Design profile**. C
 
 ### Style the card frame with card-mod
 
-For external cards, select **Customize outer border and container background**. Under **Corner radius**, **Automatic** follows the accessible card surface. **Custom** uses the entered pixel value. **Square corners** sets the radius to zero. If the card surface is inaccessible, the radius applies to the outer Dashboard Manager container.
+Open **Configure card → Rotapfel** and choose **Custom design** under **Styling**. To adjust the frame, expand **Outer frame and colors** or **Border and effects**. Under **Corner radius**, **Automatic** follows the card’s shape where possible. Choose **Custom** to enter a value or **Square corners** to remove rounding. On some custom cards only the outer frame changes.
 
-1. Choose **Design** or **Configure card → Edit design**. Select **Custom design** (1). This example requires card-mod and a supported card. Enable **Custom background**.
-2. Enter `#00897B` under **HEX** (2). The RGB fields show 0, 137 and 123. Set transparency (3) to 30%. Text remains opaque.
-3. Check the **Live preview** (4) and select **Apply** (5). If you opened the designer from the card editor, confirm the editor too.
+To style the surface of a supported card with card-mod:
 
-![Card-mod color, transparency and live preview](assets/card-mod-en.png)
+1. Choose **Try the card surface instead of the outer frame** if offered. Enable **Custom background**.
+2. Select a strong turquoise and set transparency to 30%. Text remains opaque.
+3. Check readability in the **Live preview** and choose **Apply**.
 
-Panel A shows the color controls. In B, select the custom design (1) and open the preview (2). In C, the hint (1) explains why a shadow disables the action (2). In D, check color (1) and transparency (2) before selecting **Apply** (3).
+**Check an existing surface.** For a Dashboard Manager frame, **Preview surface with card-mod** shows whether a transfer is available. If disabled, read the reason beside the button. Keep your settings and continue styling the outer frame if needed. At 80% opacity the preview shows 20% transparency. **Back to outer frame** ends the comparison. **Cancel** discards your card edits.
 
-**Check an existing surface.** For a Dashboard Manager frame, **Preview surface with card-mod** shows whether a transfer is available. If disabled, read the reason beside the button. Keep any custom CSS and continue editing the outer frame. At 80% opacity the preview shows 20% transparency. **Cancel** discards the preview.
-
-If an installed resource is still loading, wait for initialization and choose **Check again** if needed. **Back to outer frame** ends the transfer preview. Panels E to G show the feedback entry and an occupied frame moving aside.
-
-The designer reads identifiable CSS settings when you open a card, including an Appliance TRV. The last declaration of equal priority wins. Declarations with `!important` take priority. Review custom rules in the card editor. Change only the settings you need. Use the named default button to revert one setting. **Reset to defaults** restores the original CSS. Resolve conflicts with manually changed CSS in the card editor first.
+After installing card-mod, wait for it to load and choose **Check again** if needed. Review existing settings before changing them. Choose **Default** beside a value to reset just that setting or **Reset to defaults** to restore the original appearance.
 
 For an Appliance TRV, **Font size** also applies to the text in the tiles. Set individual sizes under **Tile labels**, **Tile values** and **Tile units** to override it. **Target temperature** uses a separate setting.
 
 ### Set colors by state
 
-Under **State color**, switch the background (1), text (6) and icon (7) independently. Choose the entity (2) and comparison (3). For numbers, enter the threshold (4). Set the background match color (5). Check the change in the preview.
-
-![State color with a sensor threshold](assets/state-en.png)
+Expand **State color**. Choose the entity and comparison. For numbers, enter a threshold. Set a match color for the background, text or icon separately. For example, choose an orange background for temperatures above 25 °C. Check the result in the preview.
 
 The match color replaces the background only while the condition holds. Unknown or unavailable states and invalid readings leave the normal background in place. Design templates omit the selected entity binding.
 
 **Text contrast.** Automatic contrast selects black or white on a solid opaque background. Explicit text colors take priority. Transparent backgrounds and gradients keep the previous text color. If the entity value becomes invalid, the base style applies again. Cards can override colors internally.
 
-### Use custom rules and design templates
+### Reuse a design
 
-If the effect is unconfirmed, you can still try basic colors, text, borders, shadows or local CSS and save with **Apply**. Check both the preview and the published dashboard. Energy Cockpit may control its own background. The Dashboard Manager design remains available for the outer frame.
+Card-mod is optional. The available controls depend on the card type. If the card sets its own background, you can still style its outer frame. Compare the preview with the published dashboard.
 
-Card-mod is optional. If missing, follow the installation link and check again. Detail controls depend on the card type. For example, enlarge an entity label or the text on a button independently. Use **Default** beside a value to reset it. The advanced section accepts local CSS declarations such as `letter-spacing: 1px;`. Review existing rules in the card editor if a conflict appears. Templates transfer visual settings to compatible cards. Entities and custom CSS stay with each card.
+- **As a template:** In the card editor, choose **Preview → Design templates → Save as template**. On the destination card, select the template and choose **Load template**.
+- **As a file:** Expand **Design backup and import**. Choose **Save design to file**. On the destination card, choose the saved file under **Import design**.
 
-Open **Design templates**, save the style as a template and load it on the target card. Check the preview and select **Apply**.
+Both methods transfer appearance and display options to compatible cards. The entity, size and position stay the same. Conditions and custom rules are not transferred. Review the draft, choose **Apply**, then **Save layout**.
 
 [Back to contents](#contents)
 
@@ -422,21 +413,15 @@ Open **01 · Design & grid → Dashboard appearance**. Under **Tab navigation**,
 2. Create at least two rooms in a tab to try switching between them. Enable the room selector to show the room tab bar (2). When the selector is off, the tab shows cards from all its rooms.
 3. Adjust the room tab style. In the preview, switch tabs and then rooms. Check which cards (3) are visible and whether the active selection is clear. Click **Save layout** and update the publication if needed.
 
-![English settings for dashboard tabs and the room tab bar](assets/tab-navigation-en.png)
-
-**In the screenshot:** (1) Select **Navigation bar** under **Tab navigation**. (2) Set **Navigation bar placement**. (3) Turn on **Show room selection (room tabs)**. (4) Choose a **Style** under **Dashboard navigation style**.
-
-![English settings for the room tab style](assets/room-tab-style-en.png)
-
-**In the screenshot:** (1) **Style** and (2) **Text color** for room tabs. Apply the appearance settings.
+Choose a **Style** under **Dashboard navigation style**. Set the **Style** and **Text color** for room tabs separately. Apply the settings and check long labels on a narrow screen. These bars belong to the dashboard, not to the manager’s editing tabs.
 
 With **Individual buttons**, each visible tab has its own target. Change the text in **Tab appearance → Tab label in navigation**. Then choose a room on the room bar.
 
 ### Copy a tab path and preserve links
 
-In the layout editor, **Tab URL path after publishing** shows the path for the current tab. Choose **Copy path** to copy it. A name already in use may change the proposed path for a new dashboard.
+Under **Tabs and rooms**, expand **Tab path**. **Tab URL path after publishing** shows the address for the current tab. Choose **Copy path** to copy it. A name already in use may change the proposed path for a new dashboard.
 
-When you publish a dashboard for the first time, its name becomes part of the address. For example, `/rotapfel-my-home/overview?raum=living-room`. The Dashboard Manager adds a number if the path is taken. Published dashboard addresses remain valid after a dashboard rename. To give an existing dashboard a new path, explicitly remove its publication and publish the layout again. Update any bookmarks or card actions that point to the old address.
+When you publish a dashboard for the first time, its name becomes part of the address. The Dashboard Manager adds a number if the path is taken. Published dashboard addresses remain valid after a dashboard rename. To give an existing dashboard a new path, explicitly remove its publication and publish the layout again. Update any bookmarks or card actions that point to the old address.
 
 ### Return to Home after inactivity
 
@@ -456,9 +441,7 @@ With room tabs off, the whole tab remains visible. A hidden start target may sti
 
 ### Review and save a draft
 
-![Preview](assets/room-preview-en.png)
-
-Open **Preview** and choose the area to preview using (1).
+Select the area under **Tabs and rooms** and open **Preview**. With a fixed canvas, choose **Enlarge preview**. Check spacing, navigation and labels. Choose **Back to editing** or press Esc to return. The passive live preview in the card editor is for viewing only.
 
 **Test** on the positioning canvas allows real device actions. Exit the test before editing. **Save layout** saves the draft. Update the published view separately.
 
@@ -470,7 +453,7 @@ Open **Preview** and choose the area to preview using (1).
 2. Review access (2). **Administrators only (sidebar visibility)** hides the entry from standard users. Signed-in users may still retrieve the configuration directly. Keep sensitive content out. **All signed-in users** expands access and requires confirmation. Device permissions stay in effect.
 3. Confirm publication. Choose **More → Open** (3) and check the dashboard on the target profile. Use **Change publishing mode** to adjust visibility later.
 
-The Manager edits native dashboards it can match by path, Home Assistant ID and Rotapfel ownership marker. It does not adopt unrelated dashboards. Avoid editing the same published dashboard simultaneously in the Manager and in native Home Assistant administration. Home Assistant checks ownership separately from the subsequent native change.
+Avoid editing the same dashboard simultaneously in the manager and Home Assistant. If the overview shows **Check link**, inspect the existing dashboard first. **Publish copy** creates a separate publication instead of overwriting another dashboard.
 
 ### Update or remove a publication
 
@@ -488,7 +471,7 @@ Use your Home Assistant profile to personalize the sidebar and choose a default 
 
 ![Backup, import and restore workflow](assets/backup-recovery-en.svg)
 
-**In the diagram:** (1) back up the project, (2) select the backup file, (3) import as a copy or restore the selected dashboard.
+**In the diagram:** (1) create a backup, here for the project, (2) select a file, (3) import a copy or restore a dashboard. Only a single-dashboard backup can replace an existing dashboard. Always import a project backup as a copy.
 
 ### Create a backup file
 
@@ -508,7 +491,9 @@ Select **Options → Import Rotapfel backup** and the file (2). Review the sugge
 
 **Warning – this replaces the current draft.** Back it up first. On the destination choose **More → Restore dashboard**, then the file (2). Verify the destination before confirming (3).
 
-The previous state is recorded in version history. The managed identity and publication remain until an explicit publication update.
+To replace a dashboard, use a single-dashboard backup with the same device profile. If the profile differs, import it as a copy. Use project backups for import and design files only in the [card editor](#10-design-and-background-images).
+
+Find the previous draft in version history. Review the restored draft under **Edit layout → Preview**. The published dashboard changes only when you choose **Update publication**.
 
 ### Return to an earlier version
 
@@ -525,37 +510,63 @@ Use **Version history** to inspect existing automatic and manual restore points.
 
 | Symptom | Cause | Remedy |
 |---|---|---|
-| Resource missing | YAML setup | Add the module listed below. |
+| Resource missing | Card not yet available | Check installation and approval, then reload. |
 | Blank card | Missing type | Check type, path and entity. Load resource and select **Reload**. |
 | Frame too large | Late content | Adjust manually after loading. |
 | Both axes change | Corner active or edge fails | Enter each size separately and compare the results. |
 | Poor fit | No space | Check profile, window, spacing and obstacles. |
 | View differs | Old draft or access | Update publication and check with a standard account. |
-| Restore fails | File or target wrong | Check the file. Reload and verify the target before confirming. |
+| Restore fails | File or target wrong | Check the file and device profile. Reload and verify the target before confirming. |
 | Old version | Cached files | Save draft, restart Home Assistant and reload the page. |
 
 ### Missing Rotapfel layout resource
 
-The manager registers the module automatically for UI-managed resources. For YAML management add `/rotapfel_dashboard_manager/rotapfel-canvas-card.js` with `type: module` under `lovelace.resources`.
+Save pending edits and choose **Options → Reload frontend** in the overview. Check **Settings → Dashboards → Resources** in Home Assistant. If you cannot manage the list there, ask your administrator to check the Rotapfel resource. If only one custom card is missing, also check [the card selection](#7-cards-and-templates).
 
 ### Resizing with the edge fails
 
 Record card type, device, input method and zoom. Check the right and bottom edges separately and note which dimensions change. For direct entry see [8. Position cards freely](#8-position-cards-freely).
 
-### Stable – Report a bug
+### Report a bug
 
-In Stable, choose **Options → Report a bug**. Enter the title, area, description, reproduction steps, expected and actual behavior, and optional remarks. Select **Open bug report on GitHub**, review the transfer, and submit the issue yourself. For long reports use **Copy report**.
+Expand **Options** in the overview. Choose **Report a bug** even if **Test changes** appears next to it. On narrow screens, switch between **Area**, **Report** and **Preview**.
+
+1. **Classification** on the left: **Affected area**, **Type of problem**, **Affected action** and **Exact location** are optional. For **Action does not respond**, the action list opens automatically. Otherwise expand **Affected action** yourself.
+2. Start with either the area or the action. Without an area, actions are grouped by area. Selecting an area narrows the list to relevant actions, including gestures and actions that only appear after a selection. Changing the area clears an incompatible action. Choose **Other** or **Not sure** and describe the location in your own words if needed.
+3. **Bug description** in the middle: Give a short title. Describe the steps to reproduce, the expected behavior and the actual behavior. Add a description and remarks if useful. Example: “I select Home and then Rename tab. I expect a name field, but the card list stays on screen unchanged.”
+4. Choose **Review report**. Read the **Public preview** on the right, including the version information. Check what you want to share before choosing **Open bug report on GitHub**.
+
+### Review session diagnostics
+
+Under **Preview → Session diagnostics**, review the history recorded since you opened the manager. It stays in memory only and holds at most **100 events from the last 15 minutes**. Older entries drop out. Fixed codes show the area, action, trigger, start and result, with time relative to opening the manager. “delivered” means dispatched only; “open” means no result yet. History excludes identifiers, IP addresses, your input, card content, credentials and original error messages.
+
+- **Save as file** downloads the displayed history as a local text file. This does not share it.
+- **Clear** empties the history. Turn off **Record history** to clear it and stop recording. Closing or reloading the manager, switching users or signing out also clears it. Closing just the report window does not end the session.
+- **Include the displayed excerpt in the public bug report** starts off for every report. Only if you check it will the exact, fixed excerpt shown appear in the report. Uncheck it before handing off the report to remove it. Check the preview again if entries expire.
+- If **Preview diagnostics** for a card are available, you can select or deselect them separately. Neither diagnostics nor your consent are saved in the draft. Withdrawing consent does not change previously opened GitHub forms, copies or files. Create new ones if necessary.
+
+### Suggest an improvement
+
+In the overview, choose **Options → Suggest an improvement**. On small screens, the tabs are **Area**, **Suggestion** and **Preview**.
+
+1. On the left, you can select the area, **Type of suggestion** and relevant action and describe the exact location.
+2. In the middle, only **Title** and **Requested change** are required. **Current workflow**, **Benefit** and **Example** help with evaluation. Example: “Switch rooms faster” – “Show the two most recently opened rooms at the top so I don’t have to search each time I compare them.”
+3. Choose **Review suggestion** and check the **Public preview** on the right. Suggestions include only your entries, no diagnostics. Choose **Open suggestion on GitHub** for the separate ideas form. We decide together based on feasibility and effort. Nothing is implemented automatically.
 
 ### Pre-release – Test changes
 
-In prereleases, open **Options → Test changes** from the dashboard overview. Choose results, add optional remarks and select **Open test report on GitHub**. If GitHub is missing any details, use **Copy report** and paste it into the form. The checklist is saved locally.
+If your pre-release offers a checklist, choose **Options → Test changes**. Compare each result with the expected outcome. For **Failed**, describe what differed. Remarks are optional for **Passed**. Give a reason for **Not applicable** if offered. The checklist is saved locally.
 
-Remarks are optional for **Passed**. Explain **Not applicable**.
+The test report does not include session history. If preview diagnostics are offered, you may include them. Review the report using **Copy report**, then choose **Open test report on GitHub**.
 
 ### Submit a public report
 
-Remarks and error descriptions can span multiple lines. If a long report exceeds the GitHub prefill limit, use **Copy report**, **Export text**, or **Export JSON**. Open the form using the offered link and paste the information into the matching fields.
+Each of the three forms has its own local draft. **Reset draft** deletes only the current draft after confirmation. After switching languages or reopening an older draft, check your selections and written text.
 
-Opening or copying sends no report. Remove personal details. Your report is submitted and public only when you create the issue on GitHub with your GitHub account.
+1. Remove personal details and secrets from your text and attachments before opening GitHub. **Copy report** or **Copy suggestion**, **Export text** and **Export JSON** include any details you have agreed to share. If copying fails, copy the selected text manually.
+2. When you open the form, GitHub receives the details to fill it in. If the browser blocks the window, choose **Open GitHub manually**. Check the fields again after signing in.
+3. If the link would exceed **6000 characters**, the text is not shortened. Save the complete text, choose **Open form without report fields** and paste the details into the matching fields. Add each missing item only once.
+
+Nothing is submitted automatically. Your report or suggestion becomes public only when you submit the form yourself with your GitHub account.
 
 [Back to contents](#contents)

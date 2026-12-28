@@ -52,15 +52,13 @@ Du brauchst Home Assistant Core ab 2026.11.3, HACS, ein Administratorkonto und e
 
 1. Öffne **HACS / Marketplace** und suche nach **Rotapfel Dashboard Manager**. Öffne den Treffer und wähle **Herunterladen**.
 2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle den Dashboard Manager.
-3. Öffne in der Seitenleiste **Rotapfel Dashboard Manager** (1). In der Dashboard-Übersicht kannst du die Sprache von Home Assistant übernehmen oder Deutsch bzw. Englisch wählen.
-
-![1. Installieren und öffnen](assets/area-frame-de.png)
+3. Öffne in der Seitenleiste **Rotapfel Dashboard Manager**. Wähle in der Übersicht unter **Optionen → Sprache** entweder **Automatisch** für die Sprache von Home Assistant oder ausdrücklich Deutsch bzw. Englisch. Der Manager passt sich der hellen oder dunklen Darstellung von Home Assistant an.
 
 ### Eine vorhandene Installation aktualisieren
 
 Sichere zuerst Home Assistant vollständig. Installiere das Update in HACS, starte Home Assistant neu und lade den Browser neu. Die bestehende Integration bleibt eingerichtet.
 
-Zeigt der Dashboard Manager nach einem Update verschiedene Frontend- und Backend-Versionen, speichere offene Layoutänderungen und wähle **Optionen → Frontend neu laden**. In der Übersicht findest du unter **Optionen** je nach Version **Fehler melden** oder **Änderungen testen**.
+Warnt der Manager nach dem Update vor unterschiedlichen Versionen, speichere offene Layoutänderungen und wähle **Optionen → Frontend neu laden**. Klappe **Optionen** auch für **Fehler melden**, **Verbesserung vorschlagen** und, sofern angeboten, **Änderungen testen** auf. [Kapitel 14](#14-fehlerbehebung-und-rückmeldungen) hilft bei der Wahl.
 
 [Zurück zum Inhaltsverzeichnis](#inhaltsverzeichnis)
 
@@ -72,11 +70,17 @@ Ein **Dashboard** enthält dein Layout für ein **Geräteprofil**. Ein **Tab** i
 
 ![Die drei Arbeitsansichten und ihre Aufgaben](assets/wall-panel-create-steps.svg)
 
-1. **Übersicht** (1) – Suche oder filtere Dashboards. Wähle **Layout bearbeiten** auf der gewünschten Kachel.
-2. **Layouteditor** (2) – Wähle links unter **Bereiche** den Inhalt, in der Mitte unter **Karten** die Karte und rechts unter **Kartenoptionen** eine Aktion.
+**Spalten oder Reiter?** Bei viel Platz siehst du die Bereiche nebeneinander und kannst in jeder Spalte getrennt scrollen. Schaltflächen zum Wechseln wie **Auswahl anzeigen**, **Karten anzeigen** oder **Vorschau und Kartenoptionen** brauchst du nur bei wenig Platz. Auf dem großen Bildschirm gehst du direkt zur nächsten Spalte.
+
+1. **Übersicht** (1) – Suche oder filtere unter **Dashboards**. Unter **Auswahl** findest du die passenden Dashboards als Kacheln oder Tabelle. Wähle dort **Layout bearbeiten**. Unter **Optionen** findest du die Sprache und die weiteren Werkzeuge.
+
+   Die Übersicht nutzt den Platz neben der Home-Assistant-Seitenleiste. Die drei Bereiche lassen sich unabhängig voneinander scrollen. Unten bleiben die Trefferzahl und **+ Dashboard erstellen** erreichbar. Bei wenig Platz wechselst du über die Reiter, ohne deine Eingaben zu verlieren. Mit den Pfeiltasten wechselst du zwischen den Reitern. Escape schließt einen aufgeklappten Bereich oder führt zum aktiven Reiter beziehungsweise zur Überschrift zurück.
+2. **Layouteditor** (2) – Wähle links unter **Tabs und Räume** den Tab und Bereich, in der Mitte unter **Karten** die Karte. Prüfe rechts unter **Vorschau** das Ergebnis. In **Karte konfigurieren** findest du die Einstellungen der Karte unter **Home Assistant**, ihre Gestaltung unter **Rotapfel** und die Live-Ansicht unter **Vorschau**.
 3. **Positionierungsfläche** (3) – Öffne **Karten positionieren →**. Hier setzt du Maße und Position. **Zurück zum Layout-Editor** führt zum Entwurf. Speichere dort mit **Layout speichern**.
 
-Aktiviere bei Bedarf **Tab- und Raum-Miniaturen anzeigen**. Die lokale Dashboard-Einstellung zeigt proportionale Rahmen und Titel aller Tabs und Räume einschließlich tiefer liegender Karten. Sie ändert keine gespeicherte Geometrie. Nur die aktive Vorschau rendert echte Karten. Prüfe Tab-/Raumposition und Beschriftungen bei schmalen Ansichten. Die native Menüschaltfläche nutzt die HA-Seitenleiste. Kioskmodus und Benutzerpräferenzen bestimmen, ob sie erscheint.
+**Wenig Platz?** Nutze die gleichnamigen Reiter auch beim Bearbeiten. Sie wechseln die Arbeitsansicht, nicht den Tab deines Dashboards. Klappe nur die benötigten Details auf. Unten siehst du im Layout, ob noch Änderungen offen sind. Die Home-Assistant-Seitenleiste bleibt neben dem Manager erreichbar, sofern deine Einstellungen und der Kioskmodus sie zulassen.
+
+Mit **Tab- und Raum-Miniaturen anzeigen** vergleichst du die Anordnung in anderen Räumen, ohne Karten zu verschieben. Die Miniaturen zeigen Umrisse und Titel, nur die aktive Vorschau zeigt die eigentlichen Karten.
 
 [Zurück zum Inhaltsverzeichnis](#inhaltsverzeichnis)
 
@@ -92,27 +96,22 @@ Beginne nach der [Einrichtung](#1-installation-und-einrichtung) in der leeren Ü
 
 ### Dashboard anlegen
 
-**(2)** Klicke auf **+ Dashboard erstellen**. Gib **Mein Zuhause** ein, wähle dein **Standard-Geräteprofil**, etwa **Fire HD**, und klicke auf **Speichern**. Wähle auf der neuen Kachel **Layout bearbeiten**.
-
-![2. Dashboard anlegen](assets/wall-panel-create.png)
+Wähle unten **+ Dashboard erstellen**. Gib **Mein Zuhause** ein und wähle als **Standard-Geräteprofil** zum Beispiel **Fire HD**. Prüfe die Vorschau und wähle **Speichern**. Öffne unter **Auswahl** bei **Mein Zuhause** die Aktion **Layout bearbeiten**.
 
 ### Erste Karte hinzufügen
 
-**(3)** Lege mit **+ Tab** den Tab **Home** an. Öffne **Tab-Aktionen → + Karte im Tab**. Suche nach **sensor**, wähle die eingebaute Home-Assistant-Karte **Sensor** und klicke auf **Karte hinzufügen**. Wähle einen vorhandenen Temperatursensor und klicke auf **Übernehmen**. Unter **Direkte Tab-Karten** erscheint die Kachel mit dem Messwert.
-
-![3. Erste Karte hinzufügen](assets/layout-overview-de.png)
+1. Erstelle unter **Tabs und Räume** mit **+ Tab** die Seite **Home**. Wähle **Tab-Aktionen → + Karte im Tab**. Dafür brauchst du keinen Raum.
+2. Suche nach **Sensor**, wähle die eingebaute Sensor-Karte und dann **Karte hinzufügen**.
+3. Wähle unter **Home Assistant** den Temperatursensor und nenne die Karte zum Beispiel „Wohnzimmer“. Trage unter **Rotapfel** als **Name im Layoutmanager** „Temperatur Wohnzimmer“ ein.
+4. Prüfe unter **Vorschau** den Messwert, etwa 21,5 °C. Wähle **Übernehmen**. Unter **Direkte Tab-Karten** findest du die Karte am Namen für den Manager wieder.
 
 ### Karte positionieren
 
-**(4)** Öffne **Karten positionieren →**. Ziehe die Karte an die gewünschte Stelle. Ziehe an der unteren rechten Ecke, um die Größe zu ändern. Klicke auf **Zurück zum Layout-Editor**.
-
-![4. Karte positionieren](assets/wall-panel-position.png)
+Wähle in der **Vorschau** die Aktion **Karten positionieren →**. Ziehe die Karte an die gewünschte Stelle. Vergrößere sie am Griff rechts unten, bis Name und Messwert gut lesbar sind. Wähle **Zurück zum Layout-Editor**.
 
 ### Speichern und veröffentlichen
 
-**(5)** Klicke auf **Layout speichern** und **← Übersicht**. Wähle bei **Mein Zuhause** die Schaltfläche **Veröffentlichen**. Wähle den **Zugriff** und bestätige mit **Veröffentlichen**. Über **Mehr → Öffnen** siehst du die Karte auf dem neuen Dashboard.
-
-![5. Speichern und veröffentlichen](assets/wall-panel-publish.png)
+Wähle **Layout speichern**. Warte, bis unten **Keine offenen Änderungen** steht. Wähle **← Übersicht** und bei **Mein Zuhause** die Aktion **Veröffentlichen**. Prüfe den **Zugriff**: Auch bei ausgeblendetem Seitenleisteneintrag kann ein Direktlink funktionieren. Bestätige mit **Veröffentlichen**. Öffne das Dashboard über **Mehr → Öffnen**.
 
 Dein Sensor ist jetzt im neuen Home-Assistant-Dashboard sichtbar. Für spätere Änderungen siehe [12. Vorschau, Speichern und Veröffentlichen](#12-vorschau-speichern-und-veröffentlichen).
 
@@ -126,12 +125,12 @@ Dein Sensor ist jetzt im neuen Home-Assistant-Dashboard sichtbar. Für spätere 
 
 ### Dashboard anlegen oder umbenennen
 
-1. Wähle **+ Dashboard erstellen**, einen Namen und ein Standard-Geräteprofil wie Fire HD. Wähle **Speichern**.
+1. Wähle **+ Dashboard erstellen**. Vergleiche in der Vorschau die Ausrichtung der Geräteprofile und wähle das passende Profil für deinen Bildschirm. Gib einen eindeutigen Namen ein und wähle **Speichern**. Suche bei vielen Dashboards unter **Dashboards** nach Name oder Gerät und wechsle zur **Auswahl**.
 2. Wähle an der Kachel **Mehr → Dashboard umbenennen** und bestätige den neuen Namen. Der Gerätetyp bleibt erhalten.
 
 ### Arbeitsfläche festlegen
 
-Öffne **01 · Design & Raster → Dashboard-Maße / Raster**. Wähle **Feste Pixelgröße** für bekannte Maße in CSS-Pixeln oder **Variabel** für eine flexible Fläche. Eine breite feste Fläche kann horizontal scrollbar sein. Wähle **Übernehmen** und **Layout speichern**.
+Öffne unter **Tabs und Räume** den Abschnitt **01 · Design & Raster → Dashboard-Maße / Raster**. Wähle **Feste Pixelgröße**, wenn du Breite und Höhe kennst und die Vorschau vergrößern möchtest, oder **Variabel** für eine flexible Fläche. Eine breite feste Fläche kann horizontal scrollbar sein. Wähle **Übernehmen** und **Layout speichern**.
 
 ### Dasselbe Layout für ein zweites Gerät verwenden
 
@@ -149,7 +148,7 @@ Dein Sensor ist jetzt im neuen Home-Assistant-Dashboard sichtbar. Für spätere 
 
 ## 5. Bestehende Dashboards importieren
 
-Öffne **Optionen → HA-Dashboard importieren** in der Übersicht. Du erhältst eine eigene Kopie. Für eine JSON-Datei des Dashboard Managers nutze [die Wiederherstellung](#13-sichern-und-wiederherstellen).
+Klappe in der Übersicht unter **Optionen** die Werkzeuge auf und wähle **HA-Dashboard importieren**. Du erhältst eine eigene Kopie. Für eine Rotapfel-Sicherung nutze [Kapitel 13](#13-sichern-und-wiederherstellen). Willst du nur die Gestaltung einer Karte übertragen, öffne stattdessen [den Karteneditor](#7-karten-und-vorlagen).
 
 ### Direkt aus Home Assistant übernehmen
 
@@ -190,6 +189,8 @@ Bestätige mit **Als neues Layout speichern**. Bearbeite die Kopie unter **Layou
 
 ### Tabs und Räume anlegen und umbenennen
 
+Öffne **Layout bearbeiten → Tabs und Räume**. Wähle zuerst den Tab und unter **Bereiche** den Raum oder **Direkte Tab-Karten**. Mit **Karten anzeigen** wechselst du zur passenden Kartenliste. Prüfe dort die Überschrift, bevor du etwas einfügst.
+
 1. Wähle **+ Tab** und gib einen Namen ein. Ändere ihn über **Tab-Aktionen → Tab umbenennen**.
 2. Wähle im aktiven Tab **+ Raum**. Ändere den Namen über **Raumaktionen → Umbenennen**.
 3. Wähle **Tab-Aktionen → + Karte im Tab** für eine direkte Karte oder im gewünschten Raum **+ Karte hinzufügen**. Mit **In anderen Raum/Tab…** kannst du eine Karte neu zuordnen.
@@ -208,21 +209,29 @@ Unter **Tab-Aktionen** oder **Raumaktionen** entfernst du den Haken bei **In Nav
 
 ### Karten hinzufügen und konfigurieren
 
-Originalkarten aus der HA-Auswahl behalten ihre Funktionen. Installiere externe Karten über HACS oder die vorgesehenen HA-Ressourcen. Kontrolliere **Einstellungen → Dashboards → Ressourcen** und aktiviere gewünschte Typen unter **Optionen → Custom-Card-Ressourcen** im Manager. Das Abwählen eines Typs entfernt keine installierte Ressource, gespeicherte Karte oder Vorlage. Alte funktionale Karten des Dashboard Managers werden nicht angeboten. Beschriftungen und Platzhalter sind Layout-Hilfen. Wähle im gewünschten Raum **+ Karte hinzufügen** oder **Tab-Aktionen → + Karte im Tab**. Für eine vorhandene Karte öffne **Karte konfigurieren**.
+Für eine neue Karte wähle im Raum **+ Karte hinzufügen** oder im Tab **Tab-Aktionen → + Karte im Tab**. Eingebaute Karten kannst du direkt wählen. Beschriftungen und Platzhalter helfen beim Planen.
 
-Öffne den grafischen Originaleditor, wenn er zur Verfügung steht. Andernfalls verwende YAML oder JSON. Die Textansicht zeigt die vollständige Konfiguration. Unbekannte verschachtelte Objektfelder, die ein grafischer Editor auslässt, bleiben erhalten. Entferne solche Felder bei Bedarf ausdrücklich in YAML/JSON. Formatierung und Kommentare werden beim Wechsel zwischen den Editoren nicht zugesichert. Ungültige Eingaben korrigieren, bevor du übernimmst. Parserfehler nennen Zeile und Spalte, wenn sie verfügbar sind. Bei einem Fehler bleibt die zuletzt gültige Konfiguration erhalten.
+**Fehlt eine Custom Card?** Installiere sie nach ihrer Anleitung, zum Beispiel über HACS. Prüfe in Home Assistant **Einstellungen → Dashboards → Ressourcen** und aktiviere den Kartentyp im Manager unter **Optionen → Custom-Card-Ressourcen**. Abwählen entfernt weder die Installation noch gespeicherte Karten oder Vorlagen.
+
+**Vorhandene Karte bearbeiten:** Auf einem breiten Bildschirm klappe rechts unter **Vorschau** die **Kartenoptionen** auf. Bei wenig Platz nutze den folgenden Weg. Wenn du zwischen Reitern hin- und zurückwechselst, kannst du im zuletzt verwendeten Feld weiterschreiben.
+
+Wähle die Karte unter **Karten** aus und öffne **Vorschau und Kartenoptionen → Karte konfigurieren**. Auf dem Smartphone wechselst du zwischen drei Reitern:
+
+1. **Home Assistant** – Wähle Entität und sichtbaren Namen im Originaleditor der eingebauten Karte oder Custom Card. Fehlt der grafische Editor, nutze die Textansicht **YAML / JSON**. Zusätzliche Einstellungen, die der grafische Editor nicht zeigt, bleiben erhalten. Entferne sie bei Bedarf in der Textansicht. Beim Wechsel können Kommentare und Formatierung verloren gehen.
+2. **Rotapfel** – Gib unter **Name im Layoutmanager** eine eindeutige Bezeichnung für die Kartenliste ein. Sie ändert nicht den Namen auf der Karte. Wähle unter **Gestaltung** den Standard oder passe Rahmen und Farben an. Für die Kartenfläche gibt es je nach Karte [Card-Mod](#10-design-und-hintergrundbilder).
+3. **Vorschau** – Klappe die **Live-Vorschau** auf und vergleiche die Karte auf dem Punktraster mit deinem Entwurf. Hier findest du auch **Designvorlagen** und **Design sichern und importieren**.
 
 ### Live-Vorschau beim Bearbeiten
 
-Der Karteneditor und **Design bearbeiten** zeigen eine Live-Vorschau. Änderungen im grafischen Editor, in YAML oder JSON und an den Designeinstellungen sind vor dem Übernehmen sichtbar. Bei ungültiger Eingabe bleibt die letzte gültige Vorschau stehen. **Übernehmen** übernimmt den Entwurf ins Layout. **Abbrechen** verwirft ihn. Auf schmalen Bildschirmen kannst du **Live-Vorschau** unter den Einstellungen aufklappen.
+Die Vorschau zeigt Änderungen an Karte und Gestaltung gemeinsam. Sie ist passiv: Du kannst Werte ablesen, aber keine Geräte schalten. Manche Custom Cards zeigen nicht alle Daten. Bei ungültigen Eingaben siehst du weiterhin den letzten gültigen Stand. Korrigiere die markierte Stelle, gegebenenfalls anhand von Zeile und Spalte.
 
-Kartenbedienelemente sind in der Vorschau gesperrt. Der Dashboard Manager stellt aktuelle Entitätszustände bereit und erlaubt ausgewählte Leseabfragen für Zustände, Verlauf, Statistik und Kalender. Schreibzugriffe und Dienstaufrufe der Vorschaukarte sind gesperrt. Custom Cards mit anderen Datenabfragen können unvollständig erscheinen.
+Wähle einmal **Übernehmen**, um die Änderungen ins Layout zu übertragen, oder **Abbrechen**, um sie zu verwerfen. Sichere anschließend den Entwurf mit **Layout speichern**.
 
-Wenn eine Vorschau in einer Vorabversion fehlschlägt, öffne **Technische Details** und wähle **Diagnose kopieren**. Du kannst die angezeigte Diagnose im Testbericht freiwillig beifügen und vor dem Absenden auf GitHub prüfen.
+Schlägt die Vorschau fehl und werden **Technische Details** angeboten, kannst du **Diagnose kopieren** wählen. Diese Vorschau-Diagnose lässt sich unabhängig vom Sitzungsverlauf freiwillig einer Fehlermeldung oder einem Testbericht beifügen. [So prüfst du die Angaben](#14-fehlerbehebung-und-rückmeldungen).
 
 ### Karten auswählen, kopieren und entfernen
 
-Markiere die Kästchen in **Karten** oder nutze **Alle auswählen**. Mit Tab und Leertaste kannst du einzelne Kacheln markieren. Sortieren erhält die Auswahl. Ein Bereichswechsel hebt sie auf.
+Klappe unter **Karten** die **Mehrfachauswahl und Aktionen** auf. Markiere einzelne Kästchen oder nutze **Alle auswählen**. Mit Tab und Leertaste kannst du einzelne Kacheln markieren. Sortieren erhält die Auswahl. Ein Bereichswechsel hebt sie auf.
 
 - **Auswahl kopieren** merkt sich eine unabhängige Kopie bis zum nächsten Kopieren. Wechsle das Ziel und wähle **Karten einfügen**. Falls der direkte Bereich noch fehlt, wähle **Im Tab einfügen**.
 - **Auswahl duplizieren** markiert die neuen Kopien. **Auswahl verschieben** fragt nach Tab und Zielbereich. Fehlt Platz, bleibt der Entwurf unverändert.
@@ -236,7 +245,7 @@ Nach einer einzelnen Duplizierung zeigen Haken und Kartenoptionen auf die Kopie.
 | Vorlage | Inhalt | Einstieg |
 |---|---|---|
 | Karte | Konfiguration und Gestaltung als unabhängige Kopie | Kartenoptionen → In Kartenbibliothek speichern |
-| Design | Darstellung für kompatible Karten | Design → Designvorlagen |
+| Design | Darstellung für kompatible Karten | Vorschau → Designvorlagen |
 | Layout | Tabs, Räume und Positionen | 02 · Geräteprofile & Vorlagen → Layout-Vorlagen |
 
 Die Bibliothek unterstützt auch mehrere Vorlagen über **Auswahl einfügen**. Die Kopien sind unabhängig. Inkompatible Altformate werden nicht automatisch umgewandelt.
@@ -256,6 +265,8 @@ Prüfe bei einer Layoutvorlage vor dem Anwenden das Zielprofil und sichere das v
 
 ## 8. Karten frei positionieren
 
+Öffne unter **Karten** die **Positionierungsfläche** über **Positionierungsfläche öffnen** oder unter **Vorschau** über **Karten positionieren →**. Die breite Fläche ist zum Ziehen gedacht. Die **Kartenoptionen** daneben enthalten Auswahl, Ansicht und genaue Maße. Auf kleinen Bildschirmen blendest du sie über **Kartenoptionen** ein und danach wieder aus.
+
 ### Abstand beim Einfügen einstellen
 
 1. Öffne im Layouteditor **01 · Design & Raster → Dashboard-Maße / Raster**.
@@ -274,7 +285,7 @@ Prüfe bei einer Layoutvorlage vor dem Anwenden das Zielprofil und sichere das v
 
 Der Rahmen reserviert Platz. Karten mit eigener Höhe oder festem Seitenverhältnis können darin freie Fläche lassen. **Rahmen automatisch anpassen** verkleinert den Rahmen um den sichtbaren Inhalt, soweit dieser messbar ist. Prüfe das Ergebnis und kehre mit **Zurück zum Layout-Editor** zurück.
 
-Ideale Größe und Rahmen-Fit ermitteln Maße anhand der verfügbaren Kartenoberfläche. Bei der automatischen Platzwahl werden zu kleine Lücken übersprungen. Eine neu automatisch platzierte Karte kann bei einer späteren ersten Messung einmalig umziehen. Manuelle Änderungen haben Vorrang.
+Warte bei langsam ladenden Karten, bis alle Inhalte sichtbar sind. Eine automatisch eingefügte Karte kann dann noch einmal den Platz wechseln. Mit **Ideale Größe – Auswahl** nutzt du die Profilbreite und passt die Höhe an den Inhalt an. Kontrolliere die Abstände und korrigiere die Position bei Bedarf von Hand.
 
 ### Ausrichten, verteilen und Kollisionen vermeiden
 
@@ -304,27 +315,14 @@ Für gemeinsames Verschieben ohne sichtbaren Rahmen markiere mehrere Karten und 
 
 ### Ausgewählte Karten einrahmen
 
-Öffne **Karten positionieren → Bereichsrahmen**. Wähle im Feld **Raum** einen Raum oder **Direkte Tab-Karten**.
+![Rahmen Beleuchtung um Wohnzimmerlicht und Leselampe](assets/area-frame-guide.svg)
 
-**(1)** Wähle eine Karte auf der Fläche oder unter **Kartenauswahl**. Für mehrere Karten verwende Strg/Cmd oder den Touch-Auswahlmodus.
+**Im Schaubild:** Oben steht die Beschriftung (1), rechts unten liegt die Rahmenecke (2). Zwischen den Karten bleibt Platz (3).
 
-![1. Wetterkarte in der Positionierungsfläche ausgewählt](assets/frame-selection-de.png)
-
-**(2)** Trage unter **Neuer Rahmen** die Beschriftung ein und stelle Rahmenfarbe, Hintergrundfarbe oder Transparenz, Linienstärke, Eckenradius und Schatten ein. Wähle **Rahmen um ausgewählte Karten**.
-
-![2. Neuer Rahmen mit Beschriftung und vorausgefülltem Stil](assets/frame-options-de.png)
-
-**(3)** Der Rahmen übernimmt die eingestellten Werte sofort. Er umschließt die Auswahl mit Innenabstand und nimmt die Karten als Mitglieder auf.
-
-![3. Wetterkarte mit dem angelegten beschrifteten Rahmen](assets/frame-created-de.png)
-
-**(4)** Ziehe die Rahmengruppe am Griff. Die Karten behalten ihre Position zueinander. Kehre zum Layouteditor zurück und wähle **Layout speichern**.
-
-![4. Rahmen und Wetterkarte nach dem gemeinsamen Verschieben](assets/frame-moved-de.png)
-
-**(5)** Wenn der Rahmen am Rand, an einer Leiste oder an einer Nachbarkarte anstößt, zeigt der Dashboard Manager nach Möglichkeit einen passenden Zielrahmen. **Verschieben und einrahmen** übernimmt die Gruppe gemeinsam. **Abbrechen** verwirft den Vorschlag. Bei fehlendem Platz ändere die Auswahl oder schaffe Platz.
-
-![5. Vorschlag zum Verschieben und Einrahmen bei zu wenig Platz am Rand](assets/frame-space-de.png)
+1. Öffne **Karten positionieren**. Wähle unter **Raum** einen Raum oder **Direkte Tab-Karten**. Markiere auf der Fläche etwa Wohnzimmerlicht und Leselampe mit Strg/Cmd oder auf dem Touchscreen über **Karten auswählen**.
+2. Klappe in den **Kartenoptionen** den Abschnitt **05 · Bereichsrahmen** auf. Gib unter **Neuer Rahmen** die Beschriftung „Beleuchtung“ ein. Wähle Rahmen- und Hintergrundfarbe, Transparenz, Linienstärke, Eckenradius und Schatten.
+3. Wähle **Rahmen um ausgewählte Karten**. Der Rahmen umschließt die Karten mit Innenabstand. Stört ein Rand, eine Leiste oder eine Nachbarkarte, prüfe den vorgeschlagenen Platz. Wähle **Verschieben und einrahmen** oder **Abbrechen**. Ohne passenden Vorschlag schaffe zuerst Platz.
+4. Ziehe die Gruppe am Griff. Beide Karten sollten ihren Abstand zueinander behalten. Kehre zum Layouteditor zurück und wähle **Layout speichern**.
 
 ### Leeren Rahmen anlegen und Karten zuordnen
 
@@ -332,9 +330,7 @@ Stelle unter **Neuer Rahmen** den Stil ein und wähle **Rahmen hinzufügen**. De
 
 ### Beschriftung und Farbe ändern
 
-Unter **05 · Bereichsrahmen** kannst du vor dem Erstellen oder am ausgewählten Rahmen die Beschriftung anzeigen (1), den Hintergrund übernehmen (2), die Schriftgröße setzen (3) und den Text ausrichten (4). Deaktiviere die Übernahme für eine eigene Hintergrundfarbe. Beim Ausblenden bleibt der Name in der Auswahl erhalten. Schaffe beim Einblenden bei Bedarf Platz oberhalb der Gruppe.
-
-![Beschriftung auf halbtransparentem Bereichshintergrund](assets/frame-caption-de.png)
+Unter **05 · Bereichsrahmen** kannst du vor dem Erstellen oder am ausgewählten Rahmen die Beschriftung anzeigen, den Hintergrund übernehmen, die Schriftgröße setzen und den Text ausrichten. Deaktiviere die Übernahme für eine eigene Hintergrundfarbe. Beim Ausblenden bleibt der Name in der Auswahl erhalten. Schaffe beim Einblenden bei Bedarf Platz oberhalb der Gruppe.
 
 **Vorhandener Rahmen** erscheint erst nach dem ersten Rahmen im aktuellen Bereich.
 
@@ -357,7 +353,7 @@ Beim Ziehen einer Karte in einem Bereichsrahmen wächst oder schrumpft der Rahme
 
 ### Designprofil und Tab-Hintergrund wählen
 
-Unter **01 · Design & Raster → Designprofil** wählst du **Hell** oder **Dunkel**. Prüfe die Vorschau, da einzelne Karten eigene Farben mitbringen. Unter **Dashboard-Darstellung** kannst du die Theme-Farbe verwenden oder eine Hintergrundfarbe wählen. Für einen abweichenden Tab öffne **Tab-Aktionen → Tab-Darstellung** und deaktiviere **Dashboard-Hintergrund übernehmen**.
+Die Darstellung des Managers folgt Home Assistant. Für das Dashboard selbst wählst du unter **01 · Design & Raster → Designprofil** zwischen **Hell** und **Dunkel**. Prüfe die Vorschau, da einzelne Karten eigene Farben mitbringen. Unter **Dashboard-Darstellung** kannst du die Theme-Farbe verwenden oder eine Hintergrundfarbe wählen. Für einen abweichenden Tab öffne **Tab-Aktionen → Tab-Darstellung** und deaktiviere **Dashboard-Hintergrund übernehmen**.
 
 ### Hintergrundbild hochladen
 
@@ -369,41 +365,36 @@ Unter **01 · Design & Raster → Designprofil** wählst du **Hell** oder **Dunk
 
 ### Kartenrahmen und Card-Mod gestalten
 
-Wähle bei externen Karten **Äußeren Rahmen und Containerhintergrund gestalten**. Unter **Eckenrundung** übernimmt **Automatisch** die sichtbare Rundung einer zugänglichen Kartenoberfläche. **Individuell** verwendet den gewählten Pixelwert. **Ohne Rundung** setzt die Rundung auf null. Bei Karten ohne zugängliche Oberfläche bleibt die Rundung auf den äußeren Container des Dashboard Managers beschränkt.
+Öffne **Karte konfigurieren → Rotapfel** und wähle unter **Gestaltung** die Option **Individuelles Design**. Für den Außenrahmen klappe **Äußerer Rahmen & Farben** oder **Rahmen & Effekte** auf. Unter **Eckenrundung** folgt **Automatisch** nach Möglichkeit der Kartenform. Wähle **Individuell** für einen eigenen Wert oder **Ohne Rundung** für eckige Kanten. Bei manchen Custom Cards ändert sich nur der Außenrahmen.
 
-1. Wähle **Design** oder **Karte konfigurieren → Design bearbeiten**. Wähle **Individuelles Design** (1). Für dieses Beispiel benötigst du Card-Mod und eine unterstützte Karte. Aktiviere **Eigener Hintergrund**.
-2. Gib bei **HEX** (2) `#00897B` ein. Die RGB-Felder zeigen 0, 137 und 123. Stelle die Transparenz (3) auf 30 %. Die Schrift bleibt deckend.
-3. Prüfe die **Live-Vorschau** (4) und klicke auf **Übernehmen** (5). Bestätige gegebenenfalls auch den Karteneditor.
+So gestaltest du mit Card-Mod die Fläche einer unterstützten Karte:
 
-![Card-Mod mit Farbeingabe, Transparenz und Live-Vorschau](assets/card-mod-de.png)
+1. Wähle, falls angeboten, **Kartenfläche statt Außenrahmen ausprobieren**. Aktiviere **Eigener Hintergrund**.
+2. Wähle ein kräftiges Türkis und stelle die Transparenz auf 30 %. Die Schrift bleibt deckend.
+3. Prüfe die Lesbarkeit in der **Live-Vorschau** und wähle **Übernehmen**.
 
-Bild A zeigt die Farbeingabe. In B wählst du das individuelle Design (1) und öffnest die Vorschau (2). In C erklärt der Hinweis (1), warum die Aktion (2) bei einem Schatten gesperrt bleibt. In D prüfst du Farbe (1) und Transparenz (2) vor **Übernehmen** (3).
+**Bestehende Fläche prüfen.** Bei einem Außenrahmen des Dashboard Managers zeigt **Fläche mit Card-Mod vorab ansehen**, ob du die Fläche übernehmen kannst. Ist die Schaltfläche deaktiviert, lies den Grund direkt daneben. Behalte eigene Einstellungen und gestalte bei Bedarf den Außenrahmen weiter. Bei 80 % Deckkraft zeigt die Vorschau 20 % Transparenz. **Zurück zum Außenrahmen** beendet den Vergleich. **Abbrechen** verwirft die Kartenänderungen.
 
-**Bestehende Fläche prüfen.** Bei einem Außenrahmen des Dashboard Managers zeigt **Fläche mit Card-Mod vorab ansehen**, ob du die Fläche übernehmen kannst. Ist die Schaltfläche deaktiviert, lies den Grund direkt daneben. Behalte eigene CSS-Regeln und gestalte den Außenrahmen weiter. Bei 80 % Deckkraft zeigt die Vorschau 20 % Transparenz. **Abbrechen** verwirft den Versuch.
-
-Bei einer installierten, aber noch nicht geladenen Ressource warte auf die Initialisierung und wähle bei Bedarf **Erneut prüfen**. **Zurück zum Außenrahmen** beendet die Übernahmevorschau. Die Bilder E bis G zeigen den Einstieg zur Rückmeldung und wie ein belegter Bereich ausweicht.
-
-Eindeutige Werte aus vorhandenem CSS erscheinen beim Öffnen, auch bei einer Appliance-TRV. Die letzte gleichrangige Deklaration gewinnt. Werte mit `!important` haben Vorrang. Individuelle Regeln prüfst du im Karteneditor. Ändere nur die gewünschten Werte. Mit dem beschrifteten Standardknopf setzt du eine Einstellung zurück. **Auf Standard zurücksetzen** stellt das ursprüngliche CSS wieder her. Konflikte mit manuell geändertem CSS musst du zuerst im Karteneditor klären.
+Warte nach der Installation von Card-Mod, bis es geladen ist, und wähle bei Bedarf **Erneut prüfen**. Kontrolliere vorhandene Einstellungen, bevor du sie änderst. Nutze **Standard** neben einem Wert, um nur diesen zurückzusetzen, oder **Auf Standard zurücksetzen** für die ursprüngliche Gestaltung.
 
 Bei der Appliance-TRV wirkt **Schriftgröße** auch auf die Texte in den Kacheln. Unter **Kachelbeschriftungen**, **Kachelwerte** und **Kacheleinheiten** kannst du jeweils eine eigene Größe festlegen. Diese hat Vorrang. Die **Solltemperatur** bleibt separat einstellbar.
 
 ### Farben vom Zustand abhängig machen
 
-Unter **Zustandsfarbe** kannst du den Hintergrund (1), die Schrift (6) und das Symbol (7) einzeln ändern. Wähle Entität (2) und Vergleich (3), bei Zahlen auch den Grenzwert (4). Lege die Trefferfarbe (5) für den Hintergrund fest. Prüfe den Wechsel in der Vorschau.
-
-![Zustandsfarbe mit Sensorgrenzwert](assets/state-de.png)
+Klappe **Zustandsfarbe** auf. Wähle Entität und Vergleich, bei Zahlen auch den Grenzwert. Lege für Hintergrund, Schrift oder Symbol jeweils eine Trefferfarbe fest. Beispiel: Bei mehr als 25 °C soll der Hintergrund orange erscheinen. Prüfe das Ergebnis in der Vorschau.
 
 Die Trefferfarbe ersetzt den Kartenhintergrund nur bei erfüllter Bedingung. Bei unbekannten oder nicht verfügbaren Zuständen sowie ungültigen Messwerten gilt der normale Hintergrund. Designvorlagen übernehmen keine Bindung an die ausgewählte Entität.
 
 **Schriftkontrast.** Auf einer deckenden einfarbigen Fläche wählt der automatische Kontrast Schwarz oder Weiß. Eigene Schriftfarben haben Vorrang. Bei Transparenz oder Verlauf bleibt die bisherige Farbe erhalten. Wechselt die Entität zu einem ungültigen Wert, gilt wieder das Grunddesign. Die Karte kann eigene Farben vorgeben.
 
-### Eigene Regeln und Designvorlagen verwenden
+### Gestaltung wiederverwenden
 
-Auch bei unbestätigter Wirkung kannst du Grundfarben, Schrift, Rand, Schatten oder eigenes CSS ausprobieren und mit **Übernehmen** speichern. Kontrolliere die Vorschau und das veröffentlichte Dashboard. Energy Cockpit kann eigene Hintergrundregeln verwenden. Für den äußeren Rahmen steht weiterhin das Design des Dashboard Managers zur Verfügung.
+Card-Mod ist optional. Die verfügbaren Einstellungen hängen vom Kartentyp ab. Bringt eine Karte eigene Hintergrundfarben mit, kannst du weiterhin den Außenrahmen gestalten. Vergleiche Vorschau und veröffentlichtes Dashboard.
 
-Card-Mod ist optional. Fehlt es, folge dem Installationslink und prüfe erneut. Detailregler hängen vom Kartentyp ab. Bei Entitäten kannst du zum Beispiel die Bezeichnung vergrößern, bei einem Button seine Beschriftung. Wähle **Standard** neben einem Wert, um ihn zurückzusetzen. Der erweiterte Bereich akzeptiert lokale CSS-Eigenschaften wie `letter-spacing: 1px;`. Bei Konflikten prüfe vorhandene Regeln im Karteneditor. Vorlagen übertragen die grafischen Einstellungen auf kompatible Karten. Entitäten und eigenes CSS bleiben bei der jeweiligen Karte.
+- **Als Vorlage:** Öffne im Karteneditor **Vorschau → Designvorlagen → Als Vorlage speichern**. Wähle auf der Zielkarte die Vorlage und dann **Vorlage laden**.
+- **Als Datei:** Klappe **Design sichern und importieren** auf. Wähle **Design als Datei sichern**. Wähle auf der Zielkarte unter **Design importieren** die gespeicherte Datei.
 
-Öffne **Designvorlagen**, speichere die Gestaltung als Vorlage und lade sie auf der Zielkarte. Prüfe die Vorschau und bestätige mit **Übernehmen**.
+Beide Wege übertragen Gestaltung und Anzeigeoptionen auf kompatible Karten. Entität, Größe und Position bleiben erhalten. Bedingungen und eigene Regeln werden nicht übertragen. Prüfe den Entwurf und wähle **Übernehmen**, danach **Layout speichern**.
 
 [Zurück zum Inhaltsverzeichnis](#inhaltsverzeichnis)
 
@@ -424,21 +415,15 @@ Card-Mod ist optional. Fehlt es, folge dem Installationslink und prüfe erneut. 
 2. Lege in einem Tab mindestens zwei Räume an, um den Raumwechsel auszuprobieren. Aktiviere **Raumauswahl anzeigen (Raumtabs)** für die Raumleiste (2). Bei ausgeschalteter Raumauswahl erscheinen die Karten aller Räume im jeweiligen Tab.
 3. Passe unter **Stil der Raumtabs** deren Darstellung an. Wechsle in der Vorschau zuerst den Tab und dann den Raum. Prüfe, welche Karten (3) sichtbar sind und ob die aktive Auswahl erkennbar ist. Klicke auf **Layout speichern** und aktualisiere bei Bedarf die Veröffentlichung.
 
-![Deutsche Einstellungen für die Tab-Navigation und die Raumleiste](assets/tab-navigation-de.png)
-
-**Im Screenshot:** (1) Wähle **Navigationsleiste** unter **Tab-Navigation**. (2) Stelle die **Position der Navigationsleiste** ein. (3) Aktiviere **Raumauswahl anzeigen (Raumtabs)**. (4) Wähle unter **Stil der Dashboard-Navigation** den gewünschten **Stil**.
-
-![Deutsche Einstellungen für den Stil der Raumtabs](assets/room-tab-style-de.png)
-
-**Im Screenshot:** (1) **Stil** und (2) **Schriftfarbe** der Raumtabs. Übernimm die Darstellungsoptionen.
+Wähle unter **Stil der Dashboard-Navigation** den gewünschten **Stil**. Stelle für die Raumtabs **Stil** und **Schriftfarbe** getrennt ein. Übernimm die Einstellungen. Prüfe auf einem schmalen Bildschirm auch lange Namen. Diese Leisten gehören zum Dashboard, nicht zu den Reitern des Managers.
 
 Mit **Einzelne Schaltflächen** erscheint jeder sichtbare Tab als eigenes Ziel. Den Text änderst du unter **Tab-Darstellung → Tab-Beschriftung in der Navigation**. Den Raum wählst du danach in der Raumleiste.
 
 ### Tab-Pfad kopieren und Links behalten
 
-Im Layouteditor zeigt **URL-Pfad des Tabs nach Veröffentlichung** den Pfad für den aktuellen Tab. Mit **Pfad kopieren** übernimmst du ihn in die Zwischenablage. Bei einem neuen Dashboard kann ein bereits belegter Name den vorgeschlagenen Pfad ändern.
+Klappe unter **Tabs und Räume** den **Tab-Pfad** auf. **URL-Pfad des Tabs nach Veröffentlichung** zeigt die Adresse für den aktuellen Tab. Mit **Pfad kopieren** übernimmst du ihn in die Zwischenablage. Bei einem neuen Dashboard kann ein bereits belegter Name den vorgeschlagenen Pfad ändern.
 
-Bei einer neuen Veröffentlichung wird der Dashboard-Name Teil der Adresse. Ein Beispiel ist `/rotapfel-mein-zuhause/ubersicht?raum=wohnzimmer`. Der Dashboard Manager setzt bei Namenskonflikten eine Zahl hinter den Pfad. Bereits veröffentlichte Dashboard-Adressen bleiben auch nach einer Umbenennung gültig. Soll ein bestehendes Dashboard einen neuen Pfad bekommen, entferne die Veröffentlichung bewusst und veröffentliche das Layout erneut. Passe danach Lesezeichen und Kartenaktionen an, die auf die alte Adresse verweisen.
+Bei einer neuen Veröffentlichung wird der Dashboard-Name Teil der Adresse. Der Dashboard Manager setzt bei Namenskonflikten eine Zahl hinter den Pfad. Bereits veröffentlichte Dashboard-Adressen bleiben auch nach einer Umbenennung gültig. Soll ein bestehendes Dashboard einen neuen Pfad bekommen, entferne die Veröffentlichung bewusst und veröffentliche das Layout erneut. Passe danach Lesezeichen und Kartenaktionen an, die auf die alte Adresse verweisen.
 
 ### Nach Inaktivität zu Home zurückkehren
 
@@ -458,9 +443,7 @@ Ohne Raumleiste bleibt der gesamte Tab sichtbar. Ein ausgeblendetes Startziel ka
 
 ### Entwurf ansehen und sichern
 
-![Vorschau](assets/room-preview-de.png)
-
-Öffne **Vorschau** und wähle unter (1) den Bereich für die Vorschau.
+Wähle unter **Tabs und Räume** den Bereich und öffne **Vorschau**. Bei fester Arbeitsfläche kannst du **Vorschau vergrößern** wählen. Prüfe Abstände, Navigation und Beschriftungen. Mit **Zurück zur Bearbeitung** oder Esc kehrst du zurück. Die passive Live-Vorschau im Karteneditor dient nur der Ansicht.
 
 **Testen** auf der Positionierungsfläche erlaubt echte Geräteaktionen. Beende den Test vor dem Bearbeiten. Mit **Layout speichern** sicherst du den Entwurf. Die veröffentlichte Ansicht aktualisierst du separat.
 
@@ -472,7 +455,7 @@ Ohne Raumleiste bleibt der gesamte Tab sichtbar. Ein ausgeblendetes Startziel ka
 2. Prüfe den Zugriff (2). **Nur Administratoren (Seitenleistensichtbarkeit)** verbirgt den Eintrag für Standardbenutzer. Angemeldete Benutzer können die Konfiguration unter Umständen trotzdem direkt abrufen. Verwende keine vertraulichen Inhalte. **Alle angemeldeten Benutzer** erweitert den Zugriff und erfordert deine Bestätigung. Geräteberechtigungen bleiben bestehen.
 3. Bestätige die Veröffentlichung. Wähle **Mehr → Öffnen** (3) und prüfe das Dashboard im Zielprofil. Über **Veröffentlichungsmodus ändern** kannst du die Sichtbarkeit später anpassen.
 
-Der Manager bearbeitet native Dashboards, die er eindeutig anhand von Pfad, Home-Assistant-ID und Rotapfel-Kennung zuordnen kann. Fremde Dashboards werden nicht übernommen. Bearbeite dasselbe veröffentlichte Dashboard nicht gleichzeitig im Manager und in der nativen Home-Assistant-Verwaltung. Home Assistant führt die Prüfung und die anschließende native Änderung getrennt aus.
+Bearbeite dasselbe Dashboard nicht gleichzeitig im Manager und in Home Assistant. Steht in der Übersicht **Verknüpfung prüfen**, kontrolliere zuerst das vorhandene Dashboard. **Kopie veröffentlichen** legt eine separate Veröffentlichung an, statt ein anderes Dashboard zu überschreiben.
 
 ### Veröffentlichung aktualisieren oder entfernen
 
@@ -490,7 +473,7 @@ Im Home-Assistant-Benutzerprofil kannst du die Seitenleiste persönlich anpassen
 
 ![Ablauf für Sicherung, Import und Wiederherstellung](assets/backup-recovery-de.svg)
 
-**Im Schaubild:** (1) Projekt sichern, (2) Sicherungsdatei auswählen, (3) als Kopie importieren oder das ausgewählte Dashboard wiederherstellen.
+**Im Schaubild:** (1) Sicherung erstellen, hier für das Projekt, (2) Datei auswählen, (3) als Kopie importieren oder ein Dashboard wiederherstellen. Wichtig: Nur mit einer Einzelsicherung lässt sich ein vorhandenes Dashboard ersetzen. Eine Projektsicherung importierst du immer als Kopie.
 
 ### Sicherungsdatei erstellen
 
@@ -510,7 +493,9 @@ Wähle **Optionen → Rotapfel-Sicherung importieren** und die Datei (2). Prüfe
 
 **Achtung – der aktuelle Entwurf wird ersetzt.** Sichere ihn zuerst. Wähle am Ziel **Mehr → Dashboard wiederherstellen**, dann die Datei (2). Kontrolliere das Ziel, bevor du bestätigst (3).
 
-Der bisherige Stand wird im Versionsverlauf gesichert. Verwaltete Identität und Veröffentlichung bleiben bis zur gesonderten Aktualisierung erhalten.
+Verwende zum Ersetzen die Sicherung eines einzelnen Dashboards mit passendem Geräteprofil. Bei einem anderen Profil importiere sie als Kopie. Eine Projektsicherung ist für den Import bestimmt, eine Designdatei nur für den [Karteneditor](#10-design-und-hintergrundbilder).
+
+Den bisherigen Stand findest du im Versionsverlauf. Prüfe den wiederhergestellten Entwurf unter **Layout bearbeiten → Vorschau**. Erst **Veröffentlichung aktualisieren** ändert das veröffentlichte Dashboard.
 
 ### Früheren Stand übernehmen
 
@@ -527,37 +512,63 @@ Im **Versionsverlauf** werden bestehende automatische und manuelle Sicherungspun
 
 | Symptom | Ursache | Abhilfe |
 |---|---|---|
-| Ressource fehlt | YAML aktiv | Modul wie unten eintragen. |
+| Ressource fehlt | Karte noch nicht verfügbar | Installation und Freigabe prüfen, dann neu laden. |
 | Karte leer | Typ fehlt | Typ, Pfad und Entität prüfen. Ressource laden, dann **Erneut laden**. |
 | Rahmen zu groß | Inhalt lädt spät | Nach dem Laden manuell anpassen. |
 | Beide Maße ändern sich | Eckgriff aktiv oder Fehler am Rand | Maße einzeln eingeben. Vorher und nachher vergleichen. |
 | Karte passt nicht | Platz fehlt | Profil, Fenster, Abstand und Hindernisse prüfen. |
 | Ansicht weicht ab | Alter Stand oder Zugriff | Veröffentlichung aktualisieren und mit einem Standardkonto prüfen. |
-| Restore scheitert | Ziel oder Format falsch | Datei prüfen. Ziel neu laden und vor Bestätigung prüfen. |
+| Wiederherstellung scheitert | Ziel oder Format falsch | Datei und Geräteprofil prüfen. Ziel neu laden und vor Bestätigung prüfen. |
 | Alte Version | Browser-Cache | Entwurf sichern, Home Assistant neu starten und Seite neu laden. |
 
 ### Rotapfel-Layout-Ressource fehlt
 
-Verwaltet Home Assistant Ressourcen über die Oberfläche, registriert der Manager das Modul automatisch. Bei YAML-Verwaltung ergänze unter `lovelace.resources` die URL `/rotapfel_dashboard_manager/rotapfel-canvas-card.js` mit `type: module`.
+Speichere offene Änderungen und wähle in der Übersicht **Optionen → Frontend neu laden**. Kontrolliere **Einstellungen → Dashboards → Ressourcen** in Home Assistant. Ist die Liste nicht über die Oberfläche verwaltbar, bitte die Administration, die Rotapfel-Ressource zu prüfen. Bei einer einzelnen fehlenden Custom Card prüfe zusätzlich [die Kartenauswahl](#7-karten-und-vorlagen).
 
 ### Größe an der Kante nicht einstellbar
 
 Notiere Kartentyp, Gerät, Eingabeart und Zoom. Prüfe getrennt am rechten und unteren Rand, welche Maße sich ändern. Die direkte Eingabe findest du in [8. Karten frei positionieren](#8-karten-frei-positionieren).
 
-### Stable – Fehler melden
+### Fehler melden
 
-Wähle in Stable **Optionen → Fehler melden**. Erfasse Titel, Bereich, Beschreibung, Schritte, erwartetes und tatsächliches Verhalten sowie optionale Bemerkungen. Wähle **Fehlermeldung auf GitHub öffnen**, prüfe die Übernahme und sende das Issue selbst ab. Bei langen Meldungen verwende **Bericht kopieren**.
+Klappe in der Übersicht **Optionen** auf. Wähle **Fehler melden**, auch wenn daneben **Änderungen testen** steht. Auf schmalen Bildschirmen wechselst du zwischen **Bereich**, **Bericht** und **Vorschau**.
+
+1. **Einordnung** links: **Betroffener Bereich**, **Art des Problems**, **Betroffene Aktion** und **Genaue Stelle** sind freiwillig. Bei **Aktion reagiert nicht** öffnet sich die Aktionsliste direkt. Sonst klappe **Betroffene Aktion** selbst auf.
+2. Wähle Bereich oder Aktion zuerst. Ohne Bereich siehst du die Aktionen nach Bereichen gruppiert, mit Bereich nur passende Aktionen. Dazu gehören auch Gesten und Aktionen, die erst nach einer Auswahl verfügbar sind. Wechselst du den Bereich, entfällt eine unpassende Aktion. Nutze **Sonstiges** oder **Nicht sicher** und beschreibe die Stelle in eigenen Worten.
+3. **Fehlerbeschreibung** in der Mitte: Gib einen kurzen Titel an. Beschreibe die Schritte zum Nachstellen, das erwartete und das tatsächliche Verhalten. Ergänze bei Bedarf Beschreibung und Bemerkungen. Beispiel: „Ich wähle Home und dann Tab umbenennen. Statt eines Eingabefelds sehe ich unverändert die Kartenliste.“
+4. Wähle **Bericht ansehen**. Lies rechts die **Öffentliche Vorschau** einschließlich der Versionsangaben. Prüfe vor **Fehlermeldung auf GitHub öffnen**, was du teilen möchtest.
+
+### Sitzungsdiagnose prüfen
+
+Unter **Vorschau → Sitzungsdiagnose** siehst du den Verlauf seit dem Öffnen des Managers. Er liegt nur im Arbeitsspeicher und enthält höchstens **100 Ereignisse aus den letzten 15 Minuten**. Ältere Einträge entfallen. Feste Kürzel zeigen Bereich, Aktion, Impuls, Start und Ergebnis sowie die Zeit seit dem Öffnen. „delivered“ bedeutet nur zugestellt, „open“ noch ohne Ergebnis. Der Verlauf enthält keine Kennungen, IP-Adressen, Eingaben, Karteninhalte, Zugangsdaten oder wörtlichen Fehlermeldungen.
+
+- **Als Datei speichern** lädt den angezeigten Verlauf lokal als Text herunter. Das gibt ihn nicht frei.
+- **Leeren** löscht den Verlauf. Schalte **Verlauf aufzeichnen** aus, um ihn zu löschen und die Aufzeichnung zu stoppen. Auch Schließen oder Neuladen des Managers, Benutzerwechsel und Abmelden löschen ihn. Nur das Meldefenster zu schließen beendet die Sitzung nicht.
+- **Gezeigten Auszug dem öffentlichen Fehlerbericht beifügen** ist für jede Meldung zunächst aus. Nur wenn du es aktivierst, erscheint genau der angezeigte, feste Auszug im Bericht. Nimm das Häkchen vor der Übergabe zurück, um ihn wieder zu entfernen. Prüfe die Vorschau erneut, wenn Einträge ablaufen.
+- Eine angebotene **Vorschau-Diagnose** zur Kartenansicht kannst du unabhängig davon an- oder abwählen. Weder Diagnosen noch deine Freigaben werden im Entwurf gespeichert. Bereits geöffnete GitHub-Formulare, Kopien und Dateien ändern sich durch einen Widerruf nicht. Erstelle sie bei Bedarf neu.
+
+### Verbesserung vorschlagen
+
+Wähle in der Übersicht **Optionen → Verbesserung vorschlagen**. Auf kleinen Bildschirmen heißen die Reiter **Bereich**, **Vorschlag** und **Vorschau**.
+
+1. Links kannst du Bereich, **Art des Vorschlags**, passende Aktion und genaue Stelle wählen oder beschreiben.
+2. In der Mitte sind nur **Titel** und **Gewünschte Änderung** Pflicht. **Heutiger Ablauf**, **Nutzen** und **Beispiel** helfen bei der Beurteilung. Beispiel: „Räume schneller wechseln“ – „Zeigt mir die beiden zuletzt geöffneten Räume oben an, damit ich beim Vergleichen nicht jedes Mal suchen muss.“
+3. Wähle **Vorschlag ansehen** und prüfe rechts die **Öffentliche Vorschau**. Vorschläge enthalten nur deine Angaben, keine Diagnose. Öffne mit **Vorschlag auf GitHub öffnen** das eigene Formular für Ideen. Über die Umsetzung entscheiden wir gemeinsam nach Machbarkeit und Aufwand. Nichts wird automatisch umgesetzt.
 
 ### Vorabversion – Änderungen testen
 
-In Vorabversionen öffnest du **Optionen → Änderungen testen** in der Dashboard-Übersicht. Bewerte die Prüfpunkte, ergänze bei Bedarf Bemerkungen und klicke auf **Testbericht auf GitHub öffnen**. Wenn Angaben in GitHub fehlen, verwende **Bericht kopieren** und füge ihn dort ein. Die Prüfliste bleibt lokal gespeichert.
+Bietet deine Vorabversion eine Prüfliste, wähle **Optionen → Änderungen testen**. Vergleiche je Prüfpunkt das Ergebnis mit der Erwartung. Beschreibe bei **Fehlgeschlagen** die Abweichung. Bei **Bestanden** ist eine Bemerkung freiwillig. Begründe **Nicht anwendbar**, falls angeboten. Die Prüfliste bleibt lokal gespeichert.
 
-Bei **Bestanden** ist eine Bemerkung freiwillig. Begründe **Nicht anwendbar**.
+Der Testbericht enthält keinen Sitzungsverlauf. Eine angebotene Vorschau-Diagnose kannst du freiwillig beifügen. Prüfe den Bericht mit **Bericht kopieren** und wähle **Testbericht auf GitHub öffnen**.
 
 ### Öffentlichen Bericht absenden
 
-Bemerkungen und Fehlerbeschreibungen können mehrzeilig sein. Wenn ein langer Bericht nicht in die GitHub-Vorbelegung passt, stehen **Bericht kopieren**, **Text exportieren** und **JSON exportieren** zur Verfügung. Öffne das Formular anschließend über den angebotenen Link und füge die Angaben in die passenden Felder ein.
+Alle drei Wege haben getrennte lokale Entwürfe. **Entwurf zurücksetzen** löscht nach Bestätigung nur den aktuellen Entwurf. Prüfe nach einem Sprachwechsel oder beim Öffnen eines älteren Entwurfs die Auswahl und deine Freitexte.
 
-Öffnen und Kopieren versenden nichts. Entferne persönliche Angaben. Erst wenn du mit deinem GitHub-Konto das Issue auf GitHub erstellst, ist der Bericht abgeschickt und öffentlich sichtbar.
+1. Entferne persönliche Angaben und Geheimnisse auch aus Freitexten und Anhängen, bevor du GitHub öffnest. **Bericht kopieren** bzw. **Vorschlag kopieren**, **Text exportieren** und **JSON exportieren** enthalten auch die gerade freigegebenen Angaben. Wenn Kopieren nicht klappt, kopiere den markierten Text von Hand.
+2. Beim Öffnen erhält GitHub die Angaben zum Ausfüllen des Formulars. Blockiert der Browser das Fenster, wähle **GitHub manuell öffnen**. Prüfe die Felder auch nach der Anmeldung.
+3. Wäre der Link länger als **6000 Zeichen**, wird der Text nicht gekürzt. Sichere den vollständigen Text, wähle **Formular ohne Berichtsfelder öffnen** und füge die Angaben Feld für Feld ein. Ergänze fehlende Angaben jeweils nur einmal.
+
+Es gibt keinen automatischen Versand. Erst wenn du das Formular mit deinem GitHub-Konto selbst absendest, wird die Meldung öffentlich.
 
 [Zurück zum Inhaltsverzeichnis](#inhaltsverzeichnis)
