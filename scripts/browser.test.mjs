@@ -3660,14 +3660,31 @@ try{
      assert.equal(await p.evaluate(()=>window.menuEvents),1);
      await p.locator('#ha-rail').click();
      assert.equal(await p.evaluate(()=>window.railClicks),1);
-     const scroll=await p.evaluate(()=>{
+     const selectionPane=find('.rw-pane').nth(1);
+     const footerTop=()=>find('.rw-foot').evaluate(node=>node.getBoundingClientRect().top);
+     const before=await footerTop();
+     assert.ok(await selectionPane.evaluate(node=>node.clientHeight>0&&node.scrollHeight>node.clientHeight&&node.scrollTop===0));
+     await selectionPane.hover();
+     await p.mouse.wheel(0,250);
+     // Wheel delivery is asynchronous. Check movement on the intended scroller.
+     await p.waitForFunction(()=>window.fixtureRoot.querySelectorAll('.rw-pane')[1].scrollTop>0);
+     const scroll=await p.evaluate(before=>{
        const root=window.fixtureRoot,[left,middle,right]=root.querySelectorAll('.rw-pane');
-       const y=()=>root.querySelector('.rw-foot').getBoundingClientRect().top;
-       const before=y();middle.scrollTop=250;
-       return [middle.scrollTop>0,left.scrollTop,right.scrollTop,before===y()];
-     });
+       return [middle.scrollTop>0,left.scrollTop,right.scrollTop,before===root.querySelector('.rw-foot').getBoundingClientRect().top];
+     },before);
      assert.deepEqual(scroll,[true,0,0,true]);
+     // A smooth wheel scroll may still be moving after its first positive sample.
+     await p.waitForFunction(async()=>{
+       const pane=window.fixtureRoot.querySelectorAll('.rw-pane')[1],top=pane.scrollTop;
+       for(let i=0;i<3;i++){
+         await new Promise(resolve=>requestAnimationFrame(resolve));
+         if(pane.scrollTop!==top)return false;
+       }
+       return top>0;
+     });
      await find('#dashboard-search').fill('Studio');
+     const savedOffset=await selectionPane.evaluate(node=>node.scrollTop);
+     assert.ok(savedOffset>0,'Search must leave the matching results scrolled');
      await p.evaluate(()=>{
        const field=window.savedSearch=window.fixtureRoot.querySelector('#dashboard-search');field.setSelectionRange(1,4);
        document.body.style.setProperty('--rail','410px');
@@ -3676,9 +3693,18 @@ try{
      assert.equal(await active(),'dashboard-search');
      assert.equal(await find('.rw-pane:visible').count(),1);
      assert.equal(await find('[role=tab][aria-selected=true]').textContent(),'Dashboards');
-     await find('[data-rw-jump]').click();
+     assert.equal(await selectionPane.isVisible(),false);
+     await find('[data-rw-jump="1"]').click();
      assert.equal(await find('#dashboard-list').isVisible(),true);
+     assert.ok(await selectionPane.evaluate(node=>node.getRootNode().activeElement===node));
+     assert.ok(await selectionPane.evaluate(node=>node.clientHeight>0&&node.scrollHeight>node.clientHeight));
      assert.ok(await find('.rw-pane').nth(1).evaluate(node=>node.scrollTop>0));
+     // Check again after focus and the resize observer have had a paint cycle.
+     const restoredOffset=await selectionPane.evaluate(async node=>{
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+       return node.scrollTop;
+     });
+     assert.ok(restoredOffset>0&&Math.abs(restoredOffset-savedOffset)<=1,JSON.stringify({savedOffset,restoredOffset}));
      await find('#dashboard-view-table').click();
      assert.equal(await find('#dashboard-list.dashboard-table').count(),1);
      await p.keyboard.press('Escape');assert.equal(await active(),'rw-overview-tab-1');

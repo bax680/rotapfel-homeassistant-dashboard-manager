@@ -184,19 +184,29 @@ function bindRotapfelWindow(bounds,state,restore){
     if(control?.isConnected&&!control.disabled&&!control.closest('[hidden]'))control.focus({preventScroll:true});
     if(!panes[i].contains(root.activeElement))panes[i].focus({preventScroll:true});
   };
-  const select=(index,initial=false)=>{
+  const rememberScroll=()=>{
+    panes.forEach((pane,i)=>{if(!pane.hidden)offsets[i]=pane.scrollTop;});
+  };
+  const select=(index,initial=false,focus)=>{
     if(!panes[index])return;
+    // Read every visible offset in the old grid. In a one-column grid a
+    // sibling can temporarily occupy an auto-sized row with no overflow.
+    if(!initial)rememberScroll();
     current=state.index=index;
+    frame.toggleAttribute('data-compact',compact);
+    bar.hidden=!compact;
     tabs.forEach((tab,i)=>{
       const pane=panes[i],active=i===index,hide=compact&&!active;
       tab.setAttribute('aria-selected',String(active));
       tab.tabIndex=active?0:-1;
-      if(!initial&&!pane.hidden&&hide)offsets[i]=pane.scrollTop;
-      const reveal=pane.hidden&&!hide;
       pane.hidden=hide;
       pane.setAttribute('role',compact?'tabpanel':'region');
       pane.setAttribute('aria-labelledby',compact?tab.id:pane.querySelector('h2').id);
-      if((initial||reveal)&&!hide)pane.scrollTop=offsets[i]||0;
+    });
+    focus?.();
+    // Restore only in the final layout, after focus has moved.
+    panes.forEach((pane,i)=>{
+      if(!pane.hidden)pane.scrollTop=offsets[i]??0;
     });
   };
   const measure=()=>{
@@ -219,10 +229,7 @@ function bindRotapfelWindow(bounds,state,restore){
     const focusedPane=panes.findIndex(pane=>pane.contains(focused));
     const losingTab=bar.contains(focused)||focused?.hasAttribute('data-rw-jump');
     compact=next;
-    frame.toggleAttribute('data-compact',compact);
-    bar.hidden=!compact;
-    select(focusedPane>=0?focusedPane:current,initial);
-    if(!compact&&losingTab)focusPane(current);
+    select(focusedPane>=0?focusedPane:current,initial,!compact&&losingTab?()=>focusPane(current):undefined);
   };
   const schedule=()=>{if(!signal.aborted&&!request)request=requestAnimationFrame(measure);};
   frame.addEventListener('focusin',event=>{
@@ -237,12 +244,13 @@ function bindRotapfelWindow(bounds,state,restore){
     }
   },{signal});
   tabs.forEach((tab,i)=>tab.addEventListener('click',()=>{
-    select(i);
-    if(lastFocus.has(panes[i]))focusPane(i);else tab.focus({preventScroll:true});
+    select(i,false,()=>{
+      if(lastFocus.has(panes[i]))focusPane(i);else tab.focus({preventScroll:true});
+    });
   },{signal}));
   for(const jump of frame.querySelectorAll('[data-rw-jump]'))jump.addEventListener('click',()=>{
     const i=Number(jump.dataset.rwJump);
-    if(panes[i]){select(i);focusPane(i);}
+    select(i,false,()=>focusPane(i));
   },{signal});
   frame.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.isComposing||event.altKey||event.metaKey||event.ctrlKey)return;
@@ -250,7 +258,7 @@ function bindRotapfelWindow(bounds,state,restore){
     if(compact&&i>=0){
       const target={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
       if(Number.isInteger(target)){
-        event.preventDefault();select(target);tabs[target].focus({preventScroll:true});return;
+        event.preventDefault();select(target,false,()=>tabs[target].focus({preventScroll:true}));return;
       }
     }
     if(event.key!=='Escape'||event.target.closest('dialog,[role=dialog]'))return;
@@ -279,7 +287,7 @@ function bindRotapfelWindow(bounds,state,restore){
   }
   return ()=>{
     controller.abort();observer.disconnect();cancelAnimationFrame(request);
-    panes.forEach((pane,i)=>{if(!pane.hidden)offsets[i]=pane.scrollTop;});
+    rememberScroll();
     const active=root.activeElement;
     if(active?.id&&frame.contains(active))return {id:active.id,start:active.selectionStart,end:active.selectionEnd};
   };
