@@ -58,7 +58,7 @@ Du brauchst Home Assistant Core ab 2026.11.3, HACS, ein Administratorkonto und e
 
 Sichere zuerst Home Assistant vollständig. Installiere das Update in HACS, starte Home Assistant neu und lade den Browser neu. Die bestehende Integration bleibt eingerichtet.
 
-Warnt der Manager nach dem Update vor unterschiedlichen Versionen, speichere offene Layoutänderungen und wähle **Optionen → Frontend neu laden**. Klappe **Optionen** auch für **Fehler melden**, **Verbesserung vorschlagen** und, sofern angeboten, **Änderungen testen** auf. [Kapitel 14](#14-fehlerbehebung-und-rückmeldungen) hilft bei der Wahl.
+Warnt der Manager nach dem Update vor unterschiedlichen Versionen, speichere offene Layoutänderungen und wähle **Optionen → Frontend neu laden**. Unter **Optionen** sind **Fehler melden** und **Verbesserung vorschlagen** direkt erreichbar. **Änderungen testen** gibt es nur in Vorabversionen mit Prüfliste. [Kapitel 14](#14-fehlerbehebung-und-rückmeldungen) hilft bei der Wahl.
 
 [Zurück zum Inhaltsverzeichnis](#inhaltsverzeichnis)
 
@@ -72,11 +72,11 @@ Ein **Dashboard** enthält dein Layout für ein **Geräteprofil**. Ein **Tab** i
 
 **Spalten oder Reiter?** Bei viel Platz siehst du die Bereiche nebeneinander und kannst in jeder Spalte getrennt scrollen. Schaltflächen zum Wechseln wie **Auswahl anzeigen**, **Karten anzeigen** oder **Vorschau und Kartenoptionen** brauchst du nur bei wenig Platz. Auf dem großen Bildschirm gehst du direkt zur nächsten Spalte.
 
-1. **Übersicht** (1) – Suche oder filtere unter **Dashboards**. Unter **Auswahl** findest du die passenden Dashboards als Kacheln oder Tabelle. Wähle dort **Layout bearbeiten**. Unter **Optionen** findest du die Sprache und die weiteren Werkzeuge.
+1. **Übersicht** (1) – Suche oder filtere unter **Dashboards**. Unter **Auswahl** findest du die passenden Dashboards als Kacheln oder Tabelle. Wähle dort **Layout bearbeiten**. Unter **Optionen** findest du die Sprache und alle Werkzeuge ohne weiteres Aufklappen. Auf dem Smartphone wählst du dafür den Reiter **Optionen**.
 
    Die Übersicht nutzt den Platz neben der Home-Assistant-Seitenleiste. Die drei Bereiche lassen sich unabhängig voneinander scrollen. Unten bleiben die Trefferzahl und **+ Dashboard erstellen** erreichbar. Bei wenig Platz wechselst du über die Reiter, ohne deine Eingaben zu verlieren. Mit den Pfeiltasten wechselst du zwischen den Reitern. Escape schließt einen aufgeklappten Bereich oder führt zum aktiven Reiter beziehungsweise zur Überschrift zurück.
 2. **Layouteditor** (2) – Wähle links unter **Tabs und Räume** den Tab und Bereich, in der Mitte unter **Karten** die Karte. Prüfe rechts unter **Vorschau** das Ergebnis. In **Karte konfigurieren** findest du die Einstellungen der Karte unter **Home Assistant**, ihre Gestaltung unter **Rotapfel** und die Live-Ansicht unter **Vorschau**.
-3. **Positionierungsfläche** (3) – Öffne **Karten positionieren →**. Hier setzt du Maße und Position. **Zurück zum Layout-Editor** führt zum Entwurf. Speichere dort mit **Layout speichern**.
+3. **Positionierungsfläche** (3) – Wähle **Tabs und Räume → Positionierungsfläche öffnen**. Auf dem Smartphone geht das auch oben im Reiter **Karten**. Hier setzt du Maße und Position. **Zurück zum Layout-Editor** führt zum Entwurf. Speichere dort mit **Layout speichern**.
 
 **Wenig Platz?** Nutze die gleichnamigen Reiter auch beim Bearbeiten. Sie wechseln die Arbeitsansicht, nicht den Tab deines Dashboards. Klappe nur die benötigten Details auf. Unten siehst du im Layout, ob noch Änderungen offen sind. Die Home-Assistant-Seitenleiste bleibt neben dem Manager erreichbar, sofern deine Einstellungen und der Kioskmodus sie zulassen.
 
@@ -107,7 +107,7 @@ Wähle unten **+ Dashboard erstellen**. Gib **Mein Zuhause** ein und wähle als 
 
 ### Karte positionieren
 
-Wähle in der **Vorschau** die Aktion **Karten positionieren →**. Ziehe die Karte an die gewünschte Stelle. Vergrößere sie am Griff rechts unten, bis Name und Messwert gut lesbar sind. Wähle **Zurück zum Layout-Editor**.
+Wähle unter **Tabs und Räume** direkt nach **Vorlage im Tab** die Aktion **Positionierungsfläche öffnen**. Auf dem Smartphone findest du sie auch vor der ersten Karte unter **Karten**. Tippe dort auf der Positionierungsfläche unter **Navigation** auf **Scrollen**, um das Verschieben einzuschalten. Schließe das Menü durch Tippen daneben. Ziehe die Karte an die gewünschte Stelle. Vergrößere sie am Griff rechts unten, bis Name und Messwert gut lesbar sind. Wähle **Zurück zum Layout-Editor**.
 
 ### Speichern und veröffentlichen
 
@@ -148,7 +148,7 @@ Dein Sensor ist jetzt im neuen Home-Assistant-Dashboard sichtbar. Für spätere 
 
 ## 5. Bestehende Dashboards importieren
 
-Klappe in der Übersicht unter **Optionen** die Werkzeuge auf und wähle **HA-Dashboard importieren**. Du erhältst eine eigene Kopie. Für eine Rotapfel-Sicherung nutze [Kapitel 13](#13-sichern-und-wiederherstellen). Willst du nur die Gestaltung einer Karte übertragen, öffne stattdessen [den Karteneditor](#7-karten-und-vorlagen).
+Wähle in der Übersicht **Optionen → HA-Dashboard importieren**. Du erhältst eine eigene Kopie. Für eine Rotapfel-Sicherung nutze [Kapitel 13](#13-sichern-und-wiederherstellen). Willst du nur die Gestaltung einer Karte übertragen, öffne stattdessen [den Karteneditor](#7-karten-und-vorlagen).
 
 ### Direkt aus Home Assistant übernehmen
 
@@ -265,7 +265,9 @@ Prüfe bei einer Layoutvorlage vor dem Anwenden das Zielprofil und sichere das v
 
 ## 8. Karten frei positionieren
 
-Öffne unter **Karten** die **Positionierungsfläche** über **Positionierungsfläche öffnen** oder unter **Vorschau** über **Karten positionieren →**. Die breite Fläche ist zum Ziehen gedacht. Die **Kartenoptionen** daneben enthalten Auswahl, Ansicht und genaue Maße. Auf kleinen Bildschirmen blendest du sie über **Kartenoptionen** ein und danach wieder aus.
+Wähle in **Tabs und Räume** den gewünschten Bereich. **Positionierungsfläche öffnen** steht zwischen **Vorlage im Tab** und **01 · Design & Raster**. Auf dem Smartphone findest du die Aktion zusätzlich ganz oben unter **Karten**. Beide Wege öffnen dieselbe Fläche für den aktiven Bereich mit derselben Kartenauswahl.
+
+Die **Kartenoptionen** neben der Fläche enthalten Auswahl, Ansicht und genaue Maße. Auf kleinen Bildschirmen findest du sie unter **Navigation**. Auf dem Smartphone zeigt die Zahl direkt hinter **Zurück zum Layout-Editor**, wie viele Karten gerade ausgewählt sind. Bei wenig Platz steht die Anzahl in der nächsten Zeile.
 
 ### Abstand beim Einfügen einstellen
 
@@ -276,7 +278,7 @@ Prüfe bei einer Layoutvorlage vor dem Anwenden das Zielprofil und sichere das v
 
 ### Eine Karte verschieben und die Größe einstellen
 
-1. Öffne **Karten positionieren →**. Wähle unter **Raum** die direkten Tab-Karten oder den gewünschten Raum. Nutze **Einpassen** für die Übersicht oder **100 %** für Details. Wechsle auf kleinen Touchscreens bei Bedarf von **Scrollen** zum Verschieben.
+1. Wähle **Positionierungsfläche öffnen**. Wähle unter **Raum** die direkten Tab-Karten oder den gewünschten Raum. Nutze **Einpassen** für die Übersicht oder **100 %** für Details. Wechsle auf kleinen Touchscreens bei Bedarf von **Scrollen** zum Verschieben.
 2. Ziehe die Karte an der Fläche. **Raster**, **Magnet** und **Hilfslinien** helfen beim Ausrichten. Halte Alt/Option gedrückt, um das Einrasten kurz auszuschalten.
 3. Die rechte Kante (1) ist für die Breite vorgesehen, die Unterkante (2) für die Höhe und die Ecke (3) für beide Maße.
 4. **Wenn sich beide Maße zugleich ändern oder die Karte verrutscht**, öffne **01 · Position, Größe & Rahmen**. Lass X und Y unverändert, ändere nur **Breite** oder **Höhe** und wähle **Position und Größe übernehmen**. Kontrolliere beide Maße vor dem Speichern.
@@ -319,7 +321,7 @@ Für gemeinsames Verschieben ohne sichtbaren Rahmen markiere mehrere Karten und 
 
 **Im Schaubild:** Oben steht die Beschriftung (1), rechts unten liegt die Rahmenecke (2). Zwischen den Karten bleibt Platz (3).
 
-1. Öffne **Karten positionieren**. Wähle unter **Raum** einen Raum oder **Direkte Tab-Karten**. Markiere auf der Fläche etwa Wohnzimmerlicht und Leselampe mit Strg/Cmd oder auf dem Touchscreen über **Karten auswählen**.
+1. Wähle **Positionierungsfläche öffnen**. Wähle unter **Raum** einen Raum oder **Direkte Tab-Karten**. Markiere auf der Fläche etwa Wohnzimmerlicht und Leselampe mit Strg/Cmd oder auf dem Touchscreen über **Karten auswählen**.
 2. Klappe in den **Kartenoptionen** den Abschnitt **05 · Bereichsrahmen** auf. Gib unter **Neuer Rahmen** die Beschriftung „Beleuchtung“ ein. Wähle Rahmen- und Hintergrundfarbe, Transparenz, Linienstärke, Eckenradius und Schatten.
 3. Wähle **Rahmen um ausgewählte Karten**. Der Rahmen umschließt die Karten mit Innenabstand. Stört ein Rand, eine Leiste oder eine Nachbarkarte, prüfe den vorgeschlagenen Platz. Wähle **Verschieben und einrahmen** oder **Abbrechen**. Ohne passenden Vorschlag schaffe zuerst Platz.
 4. Ziehe die Gruppe am Griff. Beide Karten sollten ihren Abstand zueinander behalten. Kehre zum Layouteditor zurück und wähle **Layout speichern**.
@@ -531,7 +533,7 @@ Notiere Kartentyp, Gerät, Eingabeart und Zoom. Prüfe getrennt am rechten und u
 
 ### Fehler melden
 
-Klappe in der Übersicht **Optionen** auf. Wähle **Fehler melden**, auch wenn daneben **Änderungen testen** steht. Auf schmalen Bildschirmen wechselst du zwischen **Bereich**, **Bericht** und **Vorschau**.
+Wähle in der Übersicht **Optionen → Fehler melden**, auch wenn daneben **Änderungen testen** steht. Auf schmalen Bildschirmen wechselst du zwischen **Bereich**, **Bericht** und **Vorschau**.
 
 1. **Einordnung** links: **Betroffener Bereich**, **Art des Problems**, **Betroffene Aktion** und **Genaue Stelle** sind freiwillig. Bei **Aktion reagiert nicht** öffnet sich die Aktionsliste direkt. Sonst klappe **Betroffene Aktion** selbst auf.
 2. Wähle Bereich oder Aktion zuerst. Ohne Bereich siehst du die Aktionen nach Bereichen gruppiert, mit Bereich nur passende Aktionen. Dazu gehören auch Gesten und Aktionen, die erst nach einer Auswahl verfügbar sind. Wechselst du den Bereich, entfällt eine unpassende Aktion. Nutze **Sonstiges** oder **Nicht sicher** und beschreibe die Stelle in eigenen Worten.

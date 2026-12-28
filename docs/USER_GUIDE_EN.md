@@ -58,7 +58,7 @@ You need Home Assistant Core 2026.11.3 or later, HACS, an administrator account 
 
 Make a full Home Assistant backup first. Install the update through HACS, restart Home Assistant and reload the browser. Keep the existing integration.
 
-If you see a version mismatch warning after updating, save pending layout edits and choose **Options → Reload frontend**. Expand **Options** for **Report a bug**, **Suggest an improvement** and, when available, **Test changes**. See [chapter 14](#14-troubleshooting-and-feedback) for help choosing.
+If you see a version mismatch warning after updating, save pending layout edits and choose **Options → Reload frontend**. **Report a bug** and **Suggest an improvement** are directly available under **Options**. **Test changes** appears only in pre-releases with a checklist. See [chapter 14](#14-troubleshooting-and-feedback) for help choosing.
 
 [Back to contents](#contents)
 
@@ -72,11 +72,11 @@ A **dashboard** holds a layout for one **device profile**. A **tab** is a page s
 
 **Columns or tabs?** With enough space, the panels appear side by side and scroll independently. Shortcuts such as **Show selection**, **Show cards** and **Preview and card options** only appear when space is limited. On a wide screen, go straight to the next column.
 
-1. **Overview** (1) – Search or filter under **Dashboards**. **Selection** shows the matching dashboards as cards or a table. Choose **Edit layout** there. Open **Options** for the language setting and more tools.
+1. **Overview** (1) – Search or filter under **Dashboards**. **Selection** shows the matching dashboards as cards or a table. Choose **Edit layout** there. **Options** shows the language setting and all tools without an extra click. On a phone, choose the **Options** tab.
 
    The overview uses the space beside the Home Assistant sidebar. Each of the three panels scrolls independently. The result count and **+ Create dashboard** stay at the bottom. When space is limited, switch between tabs without losing your input. Use the arrow keys to move between tabs. Escape closes an expanded section or returns focus to the active tab or heading.
 2. **Layout editor** (2) – Select a tab and area under **Tabs and rooms** on the left. Choose a card under **Cards** in the middle and check **Preview** on the right. In **Configure card**, use **Home Assistant** for the card’s own settings, **Rotapfel** for styling and **Preview** to see changes as you work.
-3. **Positioning canvas** (3) – Open **Position cards →** to set size and position. **Back to layout editor** returns to the draft. Choose **Save layout** there.
+3. **Positioning canvas** (3) – Choose **Tabs and rooms → Open positioning canvas** to set size and position. On a phone, you can also use the button at the top of **Cards**. **Back to layout editor** returns to the draft. Choose **Save layout** there.
 
 **Short on space?** Use the tabs with the same labels while editing. They switch between tools without changing your dashboard tab. Expand only the details you need. The status at the bottom of the layout tells you if you have unsaved changes. The Home Assistant sidebar remains accessible beside the manager unless hidden by your preferences or kiosk mode.
 
@@ -107,7 +107,7 @@ Choose **+ Create dashboard** at the bottom. Enter **My home** and choose a **De
 
 ### Position the card
 
-Under **Preview**, choose **Position cards →**. Drag the card into place. Drag its bottom right corner until the name and reading are easy to see. Choose **Back to layout editor**.
+Under **Tabs and rooms**, choose **Open positioning canvas** just after **Template in tab**. On a phone, you can also find this action above the first card under **Cards**. On the canvas, tap **Scroll** under **Navigation** to enable moving on your phone, then tap outside the menu to close it. Drag the card into place. Drag its bottom right corner until the name and reading are easy to see. Choose **Back to layout editor**.
 
 ### Save and publish
 
@@ -148,7 +148,7 @@ Under **Tabs and rooms**, open **01 · Design & grid → Dashboard dimensions / 
 
 ## 5. Import existing dashboards
 
-In the overview, expand the tools under **Options** and choose **Import HA dashboard** to create an independent copy. For a Rotapfel backup, see [chapter 13](#13-back-up-and-restore). To transfer just the appearance of a card, open [the card editor](#7-cards-and-templates) instead.
+In the overview, choose **Options → Import HA dashboard** to create an independent copy. For a Rotapfel backup, see [chapter 13](#13-back-up-and-restore). To transfer just the appearance of a card, open [the card editor](#7-cards-and-templates) instead.
 
 ### Import directly from Home Assistant
 
@@ -265,7 +265,9 @@ Check the target profile and back up your existing layout before applying a layo
 
 ## 8. Position cards freely
 
-Choose **Open positioning canvas** under **Cards** or **Position cards →** under **Preview**. Drag cards on the wide canvas. Use **Card options** alongside it for selection, zoom and exact dimensions. On a small screen, use **Card options** to show and hide these controls.
+Select the area under **Tabs and rooms**. **Open positioning canvas** sits between **Template in tab** and **01 · Design & grid**. On a phone, the same action also appears at the top of **Cards**. Both routes open the same canvas for the active area with the same card selection.
+
+Use **Card options** alongside the canvas for selection, zoom and exact dimensions. On small screens, find these controls under **Navigation**. On a phone, the number of selected cards appears immediately after **Back to layout editor**. It moves to the next line if space is tight.
 
 ### Set spacing for new cards
 
@@ -276,7 +278,7 @@ Choose **Open positioning canvas** under **Cards** or **Position cards →** und
 
 ### Move and resize a card
 
-1. Open **Position cards →**. Under **Room**, choose direct tab cards or a room. Use **Fit** for an overview or **100%** for detail. On small touchscreens, switch from **Scroll** to move mode if needed.
+1. Choose **Open positioning canvas**. Under **Room**, choose direct tab cards or a room. Use **Fit** for an overview or **100%** for detail. On small touchscreens, switch from **Scroll** to move mode if needed.
 2. Drag the card body to move it. **Grid**, **Snap** and **Guides** help align it. Hold Alt/Option to temporarily disable snapping.
 3. The right edge (1) is intended for width, the bottom edge (2) for height and the corner (3) for both dimensions.
 4. **If both dimensions change together or the card moves**, open **01 · Position, size & frame**. Keep X and Y unchanged, edit only **Width** or **Height** and choose **Apply position and size**. Check both dimensions before saving.
@@ -319,7 +321,7 @@ To move cards together without a visible frame, select several cards and choose 
 
 **In the diagram:** The label sits at the top (1), the frame corner is at the bottom right (2) and a gap separates the cards (3).
 
-1. Open **Position cards**. Under **Room**, select a room or **Direct tab cards**. Select the living room light and reading light on the canvas using Ctrl/Cmd or **Select cards** on a touchscreen.
+1. Choose **Open positioning canvas**. Under **Room**, select a room or **Direct tab cards**. Select the living room light and reading light on the canvas using Ctrl/Cmd or **Select cards** on a touchscreen.
 2. Expand **05 · Area frames** under **Card options**. Under **New frame**, enter “Lighting” as the label. Choose border and background colors, transparency, border thickness, corner radius and shadow.
 3. Choose **Frame selected cards**. The frame encloses the cards with padding. If an edge, bar or neighboring card is in the way, review the suggested position. Choose **Move and frame** or **Cancel**. If no position is available, make space first.
 4. Drag the group by its frame handle. The cards should keep their distance from each other. Return to the layout editor and choose **Save layout**.
@@ -529,7 +531,7 @@ Record card type, device, input method and zoom. Check the right and bottom edge
 
 ### Report a bug
 
-Expand **Options** in the overview. Choose **Report a bug** even if **Test changes** appears next to it. On narrow screens, switch between **Area**, **Report** and **Preview**.
+In the overview, choose **Options → Report a bug** even if **Test changes** appears next to it. On narrow screens, switch between **Area**, **Report** and **Preview**.
 
 1. **Classification** on the left: **Affected area**, **Type of problem**, **Affected action** and **Exact location** are optional. For **Action does not respond**, the action list opens automatically. Otherwise expand **Affected action** yourself.
 2. Start with either the area or the action. Without an area, actions are grouped by area. Selecting an area narrows the list to relevant actions, including gestures and actions that only appear after a selection. Changing the area clears an incompatible action. Choose **Other** or **Not sure** and describe the location in your own words if needed.

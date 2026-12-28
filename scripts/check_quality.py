@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "custom_components" / "rotapfel_dashboard_manager"
@@ -81,6 +82,47 @@ def main():
     print(f"Version consistency OK: {version}")
 
 
+def check_step_images(section, language):
+    """Require a local illustration inside each numbered step, not just five links."""
+    steps = re.split(r'^### \d+\. .+$', section, flags=re.M)[1:]
+    if len(steps) != 5:
+        raise SystemExit(f'{language}: expected five illustrated steps')
+    descriptions = set()
+    svg = '{http://www.w3.org/2000/svg}'
+    lang = '{http://www.w3.org/XML/1998/namespace}lang'
+    for number, step in enumerate(steps, 1):
+        expected = f'docs/assets/quick-start-{language}-{number}.svg'
+        images = re.findall(r'^!\[([^\]\n]+)\]\(([^)\n]+)\) *$', step, re.M)
+        if len(images) != 1 or images[0][1] != expected or step.count('![') != 1:
+            raise SystemExit(f'{language} step {number}: expected one image: {expected}')
+        alt = images[0][0].strip()
+        if len(alt.split()) < 4 or alt in descriptions:
+            raise SystemExit(f'{expected}: use a distinct description of this step')
+        descriptions.add(alt)
+        path = (ROOT / expected).resolve()
+        if not path.is_relative_to(ROOT / 'docs/assets') or not path.is_file():
+            raise SystemExit(f'{expected}: missing local image')
+        source = path.read_text(encoding='utf-8')
+        if '<!' in source or '<?' in source:
+            raise SystemExit(f'{expected}: unexpected XML declaration or directive')
+        try:
+            image = ElementTree.fromstring(source)
+        except ElementTree.ParseError as error:
+            raise SystemExit(f'{expected}: invalid SVG: {error}') from error
+        if (image.tag != svg + 'svg' or image.get(lang) != language
+                or not image.findtext(svg + 'title') or not image.findall('.//' + svg + 'text')):
+            raise SystemExit(f'{expected}: expected localized, labelled SVG')
+        shapes = {'svg', 'title', 'desc', 'g', 'rect', 'path', 'circle', 'text', 'tspan', 'line', 'polygon', 'polyline'}
+        for node in image.iter():
+            if not node.tag.startswith(svg) or node.tag[len(svg):] not in shapes:
+                raise SystemExit(f'{expected}: unexpected SVG element {node.tag}')
+            for key, value in node.attrib.items():
+                name = key.split('}')[-1].lower()
+                if (name.startswith('on') or name in {'href', 'style', 'src', 'base'}
+                        or re.search(r'url\s*\(|\\', value, re.I)):
+                    raise SystemExit(f'{expected}: unexpected SVG attribute {name}')
+
+
 def check_documentation(repository):
     readme = ROOT / 'README.md'
     quick = readme.read_text(encoding='utf-8')
@@ -99,6 +141,7 @@ def check_documentation(repository):
         if (re.findall(r'^### (\d+)\. ', start, re.M) != list('12345')
                 or f'(docs/{guide.name})' not in start or preview not in start):
             raise SystemExit(f'{language}: expected five quick-start steps, preview and guide link')
+        check_step_images(start, language.lower())
         chapters = re.findall(r'^## (\d+\. .+)$', text, re.M)
         if [h.split('.')[0] for h in chapters] != [str(i) for i in range(1, 15)]:
             raise SystemExit(f'{guide.name}: expected chapters 1–14 in order')
@@ -110,6 +153,15 @@ def check_documentation(repository):
             for term in terms:
                 if term not in parts[chapter - 1]:
                     raise SystemExit(f'{guide.name}: chapter {chapter} missing {term}')
+        # A dropped image leaves no broken link for check_links to find.
+        missing = re.sub(r'^!\[.*\]\(docs/assets/quick-start-\w+-4\.svg\) *$', '', start, flags=re.M)
+        try:
+            check_step_images(missing, language.lower())
+        except SystemExit as error:
+            if f'{language.lower()} step 4:' not in str(error):
+                raise
+        else:
+            raise SystemExit(f'{language}: missing step image was not detected')
     for path, text in documents.items():
         if 'VorlagenNAS4' in text or '`' in text:
             raise SystemExit(f'{path.name}: keep reference paths and code out of user instructions')

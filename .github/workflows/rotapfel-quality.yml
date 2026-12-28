@@ -1,6 +1,9 @@
 name: Rotapfel quality checks
 on:
   push:
+    branches:
+      - '**'
+      - '!release/**'
   pull_request:
   workflow_dispatch:
 permissions:
