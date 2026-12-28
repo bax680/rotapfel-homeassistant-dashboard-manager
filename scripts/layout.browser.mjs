@@ -63,12 +63,19 @@ async function panelCases(browser,base){
       const press=async mobile=>{
         const button=get(mobile?'#fut-position':'#position-editor');
         assert.equal(await button.textContent(),de?'Positionierungsfläche öffnen':'Open positioning canvas');
-        await button.evaluate(node=>node.scrollIntoView({block:'center'}));
-        assert.ok(await button.evaluate(node=>{
+        await button.waitFor({state:'visible'});
+        // Room selection rebuilds the panes. Scroll and measure the same live control.
+        const measurement=await button.evaluate(async node=>{
+          const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+          await frame();
+          node.scrollIntoView({block:'center',behavior:'instant'});
+          await frame();await frame();
           const box=node.getBoundingClientRect(),pane=node.closest('.rw-pane').getBoundingClientRect();
-          return box.height>=44&&box.width>0&&box.left>=pane.left-1&&box.right<=pane.right+1&&box.top>=pane.top-1&&box.bottom<=pane.bottom+1&&
+          const fits=node.isConnected&&box.height>=44&&box.width>0&&box.left>=pane.left-1&&box.right<=pane.right+1&&box.top>=pane.top-1&&box.bottom<=pane.bottom+1&&
             box.left>=44&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1&&node.scrollWidth<=node.clientWidth+1&&node.scrollHeight<=node.clientHeight+1;
-        }),'Positioning action must fit its pane');
+          return {fits,id:node.id,box:box.toJSON(),pane:pane.toJSON(),scroll:[node.scrollWidth,node.scrollHeight],client:[node.clientWidth,node.clientHeight]};
+        });
+        assert.ok(measurement.fits,'Positioning action must fit its pane: '+JSON.stringify({lang,...page.viewportSize(),...measurement}));
         const before=await page.evaluate(()=>[window.opens,window.taps]);
         if(page.viewportSize().width<1000)await button.tap();else await button.press('Enter');
         await position.waitFor({state:'visible'});
@@ -103,7 +110,9 @@ async function panelCases(browser,base){
       assert.equal(await get('#direct-library + #position-editor:last-child').count(),1);
       assert.equal(await get('#fut-position:visible,[data-side-action=position]').count(),0);
       await press(false);await count(0);await back();
+      const selectedFull=get('[data-fut-scope="full"][aria-pressed="true"]');
       await get('[data-fut-scope="full"]').click();
+      await selectedFull.waitFor({state:'visible'});
       await press(false);await count(1);
       await get('#select-all-cards').click();await count(24);
       await get('#rail').count();
@@ -138,7 +147,9 @@ async function panelCases(browser,base){
         assert.equal(await get('.room-card-item').count(),0);
         await press(true);await count(0);await back();
         await get('#rw-layout-tab-0').tap();
+        await get('[data-fut-scope="empty"][aria-pressed="true"]').waitFor({state:'visible'});
         await get('[data-fut-scope="full"]').tap();
+        await selectedFull.waitFor({state:'visible'});
         await press(false);await count(1);
         await get('#select-all-cards').evaluate(b=>b.click());await back();
         assert.equal(await layout(),original);
