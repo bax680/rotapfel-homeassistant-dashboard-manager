@@ -142,6 +142,9 @@ const rotapfelWindowCss = `
     .rw-window .dashboard-view-switch button{flex:1;border:0;background:transparent}
     .rw-window .dashboard-view-switch button[aria-pressed=true]{background:var(--rw-panel);color:var(--rw-blue);outline:0;box-shadow:0 1px 4px #21334525}
     .rw-window .dashboard-view-switch button:focus-visible{outline:3px solid var(--rw-focus)}
+    /* Width changes can reflow cards before ResizeObserver saves the pane's
+       offset. Keep native anchoring from moving it during that reflow. */
+    #rw-overview-pane-1{overflow-anchor:none}
     .rw-window #dashboard-list{margin-top:16px}.rw-window #dashboard-list article>*{min-width:0}
     .rw-window #dashboard-list .actions{gap:7px}.rw-window #dashboard-list .actions button{min-width:0;max-width:100%}
     .rw-window .dashboard-status{max-width:100%}
@@ -4474,11 +4477,21 @@ class RotapfelDashboardManager extends HTMLElement {
       filter.value=this._dashboardFilter||'all';sort.value=this._dashboardSort||'name';
       const updateDashboardList=()=>{
         this._dashboardSearch=search.value;this._dashboardFilter=filter.value;this._dashboardSort=sort.value;
-        const cards=[...list.querySelectorAll('article[data-id]')];
+        const previousOrder=[...list.querySelectorAll('article[data-id]')];
+        const cards=previousOrder.slice();
         const q=search.value.trim().toLocaleLowerCase('de');
         cards.sort((a,b)=>sort.value==='status'?a.dataset.status.localeCompare(b.dataset.status,'de')||a.dataset.name.localeCompare(b.dataset.name,'de'):sort.value==='name-desc'?b.dataset.name.localeCompare(a.dataset.name,'de'):a.dataset.name.localeCompare(b.dataset.name,'de'));
         let visible=0;
-        cards.forEach(card=>{list.append(card);const show=(!q||card.dataset.name.toLocaleLowerCase('de').includes(q))&&(filter.value==='all'||card.dataset.status===filter.value);card.hidden=!show;if(show)visible++;});
+        // Filtering alone must not detach and reinsert the scrollable results.
+        if(cards.some((card,i)=>card!==previousOrder[i])){
+          for(const card of cards)list.append(card);
+        }
+        for(const card of cards){
+          const show=(!q||card.dataset.name.toLocaleLowerCase('de').includes(q))&&
+            (filter.value==='all'||card.dataset.status===filter.value);
+          card.hidden=!show;
+          if(show)visible++;
+        }
         const empty=root.querySelector('#dashboard-empty-filter');if(empty)empty.hidden=visible!==0||cards.length===0;
         const count=root.querySelector('#dashboard-result-count');
         if(count)count.textContent=this.t(`${visible} von ${cards.length} Dashboards`,`${visible} of ${cards.length} dashboards`);

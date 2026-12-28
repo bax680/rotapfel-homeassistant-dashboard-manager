@@ -2838,7 +2838,11 @@ try{
    manager._hass={user:{id:'feedback-test',is_admin:true},config:{version:'2026.11.3'},selectedLanguage:'en'};
    manager.items=[];
    manager._installedVersion='2.0.14a2';
-   manager.connectedCallback=()=>{};
+   // The registered connectedCallback runs on append, including catalog discovery.
+   manager._hass.callWS=async({type})=>{
+     if(type==='lovelace/resources'||type==='marketplace/repositories/list')return [];
+     throw Error('Unexpected feedback request: '+type);
+   };
    manager.refreshUpdateInfo=()=>{};
    manager.api=async()=>{throw Error('Feedback must not call the server');};
    document.body.append(manager);
@@ -3629,7 +3633,7 @@ try{
        const panel=document.createElement('div');panel.style='min-width:0;min-height:0';
        const m=window.windowFixture=document.createElement('rotapfel-dashboard-manager');
        Object.assign(m,{_loaded:true,refreshCustomCardCatalog:async()=>[],_hass:{user:{id:'window-fixture'},states:{},themes:{darkMode:false},selectedLanguage:lang},
-         items:Array.from({length:24},(_,i)=>({id:'demo-'+i,name:'Studio '+i,profile:'Tablet',layoutProfile:'tablet',tabs:[]}))});
+         items:Array.from({length:25},(_,i)=>({id:'demo-'+i,name:i===24?'Office':'Studio '+i,profile:'Tablet',layoutProfile:'tablet',tabs:[]}))});
        window.menuEvents=0;window.railClicks=0;
        rail.onclick=()=>window.railClicks++;
        document.addEventListener('hass-toggle-menu',event=>{if(event.composed)window.menuEvents++;});
@@ -3664,31 +3668,51 @@ try{
      const footerTop=()=>find('.rw-foot').evaluate(node=>node.getBoundingClientRect().top);
      const before=await footerTop();
      assert.ok(await selectionPane.evaluate(node=>node.clientHeight>0&&node.scrollHeight>node.clientHeight&&node.scrollTop===0));
-     await selectionPane.hover();
-     await p.mouse.wheel(0,250);
-     // Wheel delivery is asynchronous. Check movement on the intended scroller.
-     await p.waitForFunction(()=>window.fixtureRoot.querySelectorAll('.rw-pane')[1].scrollTop>0);
-     const scroll=await p.evaluate(before=>{
-       const root=window.fixtureRoot,[left,middle,right]=root.querySelectorAll('.rw-pane');
-       return [middle.scrollTop>0,left.scrollTop,right.scrollTop,before===root.querySelector('.rw-foot').getBoundingClientRect().top];
-     },before);
-     assert.deepEqual(scroll,[true,0,0,true]);
-     // A smooth wheel scroll may still be moving after its first positive sample.
-     await p.waitForFunction(async()=>{
-       const pane=window.fixtureRoot.querySelectorAll('.rw-pane')[1],top=pane.scrollTop;
-       for(let i=0;i<3;i++){
-         await new Promise(resolve=>requestAnimationFrame(resolve));
-         if(pane.scrollTop!==top)return false;
-       }
-       return top>0;
+     const wheelSelection=async()=>{
+       await selectionPane.hover();
+       const start=await selectionPane.evaluate(node=>{
+         assertScrollable: {
+           if(node.clientHeight>0&&node.scrollHeight>node.clientHeight+node.scrollTop)break assertScrollable;
+           throw Error('Selection pane has no remaining scroll range');
+         }
+         return node.scrollTop;
+       });
+       await p.mouse.wheel(0,250);
+       // Require movement from this wheel gesture, not a previous positive offset.
+       await p.waitForFunction(async start=>{
+         const pane=window.fixtureRoot.querySelectorAll('.rw-pane')[1],top=pane.scrollTop;
+         if(top<=start)return false;
+         for(let i=0;i<5;i++){
+           await new Promise(resolve=>requestAnimationFrame(resolve));
+           if(pane.scrollTop!==top)return false;
+         }
+         return true;
+       },start);
+       const scroll=await p.evaluate(({before,start})=>{
+         const root=window.fixtureRoot,[left,middle,right]=root.querySelectorAll('.rw-pane');
+         return [middle.scrollTop>start,left.scrollTop,right.scrollTop,before===root.querySelector('.rw-foot').getBoundingClientRect().top];
+       },{before,start});
+       assert.deepEqual(scroll,[true,0,0,true]);
+     };
+     await wheelSelection();
+     const searchInput=find('#dashboard-search');
+     assert.equal(await find('#dashboard-list article:visible').count(),25);
+     await searchInput.fill('Studio');
+     assert.equal(await searchInput.inputValue(),'Studio');
+     await find('#dashboard-search').evaluate(field=>{
+       window.savedSearch=field;
+       field.setSelectionRange(1,4);
      });
-     await find('#dashboard-search').fill('Studio');
-     const savedOffset=await selectionPane.evaluate(node=>node.scrollTop);
-     assert.ok(savedOffset>0,'Search must leave the matching results scrolled');
-     await p.evaluate(()=>{
-       const field=window.savedSearch=window.fixtureRoot.querySelector('#dashboard-search');field.setSelectionRange(1,4);
+     assert.equal(await find('#dashboard-list article:visible').count(),24);
+     assert.equal(await find('#dashboard-list article[data-id="demo-24"][hidden]').count(),1);
+     await wheelSelection();
+     assert.equal(await active(),'dashboard-search');
+     const savedOffset=await selectionPane.evaluate(node=>{
+       const top=node.scrollTop;
        document.body.style.setProperty('--rail','410px');
+       return top;
      });
+     assert.ok(savedOffset>0,'Search must leave the matching results scrolled');
      await compact(true);await assertBounds();
      assert.equal(await active(),'dashboard-search');
      assert.equal(await find('.rw-pane:visible').count(),1);
@@ -3697,16 +3721,25 @@ try{
      await find('[data-rw-jump="1"]').click();
      assert.equal(await find('#dashboard-list').isVisible(),true);
      assert.ok(await selectionPane.evaluate(node=>node.getRootNode().activeElement===node));
-     assert.ok(await selectionPane.evaluate(node=>node.clientHeight>0&&node.scrollHeight>node.clientHeight));
+     const dimensions=await selectionPane.evaluate(node=>({height:node.clientHeight,range:node.scrollHeight-node.clientHeight}));
+     assert.ok(dimensions.height>0&&dimensions.range>0&&dimensions.range>=savedOffset-1,JSON.stringify({dimensions,savedOffset}));
      assert.ok(await find('.rw-pane').nth(1).evaluate(node=>node.scrollTop>0));
-     // Check again after focus and the resize observer have had a paint cycle.
+     // Sample after focus, layout and ResizeObserver, then check for late drift.
      const restoredOffset=await selectionPane.evaluate(async node=>{
        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
        return node.scrollTop;
      });
      assert.ok(restoredOffset>0&&Math.abs(restoredOffset-savedOffset)<=1,JSON.stringify({savedOffset,restoredOffset}));
+     const finalOffset=await selectionPane.evaluate(async node=>{
+       for(let i=0;i<3;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+       return node.scrollTop;
+     });
+     assert.ok(finalOffset>0&&Math.abs(finalOffset-savedOffset)<=1,JSON.stringify({savedOffset,finalOffset}));
+     assert.ok(await selectionPane.evaluate(node=>node.getRootNode().activeElement===node));
+     assert.ok(Math.abs(finalOffset-restoredOffset)<=1,JSON.stringify({restoredOffset,finalOffset}));
      await find('#dashboard-view-table').click();
      assert.equal(await find('#dashboard-list.dashboard-table').count(),1);
+     assert.equal(await find('#dashboard-list.dashboard-table article:visible').count(),24);
      await p.keyboard.press('Escape');assert.equal(await active(),'rw-overview-tab-1');
      await p.keyboard.press('ArrowRight');assert.equal(await active(),'rw-overview-tab-2');
      await find('.overview-options>summary').click();
