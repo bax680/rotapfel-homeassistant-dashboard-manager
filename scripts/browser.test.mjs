@@ -3841,7 +3841,8 @@ try{
            boundsHeight:bounds.offsetHeight,layerHeight:root.host.style.getPropertyValue('--rw-layer-height'),
            drawer:!!node.querySelector('.position-mobile-drawer #position-room'),
            focus:root.activeElement?.id,documentFocus:document.activeElement?.id,
-           b:rect(node),canvas:rect(node.querySelector('.position-canvas-pane')),back:rect(node.querySelector('#close'))
+           b:rect(node),body:rect(node.querySelector('.position-editor-body')),footer:rect(node.querySelector('.rw-foot')),
+           canvas:rect(node.querySelector('.position-canvas-pane')),back:rect(node.querySelector('#close'))
          });
          const first=read();
          let last=first,stable=0,frame;
@@ -3861,8 +3862,9 @@ try{
          };
          frame=requestAnimationFrame(sample);
        }),{mobile,lang});
-       const {b,rail,canvas,back,height}=samples.last;
-       const checks={besideRail:b.left>=rail.right-1,belowToolbar:b.top>=51,insideViewport:b.bottom<=height+1,
+       const {b,rail,body,footer,canvas,back,height}=samples.last;
+       const checks={mobileCanvasFits:!mobile||(Math.abs(canvas.top-body.top)<=1&&Math.abs(canvas.bottom-body.bottom)<=1&&canvas.bottom<=footer.top+1),
+         besideRail:b.left>=rail.right-1,belowToolbar:b.top>=51,insideViewport:b.bottom<=height+1,
          canvasWidth:canvas.width>0,canvasHeight:canvas.height>0,belowCanvas:back.top>=canvas.bottom-1,insideEditor:back.bottom<=b.bottom+1};
        assert.ok(Object.values(checks).every(Boolean),JSON.stringify({checks,...samples}));
      };

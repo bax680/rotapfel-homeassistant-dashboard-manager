@@ -6240,7 +6240,8 @@ class RotapfelDashboardManager extends HTMLElement {
  .rotapfel-position-overlay .position-tools #position-test-toggle,.rotapfel-position-overlay .position-tools #position-mobile-options{flex:1 1 120px}
  .rotapfel-position-overlay #position-mobile-options{display:inline-flex;justify-content:center;align-items:center}
  .rotapfel-position-overlay .position-editor-body{display:block;position:relative;flex:1;min-height:0;overflow:hidden}
- .rotapfel-position-overlay .position-canvas-pane{height:100%;width:100%;overflow:auto}
+ /* Fill the flex body's remaining space, not a percentage of the entire editor in WebKit. */
+ .rotapfel-position-overlay .position-canvas-pane{position:absolute!important;inset:0;overflow:auto}
  .rotapfel-position-overlay .position-options-pane{display:none;position:absolute;z-index:15;left:0;right:0;bottom:0;top:auto;max-height:min(65vh,620px);overflow:auto;background:var(--card-background-color,#fff);border-top:2px solid var(--primary-color,#009ac4);box-shadow:0 -8px 24px #0004;padding:12px 14px 24px}
  .rotapfel-position-overlay.position-mobile-options-open:not(.position-test-active) .position-options-pane{display:block}
  .rotapfel-position-overlay.position-test-active #position-mobile-options{display:none}
@@ -6299,7 +6300,7 @@ class RotapfelDashboardManager extends HTMLElement {
    min-height:48px!important;width:100%!important;
  }
  .rotapfel-position-overlay .position-editor-body{z-index:1!important;min-height:0!important;overflow:hidden!important}
- .rotapfel-position-overlay .position-canvas-pane{position:relative!important;z-index:0!important;overflow:auto!important;overscroll-behavior:contain}
+ .rotapfel-position-overlay .position-canvas-pane{z-index:0!important;overflow:auto!important;overscroll-behavior:contain}
  .rotapfel-position-overlay .position-workspace{isolation:isolate}
  .rotapfel-position-overlay .position-options-pane{z-index:30!important}
 }
@@ -6598,7 +6599,6 @@ class RotapfelDashboardManager extends HTMLElement {
   .rotapfel-position-overlay.position-nav-expanded .position-canvas-pane{pointer-events:none!important}
  .rotapfel-position-overlay .position-mobile-drawer .position-options-pane{display:block!important;position:static!important;flex:0 0 auto;max-height:none!important;overflow:visible!important;border:0!important;box-shadow:none!important;padding:12px 0!important;width:100%!important;background:transparent!important}
  .rotapfel-position-overlay .position-editor-body{display:block!important}
- .rotapfel-position-overlay .position-canvas-pane{height:100%!important}
 }
 @media(min-width:768px){.rotapfel-position-overlay .position-mobile-drawer,.rotapfel-position-overlay .position-mobile-backdrop{display:none!important}}
 `;
