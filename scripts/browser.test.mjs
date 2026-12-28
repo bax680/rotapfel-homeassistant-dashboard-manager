@@ -3826,18 +3826,52 @@ try{
      await find('#position-editor').click();
      const position=find('.rotapfel-position-overlay');
      await position.waitFor({state:'visible'});
-     const checkPosition=async()=>assert.ok(await position.evaluate(node=>{
-       const b=node.getBoundingClientRect(),rail=document.querySelector('#ha-rail').getBoundingClientRect();
-       const canvas=node.querySelector('.position-canvas-pane').getBoundingClientRect();
-       const back=node.querySelector('#close').getBoundingClientRect();
-       return b.left>=rail.right-1&&b.top>=51&&b.bottom<=innerHeight+1&&canvas.width>0&&canvas.height>0&&back.top>=canvas.bottom-1&&back.bottom<=b.bottom+1;
-     }));
-     await checkPosition();
+     const checkPosition=async mobile=>{
+       // Container CSS can expose the toggle before the drawer and layer
+       // ResizeObservers run. Settle independently of the assertions below.
+       const samples=await position.evaluate((node,{mobile,lang})=>new Promise((resolve,reject)=>{
+         const root=node.getRootNode(),bounds=root.querySelector('.rw-bounds');
+         const rect=el=>{
+           const {left,right,top,bottom,width,height}=el.getBoundingClientRect();
+           return {left,right,top,bottom,width,height};
+         };
+         const read=()=>({
+           lang,mobile,width:innerWidth,height:innerHeight,scrollY,
+           rail:rect(document.querySelector('#ha-rail')),panel:rect(root.host),
+           boundsHeight:bounds.offsetHeight,layerHeight:root.host.style.getPropertyValue('--rw-layer-height'),
+           drawer:!!node.querySelector('.position-mobile-drawer #position-room'),
+           focus:root.activeElement?.id,documentFocus:document.activeElement?.id,
+           b:rect(node),canvas:rect(node.querySelector('.position-canvas-pane')),back:rect(node.querySelector('#close'))
+         });
+         const first=read();
+         let last=first,stable=0,frame;
+         const timer=setTimeout(()=>{
+           cancelAnimationFrame(frame);
+           reject(Error('Position layout did not settle: '+JSON.stringify({first,last,stable})));
+         },3000);
+         const sample=()=>{
+           const current=read();
+           const ready=current.drawer===mobile&&current.layerHeight===current.boundsHeight+'px'&&
+             current.width===(mobile?390:1360)&&current.height===(mobile?650:800);
+           stable=ready&&JSON.stringify(current)===JSON.stringify(last)?stable+1:0;
+           last=current;
+           if(stable<3){frame=requestAnimationFrame(sample);return;}
+           clearTimeout(timer);
+           resolve({first,last});
+         };
+         frame=requestAnimationFrame(sample);
+       }),{mobile,lang});
+       const {b,rail,canvas,back,height}=samples.last;
+       const checks={besideRail:b.left>=rail.right-1,belowToolbar:b.top>=51,insideViewport:b.bottom<=height+1,
+         canvasWidth:canvas.width>0,canvasHeight:canvas.height>0,belowCanvas:back.top>=canvas.bottom-1,insideEditor:back.bottom<=b.bottom+1};
+       assert.ok(Object.values(checks).every(Boolean),JSON.stringify({checks,...samples}));
+     };
+     await checkPosition(false);
      await p.locator('#ha-rail').click();assert.equal(await p.evaluate(()=>window.railClicks),3);
      await p.evaluate(()=>document.body.style.setProperty('--rail','54px'));
      await p.setViewportSize({width:390,height:650});
      await find('#position-nav-toggle').waitFor({state:'visible'});
-     await checkPosition();
+     await checkPosition(true);
      {
        const rp637Nav=find('#position-nav-toggle'),rp637Pick=find('.position-mobile-drawer #position-room'),rp637History=[];
        const rp637State=()=>rp637Nav.evaluate(n=>{
@@ -3871,6 +3905,8 @@ try{
        }
      }
      await find('.position-mobile-backdrop').evaluate(node=>node.click());
+     await find('.position-mobile-drawer #position-room').waitFor({state:'hidden'});
+     await checkPosition(true);
      await find('.rw-foot #close').tap();
      await position.waitFor({state:'detached'});await assertBounds();
      assert.deepEqual(await p.evaluate(()=>window.windowFixture.layout[0].rooms[0].cards[0].position),{x:12,y:18,w:140,h:90});
