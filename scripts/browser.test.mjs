@@ -1891,7 +1891,7 @@ try{
    assert.deepEqual(await frameState(),shifted);
    await editor.locator('#selected').selectOption('b');
    await editor.locator('#fit-active-frame').evaluate(el=>el.click());
-   await page.waitForTimeout(100);
+   try{await page.waitForFunction(()=>{const {frames,cards}=window.readFrameFixture();return frames[0]?.id==='two'&&cards[1]?.id==='b'&&frames[0].x===cards[1].position.x-10&&frames[0].w===205;},null,{timeout:3000});}catch(err){const {frames,cards}=await frameState();console.error('Frame fit',room,frames[0]?.x,frames[0]?.w,cards[1]?.position.x);throw err;}
    const snug=await frameState();
    assert.deepEqual(snug.cards,shifted.cards);
    assert.equal(snug.frames[0].x,snug.cards[1].position.x-10);
@@ -3768,8 +3768,38 @@ try{
      await p.setViewportSize({width:390,height:650});
      await find('#position-nav-toggle').waitFor({state:'visible'});
      await checkPosition();
+     {
+       const rp637Nav=find('#position-nav-toggle'),rp637Pick=find('.position-mobile-drawer #position-room'),rp637History=[];
+       const rp637State=()=>rp637Nav.evaluate(n=>{
+         const root=n.getRootNode(),o=n.closest('.rotapfel-position-overlay'),s=root.querySelector('#position-room'),b=s?.getBoundingClientRect();
+         return [o?.clientWidth,root.activeElement?.id,!!s?.closest('.position-mobile-drawer'),n.getAttribute('aria-expanded'),o?.classList.contains('position-nav-expanded'),s&&getComputedStyle(s).visibility,b?.x,b?.y,b?.width,b?.height,!!b&&root.elementFromPoint?.(b.x+b.width/2,b.y+b.height/2)===s];
+       },null,{timeout:3000});
+       const rp637Open=async()=>{
+         await find('.position-nav-expanded #position-nav-toggle[aria-expanded=true]').waitFor({state:'visible',timeout:3000});
+         assert.equal(await find('#position-room').count(),1);
+         await rp637Pick.tap({trial:true,timeout:3000});
+       };
+       try{
+         await rp637Pick.waitFor({state:'attached',timeout:3000});
+         rp637History.push(await rp637State());
+         if(await rp637Nav.getAttribute('aria-expanded',{timeout:3000})==='true'){
+           await rp637Open();
+           await rp637Pick.press('Escape',{timeout:3000});
+         }
+         await rp637Pick.waitFor({state:'hidden',timeout:3000});
+         await find('.rotapfel-position-overlay:not(.position-nav-expanded) #position-nav-toggle[aria-expanded=false]').waitFor({state:'visible',timeout:3000});
+         await rp637Pick.waitFor({state:'attached',timeout:3000});
+         assert.equal(await rp637Pick.isVisible(),false);
+         rp637History.push(await rp637State());
      await find('#position-nav-toggle').tap();
+         rp637History.push(await rp637State());
+         await rp637Open();
      assert.equal(await find('.position-mobile-drawer #position-room').isVisible(),true);
+       }catch(err){
+         console.error('Room drawer',rp637History,await rp637State());
+         throw err;
+       }
+     }
      await find('.position-mobile-backdrop').evaluate(node=>node.click());
      await find('.rw-foot #close').tap();
      await position.waitFor({state:'detached'});await assertBounds();
