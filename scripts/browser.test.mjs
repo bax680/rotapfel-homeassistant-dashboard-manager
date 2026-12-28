@@ -2533,7 +2533,7 @@ try{
    const Manager=customElements.get('rotapfel-dashboard-manager');
    const manager=new Manager();
    manager.connectedCallback=()=>{};
-   manager.dataset.resizeFixture="";
+   manager.setAttribute('data-resize-fixture','');
    manager.refreshCustomCardCatalog=async()=>[];
    const canvas={mode:'fixed',width:2000,height:1200,columns,gap:8};
    const makeCard=(id,type,position)=>({id,type:'custom',title:id,position,custom_config:{type}});
@@ -2623,6 +2623,7 @@ try{
    document.body.append(manager);
    try{
      manager.render();
+     manager.scrollIntoView({block:'start',behavior:'instant'});await tick();
      manager.openPositionEditor(tab);
      manager.mountExternalCards();
      await tick();
@@ -2642,11 +2643,40 @@ try{
      const liveCanvas=live.shadowRoot.querySelector('.canvas'),zoom=liveCanvas.getBoundingClientRect().width/liveCanvas.offsetWidth;
      const published=capture(liveCanvas.querySelector('.tile'),zoom,'.external-fit');
      const stored=manager.layout[0].rooms[0].cards.map(card=>structuredClone(card.position));
+     const dragFit=async(point,axis)=>{
+       const {id,x,y}=point;
+       const root=manager.shadowRoot;
+       const tile=root.querySelector('.position-tile[data-id="'+id+'"]');
+       const handle=axis&&tile?.querySelector('[data-resize-axis="'+axis+'"]');
+       const matches=el=>!!tile&&el?.closest?.('.position-tile[data-id]')===tile&&
+         (axis?!!handle&&el.closest('[data-resize-axis]')===handle:!el.closest('[data-resize-axis]'));
+       const visible=x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
+       const managerHit=document.elementFromPoint(x,y)===manager;
+       const hit=matches(root.elementFromPoint(x,y));
+       const trace={columns,id,axis:axis||'move',x,y,viewport:[innerWidth,innerHeight],
+         managerY:manager.getBoundingClientRect().y,visible,managerHit,hit,pointerdown:null};
+       const record=e=>{
+         trace.pointerdown={x:e.clientX,y:e.clientY,primaryMouse:e.pointerType==='mouse'&&e.button===0,
+           targetHit:matches(e.target)};
+       };
+       try{
+         if(!visible||!managerHit||!hit)throw Error('Frame fit: missed '+JSON.stringify(trace));
+         root.addEventListener('pointerdown',record,{capture:true,once:true,passive:true});
+         const frame=await window.dragFittedCard(point);
+         if(!trace.pointerdown?.primaryMouse||!trace.pointerdown.targetHit){
+           throw Error('Frame fit: pointerdown missed '+JSON.stringify(trace));
+         }
+         return frame;
+       }finally{
+         root.removeEventListener('pointerdown',record,true);
+         console.log('Frame fit drag: '+JSON.stringify(trace));
+       }
+     };
      const drags=[];
      responsive=true;
      for(const [dx,dy] of [[160,90],[-110,-65]]){
        const handle=manager.shadowRoot.querySelector('[data-id="pv"] .position-resize').getBoundingClientRect();
-       const releasedFrame=await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,dx,dy,id:'pv'});
+       const releasedFrame=await dragFit({x:handle.x+handle.width/2,y:handle.y+handle.height/2,dx,dy,id:'pv'},'xy');
        await tick();
        const released=readEditor()[0];
        // Allow the fixture's delayed responsive drawing and the next paint.
@@ -2685,7 +2715,7 @@ try{
        initialOutlines.push({id,delta:['left','top','right','bottom'].map(key=>outline[key]-content[key])});
      }
      const nativeHandle=manager.shadowRoot.querySelector('[data-id="native"] .position-resize-right').getBoundingClientRect();
-     await window.dragFittedCard({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'});
+     await dragFit({x:nativeHandle.x+nativeHandle.width/2,y:nativeHandle.y+nativeHandle.height/2,dx:25,id:'native'},'x');
      await tick();
      const nativeResized=readEditor()[1];
      // Handle the reported dimensions separately from the drag sequence.
@@ -2736,8 +2766,8 @@ try{
        const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
        const handle=tile.querySelector('[data-resize-axis="'+axis+'"]').getBoundingClientRect();
        const before=readEditor()[0];
-       const releasedFrame=await window.dragFittedCard({x:handle.x+handle.width/2,y:handle.y+handle.height/2,
-         dx:axis.includes('x')?-100:0,dy:axis.includes('y')?-80:0,id:'pv'});
+       const releasedFrame=await dragFit({x:handle.x+handle.width/2,y:handle.y+handle.height/2,
+         dx:axis.includes('x')?-100:0,dy:axis.includes('y')?-80:0,id:'pv'},axis);
        await new Promise(resolve=>setTimeout(resolve,320));await tick();
        const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
        const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
@@ -2750,7 +2780,7 @@ try{
      const tile=manager.shadowRoot.querySelector('[data-id="pv"]');
      const start=tile.getBoundingClientRect();
      const beforeMove=structuredClone(pv.position);
-     await window.dragFittedCard({x:start.x+24,y:start.y+24,dx:-45,dy:-30,id:'pv'});
+     await dragFit({x:start.x+24,y:start.y+24,dx:-45,dy:-30,id:'pv'},'');
      await tick();
      const outline=manager.shadowRoot.querySelector('.position-selection-frame[data-card-id="pv"]').getBoundingClientRect();
      const surface=tile.querySelector('.external-card-slot').firstElementChild.shadowRoot.querySelector('ha-card').getBoundingClientRect();
