@@ -3678,16 +3678,27 @@ try{
          return node.scrollTop;
        });
        await p.mouse.wheel(0,250);
-       // Require movement from this wheel gesture, not a previous positive offset.
-       await p.waitForFunction(async start=>{
-         const pane=window.fixtureRoot.querySelectorAll('.rw-pane')[1],top=pane.scrollTop;
-         if(top<=start)return false;
-         for(let i=0;i<5;i++){
-           await new Promise(resolve=>requestAnimationFrame(resolve));
-           if(pane.scrollTop!==top)return false;
-         }
-         return true;
-       },start);
+       // Wait for this gesture to move, then for five unchanged frame intervals.
+       // A Promise from an async polling predicate can itself count as success.
+       await p.evaluate(start=>new Promise((resolve,reject)=>{
+         const pane=window.fixtureRoot.querySelectorAll('.rw-pane')[1];
+         let frame,last=start,stable=0,samples=0;
+         const timer=setTimeout(()=>{
+           cancelAnimationFrame(frame);
+           reject(Error('Selection scroll did not settle: '+JSON.stringify({start,last,stable,samples})));
+         },5000);
+         const sample=()=>{
+           const top=pane.scrollTop;
+           samples++;
+           stable=top>start&&top===last?stable+1:0;
+           last=top;
+           if(stable>=5){
+             clearTimeout(timer);
+             resolve(true);
+           }else frame=requestAnimationFrame(sample);
+         };
+         frame=requestAnimationFrame(sample);
+       }),start);
        const scroll=await p.evaluate(({before,start})=>{
          const root=window.fixtureRoot,[left,middle,right]=root.querySelectorAll('.rw-pane');
          return [middle.scrollTop>start,left.scrollTop,right.scrollTop,before===root.querySelector('.rw-foot').getBoundingClientRect().top];
